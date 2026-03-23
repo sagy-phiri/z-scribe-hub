@@ -103,7 +103,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
         });
 
         // Update student progress
-        await supabase.rpc("upsert_student_progress" as any, {
+        await (supabase.rpc as any)("upsert_student_progress", {
           p_user_id: user.id,
           p_subject_key: subjectKey,
           p_topic_id: topicId,
