@@ -12,8 +12,16 @@ export default {
         "2xl": "1400px",
       },
     },
+    fontFamily: {
+      heading: ['var(--font-heading)', 'system-ui', 'sans-serif'],
+      body: ['var(--font-body)', 'system-ui', 'sans-serif'],
+    },
     extend: {
       colors: {
+        "stat-blue": "hsl(var(--stat-blue))",
+        "stat-purple": "hsl(var(--stat-purple))",
+        "stat-green": "hsl(var(--stat-green))",
+        "stat-amber": "hsl(var(--stat-amber))",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
