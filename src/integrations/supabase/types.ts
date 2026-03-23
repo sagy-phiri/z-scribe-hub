@@ -14,6 +14,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      answer_history: {
+        Row: {
+          answer_text: string
+          created_at: string
+          feedback: string | null
+          id: string
+          is_correct: boolean
+          points_awarded: number
+          question_id: string
+          user_id: string
+        }
+        Insert: {
+          answer_text: string
+          created_at?: string
+          feedback?: string | null
+          id?: string
+          is_correct?: boolean
+          points_awarded?: number
+          question_id: string
+          user_id: string
+        }
+        Update: {
+          answer_text?: string
+          created_at?: string
+          feedback?: string | null
+          id?: string
+          is_correct?: boolean
+          points_awarded?: number
+          question_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "answer_history_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "practice_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       examiner_reports: {
         Row: {
           created_at: string
@@ -41,6 +82,213 @@ export type Database = {
           subject_name?: string
           title?: string
           year?: number
+        }
+        Relationships: []
+      }
+      practice_questions: {
+        Row: {
+          created_at: string
+          difficulty: string
+          examiner_notes: string | null
+          id: string
+          marking_scheme: string[]
+          marks: number
+          paper_reference: string | null
+          question_text: string
+          subject_key: string
+          subtopic: string
+          topic_id: string
+        }
+        Insert: {
+          created_at?: string
+          difficulty?: string
+          examiner_notes?: string | null
+          id?: string
+          marking_scheme?: string[]
+          marks?: number
+          paper_reference?: string | null
+          question_text: string
+          subject_key: string
+          subtopic: string
+          topic_id: string
+        }
+        Update: {
+          created_at?: string
+          difficulty?: string
+          examiner_notes?: string | null
+          id?: string
+          marking_scheme?: string[]
+          marks?: number
+          paper_reference?: string | null
+          question_text?: string
+          subject_key?: string
+          subtopic?: string
+          topic_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          email: string
+          full_name?: string
+          id: string
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      student_progress: {
+        Row: {
+          created_at: string
+          id: string
+          last_studied_at: string | null
+          questions_attempted: number
+          questions_correct: number
+          subject_key: string
+          subtopic: string
+          summaries_read: number
+          topic_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          last_studied_at?: string | null
+          questions_attempted?: number
+          questions_correct?: number
+          subject_key: string
+          subtopic: string
+          summaries_read?: number
+          topic_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          last_studied_at?: string | null
+          questions_attempted?: number
+          questions_correct?: number
+          subject_key?: string
+          subtopic?: string
+          summaries_read?: number
+          topic_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      study_summaries: {
+        Row: {
+          created_at: string
+          id: string
+          subject_key: string
+          subtopic: string
+          summary: string
+          topic_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          subject_key: string
+          subtopic: string
+          summary: string
+          topic_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          subject_key?: string
+          subtopic?: string
+          summary?: string
+          topic_id?: string
+        }
+        Relationships: []
+      }
+      study_timetable: {
+        Row: {
+          color: string
+          created_at: string
+          day_of_week: number
+          end_time: string
+          id: string
+          notes: string | null
+          start_time: string
+          subject_key: string
+          topic_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          color?: string
+          created_at?: string
+          day_of_week: number
+          end_time: string
+          id?: string
+          notes?: string | null
+          start_time: string
+          subject_key: string
+          topic_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          day_of_week?: number
+          end_time?: string
+          id?: string
+          notes?: string | null
+          start_time?: string
+          subject_key?: string
+          topic_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      time_tracking: {
+        Row: {
+          created_at: string
+          duration_seconds: number
+          id: string
+          subject_key: string
+          tracked_date: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          duration_seconds?: number
+          id?: string
+          subject_key: string
+          tracked_date?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          duration_seconds?: number
+          id?: string
+          subject_key?: string
+          tracked_date?: string
+          user_id?: string
         }
         Relationships: []
       }
