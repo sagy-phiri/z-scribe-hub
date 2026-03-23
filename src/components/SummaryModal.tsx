@@ -1,13 +1,17 @@
+import { useState } from "react";
 import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface SummaryModalProps {
   summary: string;
   loading: boolean;
   error: string | null;
   onClose: () => void;
+  onPractice: () => void;
+  subtopicName?: string;
 }
 
-const SummaryModal = ({ summary, loading, error, onClose }: SummaryModalProps) => {
+const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicName }: SummaryModalProps) => {
   if (!loading && !summary && !error) return null;
 
   return (
@@ -35,7 +39,9 @@ const SummaryModal = ({ summary, loading, error, onClose }: SummaryModalProps) =
         {summary && !loading && (
           <>
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-heading font-bold text-card-foreground">Topic Summary</h3>
+              <h3 className="text-xl font-heading font-bold text-card-foreground">
+                {subtopicName ? `📖 ${subtopicName}` : "Topic Summary"}
+              </h3>
               <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
                 <X className="h-5 w-5" />
               </button>
@@ -46,6 +52,14 @@ const SummaryModal = ({ summary, loading, error, onClose }: SummaryModalProps) =
                   {line}
                 </p>
               ))}
+            </div>
+            <div className="mt-6 pt-4 border-t border-border flex gap-3">
+              <Button onClick={onPractice} className="flex-1">
+                ✍️ Practice Questions
+              </Button>
+              <Button variant="outline" onClick={onClose}>
+                Close
+              </Button>
             </div>
           </>
         )}
