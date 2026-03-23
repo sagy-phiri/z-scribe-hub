@@ -14,7 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      examiner_reports: {
+        Row: {
+          created_at: string
+          download_url: string
+          id: string
+          subject_code: string
+          subject_name: string
+          title: string
+          year: number
+        }
+        Insert: {
+          created_at?: string
+          download_url: string
+          id?: string
+          subject_code: string
+          subject_name: string
+          title: string
+          year: number
+        }
+        Update: {
+          created_at?: string
+          download_url?: string
+          id?: string
+          subject_code?: string
+          subject_name?: string
+          title?: string
+          year?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

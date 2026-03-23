@@ -24,7 +24,7 @@ serve(async (req) => {
         messages: [
           {
             role: "system",
-            content: "You are an expert tutor creating study summaries for Cambridge International students. Be clear, structured, and engaging. Use emoji headings for sections.",
+            content: "You are an expert tutor creating study summaries for LGCSE (Lesotho General Certificate of Secondary Education) students. The LGCSE is based on the Cambridge IGCSE model and is administered by the Examinations Council of Lesotho (ECoL). Be clear, structured, and engaging. Use emoji headings for sections. Use examples relevant to Lesotho and Southern Africa where appropriate.",
           },
           {
             role: "user",

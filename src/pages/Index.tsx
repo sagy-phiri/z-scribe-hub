@@ -49,7 +49,7 @@ const Index = () => {
         <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-heading font-bold text-foreground">
-              Z-scribe <span className="text-primary">Study Hub</span>
+              Z-scribe <span className="text-primary">LGCSE Study Hub</span>
             </h1>
           </div>
           <p className="text-sm text-muted-foreground">👋 Welcome back, Student!</p>
