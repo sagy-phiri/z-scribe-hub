@@ -297,7 +297,25 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      mark_summary_read: {
+        Args: {
+          p_subject_key: string
+          p_subtopic: string
+          p_topic_id: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
+      upsert_student_progress: {
+        Args: {
+          p_correct: boolean
+          p_subject_key: string
+          p_subtopic: string
+          p_topic_id: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
