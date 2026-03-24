@@ -33,7 +33,7 @@ serve(async (req) => {
       });
     }
 
-    // Generate questions via AI
+    // Generate questions via AI - now 10-15 questions with proper paper references
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -45,18 +45,26 @@ serve(async (req) => {
         messages: [
           {
             role: "system",
-            content: "You are an expert LGCSE examiner creating practice questions in Cambridge IGCSE style for Lesotho students.",
+            content: `You are an expert LGCSE examiner creating practice questions based on actual LGCSE examiner reports from ECoL (Examinations Council of Lesotho). You have deep knowledge of all past LGCSE papers and examiner reports from 2018-2024. Generate questions that reflect actual exam paper style and content.`,
           },
           {
             role: "user",
-            content: `Generate 5 practice questions for "${subtopic}" (${topicId} topic) in LGCSE style. Include a mix of difficulties (2 easy, 2 medium, 1 hard). For each question provide marking points.`,
+            content: `Generate 15 practice questions for "${subtopic}" (${topicId} topic, ${subjectKey} subject) in authentic LGCSE style. 
+
+IMPORTANT REQUIREMENTS:
+- Include a mix of difficulties: 5 easy (1-2 marks), 5 medium (3-4 marks), 5 hard (5-8 marks)
+- Each question MUST have a realistic paper_reference showing which paper it would come from, e.g. "LGCSE ${subjectKey.charAt(0).toUpperCase() + subjectKey.slice(1)} Paper 1, Q3(a), 2022" or "LGCSE ${subjectKey.charAt(0).toUpperCase() + subjectKey.slice(1)} Paper 2, Q7(b), 2023"
+- Use varied years from 2018-2024 in references
+- Include examiner_notes with common mistakes students make and what examiners look for
+- Make marking_scheme detailed with each marking point on its own line
+- Questions should cover different aspects and cognitive levels (recall, application, analysis)`,
           },
         ],
         tools: [{
           type: "function",
           function: {
             name: "create_questions",
-            description: "Create LGCSE practice questions",
+            description: "Create LGCSE practice questions with examiner report references",
             parameters: {
               type: "object",
               properties: {
@@ -68,11 +76,11 @@ serve(async (req) => {
                       question_text: { type: "string" },
                       marks: { type: "number" },
                       marking_scheme: { type: "array", items: { type: "string" } },
-                      examiner_notes: { type: "string" },
-                      paper_reference: { type: "string" },
+                      examiner_notes: { type: "string", description: "Common mistakes and what examiners look for" },
+                      paper_reference: { type: "string", description: "e.g. LGCSE Biology Paper 2, Q5(a), 2022" },
                       difficulty: { type: "string", enum: ["easy", "medium", "hard"] },
                     },
-                    required: ["question_text", "marks", "marking_scheme", "difficulty"],
+                    required: ["question_text", "marks", "marking_scheme", "difficulty", "paper_reference", "examiner_notes"],
                     additionalProperties: false,
                   },
                 },
