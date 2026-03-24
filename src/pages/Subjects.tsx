@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { subjects } from "@/data/subjects";
 import { useAuth } from "@/hooks/useAuth";
@@ -11,12 +10,39 @@ import { toast } from "sonner";
 
 const Subjects = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [summary, setSummary] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [practiceInfo, setPracticeInfo] = useState<{ subjectKey: string; topicId: string; subtopic: string } | null>(null);
   const [currentSubtopic, setCurrentSubtopic] = useState<{ subjectKey: string; topicId: string; subtopic: string } | null>(null);
+
+  const startTimeTracking = async (subjectKey: string) => {
+    if (!user) return;
+    const today = new Date().toISOString().split("T")[0];
+
+    // Upsert time tracking - add 1 second to mark activity (will be incremented by TimeTracker)
+    const { data: existing } = await supabase
+      .from("time_tracking")
+      .select("id, duration_seconds")
+      .eq("user_id", user.id)
+      .eq("subject_key", subjectKey)
+      .eq("tracked_date", today)
+      .maybeSingle();
+
+    if (existing) {
+      await supabase
+        .from("time_tracking")
+        .update({ duration_seconds: existing.duration_seconds + 30 })
+        .eq("id", existing.id);
+    } else {
+      await supabase.from("time_tracking").insert({
+        user_id: user.id,
+        subject_key: subjectKey,
+        duration_seconds: 30,
+        tracked_date: today,
+      });
+    }
+  };
 
   const handleSubtopicClick = async (subjectName: string, topicName: string, subtopic: string) => {
     const entry = Object.entries(subjects).find(([_, s]) => s.name === subjectName);
@@ -31,6 +57,7 @@ const Subjects = () => {
     setSummary(null);
 
     try {
+      // Check cached summary first
       const { data: cached } = await supabase
         .from("study_summaries")
         .select("summary")
@@ -41,35 +68,31 @@ const Subjects = () => {
 
       if (cached?.summary) {
         setSummary(cached.summary);
-        if (user) {
-          await supabase.rpc("mark_summary_read" as any, {
+      } else {
+        // Generate via AI
+        const { data, error: fnError } = await supabase.functions.invoke("generate-summary", {
+          body: { subject: subjectName, topic: topicName, subtopic },
+        });
+        if (fnError) throw fnError;
+        setSummary(data.summary);
+
+        // Cache the generated summary
+        supabase.functions.invoke("cache-summary", {
+          body: { subjectKey, topicId: topic.id, subtopic, summary: data.summary },
+        }).catch(console.error);
+      }
+
+      // Track reading & time
+      if (user) {
+        await Promise.all([
+          supabase.rpc("mark_summary_read" as any, {
             p_user_id: user.id,
             p_subject_key: subjectKey,
             p_topic_id: topic.id,
             p_subtopic: subtopic,
-          });
-        }
-        return;
-      }
-
-      const { data, error: fnError } = await supabase.functions.invoke("generate-summary", {
-        body: { subject: subjectName, topic: topicName, subtopic },
-      });
-
-      if (fnError) throw fnError;
-      setSummary(data.summary);
-
-      supabase.functions.invoke("cache-summary", {
-        body: { subjectKey, topicId: topic.id, subtopic, summary: data.summary },
-      }).catch(console.error);
-
-      if (user) {
-        await supabase.rpc("mark_summary_read" as any, {
-          p_user_id: user.id,
-          p_subject_key: subjectKey,
-          p_topic_id: topic.id,
-          p_subtopic: subtopic,
-        });
+          }),
+          startTimeTracking(subjectKey),
+        ]);
       }
     } catch (err) {
       console.error(err);

@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { X } from "lucide-react";
+import { X, BookOpen, Lightbulb, Brain, Star, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface SummaryModalProps {
@@ -14,52 +13,139 @@ interface SummaryModalProps {
 const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicName }: SummaryModalProps) => {
   if (!loading && !summary && !error) return null;
 
+  const renderFormattedSummary = (text: string) => {
+    const lines = text.split("\n");
+    return lines.map((line, i) => {
+      const trimmed = line.trim();
+      if (!trimmed) return null;
+
+      // Section headers with emoji
+      if (/^[🎯📚🔢💡🌟✍️⚡🧠📝🔬]/.test(trimmed)) {
+        return (
+          <div key={i} className="mt-6 mb-3 first:mt-0">
+            <h4 className="text-lg font-heading font-bold text-primary flex items-center gap-2">
+              {trimmed}
+            </h4>
+            <div className="h-0.5 w-16 bg-primary/30 rounded-full mt-1" />
+          </div>
+        );
+      }
+
+      // Bullet points
+      if (trimmed.startsWith("•") || trimmed.startsWith("-") || trimmed.startsWith("*")) {
+        const content = trimmed.replace(/^[•\-*]\s*/, "");
+        // Bold text before colon
+        const colonIdx = content.indexOf(":");
+        if (colonIdx > 0 && colonIdx < 60) {
+          return (
+            <div key={i} className="flex gap-2 py-1.5 pl-2">
+              <span className="text-primary mt-0.5 shrink-0">▸</span>
+              <p className="text-card-foreground text-sm leading-relaxed">
+                <span className="font-semibold text-foreground">{content.slice(0, colonIdx + 1)}</span>
+                {content.slice(colonIdx + 1)}
+              </p>
+            </div>
+          );
+        }
+        return (
+          <div key={i} className="flex gap-2 py-1.5 pl-2">
+            <span className="text-primary mt-0.5 shrink-0">▸</span>
+            <p className="text-card-foreground text-sm leading-relaxed">{content}</p>
+          </div>
+        );
+      }
+
+      // Numbered items
+      if (/^\d+[\.\)]/.test(trimmed)) {
+        return (
+          <div key={i} className="flex gap-3 py-1.5 pl-2">
+            <span className="bg-primary/10 text-primary text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center shrink-0 mt-0.5">
+              {trimmed.match(/^(\d+)/)?.[1]}
+            </span>
+            <p className="text-card-foreground text-sm leading-relaxed">{trimmed.replace(/^\d+[\.\)]\s*/, "")}</p>
+          </div>
+        );
+      }
+
+      // Regular paragraph
+      return (
+        <p key={i} className="text-card-foreground text-sm leading-relaxed mb-2">
+          {trimmed}
+        </p>
+      );
+    });
+  };
+
   return (
     <div className="fixed inset-0 bg-foreground/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-card rounded-2xl shadow-xl max-w-2xl w-full max-h-[80vh] overflow-y-auto p-6">
+      <div className="bg-card rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col">
         {loading && (
-          <div className="flex flex-col items-center justify-center py-12">
-            <div className="h-10 w-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-            <p className="mt-4 text-muted-foreground text-sm">Generating summary...</p>
+          <div className="flex flex-col items-center justify-center py-16 px-6">
+            <div className="relative">
+              <div className="h-14 w-14 border-4 border-primary/20 rounded-full" />
+              <div className="h-14 w-14 border-4 border-primary border-t-transparent rounded-full animate-spin absolute inset-0" />
+              <BookOpen className="h-6 w-6 text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
+            </div>
+            <p className="mt-5 text-foreground font-heading font-semibold">Generating your summary...</p>
+            <p className="mt-1 text-muted-foreground text-sm">Powered by AI • Tailored for LGCSE</p>
           </div>
         )}
 
         {error && (
-          <div className="text-center py-8">
-            <p className="text-destructive font-medium">{error}</p>
-            <button
-              onClick={onClose}
-              className="mt-4 px-5 py-2 bg-secondary text-secondary-foreground rounded-lg hover:bg-secondary/80 transition-colors text-sm"
-            >
+          <div className="text-center py-12 px-6">
+            <div className="bg-destructive/10 rounded-full h-16 w-16 flex items-center justify-center mx-auto mb-4">
+              <X className="h-8 w-8 text-destructive" />
+            </div>
+            <p className="text-destructive font-heading font-bold text-lg">{error}</p>
+            <Button onClick={onClose} variant="outline" className="mt-4">
               Go Back
-            </button>
+            </Button>
           </div>
         )}
 
         {summary && !loading && (
           <>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-heading font-bold text-card-foreground">
-                {subtopicName ? `📖 ${subtopicName}` : "Topic Summary"}
-              </h3>
-              <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
+            {/* Header */}
+            <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-accent/10 px-6 py-4 border-b border-border flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="bg-primary/10 rounded-lg p-2">
+                  <BookOpen className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-heading font-bold text-card-foreground leading-tight">
+                    {subtopicName || "Topic Summary"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                    <Sparkles className="h-3 w-3" /> AI-generated study guide
+                  </p>
+                </div>
+              </div>
+              <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-secondary p-1.5">
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="prose prose-sm max-w-none text-card-foreground">
-              {summary.split("\n").map((line, i) => (
-                <p key={i} className="mb-3 leading-relaxed">
-                  {line}
-                </p>
-              ))}
+
+            {/* Content */}
+            <div className="overflow-y-auto flex-1 px-6 py-4">
+              <div className="max-w-none">
+                {renderFormattedSummary(summary)}
+              </div>
             </div>
-            <div className="mt-6 pt-4 border-t border-border flex gap-3">
-              <Button onClick={onPractice} className="flex-1">
-                ✍️ Practice Questions
-              </Button>
-              <Button variant="outline" onClick={onClose}>
-                Close
-              </Button>
+
+            {/* Footer */}
+            <div className="border-t border-border px-6 py-4 bg-secondary/30 shrink-0">
+              <div className="flex gap-3 mb-3">
+                <Button onClick={onPractice} className="flex-1 gap-2">
+                  <Brain className="h-4 w-4" />
+                  Practice Questions
+                </Button>
+                <Button variant="outline" onClick={onClose}>
+                  Close
+                </Button>
+              </div>
+              <p className="text-[10px] text-muted-foreground text-center">
+                BY RETHABILE PHIRI • Z-scribe LGCSE Study Hub
+              </p>
             </div>
           </>
         )}

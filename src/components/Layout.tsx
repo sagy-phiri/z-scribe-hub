@@ -107,6 +107,13 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
       <main className="flex-1 max-w-6xl mx-auto w-full px-4 py-6">
         {children}
       </main>
+
+      {/* Footer */}
+      <footer className="border-t border-border bg-card py-4 text-center">
+        <p className="text-xs text-muted-foreground">
+          Built with ❤️ BY <span className="font-semibold text-foreground">RETHABILE PHIRI</span> • Z-scribe LGCSE Study Hub
+        </p>
+      </footer>
     </div>
   );
 };
