@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS school_name text DEFAULT ''; ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS selected_subjects text[] DEFAULT '{}';
