@@ -2,6 +2,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { subjects } from "@/data/subjects";
 import { useAuth } from "@/hooks/useAuth";
+import { useProfile } from "@/hooks/useProfile";
 import Layout from "@/components/Layout";
 import SubjectCard from "@/components/SubjectCard";
 import SummaryModal from "@/components/SummaryModal";
@@ -10,17 +11,23 @@ import { toast } from "sonner";
 
 const Subjects = () => {
   const { user } = useAuth();
+  const { profile } = useProfile();
   const [summary, setSummary] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [practiceInfo, setPracticeInfo] = useState<{ subjectKey: string; topicId: string; subtopic: string } | null>(null);
   const [currentSubtopic, setCurrentSubtopic] = useState<{ subjectKey: string; topicId: string; subtopic: string } | null>(null);
 
+  // Filter subjects to only selected ones
+  const selectedKeys = profile?.selected_subjects || [];
+  const filteredSubjects = selectedKeys.length > 0
+    ? Object.entries(subjects).filter(([key]) => selectedKeys.includes(key))
+    : Object.entries(subjects);
+
   const startTimeTracking = async (subjectKey: string) => {
     if (!user) return;
     const today = new Date().toISOString().split("T")[0];
 
-    // Upsert time tracking - add 1 second to mark activity (will be incremented by TimeTracker)
     const { data: existing } = await supabase
       .from("time_tracking")
       .select("id, duration_seconds")
@@ -57,7 +64,6 @@ const Subjects = () => {
     setSummary(null);
 
     try {
-      // Check cached summary first
       const { data: cached } = await supabase
         .from("study_summaries")
         .select("summary")
@@ -69,20 +75,17 @@ const Subjects = () => {
       if (cached?.summary) {
         setSummary(cached.summary);
       } else {
-        // Generate via AI
         const { data, error: fnError } = await supabase.functions.invoke("generate-summary", {
           body: { subject: subjectName, topic: topicName, subtopic },
         });
         if (fnError) throw fnError;
         setSummary(data.summary);
 
-        // Cache the generated summary
         supabase.functions.invoke("cache-summary", {
           body: { subjectKey, topicId: topic.id, subtopic, summary: data.summary },
         }).catch(console.error);
       }
 
-      // Track reading & time
       if (user) {
         await Promise.all([
           supabase.rpc("mark_summary_read" as any, {
@@ -108,11 +111,11 @@ const Subjects = () => {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-heading font-bold text-foreground">📚 Your Subjects</h2>
-          <span className="text-sm text-muted-foreground">{Object.keys(subjects).length} subjects</span>
+          <span className="text-sm text-muted-foreground">{filteredSubjects.length} subjects</span>
         </div>
 
         <div className="space-y-2">
-          {Object.entries(subjects).map(([key, subject]) => (
+          {filteredSubjects.map(([key, subject]) => (
             <SubjectCard
               key={key}
               subjectKey={key}

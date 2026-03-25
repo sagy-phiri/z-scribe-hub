@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/hooks/useAuth";
 import Index from "./pages/Index.tsx";
 import Auth from "./pages/Auth.tsx";
+import Onboarding from "./pages/Onboarding.tsx";
 import Subjects from "./pages/Subjects.tsx";
 import Progress from "./pages/Progress.tsx";
 import Timetable from "./pages/Timetable.tsx";
@@ -23,6 +24,7 @@ const App = () => (
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
+            <Route path="/onboarding" element={<Onboarding />} />
             <Route path="/subjects" element={<Subjects />} />
             <Route path="/progress" element={<Progress />} />
             <Route path="/timetable" element={<Timetable />} />
