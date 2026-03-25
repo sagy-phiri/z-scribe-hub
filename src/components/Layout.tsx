@@ -2,13 +2,15 @@ import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { Home, BookOpen, BarChart3, Calendar, Menu, X, LogOut } from "lucide-react";
+import { Home, BookOpen, BarChart3, Calendar, Menu, X, LogOut, FileText, Play } from "lucide-react";
 
 const navItems = [
   { path: "/", label: "Dashboard", icon: Home },
   { path: "/subjects", label: "Subjects", icon: BookOpen },
   { path: "/progress", label: "Progress", icon: BarChart3 },
   { path: "/timetable", label: "Timetable", icon: Calendar },
+  { path: "/reports", label: "Reports", icon: FileText },
+  { path: "/videos", label: "Videos", icon: Play },
 ];
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
@@ -111,7 +113,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
       {/* Footer */}
       <footer className="border-t border-border bg-card py-4 text-center">
         <p className="text-xs text-muted-foreground">
-          Built with ❤️ BY <span className="font-semibold text-foreground">RETHABILE PHIRI</span> • Z-scribe LGCSE Study Hub
+          BY <span className="font-semibold text-foreground">RETHABILE PHIRI</span> • Z-scribe LGCSE Study Hub
         </p>
       </footer>
     </div>

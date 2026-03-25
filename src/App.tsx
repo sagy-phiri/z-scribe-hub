@@ -10,6 +10,8 @@ import Onboarding from "./pages/Onboarding.tsx";
 import Subjects from "./pages/Subjects.tsx";
 import Progress from "./pages/Progress.tsx";
 import Timetable from "./pages/Timetable.tsx";
+import Reports from "./pages/Reports.tsx";
+import Videos from "./pages/Videos.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -28,6 +30,8 @@ const App = () => (
             <Route path="/subjects" element={<Subjects />} />
             <Route path="/progress" element={<Progress />} />
             <Route path="/timetable" element={<Timetable />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/videos" element={<Videos />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

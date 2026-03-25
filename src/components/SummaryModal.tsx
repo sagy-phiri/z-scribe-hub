@@ -1,4 +1,4 @@
-import { X, BookOpen, Lightbulb, Brain, Star, Sparkles } from "lucide-react";
+import { X, BookOpen, Brain, Sparkles, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface SummaryModalProps {
@@ -14,42 +14,62 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
   if (!loading && !summary && !error) return null;
 
   const renderFormattedSummary = (text: string) => {
-    const lines = text.split("\n");
+    // Clean up raw markdown artifacts
+    const cleaned = text
+      .replace(/\*\*\*/g, "")
+      .replace(/\*\*/g, "")
+      .replace(/\*/g, "")
+      .replace(/##\s*/g, "")
+      .replace(/###\s*/g, "")
+      .replace(/#\s*/g, "");
+
+    const lines = cleaned.split("\n");
+    let sectionIndex = 0;
+
     return lines.map((line, i) => {
       const trimmed = line.trim();
       if (!trimmed) return null;
 
       // Section headers with emoji
-      if (/^[🎯📚🔢💡🌟✍️⚡🧠📝🔬]/.test(trimmed)) {
+      if (/^[🎯📚🔢💡🌟✍️⚡🧠📝🔬🔑📖✅💪🧪🔍📊🎓]/.test(trimmed)) {
+        sectionIndex++;
+        const colors = [
+          "from-primary/20 to-primary/5 border-primary/30",
+          "from-accent/20 to-accent/5 border-accent/30",
+          "from-stat-purple/20 to-stat-purple/5 border-stat-purple/30",
+          "from-stat-amber/20 to-stat-amber/5 border-stat-amber/30",
+          "from-stat-blue/20 to-stat-blue/5 border-stat-blue/30",
+        ];
+        const colorClass = colors[(sectionIndex - 1) % colors.length];
+
         return (
-          <div key={i} className="mt-6 mb-3 first:mt-0">
-            <h4 className="text-lg font-heading font-bold text-primary flex items-center gap-2">
+          <div key={i} className={`mt-5 mb-3 first:mt-0 bg-gradient-to-r ${colorClass} border-l-4 rounded-r-xl px-4 py-3`}>
+            <h4 className="text-base font-heading font-bold text-foreground">
               {trimmed}
             </h4>
-            <div className="h-0.5 w-16 bg-primary/30 rounded-full mt-1" />
           </div>
         );
       }
 
       // Bullet points
-      if (trimmed.startsWith("•") || trimmed.startsWith("-") || trimmed.startsWith("*")) {
-        const content = trimmed.replace(/^[•\-*]\s*/, "");
-        // Bold text before colon
+      if (trimmed.startsWith("•") || trimmed.startsWith("-") || trimmed.startsWith("→")) {
+        const content = trimmed.replace(/^[•\-→]\s*/, "");
         const colonIdx = content.indexOf(":");
         if (colonIdx > 0 && colonIdx < 60) {
           return (
-            <div key={i} className="flex gap-2 py-1.5 pl-2">
-              <span className="text-primary mt-0.5 shrink-0">▸</span>
+            <div key={i} className="flex gap-3 py-2 pl-3 ml-2 border-l-2 border-muted hover:border-primary/50 hover:bg-secondary/30 rounded-r-lg transition-colors">
+              <ChevronRight className="h-4 w-4 text-primary mt-0.5 shrink-0" />
               <p className="text-card-foreground text-sm leading-relaxed">
-                <span className="font-semibold text-foreground">{content.slice(0, colonIdx + 1)}</span>
+                <span className="font-semibold text-foreground bg-primary/5 px-1 rounded">{content.slice(0, colonIdx)}</span>
+                <span className="text-muted-foreground">:</span>
                 {content.slice(colonIdx + 1)}
               </p>
             </div>
           );
         }
         return (
-          <div key={i} className="flex gap-2 py-1.5 pl-2">
-            <span className="text-primary mt-0.5 shrink-0">▸</span>
+          <div key={i} className="flex gap-3 py-2 pl-3 ml-2 border-l-2 border-muted hover:border-primary/50 hover:bg-secondary/30 rounded-r-lg transition-colors">
+            <ChevronRight className="h-4 w-4 text-primary mt-0.5 shrink-0" />
             <p className="text-card-foreground text-sm leading-relaxed">{content}</p>
           </div>
         );
@@ -57,19 +77,21 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
 
       // Numbered items
       if (/^\d+[\.\)]/.test(trimmed)) {
+        const num = trimmed.match(/^(\d+)/)?.[1];
+        const content = trimmed.replace(/^\d+[\.\)]\s*/, "");
         return (
-          <div key={i} className="flex gap-3 py-1.5 pl-2">
-            <span className="bg-primary/10 text-primary text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center shrink-0 mt-0.5">
-              {trimmed.match(/^(\d+)/)?.[1]}
+          <div key={i} className="flex gap-3 py-2.5 pl-2 ml-1 group">
+            <span className="bg-primary text-primary-foreground text-xs font-bold rounded-full h-6 w-6 flex items-center justify-center shrink-0 mt-0.5 shadow-sm group-hover:scale-110 transition-transform">
+              {num}
             </span>
-            <p className="text-card-foreground text-sm leading-relaxed">{trimmed.replace(/^\d+[\.\)]\s*/, "")}</p>
+            <p className="text-card-foreground text-sm leading-relaxed">{content}</p>
           </div>
         );
       }
 
       // Regular paragraph
       return (
-        <p key={i} className="text-card-foreground text-sm leading-relaxed mb-2">
+        <p key={i} className="text-card-foreground text-sm leading-relaxed mb-2 pl-2">
           {trimmed}
         </p>
       );
@@ -78,12 +100,12 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
 
   return (
     <div className="fixed inset-0 bg-foreground/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-card rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col">
+      <div className="bg-card rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col border border-border">
         {loading && (
           <div className="flex flex-col items-center justify-center py-16 px-6">
             <div className="relative">
-              <div className="h-14 w-14 border-4 border-primary/20 rounded-full" />
-              <div className="h-14 w-14 border-4 border-primary border-t-transparent rounded-full animate-spin absolute inset-0" />
+              <div className="h-16 w-16 border-4 border-primary/20 rounded-full" />
+              <div className="h-16 w-16 border-4 border-primary border-t-transparent rounded-full animate-spin absolute inset-0" />
               <BookOpen className="h-6 w-6 text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
             </div>
             <p className="mt-5 text-foreground font-heading font-semibold">Generating your summary...</p>
@@ -106,10 +128,10 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
         {summary && !loading && (
           <>
             {/* Header */}
-            <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-accent/10 px-6 py-4 border-b border-border flex items-center justify-between shrink-0">
+            <div className="bg-gradient-to-r from-primary/15 via-primary/5 to-accent/10 px-6 py-5 border-b border-border flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
-                <div className="bg-primary/10 rounded-lg p-2">
-                  <BookOpen className="h-5 w-5 text-primary" />
+                <div className="bg-primary rounded-xl p-2.5 shadow-sm">
+                  <BookOpen className="h-5 w-5 text-primary-foreground" />
                 </div>
                 <div>
                   <h3 className="text-lg font-heading font-bold text-card-foreground leading-tight">
@@ -120,22 +142,22 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
                   </p>
                 </div>
               </div>
-              <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-secondary p-1.5">
+              <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-secondary p-2">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Content */}
-            <div className="overflow-y-auto flex-1 px-6 py-4">
-              <div className="max-w-none">
+            <div className="overflow-y-auto flex-1 px-6 py-5">
+              <div className="max-w-none space-y-1">
                 {renderFormattedSummary(summary)}
               </div>
             </div>
 
             {/* Footer */}
-            <div className="border-t border-border px-6 py-4 bg-secondary/30 shrink-0">
+            <div className="border-t border-border px-6 py-4 bg-secondary/20 shrink-0">
               <div className="flex gap-3 mb-3">
-                <Button onClick={onPractice} className="flex-1 gap-2">
+                <Button onClick={onPractice} className="flex-1 gap-2 shadow-sm">
                   <Brain className="h-4 w-4" />
                   Practice Questions
                 </Button>
