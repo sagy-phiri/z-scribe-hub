@@ -6,8 +6,8 @@ interface StatCardProps {
 }
 
 const StatCard = ({ value, label, emoji, colorClass }: StatCardProps) => (
-  <div className={`bg-card rounded-xl p-4 shadow-sm border border-border text-center`}>
-    <p className={`text-3xl font-heading font-bold ${colorClass}`}>{value}</p>
+  <div className="glass rounded-xl p-4 text-center group hover:glow-primary transition-all duration-300">
+    <p className={`text-3xl font-heading font-bold ${colorClass} glow-text`}>{value}</p>
     <p className="text-sm text-muted-foreground mt-1">{emoji} {label}</p>
   </div>
 );

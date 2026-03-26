@@ -12,6 +12,8 @@ import Progress from "./pages/Progress.tsx";
 import Timetable from "./pages/Timetable.tsx";
 import Reports from "./pages/Reports.tsx";
 import Videos from "./pages/Videos.tsx";
+import Chat from "./pages/Chat.tsx";
+import Scanner from "./pages/Scanner.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -32,6 +34,8 @@ const App = () => (
             <Route path="/timetable" element={<Timetable />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/videos" element={<Videos />} />
+            <Route path="/chat" element={<Chat />} />
+            <Route path="/scanner" element={<Scanner />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
