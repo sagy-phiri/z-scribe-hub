@@ -1,5 +1,8 @@
-import { X, BookOpen, Brain, Sparkles, ChevronRight } from "lucide-react";
+import { useState, useCallback, useRef } from "react";
+import { X, BookOpen, Brain, Sparkles, ChevronRight, Play, Volume2, VolumeX, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { educationalVideos } from "@/data/videos";
+import ActiveNotes from "@/components/ActiveNotes";
 
 interface SummaryModalProps {
   summary: string;
@@ -8,13 +11,48 @@ interface SummaryModalProps {
   onClose: () => void;
   onPractice: () => void;
   subtopicName?: string;
+  subjectKey?: string;
+  topicId?: string;
+  learningStyle?: string;
 }
 
-const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicName }: SummaryModalProps) => {
+const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicName, subjectKey, topicId, learningStyle = "mixed" }: SummaryModalProps) => {
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [speechRate, setSpeechRate] = useState(1);
+  const [showNotes, setShowNotes] = useState(false);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+
+  // TTS
+  const handleSpeak = useCallback(() => {
+    if (isSpeaking) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+      return;
+    }
+    const clean = summary
+      .replace(/[#*→•\-]/g, "")
+      .replace(/\n+/g, ". ")
+      .replace(/\s+/g, " ");
+    const utt = new SpeechSynthesisUtterance(clean);
+    utt.rate = speechRate;
+    utt.onend = () => setIsSpeaking(false);
+    utteranceRef.current = utt;
+    window.speechSynthesis.speak(utt);
+    setIsSpeaking(true);
+  }, [summary, speechRate, isSpeaking]);
+
+  // Find relevant video for this topic
+  const topicVideo = subjectKey && topicId
+    ? educationalVideos.find((v) => v.subject === subjectKey && v.topic === topicId)
+    : null;
+
+  const showVideo = learningStyle === "visual" || learningStyle === "mixed";
+  const showAudio = learningStyle === "auditory" || learningStyle === "mixed";
+  const showNotesPrompt = learningStyle === "reading" || learningStyle === "mixed";
+
   if (!loading && !summary && !error) return null;
 
   const renderFormattedSummary = (text: string) => {
-    // Clean up raw markdown artifacts
     const cleaned = text
       .replace(/\*\*\*/g, "")
       .replace(/\*\*/g, "")
@@ -30,7 +68,6 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
       const trimmed = line.trim();
       if (!trimmed) return null;
 
-      // Section headers with emoji
       if (/^[🎯📚🔢💡🌟✍️⚡🧠📝🔬🔑📖✅💪🧪🔍📊🎓]/.test(trimmed)) {
         sectionIndex++;
         const colors = [
@@ -41,17 +78,13 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
           "from-stat-blue/20 to-stat-blue/5 border-stat-blue/30",
         ];
         const colorClass = colors[(sectionIndex - 1) % colors.length];
-
         return (
           <div key={i} className={`mt-5 mb-3 first:mt-0 bg-gradient-to-r ${colorClass} border-l-4 rounded-r-xl px-4 py-3`}>
-            <h4 className="text-base font-heading font-bold text-foreground">
-              {trimmed}
-            </h4>
+            <h4 className="text-base font-heading font-bold text-foreground">{trimmed}</h4>
           </div>
         );
       }
 
-      // Bullet points
       if (trimmed.startsWith("•") || trimmed.startsWith("-") || trimmed.startsWith("→")) {
         const content = trimmed.replace(/^[•\-→]\s*/, "");
         const colonIdx = content.indexOf(":");
@@ -75,7 +108,6 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
         );
       }
 
-      // Numbered items
       if (/^\d+[\.\)]/.test(trimmed)) {
         const num = trimmed.match(/^(\d+)/)?.[1];
         const content = trimmed.replace(/^\d+[\.\)]\s*/, "");
@@ -89,90 +121,142 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
         );
       }
 
-      // Regular paragraph
       return (
-        <p key={i} className="text-card-foreground text-sm leading-relaxed mb-2 pl-2">
-          {trimmed}
-        </p>
+        <p key={i} className="text-card-foreground text-sm leading-relaxed mb-2 pl-2">{trimmed}</p>
       );
     });
   };
 
   return (
-    <div className="fixed inset-0 bg-foreground/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-card rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col border border-border">
-        {loading && (
-          <div className="flex flex-col items-center justify-center py-16 px-6">
-            <div className="relative">
-              <div className="h-16 w-16 border-4 border-primary/20 rounded-full" />
-              <div className="h-16 w-16 border-4 border-primary border-t-transparent rounded-full animate-spin absolute inset-0" />
-              <BookOpen className="h-6 w-6 text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
+    <>
+      <div className="fixed inset-0 bg-foreground/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div className="bg-card rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col border border-border">
+          {loading && (
+            <div className="flex flex-col items-center justify-center py-16 px-6">
+              <div className="relative">
+                <div className="h-16 w-16 border-4 border-primary/20 rounded-full" />
+                <div className="h-16 w-16 border-4 border-primary border-t-transparent rounded-full animate-spin absolute inset-0" />
+                <BookOpen className="h-6 w-6 text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
+              </div>
+              <p className="mt-5 text-foreground font-heading font-semibold">Generating your summary...</p>
+              <p className="mt-1 text-muted-foreground text-sm">Powered by AI • Tailored for LGCSE</p>
             </div>
-            <p className="mt-5 text-foreground font-heading font-semibold">Generating your summary...</p>
-            <p className="mt-1 text-muted-foreground text-sm">Powered by AI • Tailored for LGCSE</p>
-          </div>
-        )}
+          )}
 
-        {error && (
-          <div className="text-center py-12 px-6">
-            <div className="bg-destructive/10 rounded-full h-16 w-16 flex items-center justify-center mx-auto mb-4">
-              <X className="h-8 w-8 text-destructive" />
+          {error && (
+            <div className="text-center py-12 px-6">
+              <div className="bg-destructive/10 rounded-full h-16 w-16 flex items-center justify-center mx-auto mb-4">
+                <X className="h-8 w-8 text-destructive" />
+              </div>
+              <p className="text-destructive font-heading font-bold text-lg">{error}</p>
+              <Button onClick={onClose} variant="outline" className="mt-4">Go Back</Button>
             </div>
-            <p className="text-destructive font-heading font-bold text-lg">{error}</p>
-            <Button onClick={onClose} variant="outline" className="mt-4">
-              Go Back
-            </Button>
-          </div>
-        )}
+          )}
 
-        {summary && !loading && (
-          <>
-            {/* Header */}
-            <div className="bg-gradient-to-r from-primary/15 via-primary/5 to-accent/10 px-6 py-5 border-b border-border flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="bg-primary rounded-xl p-2.5 shadow-sm">
-                  <BookOpen className="h-5 w-5 text-primary-foreground" />
+          {summary && !loading && (
+            <>
+              {/* Header */}
+              <div className="bg-gradient-to-r from-primary/15 via-primary/5 to-accent/10 px-6 py-5 border-b border-border flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="bg-primary rounded-xl p-2.5 shadow-sm">
+                    <BookOpen className="h-5 w-5 text-primary-foreground" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-heading font-bold text-card-foreground leading-tight">
+                      {subtopicName || "Topic Summary"}
+                    </h3>
+                    <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                      <Sparkles className="h-3 w-3" /> AI-generated study guide
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-lg font-heading font-bold text-card-foreground leading-tight">
-                    {subtopicName || "Topic Summary"}
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
-                    <Sparkles className="h-3 w-3" /> AI-generated study guide
-                  </p>
+                <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-secondary p-2">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Content */}
+              <div className="overflow-y-auto flex-1 px-6 py-5 space-y-4">
+                {/* Auditory controls */}
+                {showAudio && (
+                  <div className="flex items-center gap-3 bg-secondary/30 rounded-xl p-3 border border-border">
+                    <Button size="sm" variant={isSpeaking ? "destructive" : "default"} onClick={handleSpeak} className="gap-2">
+                      {isSpeaking ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                      {isSpeaking ? "Stop" : "Listen"}
+                    </Button>
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      Speed:
+                      {[0.75, 1, 1.25, 1.5].map((r) => (
+                        <button
+                          key={r}
+                          onClick={() => setSpeechRate(r)}
+                          className={`px-2 py-0.5 rounded ${speechRate === r ? "bg-primary text-primary-foreground" : "bg-secondary hover:bg-secondary/80"}`}
+                        >
+                          {r}x
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Video embed for visual learners */}
+                {showVideo && topicVideo && (
+                  <div className="rounded-xl overflow-hidden border border-border">
+                    <div className="aspect-video">
+                      <iframe
+                        src={`https://www.youtube.com/embed/${topicVideo.youtubeId}?rel=0`}
+                        title={topicVideo.title}
+                        className="w-full h-full"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                      />
+                    </div>
+                    <div className="px-3 py-2 bg-secondary/20 flex items-center gap-2">
+                      <Play className="h-3 w-3 text-primary" />
+                      <span className="text-xs text-muted-foreground">{topicVideo.title} • {topicVideo.channel}</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Summary text */}
+                <div className="max-w-none space-y-1">
+                  {renderFormattedSummary(summary)}
                 </div>
               </div>
-              <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-secondary p-2">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
 
-            {/* Content */}
-            <div className="overflow-y-auto flex-1 px-6 py-5">
-              <div className="max-w-none space-y-1">
-                {renderFormattedSummary(summary)}
+              {/* Footer */}
+              <div className="border-t border-border px-6 py-4 bg-secondary/20 shrink-0">
+                <div className="flex gap-3 mb-3">
+                  <Button onClick={onPractice} className="flex-1 gap-2 shadow-sm">
+                    <Brain className="h-4 w-4" />
+                    Practice Questions
+                  </Button>
+                  {showNotesPrompt && subjectKey && topicId && subtopicName && (
+                    <Button variant="outline" onClick={() => setShowNotes(true)} className="gap-2">
+                      <PenLine className="h-4 w-4" />
+                      Take Notes
+                    </Button>
+                  )}
+                  <Button variant="outline" onClick={onClose}>Close</Button>
+                </div>
+                <p className="text-[10px] text-muted-foreground text-center">
+                  BY RETHABILE PHIRI • Z-scribe LGCSE Study Hub
+                </p>
               </div>
-            </div>
-
-            {/* Footer */}
-            <div className="border-t border-border px-6 py-4 bg-secondary/20 shrink-0">
-              <div className="flex gap-3 mb-3">
-                <Button onClick={onPractice} className="flex-1 gap-2 shadow-sm">
-                  <Brain className="h-4 w-4" />
-                  Practice Questions
-                </Button>
-                <Button variant="outline" onClick={onClose}>
-                  Close
-                </Button>
-              </div>
-              <p className="text-[10px] text-muted-foreground text-center">
-                BY RETHABILE PHIRI • Z-scribe LGCSE Study Hub
-              </p>
-            </div>
-          </>
-        )}
+            </>
+          )}
+        </div>
       </div>
-    </div>
+
+      {showNotes && subjectKey && topicId && subtopicName && (
+        <ActiveNotes
+          subjectKey={subjectKey}
+          topicId={topicId}
+          subtopic={subtopicName}
+          onClose={() => setShowNotes(false)}
+        />
+      )}
+    </>
   );
 };
 

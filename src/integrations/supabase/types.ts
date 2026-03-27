@@ -134,6 +134,7 @@ export type Database = {
           email: string
           full_name: string
           id: string
+          learning_style: string | null
           school_name: string | null
           selected_subjects: string[] | null
           updated_at: string
@@ -144,6 +145,7 @@ export type Database = {
           email: string
           full_name?: string
           id: string
+          learning_style?: string | null
           school_name?: string | null
           selected_subjects?: string[] | null
           updated_at?: string
@@ -154,9 +156,52 @@ export type Database = {
           email?: string
           full_name?: string
           id?: string
+          learning_style?: string | null
           school_name?: string | null
           selected_subjects?: string[] | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      student_notes: {
+        Row: {
+          ai_feedback: Json | null
+          created_at: string | null
+          id: string
+          improved_notes: string | null
+          missing_concepts: string[] | null
+          note_text: string
+          subject_key: string
+          subtopic: string
+          topic_id: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          ai_feedback?: Json | null
+          created_at?: string | null
+          id?: string
+          improved_notes?: string | null
+          missing_concepts?: string[] | null
+          note_text: string
+          subject_key: string
+          subtopic: string
+          topic_id: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          ai_feedback?: Json | null
+          created_at?: string | null
+          id?: string
+          improved_notes?: string | null
+          missing_concepts?: string[] | null
+          note_text?: string
+          subject_key?: string
+          subtopic?: string
+          topic_id?: string
+          updated_at?: string | null
+          user_id?: string
         }
         Relationships: []
       }
