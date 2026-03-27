@@ -42,6 +42,7 @@ export const useProfile = () => {
         school_name: (data as any).school_name || "",
         selected_subjects: (data as any).selected_subjects || [],
         avatar_url: data.avatar_url,
+        learning_style: (data as any).learning_style || "mixed",
       });
     }
     setLoading(false);

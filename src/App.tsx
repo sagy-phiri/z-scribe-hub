@@ -37,6 +37,7 @@ const App = () => (
             <Route path="/videos" element={<Videos />} />
             <Route path="/chat" element={<Chat />} />
             <Route path="/scanner" element={<Scanner />} />
+            <Route path="/settings" element={<Settings />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

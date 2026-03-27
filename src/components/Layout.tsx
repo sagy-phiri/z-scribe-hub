@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
-import { Home, BookOpen, BarChart3, Calendar, Menu, X, LogOut, FileText, Play, MessageSquare, Camera } from "lucide-react";
+import { Home, BookOpen, BarChart3, Calendar, Menu, X, LogOut, FileText, Play, MessageSquare, Camera, Settings } from "lucide-react";
 
 const navItems = [
   { path: "/", label: "Home", icon: Home },
@@ -14,6 +14,7 @@ const navItems = [
   { path: "/videos", label: "Videos", icon: Play },
   { path: "/chat", label: "AI Chat", icon: MessageSquare },
   { path: "/scanner", label: "Scanner", icon: Camera },
+  { path: "/settings", label: "Settings", icon: Settings },
 ];
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
