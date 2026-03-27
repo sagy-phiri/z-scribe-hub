@@ -52,15 +52,6 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
 
   if (!loading && !summary && !error) return null;
 
-  // Find relevant video for this topic
-  const topicVideo = subjectKey && topicId
-    ? educationalVideos.find((v) => v.subject === subjectKey && v.topic === topicId)
-    : null;
-
-  const showVideo = learningStyle === "visual" || learningStyle === "mixed";
-  const showAudio = learningStyle === "auditory" || learningStyle === "mixed";
-  const showNotesPrompt = learningStyle === "reading" || learningStyle === "mixed";
-
   const renderFormattedSummary = (text: string) => {
     const cleaned = text
       .replace(/\*\*\*/g, "")
