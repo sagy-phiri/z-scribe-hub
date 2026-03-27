@@ -131,6 +131,9 @@ const Subjects = () => {
         loading={loading}
         error={error}
         subtopicName={currentSubtopic?.subtopic}
+        subjectKey={currentSubtopic?.subjectKey}
+        topicId={currentSubtopic?.topicId}
+        learningStyle={profile?.learning_style}
         onClose={() => { setSummary(null); setError(null); setCurrentSubtopic(null); }}
         onPractice={() => {
           if (currentSubtopic) {
