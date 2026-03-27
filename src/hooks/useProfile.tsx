@@ -9,6 +9,7 @@ export interface Profile {
   school_name: string;
   selected_subjects: string[];
   avatar_url: string | null;
+  learning_style: string;
 }
 
 export const useProfile = () => {
