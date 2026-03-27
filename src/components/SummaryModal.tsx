@@ -22,10 +22,35 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
   const [showNotes, setShowNotes] = useState(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
-  if (!loading && !summary && !error) return null;
-
   // TTS
   const handleSpeak = useCallback(() => {
+    if (isSpeaking) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+      return;
+    }
+    const clean = summary
+      .replace(/[#*→•\-]/g, "")
+      .replace(/\n+/g, ". ")
+      .replace(/\s+/g, " ");
+    const utt = new SpeechSynthesisUtterance(clean);
+    utt.rate = speechRate;
+    utt.onend = () => setIsSpeaking(false);
+    utteranceRef.current = utt;
+    window.speechSynthesis.speak(utt);
+    setIsSpeaking(true);
+  }, [summary, speechRate, isSpeaking]);
+
+  // Find relevant video for this topic
+  const topicVideo = subjectKey && topicId
+    ? educationalVideos.find((v) => v.subject === subjectKey && v.topic === topicId)
+    : null;
+
+  const showVideo = learningStyle === "visual" || learningStyle === "mixed";
+  const showAudio = learningStyle === "auditory" || learningStyle === "mixed";
+  const showNotesPrompt = learningStyle === "reading" || learningStyle === "mixed";
+
+  if (!loading && !summary && !error) return null;
     if (isSpeaking) {
       window.speechSynthesis.cancel();
       setIsSpeaking(false);
