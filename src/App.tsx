@@ -14,6 +14,7 @@ import Reports from "./pages/Reports.tsx";
 import Videos from "./pages/Videos.tsx";
 import Chat from "./pages/Chat.tsx";
 import Scanner from "./pages/Scanner.tsx";
+import Settings from "./pages/Settings.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
