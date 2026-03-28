@@ -1,8 +1,10 @@
-import { useState, useCallback, useRef } from "react";
-import { X, BookOpen, Brain, Sparkles, ChevronRight, Play, Volume2, VolumeX, PenLine } from "lucide-react";
+import { useState, useCallback, useRef, useEffect } from "react";
+import { X, BookOpen, Brain, Sparkles, ChevronRight, Play, Volume2, VolumeX, PenLine, Eye, Lightbulb, FlaskConical, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { educationalVideos } from "@/data/videos";
 import ActiveNotes from "@/components/ActiveNotes";
+import katex from "katex";
+import "katex/dist/katex.min.css";
 
 interface SummaryModalProps {
   summary: string;
@@ -16,13 +18,75 @@ interface SummaryModalProps {
   learningStyle?: string;
 }
 
+// Render LaTeX equations inline using KaTeX
+const renderMathInText = (text: string): React.ReactNode[] => {
+  // Match $$...$$ (display) and $...$ (inline)
+  const parts: React.ReactNode[] = [];
+  let remaining = text;
+  let key = 0;
+
+  while (remaining.length > 0) {
+    // Display math $$...$$
+    const displayMatch = remaining.match(/\$\$(.*?)\$\$/s);
+    // Inline math $...$
+    const inlineMatch = remaining.match(/\$(.*?)\$/);
+
+    const match = displayMatch && inlineMatch
+      ? (displayMatch.index! <= inlineMatch.index! ? displayMatch : inlineMatch)
+      : displayMatch || inlineMatch;
+
+    if (!match || match.index === undefined) {
+      parts.push(<span key={key++}>{remaining}</span>);
+      break;
+    }
+
+    // Text before the match
+    if (match.index > 0) {
+      parts.push(<span key={key++}>{remaining.slice(0, match.index)}</span>);
+    }
+
+    const isDisplay = match[0].startsWith("$$");
+    const latex = match[1];
+
+    try {
+      const html = katex.renderToString(latex, {
+        throwOnError: false,
+        displayMode: isDisplay,
+      });
+      parts.push(
+        <span
+          key={key++}
+          className={isDisplay ? "block my-3 text-center overflow-x-auto" : "inline"}
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      );
+    } catch {
+      parts.push(<code key={key++} className="text-destructive bg-destructive/10 px-1 rounded text-xs">{latex}</code>);
+    }
+
+    remaining = remaining.slice(match.index + match[0].length);
+  }
+
+  return parts;
+};
+
+// Visual learner icons for sections
+const sectionIcons = [
+  <Eye className="h-4 w-4" />,
+  <Lightbulb className="h-4 w-4" />,
+  <FlaskConical className="h-4 w-4" />,
+  <Zap className="h-4 w-4" />,
+  <Brain className="h-4 w-4" />,
+];
+
 const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicName, subjectKey, topicId, learningStyle = "mixed" }: SummaryModalProps) => {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speechRate, setSpeechRate] = useState(1);
   const [showNotes, setShowNotes] = useState(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
-  // TTS
+  const isVisual = learningStyle === "visual" || learningStyle === "mixed";
+
   const handleSpeak = useCallback(() => {
     if (isSpeaking) {
       window.speechSynthesis.cancel();
@@ -30,6 +94,7 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
       return;
     }
     const clean = summary
+      .replace(/\$\$?.*?\$\$?/g, "equation")
       .replace(/[#*→•\-]/g, "")
       .replace(/\n+/g, ". ")
       .replace(/\s+/g, " ");
@@ -41,10 +106,10 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
     setIsSpeaking(true);
   }, [summary, speechRate, isSpeaking]);
 
-  // Find relevant video for this topic
-  const topicVideo = subjectKey && topicId
-    ? educationalVideos.find((v) => v.subject === subjectKey && v.topic === topicId)
-    : null;
+  // Find ALL relevant videos for this topic
+  const topicVideos = subjectKey && topicId
+    ? educationalVideos.filter((v) => v.subject === subjectKey && v.topic === topicId)
+    : [];
 
   const showVideo = learningStyle === "visual" || learningStyle === "mixed";
   const showAudio = learningStyle === "auditory" || learningStyle === "mixed";
@@ -68,26 +133,63 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
       const trimmed = line.trim();
       if (!trimmed) return null;
 
-      if (/^[🎯📚🔢💡🌟✍️⚡🧠📝🔬🔑📖✅💪🧪🔍📊🎓]/.test(trimmed)) {
+      // Section headers with emoji
+      if (/^[🎯📚🔢💡🌟✍️⚡🧠📝🔬🔑📖✅💪🧪🔍📊🎓🧮⚗️🔋💫🌍]/.test(trimmed)) {
         sectionIndex++;
         const colors = [
-          "from-primary/20 to-primary/5 border-primary/30",
-          "from-accent/20 to-accent/5 border-accent/30",
-          "from-stat-purple/20 to-stat-purple/5 border-stat-purple/30",
-          "from-stat-amber/20 to-stat-amber/5 border-stat-amber/30",
-          "from-stat-blue/20 to-stat-blue/5 border-stat-blue/30",
+          "from-primary/20 to-primary/5 border-primary/40",
+          "from-accent/20 to-accent/5 border-accent/40",
+          "from-stat-purple/20 to-stat-purple/5 border-stat-purple/40",
+          "from-stat-amber/20 to-stat-amber/5 border-stat-amber/40",
+          "from-stat-blue/20 to-stat-blue/5 border-stat-blue/40",
         ];
         const colorClass = colors[(sectionIndex - 1) % colors.length];
         return (
-          <div key={i} className={`mt-5 mb-3 first:mt-0 bg-gradient-to-r ${colorClass} border-l-4 rounded-r-xl px-4 py-3`}>
+          <div key={i} className={`mt-6 mb-3 first:mt-0 bg-gradient-to-r ${colorClass} border-l-4 rounded-r-xl px-4 py-3 flex items-center gap-3`}>
+            {isVisual && (
+              <div className="bg-card rounded-lg p-1.5 shadow-sm shrink-0">
+                {sectionIcons[(sectionIndex - 1) % sectionIcons.length]}
+              </div>
+            )}
             <h4 className="text-base font-heading font-bold text-foreground">{trimmed}</h4>
           </div>
         );
       }
 
+      // Formula/equation line (visual: render in a highlighted box)
+      if (trimmed.includes("$") || trimmed.match(/[=+\-×÷].*[=+\-×÷]/) || trimmed.match(/^\s*[A-Z][a-z]?\s*[+→=]/)) {
+        if (trimmed.includes("$")) {
+          return (
+            <div key={i} className={`my-3 ${isVisual ? "bg-gradient-to-r from-primary/5 to-accent/5 border border-primary/20 rounded-xl px-4 py-3 shadow-sm" : "px-2"}`}>
+              <div className="text-card-foreground text-sm leading-relaxed">
+                {renderMathInText(trimmed)}
+              </div>
+            </div>
+          );
+        }
+      }
+
+      // Bullet points
       if (trimmed.startsWith("•") || trimmed.startsWith("-") || trimmed.startsWith("→")) {
         const content = trimmed.replace(/^[•\-→]\s*/, "");
         const colonIdx = content.indexOf(":");
+        
+        if (isVisual && colonIdx > 0 && colonIdx < 60) {
+          // Visual: card-style key-value pairs
+          return (
+            <div key={i} className="flex gap-3 py-2.5 pl-3 ml-2 border-l-2 border-primary/30 hover:border-primary hover:bg-primary/5 rounded-r-xl transition-all group">
+              <div className="bg-primary/10 rounded-lg p-1 shrink-0 mt-0.5 group-hover:bg-primary/20 transition-colors">
+                <ChevronRight className="h-3.5 w-3.5 text-primary" />
+              </div>
+              <p className="text-card-foreground text-sm leading-relaxed">
+                <span className="font-bold text-foreground bg-primary/10 px-1.5 py-0.5 rounded-md">{content.slice(0, colonIdx)}</span>
+                <span className="text-muted-foreground mx-1">—</span>
+                {renderMathInText(content.slice(colonIdx + 1))}
+              </p>
+            </div>
+          );
+        }
+        
         if (colonIdx > 0 && colonIdx < 60) {
           return (
             <div key={i} className="flex gap-3 py-2 pl-3 ml-2 border-l-2 border-muted hover:border-primary/50 hover:bg-secondary/30 rounded-r-lg transition-colors">
@@ -95,7 +197,7 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
               <p className="text-card-foreground text-sm leading-relaxed">
                 <span className="font-semibold text-foreground bg-primary/5 px-1 rounded">{content.slice(0, colonIdx)}</span>
                 <span className="text-muted-foreground">:</span>
-                {content.slice(colonIdx + 1)}
+                {renderMathInText(content.slice(colonIdx + 1))}
               </p>
             </div>
           );
@@ -103,26 +205,27 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
         return (
           <div key={i} className="flex gap-3 py-2 pl-3 ml-2 border-l-2 border-muted hover:border-primary/50 hover:bg-secondary/30 rounded-r-lg transition-colors">
             <ChevronRight className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-            <p className="text-card-foreground text-sm leading-relaxed">{content}</p>
+            <p className="text-card-foreground text-sm leading-relaxed">{renderMathInText(content)}</p>
           </div>
         );
       }
 
+      // Numbered items
       if (/^\d+[\.\)]/.test(trimmed)) {
         const num = trimmed.match(/^(\d+)/)?.[1];
         const content = trimmed.replace(/^\d+[\.\)]\s*/, "");
         return (
-          <div key={i} className="flex gap-3 py-2.5 pl-2 ml-1 group">
+          <div key={i} className={`flex gap-3 py-2.5 pl-2 ml-1 group ${isVisual ? "hover:bg-primary/5 rounded-xl transition-colors" : ""}`}>
             <span className="bg-primary text-primary-foreground text-xs font-bold rounded-full h-6 w-6 flex items-center justify-center shrink-0 mt-0.5 shadow-sm group-hover:scale-110 transition-transform">
               {num}
             </span>
-            <p className="text-card-foreground text-sm leading-relaxed">{content}</p>
+            <p className="text-card-foreground text-sm leading-relaxed">{renderMathInText(content)}</p>
           </div>
         );
       }
 
       return (
-        <p key={i} className="text-card-foreground text-sm leading-relaxed mb-2 pl-2">{trimmed}</p>
+        <p key={i} className="text-card-foreground text-sm leading-relaxed mb-2 pl-2">{renderMathInText(trimmed)}</p>
       );
     });
   };
@@ -167,6 +270,7 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
                     </h3>
                     <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
                       <Sparkles className="h-3 w-3" /> AI-generated study guide
+                      {isVisual && <span className="ml-1 bg-primary/10 text-primary px-1.5 py-0.5 rounded-full text-[10px] font-medium">Visual Mode</span>}
                     </p>
                   </div>
                 </div>
@@ -199,22 +303,49 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
                   </div>
                 )}
 
-                {/* Video embed for visual learners */}
-                {showVideo && topicVideo && (
-                  <div className="rounded-xl overflow-hidden border border-border">
-                    <div className="aspect-video">
-                      <iframe
-                        src={`https://www.youtube.com/embed/${topicVideo.youtubeId}?rel=0`}
-                        title={topicVideo.title}
-                        className="w-full h-full"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      />
+                {/* Video embed for visual learners — show multiple */}
+                {showVideo && topicVideos.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="rounded-xl overflow-hidden border border-border shadow-sm">
+                      <div className="aspect-video">
+                        <iframe
+                          src={`https://www.youtube.com/embed/${topicVideos[0].youtubeId}?rel=0`}
+                          title={topicVideos[0].title}
+                          className="w-full h-full"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        />
+                      </div>
+                      <div className="px-3 py-2 bg-secondary/20 flex items-center gap-2">
+                        <Play className="h-3 w-3 text-primary" />
+                        <span className="text-xs text-muted-foreground">{topicVideos[0].title} • {topicVideos[0].channel}</span>
+                      </div>
                     </div>
-                    <div className="px-3 py-2 bg-secondary/20 flex items-center gap-2">
-                      <Play className="h-3 w-3 text-primary" />
-                      <span className="text-xs text-muted-foreground">{topicVideo.title} • {topicVideo.channel}</span>
-                    </div>
+                    {/* Additional related videos as thumbnails */}
+                    {topicVideos.length > 1 && (
+                      <div className="flex gap-2 overflow-x-auto pb-1">
+                        {topicVideos.slice(1, 4).map((v) => (
+                          <a
+                            key={v.id}
+                            href={`https://www.youtube.com/watch?v=${v.youtubeId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="shrink-0 w-36 rounded-lg border border-border overflow-hidden hover:border-primary/40 transition-colors group"
+                          >
+                            <img
+                              src={`https://img.youtube.com/vi/${v.youtubeId}/mqdefault.jpg`}
+                              alt={v.title}
+                              className="w-full aspect-video object-cover"
+                              loading="lazy"
+                            />
+                            <div className="p-1.5">
+                              <p className="text-[10px] text-card-foreground leading-tight line-clamp-2 font-medium">{v.title}</p>
+                              <p className="text-[9px] text-muted-foreground mt-0.5">{v.channel}</p>
+                            </div>
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -222,6 +353,19 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
                 <div className="max-w-none space-y-1">
                   {renderFormattedSummary(summary)}
                 </div>
+
+                {/* Visual mode: key takeaway card */}
+                {isVisual && (
+                  <div className="bg-gradient-to-br from-primary/10 via-accent/5 to-primary/5 border border-primary/20 rounded-2xl p-4 mt-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Sparkles className="h-4 w-4 text-primary" />
+                      <span className="text-xs font-bold text-primary uppercase tracking-wider">Quick Recall</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Close your eyes and try to recall the key points. Visual memory works best when you actively reconstruct what you learned!
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Footer */}
