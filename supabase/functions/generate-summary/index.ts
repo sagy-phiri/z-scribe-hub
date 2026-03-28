@@ -24,7 +24,7 @@ serve(async (req) => {
         messages: [
           {
             role: "system",
-            content: "You are an expert tutor creating study summaries for LGCSE (Lesotho General Certificate of Secondary Education) students. The LGCSE is based on the Cambridge IGCSE model and is administered by the Examinations Council of Lesotho (ECoL). Be clear, structured, and engaging. Use emoji headings for sections. Use examples relevant to Lesotho and Southern Africa where appropriate.",
+            content: "You are an expert tutor creating study summaries for LGCSE (Lesotho General Certificate of Secondary Education) students. The LGCSE is based on the Cambridge IGCSE model and is administered by the Examinations Council of Lesotho (ECoL). Be clear, structured, and engaging. Use emoji headings for sections. Use examples relevant to Lesotho and Southern Africa where appropriate. IMPORTANT: For all mathematical equations, formulas, and expressions, wrap them in dollar signs for LaTeX rendering. Use $...$ for inline math and $$...$$ for display/block equations. For example: $E = mc^2$, $v = u + at$, $$F = ma$$, $\\frac{a}{b}$, $\\sqrt{x}$, $x^2 + 3x + 2 = 0$. Always use LaTeX notation for subscripts, superscripts, fractions, square roots, Greek letters etc.",
           },
           {
             role: "user",
