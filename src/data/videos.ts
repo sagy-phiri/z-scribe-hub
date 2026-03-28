@@ -2,8 +2,8 @@ export interface VideoEntry {
   id: string;
   title: string;
   channel: "Cognito" | "IGCSE Study Buddy";
-  subject: string; // matches keys in subjects.ts
-  topic: string;   // matches topic.id in subjects.ts
+  subject: string;
+  topic: string;
   youtubeId: string;
 }
 
@@ -28,6 +28,19 @@ export const educationalVideos: VideoEntry[] = [
   { id: "m15", title: "Histograms", channel: "Cognito", subject: "mathematics", topic: "statistics", youtubeId: "E4HAYljiOek" },
   { id: "m16", title: "Venn Diagrams & Sets", channel: "Cognito", subject: "mathematics", topic: "sets", youtubeId: "Gn2pdkvdbGQ" },
   { id: "m17", title: "Transformations – Reflections, Rotations, Enlargements", channel: "Cognito", subject: "mathematics", topic: "vectors", youtubeId: "R6Sxz5lYgMo" },
+  { id: "m18", title: "Quadratic Graphs", channel: "Cognito", subject: "mathematics", topic: "algebra", youtubeId: "ia51_eXDAQ0" },
+  { id: "m19", title: "Rationalising Surds", channel: "Cognito", subject: "mathematics", topic: "number", youtubeId: "-5Z0xfYr0yE" },
+  { id: "m20", title: "Completing the Square", channel: "Cognito", subject: "mathematics", topic: "algebra", youtubeId: "2ZzuZvz33X0" },
+  { id: "m21", title: "Pythagoras' Theorem", channel: "Cognito", subject: "mathematics", topic: "geometry", youtubeId: "BbX44YoGIOg" },
+  { id: "m22", title: "Indices & Laws of Indices", channel: "Cognito", subject: "mathematics", topic: "number", youtubeId: "RFBwOEq0il4" },
+  { id: "m23", title: "Factorising Quadratics", channel: "Cognito", subject: "mathematics", topic: "algebra", youtubeId: "UUlqb_ydEH0" },
+  { id: "m24", title: "Algebraic Fractions", channel: "Cognito", subject: "mathematics", topic: "algebra", youtubeId: "3dEyFsMRJGg" },
+  { id: "m25", title: "Area & Perimeter of Shapes", channel: "Cognito", subject: "mathematics", topic: "geometry", youtubeId: "TlnHEDnCgAY" },
+  { id: "m26", title: "Volume of 3D Shapes", channel: "Cognito", subject: "mathematics", topic: "geometry", youtubeId: "qJwecTgce6c" },
+  { id: "m27", title: "Bearings", channel: "Cognito", subject: "mathematics", topic: "geometry", youtubeId: "s44cjbhpFOY" },
+  { id: "m28", title: "Scatter Graphs & Correlation", channel: "Cognito", subject: "mathematics", topic: "statistics", youtubeId: "aN3eoK2rKHE" },
+  { id: "m29", title: "Speed, Distance, Time", channel: "Cognito", subject: "mathematics", topic: "number", youtubeId: "0YoLBaCA3WE" },
+  { id: "m30", title: "Mean, Median, Mode & Range", channel: "Cognito", subject: "mathematics", topic: "statistics", youtubeId: "B1HEzNTGeZ4" },
 
   // ═══════════════════════════════════════════
   // BIOLOGY — Cognito
@@ -47,6 +60,15 @@ export const educationalVideos: VideoEntry[] = [
   { id: "b13", title: "Homeostasis – Blood Glucose & Temperature", channel: "Cognito", subject: "biology", topic: "homeostasis", youtubeId: "kLbxdEbJJBM" },
   { id: "b14", title: "Plant Transport – Xylem & Phloem", channel: "Cognito", subject: "biology", topic: "plantTransport", youtubeId: "Dh8kJSgFUuw" },
   { id: "b15", title: "Natural Selection & Evolution", channel: "Cognito", subject: "biology", topic: "inheritance", youtubeId: "7VM9YKxIhCw" },
+  { id: "b16", title: "The Lungs & Gas Exchange", channel: "Cognito", subject: "biology", topic: "breathing", youtubeId: "Nn4ke02sW8Q" },
+  { id: "b17", title: "DNA – Chromosomes & Genome", channel: "Cognito", subject: "biology", topic: "inheritance", youtubeId: "fy2F8yFxqOI" },
+  { id: "b18", title: "Nutrition – Carbohydrates, Lipids & Proteins", channel: "Cognito", subject: "biology", topic: "animalNutrition", youtubeId: "YDDjkxz2_1k" },
+  { id: "b19", title: "The Digestive System – Full Breakdown", channel: "Cognito", subject: "biology", topic: "animalNutrition", youtubeId: "eSGRpPcJGlA" },
+  { id: "b20", title: "The Nervous System & Reflex Arcs Explained", channel: "Cognito", subject: "biology", topic: "coordination", youtubeId: "BnsZo4j1YvU" },
+  { id: "b21", title: "Genetic Engineering & Cloning", channel: "Cognito", subject: "biology", topic: "inheritance", youtubeId: "cVlj4PxGj0I" },
+  { id: "b22", title: "Transpiration & Stomata", channel: "Cognito", subject: "biology", topic: "plantTransport", youtubeId: "lF6m0BKE_T8" },
+  { id: "b23", title: "The Eye – Structure & Function", channel: "Cognito", subject: "biology", topic: "coordination", youtubeId: "o3JwREgfA5k" },
+  { id: "b24", title: "Water Cycle & Carbon Cycle", channel: "Cognito", subject: "biology", topic: "ecology", youtubeId: "2D7hZpIYlCA" },
 
   // BIOLOGY — IGCSE Study Buddy
   { id: "sb1", title: "Biological Molecules (IGCSE Biology 0610)", channel: "IGCSE Study Buddy", subject: "biology", topic: "enzymes", youtubeId: "zEwiJ0ALmoU" },
@@ -64,6 +86,9 @@ export const educationalVideos: VideoEntry[] = [
   { id: "sb13", title: "Excretion (IGCSE Biology 0610)", channel: "IGCSE Study Buddy", subject: "biology", topic: "excretion", youtubeId: "sASV4HwFzIg" },
   { id: "sb14", title: "Classification (IGCSE Biology 0610)", channel: "IGCSE Study Buddy", subject: "biology", topic: "classification", youtubeId: "G1LUpSYVJ-U" },
   { id: "sb15", title: "Human Transport – Heart & Blood (IGCSE Biology)", channel: "IGCSE Study Buddy", subject: "biology", topic: "humanTransport", youtubeId: "Pi-PwFfnMYo" },
+  { id: "sb16", title: "Homeostasis (IGCSE Biology 0610)", channel: "IGCSE Study Buddy", subject: "biology", topic: "homeostasis", youtubeId: "GknJazVr_fQ" },
+  { id: "sb17", title: "Nuclear Division – Mitosis & Meiosis (IGCSE Biology)", channel: "IGCSE Study Buddy", subject: "biology", topic: "nuclearDivision", youtubeId: "Y1Mo4oDBpMg" },
+  { id: "sb18", title: "Drugs & Their Effects (IGCSE Biology)", channel: "IGCSE Study Buddy", subject: "biology", topic: "drugs", youtubeId: "KpCiB5GlCPY" },
 
   // ═══════════════════════════════════════════
   // CHEMISTRY — Cognito
@@ -83,6 +108,13 @@ export const educationalVideos: VideoEntry[] = [
   { id: "c13", title: "Mole Calculations", channel: "Cognito", subject: "chemistry", topic: "stoichiometry", youtubeId: "FXfHTDCMvN0" },
   { id: "c14", title: "Reversible Reactions & Equilibrium", channel: "Cognito", subject: "chemistry", topic: "equilibria", youtubeId: "8bfz7SJEjiE" },
   { id: "c15", title: "Extraction of Metals", channel: "Cognito", subject: "chemistry", topic: "metals", youtubeId: "RnVhHBbsXlw" },
+  { id: "c16", title: "Addition Reactions of Alkenes", channel: "Cognito", subject: "chemistry", topic: "organic", youtubeId: "83Is-rouV-U" },
+  { id: "c17", title: "Evolution of the Atmosphere", channel: "Cognito", subject: "chemistry", topic: "atmosphere", youtubeId: "DnFcyhsSVGg" },
+  { id: "c18", title: "Oxidation & Reduction (Redox)", channel: "Cognito", subject: "chemistry", topic: "metals", youtubeId: "lQ6FBA1HM3s" },
+  { id: "c19", title: "Chromatography & Distillation", channel: "Cognito", subject: "chemistry", topic: "states", youtubeId: "nCfpBbEj1lI" },
+  { id: "c20", title: "Neutralisation & Making Salts", channel: "Cognito", subject: "chemistry", topic: "acids", youtubeId: "HPmGcJGp1VU" },
+  { id: "c21", title: "Polymers & Plastics", channel: "Cognito", subject: "chemistry", topic: "organic", youtubeId: "KGOR-_K6BI0" },
+  { id: "c22", title: "Haber Process & Fertilisers", channel: "Cognito", subject: "chemistry", topic: "equilibria", youtubeId: "o1-6_dcSwIw" },
 
   // CHEMISTRY — IGCSE Study Buddy
   { id: "sc1", title: "States of Matter (IGCSE Chemistry 0620)", channel: "IGCSE Study Buddy", subject: "chemistry", topic: "states", youtubeId: "jHkEQJPyLzA" },
@@ -97,6 +129,7 @@ export const educationalVideos: VideoEntry[] = [
   { id: "sc10", title: "Metals (IGCSE Chemistry 0620)", channel: "IGCSE Study Buddy", subject: "chemistry", topic: "metals", youtubeId: "8Cqh0voJeVU" },
   { id: "sc11", title: "Organic Chemistry (IGCSE Chemistry)", channel: "IGCSE Study Buddy", subject: "chemistry", topic: "organic", youtubeId: "XJ6Avx0EWCE" },
   { id: "sc12", title: "Air & Water (IGCSE Chemistry 0620)", channel: "IGCSE Study Buddy", subject: "chemistry", topic: "atmosphere", youtubeId: "TJNcQ-1C_fE" },
+  { id: "sc13", title: "Equilibria (IGCSE Chemistry 0620)", channel: "IGCSE Study Buddy", subject: "chemistry", topic: "equilibria", youtubeId: "7Bx8mv7LNK4" },
 
   // ═══════════════════════════════════════════
   // PHYSICS — Cognito
@@ -116,6 +149,15 @@ export const educationalVideos: VideoEntry[] = [
   { id: "p13", title: "Reflection & Refraction of Light", channel: "Cognito", subject: "physics", topic: "light", youtubeId: "LdSm_H0RYHU" },
   { id: "p14", title: "Half-Life & Radioactive Decay", channel: "Cognito", subject: "physics", topic: "nuclear", youtubeId: "IDkiLniTqBQ" },
   { id: "p15", title: "Transformers", channel: "Cognito", subject: "physics", topic: "electricity", youtubeId: "WDfHy6F1jPo" },
+  { id: "p16", title: "Conservation of Momentum", channel: "Cognito", subject: "physics", topic: "mechanics", youtubeId: "mjeOuh0G-gw" },
+  { id: "p17", title: "Contact & Non-Contact Forces", channel: "Cognito", subject: "physics", topic: "mechanics", youtubeId: "WCPTKRaScgE" },
+  { id: "p18", title: "Newton's First & Second Laws", channel: "Cognito", subject: "physics", topic: "mechanics", youtubeId: "i5PtaCJJFjw" },
+  { id: "p19", title: "Longitudinal & Transverse Waves – Calculations", channel: "Cognito", subject: "physics", topic: "waves", youtubeId: "1DFAy8MXkMA" },
+  { id: "p20", title: "Series & Parallel Circuits", channel: "Cognito", subject: "physics", topic: "electricity", youtubeId: "VV6tZ3Aqfuc" },
+  { id: "p21", title: "Work Done & Energy Transfers", channel: "Cognito", subject: "physics", topic: "energy", youtubeId: "GiJm-3PS8fI" },
+  { id: "p22", title: "Static Electricity", channel: "Cognito", subject: "physics", topic: "electricity", youtubeId: "kS2K4o8V4kw" },
+  { id: "p23", title: "Latent Heat", channel: "Cognito", subject: "physics", topic: "thermal", youtubeId: "RvMjidEIPUw" },
+  { id: "p24", title: "Nuclear Fission & Fusion", channel: "Cognito", subject: "physics", topic: "nuclear", youtubeId: "8pVCkTwjLMc" },
 
   // PHYSICS — IGCSE Study Buddy
   { id: "sp1", title: "Measurements (IGCSE Physics 0625)", channel: "IGCSE Study Buddy", subject: "physics", topic: "measurement", youtubeId: "G_BCz43Kfyg" },
@@ -128,6 +170,8 @@ export const educationalVideos: VideoEntry[] = [
   { id: "sp8", title: "Magnetism (IGCSE Physics 0625)", channel: "IGCSE Study Buddy", subject: "physics", topic: "electricity", youtubeId: "xoJ-TRXFwxI" },
   { id: "sp9", title: "Nuclear Physics (IGCSE Physics 0625)", channel: "IGCSE Study Buddy", subject: "physics", topic: "nuclear", youtubeId: "xqx9aNMzh50" },
   { id: "sp10", title: "Pressure (IGCSE Physics 0625)", channel: "IGCSE Study Buddy", subject: "physics", topic: "pressure", youtubeId: "5iNaeaSjFDo" },
+  { id: "sp11", title: "Turning Effects of Forces (IGCSE Physics)", channel: "IGCSE Study Buddy", subject: "physics", topic: "mechanics", youtubeId: "sXd7sOpuZmM" },
+  { id: "sp12", title: "Electromagnetic Induction (IGCSE Physics)", channel: "IGCSE Study Buddy", subject: "physics", topic: "electricity", youtubeId: "j3TpfuFpS8U" },
 
   // ═══════════════════════════════════════════
   // GEOGRAPHY — Cognito
@@ -138,9 +182,12 @@ export const educationalVideos: VideoEntry[] = [
   { id: "g4", title: "Urbanisation", channel: "Cognito", subject: "geography", topic: "population", youtubeId: "LEo1mSYGGIQ" },
   { id: "g5", title: "Coastal Erosion & Landforms", channel: "Cognito", subject: "geography", topic: "naturalEnvironment", youtubeId: "ZA-jLJMVoxk" },
   { id: "g6", title: "Climate Change", channel: "Cognito", subject: "geography", topic: "environment", youtubeId: "G4H1N_yXBiA" },
+  { id: "g7", title: "Volcanoes – Structure & Types", channel: "Cognito", subject: "geography", topic: "naturalEnvironment", youtubeId: "R_pDKyg5YKY" },
+  { id: "g8", title: "Population Growth & Distribution", channel: "Cognito", subject: "geography", topic: "population", youtubeId: "E8dkWQVFAoA" },
+  { id: "g9", title: "Deforestation & Its Effects", channel: "Cognito", subject: "geography", topic: "environment", youtubeId: "Ic-J6hcSKa8" },
 
   // ═══════════════════════════════════════════
-  // HISTORY — Cognito/Other
+  // HISTORY — Cognito
   // ═══════════════════════════════════════════
   { id: "h1", title: "World War 1 – Causes", channel: "Cognito", subject: "history", topic: "ww1", youtubeId: "Alj6w1UG3s4" },
   { id: "h2", title: "The Cold War Explained", channel: "Cognito", subject: "history", topic: "coldWar", youtubeId: "I79TpDe3t2g" },
@@ -148,6 +195,9 @@ export const educationalVideos: VideoEntry[] = [
   { id: "h4", title: "League of Nations", channel: "Cognito", subject: "history", topic: "league", youtubeId: "knW7Ht1BNoE" },
   { id: "h5", title: "Cuban Missile Crisis", channel: "Cognito", subject: "history", topic: "coldWar", youtubeId: "bwWW3sbk4EU" },
   { id: "h6", title: "Trench Warfare", channel: "Cognito", subject: "history", topic: "ww1", youtubeId: "8UFCa7HZOiU" },
+  { id: "h7", title: "Berlin Blockade & Airlift", channel: "Cognito", subject: "history", topic: "coldWar", youtubeId: "gMtXSyVfs3Q" },
+  { id: "h8", title: "Appeasement – Munich Agreement", channel: "Cognito", subject: "history", topic: "ww2Road", youtubeId: "KyhENxpBRKk" },
+  { id: "h9", title: "Iron Curtain & Soviet Expansion", channel: "Cognito", subject: "history", topic: "coldWar", youtubeId: "pXkByH2bbJ4" },
 
   // ═══════════════════════════════════════════
   // ECONOMICS — Cognito
@@ -158,6 +208,8 @@ export const educationalVideos: VideoEntry[] = [
   { id: "e4", title: "Inflation Explained", channel: "Cognito", subject: "economics", topic: "macroeconomic", youtubeId: "TtiFBGarDhk" },
   { id: "e5", title: "GDP & Economic Growth", channel: "Cognito", subject: "economics", topic: "macroeconomic", youtubeId: "dXxPBYxMijg" },
   { id: "e6", title: "Fiscal Policy", channel: "Cognito", subject: "economics", topic: "government", youtubeId: "3NeDFTOdKn4" },
+  { id: "e7", title: "Unemployment – Types & Causes", channel: "Cognito", subject: "economics", topic: "macroeconomic", youtubeId: "nSUJxmCCDwc" },
+  { id: "e8", title: "Opportunity Cost & Scarcity", channel: "Cognito", subject: "economics", topic: "allocation", youtubeId: "lSzlxYte_cQ" },
 
   // ═══════════════════════════════════════════
   // BUSINESS STUDIES — Cognito
@@ -168,6 +220,8 @@ export const educationalVideos: VideoEntry[] = [
   { id: "bs4", title: "Break-Even Analysis", channel: "Cognito", subject: "businessStudies", topic: "finance", youtubeId: "h3O3aNsaGcg" },
   { id: "bs5", title: "Organisational Structures", channel: "Cognito", subject: "businessStudies", topic: "people", youtubeId: "iNXMKjo3kSU" },
   { id: "bs6", title: "Cash Flow Forecasting", channel: "Cognito", subject: "businessStudies", topic: "finance", youtubeId: "Ot3wXcNIPiE" },
+  { id: "bs7", title: "Market Research Methods", channel: "Cognito", subject: "businessStudies", topic: "marketing", youtubeId: "SuE5y3UDAcI" },
+  { id: "bs8", title: "Product Life Cycle", channel: "Cognito", subject: "businessStudies", topic: "marketing", youtubeId: "J2-F1hQCuVw" },
 ];
 
 // Derived helpers
