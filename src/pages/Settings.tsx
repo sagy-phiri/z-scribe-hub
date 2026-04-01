@@ -37,7 +37,7 @@ const Settings = () => {
   };
 
   return (
-    <Layout>
+    <LivingLayout>
       <div className="max-w-xl mx-auto space-y-6">
         <div className="flex items-center gap-3">
           <div className="bg-primary/10 rounded-xl p-2.5">
@@ -59,7 +59,7 @@ const Settings = () => {
           </Button>
         </div>
       </div>
-    </Layout>
+    </LivingLayout>
   );
 };
 

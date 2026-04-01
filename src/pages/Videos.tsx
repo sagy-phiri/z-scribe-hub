@@ -41,7 +41,7 @@ const Videos = () => {
   }, {});
 
   return (
-    <Layout>
+    <LivingLayout>
       <div className="space-y-5">
         <div>
           <h2 className="text-2xl font-heading font-bold text-foreground">🎬 Study Videos</h2>
@@ -149,7 +149,7 @@ const Videos = () => {
           </div>
         )}
       </div>
-    </Layout>
+    </LivingLayout>
   );
 };
 

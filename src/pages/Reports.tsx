@@ -53,7 +53,7 @@ const Reports = () => {
   }, {});
 
   return (
-    <Layout>
+    <LivingLayout>
       <div className="space-y-5">
         <div>
           <h2 className="text-2xl font-heading font-bold text-foreground">📄 Examiner Reports</h2>
@@ -147,7 +147,7 @@ const Reports = () => {
           </div>
         )}
       </div>
-    </Layout>
+    </LivingLayout>
   );
 };
 

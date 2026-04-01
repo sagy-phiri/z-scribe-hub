@@ -42,7 +42,7 @@ const Scanner = () => {
   };
 
   return (
-    <Layout>
+    <LivingLayout>
       <div className="space-y-5 max-w-2xl mx-auto">
         <div className="text-center">
           <div className="inline-flex bg-gradient-to-br from-primary/20 to-glow-accent/20 rounded-2xl p-4 mb-3">
@@ -125,7 +125,7 @@ const Scanner = () => {
           </div>
         )}
       </div>
-    </Layout>
+    </LivingLayout>
   );
 };
 

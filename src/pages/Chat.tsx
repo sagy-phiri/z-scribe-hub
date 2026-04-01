@@ -53,7 +53,7 @@ const Chat = () => {
   };
 
   return (
-    <Layout>
+    <LivingLayout>
       <div className="flex flex-col h-[calc(100vh-180px)]">
         {/* AI selector */}
         <div className="flex gap-2 overflow-x-auto pb-3 mb-3 shrink-0">
@@ -139,7 +139,7 @@ const Chat = () => {
           </div>
         </div>
       </div>
-    </Layout>
+    </LivingLayout>
   );
 };
 
