@@ -1,13 +1,15 @@
 import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { subjects } from "@/data/subjects";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
-import Layout from "@/components/Layout";
+import LivingLayout from "@/components/LivingLayout";
 import SubjectCard from "@/components/SubjectCard";
 import SummaryModal from "@/components/SummaryModal";
 import PracticeModal from "@/components/PracticeModal";
 import { toast } from "sonner";
+import { BookOpen } from "lucide-react";
 
 const Subjects = () => {
   const { user } = useAuth();
@@ -18,7 +20,6 @@ const Subjects = () => {
   const [practiceInfo, setPracticeInfo] = useState<{ subjectKey: string; topicId: string; subtopic: string } | null>(null);
   const [currentSubtopic, setCurrentSubtopic] = useState<{ subjectKey: string; topicId: string; subtopic: string } | null>(null);
 
-  // Filter subjects to only selected ones
   const selectedKeys = profile?.selected_subjects || [];
   const filteredSubjects = selectedKeys.length > 0
     ? Object.entries(subjects).filter(([key]) => selectedKeys.includes(key))
@@ -27,7 +28,6 @@ const Subjects = () => {
   const startTimeTracking = async (subjectKey: string) => {
     if (!user) return;
     const today = new Date().toISOString().split("T")[0];
-
     const { data: existing } = await supabase
       .from("time_tracking")
       .select("id, duration_seconds")
@@ -37,17 +37,9 @@ const Subjects = () => {
       .maybeSingle();
 
     if (existing) {
-      await supabase
-        .from("time_tracking")
-        .update({ duration_seconds: existing.duration_seconds + 30 })
-        .eq("id", existing.id);
+      await supabase.from("time_tracking").update({ duration_seconds: existing.duration_seconds + 30 }).eq("id", existing.id);
     } else {
-      await supabase.from("time_tracking").insert({
-        user_id: user.id,
-        subject_key: subjectKey,
-        duration_seconds: 30,
-        tracked_date: today,
-      });
+      await supabase.from("time_tracking").insert({ user_id: user.id, subject_key: subjectKey, duration_seconds: 30, tracked_date: today });
     }
   };
 
@@ -80,7 +72,6 @@ const Subjects = () => {
         });
         if (fnError) throw fnError;
         setSummary(data.summary);
-
         supabase.functions.invoke("cache-summary", {
           body: { subjectKey, topicId: topic.id, subtopic, summary: data.summary },
         }).catch(console.error);
@@ -89,10 +80,7 @@ const Subjects = () => {
       if (user) {
         await Promise.all([
           supabase.rpc("mark_summary_read" as any, {
-            p_user_id: user.id,
-            p_subject_key: subjectKey,
-            p_topic_id: topic.id,
-            p_subtopic: subtopic,
+            p_user_id: user.id, p_subject_key: subjectKey, p_topic_id: topic.id, p_subtopic: subtopic,
           }),
           startTimeTracking(subjectKey),
         ]);
@@ -107,21 +95,32 @@ const Subjects = () => {
   };
 
   return (
-    <Layout>
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-heading font-bold text-foreground">📚 Your Subjects</h2>
-          <span className="text-sm text-muted-foreground">{filteredSubjects.length} subjects</span>
-        </div>
+    <LivingLayout>
+      <div className="max-w-4xl mx-auto px-4 py-6 space-y-4">
+        <motion.div
+          className="flex items-center gap-3 mb-2"
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+        >
+          <div className="bg-primary/10 rounded-xl p-2.5">
+            <BookOpen className="h-5 w-5 text-primary" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-heading font-bold text-foreground">Your Subjects</h2>
+            <p className="text-xs text-muted-foreground">{filteredSubjects.length} subjects</p>
+          </div>
+        </motion.div>
 
         <div className="space-y-2">
-          {filteredSubjects.map(([key, subject]) => (
-            <SubjectCard
+          {filteredSubjects.map(([key, subject], i) => (
+            <motion.div
               key={key}
-              subjectKey={key}
-              subject={subject}
-              onSubtopicClick={handleSubtopicClick}
-            />
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.05 }}
+            >
+              <SubjectCard subjectKey={key} subject={subject} onSubtopicClick={handleSubtopicClick} />
+            </motion.div>
           ))}
         </div>
       </div>
@@ -136,10 +135,7 @@ const Subjects = () => {
         learningStyle={profile?.learning_style}
         onClose={() => { setSummary(null); setError(null); setCurrentSubtopic(null); }}
         onPractice={() => {
-          if (currentSubtopic) {
-            setPracticeInfo(currentSubtopic);
-            setSummary(null);
-          }
+          if (currentSubtopic) { setPracticeInfo(currentSubtopic); setSummary(null); }
         }}
       />
 
@@ -151,7 +147,7 @@ const Subjects = () => {
           onClose={() => setPracticeInfo(null)}
         />
       )}
-    </Layout>
+    </LivingLayout>
   );
 };
 
