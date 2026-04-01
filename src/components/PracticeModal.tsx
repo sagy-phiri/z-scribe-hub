@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { X, ChevronRight, Award, AlertCircle, CheckCircle2, Zap, Flame, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -39,52 +40,41 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
   const [sessionXP, setSessionXP] = useState(0);
   const [sessionStreak, setSessionStreak] = useState(0);
   const [totalCorrect, setTotalCorrect] = useState(0);
+  const [emotionalState, setEmotionalState] = useState<"idle" | "correct" | "incorrect">("idle");
 
+  useEffect(() => { loadQuestions(); }, [subjectKey, topicId, subtopic]);
+
+  // Reset emotional state after animation
   useEffect(() => {
-    loadQuestions();
-  }, [subjectKey, topicId, subtopic]);
+    if (emotionalState !== "idle") {
+      const t = setTimeout(() => setEmotionalState("idle"), 1500);
+      return () => clearTimeout(t);
+    }
+  }, [emotionalState]);
 
   const loadQuestions = async () => {
     setLoading(true);
-    
-    // Get answered question IDs to exclude
     let answeredIds: string[] = [];
     if (user) {
-      const { data: history } = await supabase
-        .from("answer_history")
-        .select("question_id")
-        .eq("user_id", user.id);
+      const { data: history } = await supabase.from("answer_history").select("question_id").eq("user_id", user.id);
       answeredIds = (history || []).map(h => h.question_id);
     }
 
     const { data, error } = await supabase
-      .from("practice_questions")
-      .select("*")
-      .eq("subject_key", subjectKey)
-      .eq("topic_id", topicId)
-      .eq("subtopic", subtopic)
+      .from("practice_questions").select("*")
+      .eq("subject_key", subjectKey).eq("topic_id", topicId).eq("subtopic", subtopic)
       .order("difficulty");
 
-    if (error) {
-      toast.error("Failed to load questions");
-      setLoading(false);
-      return;
-    }
+    if (error) { toast.error("Failed to load questions"); setLoading(false); return; }
 
     let available = (data || []).filter(q => !answeredIds.includes(q.id));
-
     if (available.length === 0 && (!data || data.length === 0)) {
       try {
-        const { data: genData, error: genErr } = await supabase.functions.invoke("generate-questions", {
-          body: { subjectKey, topicId, subtopic },
-        });
+        const { data: genData, error: genErr } = await supabase.functions.invoke("generate-questions", { body: { subjectKey, topicId, subtopic } });
         if (genErr) throw genErr;
         available = (genData.questions || []).filter((q: Question) => !answeredIds.includes(q.id));
-      } catch {
-        toast.error("Failed to generate questions");
-      }
+      } catch { toast.error("Failed to generate questions"); }
     } else if (available.length === 0) {
-      // All answered — show them anyway with a note
       available = data || [];
       toast.info("You've answered all questions! Showing them again.");
     }
@@ -101,58 +91,33 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
 
     try {
       const { data, error } = await supabase.functions.invoke("check-answer", {
-        body: {
-          question: q.question_text,
-          markingScheme: q.marking_scheme,
-          studentAnswer: answer,
-          maxMarks: q.marks,
-        },
+        body: { question: q.question_text, markingScheme: q.marking_scheme, studentAnswer: answer, maxMarks: q.marks },
       });
       if (error) throw error;
       setFeedback(data);
 
-      // XP and streak
+      // Emotional feedback
+      setEmotionalState(data.correct ? "correct" : "incorrect");
+
       const earnedXP = data.correct ? q.marks * 10 : Math.floor(data.pointsAwarded * 3);
       setSessionXP(prev => prev + earnedXP);
-      if (data.correct) {
-        setSessionStreak(prev => prev + 1);
-        setTotalCorrect(prev => prev + 1);
-      } else {
-        setSessionStreak(0);
-      }
+      if (data.correct) { setSessionStreak(prev => prev + 1); setTotalCorrect(prev => prev + 1); }
+      else { setSessionStreak(0); }
 
       if (user) {
         await supabase.from("answer_history").insert({
-          user_id: user.id,
-          question_id: q.id,
-          answer_text: answer,
-          is_correct: data.correct,
-          points_awarded: data.pointsAwarded,
-          feedback: data.feedback,
+          user_id: user.id, question_id: q.id, answer_text: answer,
+          is_correct: data.correct, points_awarded: data.pointsAwarded, feedback: data.feedback,
         });
-
         await (supabase.rpc as any)("upsert_student_progress", {
-          p_user_id: user.id,
-          p_subject_key: subjectKey,
-          p_topic_id: topicId,
-          p_subtopic: subtopic,
-          p_correct: data.correct,
+          p_user_id: user.id, p_subject_key: subjectKey, p_topic_id: topicId, p_subtopic: subtopic, p_correct: data.correct,
         });
       }
-    } catch {
-      toast.error("Failed to check answer");
-    } finally {
-      setChecking(false);
-    }
+    } catch { toast.error("Failed to check answer"); } finally { setChecking(false); }
   };
 
   const nextQuestion = () => {
-    if (currentIdx >= questions.length - 1) {
-      // Auto-generate new set
-      toast.success("🎉 Set complete! Loading new questions...");
-      loadQuestions();
-      return;
-    }
+    if (currentIdx >= questions.length - 1) { toast.success("🎉 Set complete!"); loadQuestions(); return; }
     setCurrentIdx(prev => prev + 1);
     setAnswer("");
     setFeedback(null);
@@ -160,21 +125,15 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
 
   const resetQuestions = async () => {
     if (!user) return;
-    // Delete answer history for this subtopic's questions
     const qIds = questions.map(q => q.id);
-    for (const qId of qIds) {
-      await supabase.from("answer_history").delete().eq("user_id", user.id).eq("question_id", qId);
-    }
+    for (const qId of qIds) { await supabase.from("answer_history").delete().eq("user_id", user.id).eq("question_id", qId); }
     toast.success("Questions reset!");
-    setSessionXP(0);
-    setSessionStreak(0);
-    setTotalCorrect(0);
+    setSessionXP(0); setSessionStreak(0); setTotalCorrect(0);
     loadQuestions();
   };
 
   const q = questions[currentIdx];
   const progressPercent = questions.length > 0 ? ((currentIdx + (feedback ? 1 : 0)) / questions.length) * 100 : 0;
-
   const diffConfig = {
     easy: { bg: "bg-stat-green/15", text: "text-stat-green", label: "Easy" },
     medium: { bg: "bg-stat-amber/15", text: "text-stat-amber", label: "Medium" },
@@ -182,19 +141,51 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
   };
   const diff = diffConfig[(q?.difficulty as keyof typeof diffConfig)] || diffConfig.medium;
 
+  // Emotional border color
+  const borderClass = emotionalState === "correct"
+    ? "border-stat-green/60 shadow-stat-green/20"
+    : emotionalState === "incorrect"
+    ? "border-destructive/60 shadow-destructive/20"
+    : "border-border/50 shadow-primary/10";
+
   return (
-    <div className="fixed inset-0 bg-background/80 backdrop-blur-md flex items-center justify-center z-50 p-4">
-      <div className="glass rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col glow-primary">
-        {/* Header with stats */}
-        <div className="px-5 py-4 border-b border-border/50 shrink-0">
+    <div className="fixed inset-0 bg-background/90 backdrop-blur-xl flex items-center justify-center z-50 p-4">
+      <motion.div
+        className={`bg-card/95 backdrop-blur-2xl rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col border-2 transition-colors duration-500 ${borderClass}`}
+        initial={{ scale: 0.9, opacity: 0 }}
+        animate={
+          emotionalState === "incorrect"
+            ? { scale: 1, opacity: 1, x: [0, -8, 8, -6, 6, -3, 3, 0] }
+            : { scale: 1, opacity: 1, x: 0 }
+        }
+        transition={emotionalState === "incorrect" ? { x: { duration: 0.5 } } : { type: "spring", stiffness: 200 }}
+      >
+        {/* Correct answer glow overlay */}
+        <AnimatePresence>
+          {emotionalState === "correct" && (
+            <motion.div
+              className="absolute inset-0 bg-stat-green/10 pointer-events-none rounded-2xl z-20"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: [0, 0.3, 0] }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 1.5 }}
+            />
+          )}
+        </AnimatePresence>
+
+        {/* Header */}
+        <div className="px-5 py-4 border-b border-border/30 shrink-0 relative z-10">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">
-              <div className="bg-gradient-to-br from-primary/20 to-glow-purple/20 rounded-xl p-2">
+              <motion.div
+                className="bg-gradient-to-br from-primary/20 to-accent/20 rounded-xl p-2"
+                animate={emotionalState === "correct" ? { scale: [1, 1.2, 1] } : {}}
+              >
                 <Award className="h-5 w-5 text-primary" />
-              </div>
+              </motion.div>
               <div>
                 <h3 className="text-sm font-heading font-bold text-card-foreground">{subtopic}</h3>
-                <p className="text-[10px] text-muted-foreground">Practice Questions</p>
+                <p className="text-[10px] text-muted-foreground">Focus Mode • Practice</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -207,27 +198,31 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
             </div>
           </div>
 
-          {/* XP bar and stats */}
           <div className="flex items-center gap-4 text-xs">
-            <div className="flex items-center gap-1 text-primary font-bold">
+            <motion.div
+              className="flex items-center gap-1 text-primary font-bold"
+              animate={emotionalState === "correct" ? { scale: [1, 1.3, 1] } : {}}
+            >
               <Zap className="h-3.5 w-3.5" /> {sessionXP} XP
-            </div>
+            </motion.div>
             <div className="flex items-center gap-1 text-stat-amber font-bold">
               <Flame className="h-3.5 w-3.5" /> {sessionStreak} streak
             </div>
-            <div className="text-muted-foreground">
-              {totalCorrect}/{currentIdx + (feedback ? 1 : 0)} correct
-            </div>
+            <div className="text-muted-foreground">{totalCorrect}/{currentIdx + (feedback ? 1 : 0)} correct</div>
           </div>
           <Progress value={progressPercent} className="h-1.5 mt-2" />
         </div>
 
         {/* Content */}
-        <div className="overflow-y-auto flex-1 px-5 py-4">
+        <div className="overflow-y-auto flex-1 px-5 py-4 relative z-10">
           {loading && (
             <div className="flex flex-col items-center py-12">
-              <div className="h-12 w-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
-              <p className="mt-4 text-muted-foreground text-sm">Loading questions...</p>
+              <motion.div
+                className="h-12 w-12 border-4 border-primary/20 border-t-primary rounded-full"
+                animate={{ rotate: 360 }}
+                transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+              />
+              <p className="mt-4 text-muted-foreground text-sm">Entering focus tunnel...</p>
             </div>
           )}
 
@@ -239,126 +234,129 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
           )}
 
           {!loading && q && (
-            <div className="space-y-4 animate-fade-in" key={currentIdx}>
-              {/* Question counter & badges */}
-              <div className="flex items-center justify-between">
-                <span className="bg-primary/10 text-primary text-xs font-bold px-3 py-1 rounded-full">
-                  Q{currentIdx + 1}/{questions.length}
-                </span>
-                <div className="flex gap-2">
-                  <span className={`px-2.5 py-1 text-xs font-semibold rounded-full ${diff.bg} ${diff.text}`}>
-                    {diff.label}
+            <AnimatePresence mode="wait">
+              <motion.div
+                className="space-y-4"
+                key={currentIdx}
+                initial={{ opacity: 0, x: 40 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -40 }}
+                transition={{ duration: 0.3 }}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="bg-primary/10 text-primary text-xs font-bold px-3 py-1 rounded-full">
+                    Q{currentIdx + 1}/{questions.length}
                   </span>
-                  <span className="px-2.5 py-1 text-xs font-semibold bg-primary/10 text-primary rounded-full">
-                    {q.marks} mark{q.marks !== 1 ? "s" : ""}
-                  </span>
-                </div>
-              </div>
-
-              {/* Paper reference */}
-              {q.paper_reference && (
-                <div className="bg-stat-blue/10 border border-stat-blue/20 rounded-lg px-3 py-2">
-                  <p className="text-xs text-stat-blue font-medium">📄 {q.paper_reference}</p>
-                </div>
-              )}
-
-              {/* Question */}
-              <div className="glass rounded-xl p-5">
-                <p className="text-card-foreground leading-relaxed font-medium">{q.question_text}</p>
-              </div>
-
-              {/* Answer */}
-              <textarea
-                value={answer}
-                onChange={(e) => setAnswer(e.target.value)}
-                placeholder="Type your answer here..."
-                className="w-full p-4 border border-input rounded-xl bg-background text-foreground min-h-[100px] resize-y focus:outline-none focus:ring-2 focus:ring-ring text-sm transition-all"
-                disabled={!!feedback}
-              />
-
-              {!feedback ? (
-                <Button onClick={checkAnswer} disabled={checking || !answer.trim()} className="w-full gap-2 glow-primary">
-                  {checking ? (
-                    <>
-                      <div className="h-4 w-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
-                      Checking...
-                    </>
-                  ) : (
-                    <>
-                      <Zap className="h-4 w-4" />
-                      Submit Answer
-                    </>
-                  )}
-                </Button>
-              ) : (
-                <div className="space-y-3 animate-fade-in">
-                  {/* Feedback card */}
-                  <div className={`glass rounded-xl p-4 border ${feedback.correct ? "border-stat-green/30" : "border-destructive/30"}`}>
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        {feedback.correct ? (
-                          <CheckCircle2 className="h-5 w-5 text-stat-green" />
-                        ) : (
-                          <AlertCircle className="h-5 w-5 text-destructive" />
-                        )}
-                        <span className={`font-heading font-bold ${feedback.correct ? "text-stat-green" : "text-destructive"}`}>
-                          {feedback.correct ? "Correct! 🎉" : "Not quite"}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {feedback.correct && (
-                          <span className="text-xs font-bold text-primary flex items-center gap-1">
-                            <Zap className="h-3 w-3" /> +{q.marks * 10} XP
-                          </span>
-                        )}
-                        <span className="text-sm font-bold text-muted-foreground bg-secondary px-2 py-0.5 rounded">
-                          {feedback.pointsAwarded}/{q.marks}
-                        </span>
-                      </div>
-                    </div>
-                    <p className="text-sm text-card-foreground">{feedback.feedback}</p>
-                    {feedback.improvementTips && (
-                      <p className="text-sm text-primary mt-2 flex items-start gap-1.5">
-                        <span className="shrink-0">💡</span> {feedback.improvementTips}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Streak celebration */}
-                  {sessionStreak >= 3 && feedback.correct && (
-                    <div className="bg-gradient-to-r from-stat-amber/15 to-primary/15 rounded-xl px-4 py-3 text-center animate-slide-up">
-                      <p className="text-sm font-bold text-stat-amber">
-                        🔥 {sessionStreak} answer streak! Keep it up!
-                      </p>
-                    </div>
-                  )}
-
-                  {q.examiner_notes && (
-                    <details className="text-sm text-muted-foreground glass rounded-lg">
-                      <summary className="cursor-pointer hover:text-foreground font-medium px-4 py-2.5">📋 Examiner Notes</summary>
-                      <p className="px-4 pb-3 border-l-2 border-primary/20 ml-4">{q.examiner_notes}</p>
-                    </details>
-                  )}
-
                   <div className="flex gap-2">
-                    <Button onClick={nextQuestion} className="flex-1 gap-1">
-                      {currentIdx >= questions.length - 1 ? "New Set" : "Next"} <ChevronRight className="h-4 w-4" />
-                    </Button>
-                    <Button variant="outline" onClick={onClose}>Done</Button>
+                    <span className={`px-2.5 py-1 text-xs font-semibold rounded-full ${diff.bg} ${diff.text}`}>{diff.label}</span>
+                    <span className="px-2.5 py-1 text-xs font-semibold bg-primary/10 text-primary rounded-full">{q.marks} mark{q.marks !== 1 ? "s" : ""}</span>
                   </div>
                 </div>
-              )}
-            </div>
+
+                {q.paper_reference && (
+                  <div className="bg-stat-blue/10 border border-stat-blue/20 rounded-lg px-3 py-2">
+                    <p className="text-xs text-stat-blue font-medium">📄 {q.paper_reference}</p>
+                  </div>
+                )}
+
+                {/* Focus tunnel — clean question display */}
+                <motion.div
+                  className="bg-card/80 backdrop-blur-xl rounded-2xl p-6 border border-border/30"
+                  layoutId={`question-${currentIdx}`}
+                >
+                  <p className="text-card-foreground leading-relaxed font-medium">{q.question_text}</p>
+                </motion.div>
+
+                <textarea
+                  value={answer}
+                  onChange={(e) => setAnswer(e.target.value)}
+                  placeholder="Type your answer..."
+                  className="w-full p-4 border border-border/30 rounded-2xl bg-background/50 backdrop-blur-xl text-foreground min-h-[100px] resize-y focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm transition-all"
+                  disabled={!!feedback}
+                />
+
+                {!feedback ? (
+                  <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+                    <Button onClick={checkAnswer} disabled={checking || !answer.trim()} className="w-full gap-2">
+                      {checking ? (
+                        <>
+                          <motion.div className="h-4 w-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full" animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity }} />
+                          Analyzing...
+                        </>
+                      ) : (
+                        <><Zap className="h-4 w-4" /> Submit Answer</>
+                      )}
+                    </Button>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    className="space-y-3"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                  >
+                    <div className={`rounded-2xl p-4 border ${feedback.correct ? "border-stat-green/30 bg-stat-green/5" : "border-destructive/30 bg-destructive/5"}`}>
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          {feedback.correct ? <CheckCircle2 className="h-5 w-5 text-stat-green" /> : <AlertCircle className="h-5 w-5 text-destructive" />}
+                          <span className={`font-heading font-bold ${feedback.correct ? "text-stat-green" : "text-destructive"}`}>
+                            {feedback.correct ? "Correct! 🎉" : "Not quite"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {feedback.correct && (
+                            <motion.span
+                              className="text-xs font-bold text-primary flex items-center gap-1"
+                              initial={{ scale: 0 }}
+                              animate={{ scale: 1 }}
+                              transition={{ type: "spring", stiffness: 300 }}
+                            >
+                              <Zap className="h-3 w-3" /> +{q.marks * 10} XP
+                            </motion.span>
+                          )}
+                          <span className="text-sm font-bold text-muted-foreground bg-secondary px-2 py-0.5 rounded">{feedback.pointsAwarded}/{q.marks}</span>
+                        </div>
+                      </div>
+                      <p className="text-sm text-card-foreground">{feedback.feedback}</p>
+                      {feedback.improvementTips && (
+                        <p className="text-sm text-primary mt-2 flex items-start gap-1.5"><span>💡</span> {feedback.improvementTips}</p>
+                      )}
+                    </div>
+
+                    {sessionStreak >= 3 && feedback.correct && (
+                      <motion.div
+                        className="bg-gradient-to-r from-stat-amber/15 to-primary/15 rounded-2xl px-4 py-3 text-center"
+                        initial={{ scale: 0.8, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ type: "spring" }}
+                      >
+                        <p className="text-sm font-bold text-stat-amber">🔥 {sessionStreak} answer streak!</p>
+                      </motion.div>
+                    )}
+
+                    {q.examiner_notes && (
+                      <details className="text-sm text-muted-foreground bg-card/50 rounded-xl">
+                        <summary className="cursor-pointer hover:text-foreground font-medium px-4 py-2.5">📋 Examiner Notes</summary>
+                        <p className="px-4 pb-3 border-l-2 border-primary/20 ml-4">{q.examiner_notes}</p>
+                      </details>
+                    )}
+
+                    <div className="flex gap-2">
+                      <Button onClick={nextQuestion} className="flex-1 gap-1">
+                        {currentIdx >= questions.length - 1 ? "New Set" : "Next"} <ChevronRight className="h-4 w-4" />
+                      </Button>
+                      <Button variant="outline" onClick={onClose}>Done</Button>
+                    </div>
+                  </motion.div>
+                )}
+              </motion.div>
+            </AnimatePresence>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="border-t border-border/50 px-5 py-2 shrink-0">
-          <p className="text-[10px] text-muted-foreground text-center">
-            BY RETHABILE PHIRI • Z-scribe LGCSE Study Hub
-          </p>
+        <div className="border-t border-border/30 px-5 py-2 shrink-0 relative z-10">
+          <p className="text-[10px] text-muted-foreground/50 text-center">BY RETHABILE PHIRI • Z-scribe</p>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 };
