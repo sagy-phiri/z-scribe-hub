@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import Layout from "@/components/Layout";
+import LivingLayout from "@/components/LivingLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
@@ -37,7 +37,7 @@ const Settings = () => {
   };
 
   return (
-    <Layout>
+    <LivingLayout>
       <div className="max-w-xl mx-auto space-y-6">
         <div className="flex items-center gap-3">
           <div className="bg-primary/10 rounded-xl p-2.5">
@@ -59,7 +59,7 @@ const Settings = () => {
           </Button>
         </div>
       </div>
-    </Layout>
+    </LivingLayout>
   );
 };
 

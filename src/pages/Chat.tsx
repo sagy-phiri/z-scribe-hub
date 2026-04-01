@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import Layout from "@/components/Layout";
+import LivingLayout from "@/components/LivingLayout";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { Send, Bot, User, Sparkles, Loader2 } from "lucide-react";
@@ -53,7 +53,7 @@ const Chat = () => {
   };
 
   return (
-    <Layout>
+    <LivingLayout>
       <div className="flex flex-col h-[calc(100vh-180px)]">
         {/* AI selector */}
         <div className="flex gap-2 overflow-x-auto pb-3 mb-3 shrink-0">
@@ -139,7 +139,7 @@ const Chat = () => {
           </div>
         </div>
       </div>
-    </Layout>
+    </LivingLayout>
   );
 };
 

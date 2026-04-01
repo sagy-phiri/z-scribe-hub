@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Layout from "@/components/Layout";
+import LivingLayout from "@/components/LivingLayout";
 import { Play, Search, BookOpen, Calculator, FlaskConical, Globe, Landmark, Leaf, Atom } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -41,7 +41,7 @@ const Videos = () => {
   }, {});
 
   return (
-    <Layout>
+    <LivingLayout>
       <div className="space-y-5">
         <div>
           <h2 className="text-2xl font-heading font-bold text-foreground">🎬 Study Videos</h2>
@@ -149,7 +149,7 @@ const Videos = () => {
           </div>
         )}
       </div>
-    </Layout>
+    </LivingLayout>
   );
 };
 
