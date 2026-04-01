@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import Layout from "@/components/Layout";
+import LivingLayout from "@/components/LivingLayout";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { Camera, Upload, Loader2, BookOpen, Sparkles, RotateCcw } from "lucide-react";

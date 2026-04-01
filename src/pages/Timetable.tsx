@@ -1,4 +1,4 @@
-import Layout from "@/components/Layout";
+import LivingLayout from "@/components/LivingLayout";
 import StudyTimetable from "@/components/StudyTimetable";
 
 const Timetable = () => {

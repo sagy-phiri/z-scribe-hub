@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import Layout from "@/components/Layout";
+import LivingLayout from "@/components/LivingLayout";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { Send, Bot, User, Sparkles, Loader2 } from "lucide-react";

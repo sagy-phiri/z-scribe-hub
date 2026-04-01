@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Layout from "@/components/Layout";
+import LivingLayout from "@/components/LivingLayout";
 import { Play, Search, BookOpen, Calculator, FlaskConical, Globe, Landmark, Leaf, Atom } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
