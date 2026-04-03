@@ -107,12 +107,7 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
     setIsSpeaking(true);
   }, [summary, speechRate, isSpeaking]);
 
-  // Find ALL relevant videos for this topic
-  const topicVideos = subjectKey && topicId
-    ? educationalVideos.filter((v) => v.subject === subjectKey && v.topic === topicId)
-    : [];
-
-  const showVideo = learningStyle === "visual" || learningStyle === "mixed";
+  const showAudio = learningStyle === "auditory" || learningStyle === "mixed";
   const showAudio = learningStyle === "auditory" || learningStyle === "mixed";
   const showNotesPrompt = learningStyle === "reading" || learningStyle === "mixed";
 
