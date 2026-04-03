@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { Subject } from "@/data/subjects";
 import { ChevronRight, ChevronDown } from "lucide-react";
-import SubtopicVideoRow from "@/components/SubtopicVideoRow";
-
 interface SubjectCardProps {
   subjectKey: string;
   subject: Subject;
