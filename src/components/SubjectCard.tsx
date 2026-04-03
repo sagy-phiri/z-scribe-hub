@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { Subject } from "@/data/subjects";
 import { ChevronRight, ChevronDown } from "lucide-react";
-import SubtopicVideoRow from "@/components/SubtopicVideoRow";
-
 interface SubjectCardProps {
   subjectKey: string;
   subject: Subject;
@@ -48,19 +46,13 @@ const SubjectCard = ({ subjectKey, subject, onSubtopicClick }: SubjectCardProps)
               {expandedTopic === topic.id && (
                 <div className="ml-4 mt-1 space-y-1">
                   {topic.subtopics.map((subtopic) => (
-                    <div key={subtopic}>
-                      <button
-                        onClick={() => onSubtopicClick(subject.name, topic.name, subtopic)}
-                        className="w-full text-left py-1.5 px-3 text-sm text-muted-foreground hover:text-primary hover:bg-primary/5 rounded-md transition-colors"
-                      >
-                        {subtopic}
-                      </button>
-                      <SubtopicVideoRow
-                        subjectKey={subjectKey}
-                        topicId={topic.id}
-                        subtopic={subtopic}
-                      />
-                    </div>
+                    <button
+                      key={subtopic}
+                      onClick={() => onSubtopicClick(subject.name, topic.name, subtopic)}
+                      className="w-full text-left py-1.5 px-3 text-sm text-muted-foreground hover:text-primary hover:bg-primary/5 rounded-md transition-colors"
+                    >
+                      {subtopic}
+                    </button>
                   ))}
                 </div>
               )}

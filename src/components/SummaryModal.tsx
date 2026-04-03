@@ -1,8 +1,9 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { X, BookOpen, Brain, Sparkles, ChevronRight, Play, Volume2, VolumeX, PenLine, Eye, Lightbulb, FlaskConical, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { educationalVideos } from "@/data/videos";
 import ActiveNotes from "@/components/ActiveNotes";
+import SubtopicVideoRow from "@/components/SubtopicVideoRow";
+import FactLoadingScreen from "@/components/FactLoadingScreen";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 
@@ -106,12 +107,6 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
     setIsSpeaking(true);
   }, [summary, speechRate, isSpeaking]);
 
-  // Find ALL relevant videos for this topic
-  const topicVideos = subjectKey && topicId
-    ? educationalVideos.filter((v) => v.subject === subjectKey && v.topic === topicId)
-    : [];
-
-  const showVideo = learningStyle === "visual" || learningStyle === "mixed";
   const showAudio = learningStyle === "auditory" || learningStyle === "mixed";
   const showNotesPrompt = learningStyle === "reading" || learningStyle === "mixed";
 
@@ -234,17 +229,7 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
     <>
       <div className="fixed inset-0 bg-foreground/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
         <div className="bg-card rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col border border-border">
-          {loading && (
-            <div className="flex flex-col items-center justify-center py-16 px-6">
-              <div className="relative">
-                <div className="h-16 w-16 border-4 border-primary/20 rounded-full" />
-                <div className="h-16 w-16 border-4 border-primary border-t-transparent rounded-full animate-spin absolute inset-0" />
-                <BookOpen className="h-6 w-6 text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
-              </div>
-              <p className="mt-5 text-foreground font-heading font-semibold">Generating your summary...</p>
-              <p className="mt-1 text-muted-foreground text-sm">Powered by AI • Tailored for LGCSE</p>
-            </div>
-          )}
+          {loading && <FactLoadingScreen />}
 
           {error && (
             <div className="text-center py-12 px-6">
@@ -303,50 +288,13 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
                   </div>
                 )}
 
-                {/* Video embed for visual learners — show multiple */}
-                {showVideo && topicVideos.length > 0 && (
-                  <div className="space-y-3">
-                    <div className="rounded-xl overflow-hidden border border-border shadow-sm">
-                      <div className="aspect-video">
-                        <iframe
-                          src={`https://www.youtube.com/embed/${topicVideos[0].youtubeId}?rel=0`}
-                          title={topicVideos[0].title}
-                          className="w-full h-full"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                          allowFullScreen
-                        />
-                      </div>
-                      <div className="px-3 py-2 bg-secondary/20 flex items-center gap-2">
-                        <Play className="h-3 w-3 text-primary" />
-                        <span className="text-xs text-muted-foreground">{topicVideos[0].title} • {topicVideos[0].channel}</span>
-                      </div>
-                    </div>
-                    {/* Additional related videos as thumbnails */}
-                    {topicVideos.length > 1 && (
-                      <div className="flex gap-2 overflow-x-auto pb-1">
-                        {topicVideos.slice(1, 4).map((v) => (
-                          <a
-                            key={v.id}
-                            href={`https://www.youtube.com/watch?v=${v.youtubeId}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="shrink-0 w-36 rounded-lg border border-border overflow-hidden hover:border-primary/40 transition-colors group"
-                          >
-                            <img
-                              src={`https://img.youtube.com/vi/${v.youtubeId}/mqdefault.jpg`}
-                              alt={v.title}
-                              className="w-full aspect-video object-cover"
-                              loading="lazy"
-                            />
-                            <div className="p-1.5">
-                              <p className="text-[10px] text-card-foreground leading-tight line-clamp-2 font-medium">{v.title}</p>
-                              <p className="text-[9px] text-muted-foreground mt-0.5">{v.channel}</p>
-                            </div>
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                {/* Curated subtopic videos */}
+                {subjectKey && topicId && subtopicName && (
+                  <SubtopicVideoRow
+                    subjectKey={subjectKey}
+                    topicId={topicId}
+                    subtopic={subtopicName}
+                  />
                 )}
 
                 {/* Summary text */}
