@@ -1,8 +1,9 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { X, BookOpen, Brain, Sparkles, ChevronRight, Play, Volume2, VolumeX, PenLine, Eye, Lightbulb, FlaskConical, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { educationalVideos } from "@/data/videos";
 import ActiveNotes from "@/components/ActiveNotes";
+import SubtopicVideoRow from "@/components/SubtopicVideoRow";
+import FactLoadingScreen from "@/components/FactLoadingScreen";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 
