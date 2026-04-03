@@ -289,50 +289,13 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
                   </div>
                 )}
 
-                {/* Video embed for visual learners — show multiple */}
-                {showVideo && topicVideos.length > 0 && (
-                  <div className="space-y-3">
-                    <div className="rounded-xl overflow-hidden border border-border shadow-sm">
-                      <div className="aspect-video">
-                        <iframe
-                          src={`https://www.youtube.com/embed/${topicVideos[0].youtubeId}?rel=0`}
-                          title={topicVideos[0].title}
-                          className="w-full h-full"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                          allowFullScreen
-                        />
-                      </div>
-                      <div className="px-3 py-2 bg-secondary/20 flex items-center gap-2">
-                        <Play className="h-3 w-3 text-primary" />
-                        <span className="text-xs text-muted-foreground">{topicVideos[0].title} • {topicVideos[0].channel}</span>
-                      </div>
-                    </div>
-                    {/* Additional related videos as thumbnails */}
-                    {topicVideos.length > 1 && (
-                      <div className="flex gap-2 overflow-x-auto pb-1">
-                        {topicVideos.slice(1, 4).map((v) => (
-                          <a
-                            key={v.id}
-                            href={`https://www.youtube.com/watch?v=${v.youtubeId}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="shrink-0 w-36 rounded-lg border border-border overflow-hidden hover:border-primary/40 transition-colors group"
-                          >
-                            <img
-                              src={`https://img.youtube.com/vi/${v.youtubeId}/mqdefault.jpg`}
-                              alt={v.title}
-                              className="w-full aspect-video object-cover"
-                              loading="lazy"
-                            />
-                            <div className="p-1.5">
-                              <p className="text-[10px] text-card-foreground leading-tight line-clamp-2 font-medium">{v.title}</p>
-                              <p className="text-[9px] text-muted-foreground mt-0.5">{v.channel}</p>
-                            </div>
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                {/* Curated subtopic videos */}
+                {subjectKey && topicId && subtopicName && (
+                  <SubtopicVideoRow
+                    subjectKey={subjectKey}
+                    topicId={topicId}
+                    subtopic={subtopicName}
+                  />
                 )}
 
                 {/* Summary text */}
