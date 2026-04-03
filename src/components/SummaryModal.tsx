@@ -230,17 +230,7 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
     <>
       <div className="fixed inset-0 bg-foreground/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
         <div className="bg-card rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col border border-border">
-          {loading && (
-            <div className="flex flex-col items-center justify-center py-16 px-6">
-              <div className="relative">
-                <div className="h-16 w-16 border-4 border-primary/20 rounded-full" />
-                <div className="h-16 w-16 border-4 border-primary border-t-transparent rounded-full animate-spin absolute inset-0" />
-                <BookOpen className="h-6 w-6 text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
-              </div>
-              <p className="mt-5 text-foreground font-heading font-semibold">Generating your summary...</p>
-              <p className="mt-1 text-muted-foreground text-sm">Powered by AI • Tailored for LGCSE</p>
-            </div>
-          )}
+          {loading && <FactLoadingScreen />}
 
           {error && (
             <div className="text-center py-12 px-6">
