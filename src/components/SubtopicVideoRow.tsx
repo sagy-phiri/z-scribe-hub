@@ -1,8 +1,7 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { Play, Check, ExternalLink } from "lucide-react";
-import { getSubtopicVideos, type SubtopicVideo } from "@/data/subtopicVideos";
-import { Badge } from "@/components/ui/badge";
+import { Check, ExternalLink, Play } from "lucide-react";
+import { getSubtopicVideos, getYoutubeThumbnailUrl, getYoutubeVideoUrl, type SubtopicVideo } from "@/data/subtopicVideos";
 
 interface SubtopicVideoRowProps {
   subjectKey: string;
@@ -16,81 +15,89 @@ const labelColors: Record<string, string> = {
   "Worked examples": "bg-accent/50 text-accent-foreground border-accent/30",
 };
 
+const clampTitle = (title: string) => {
+  const words = title.trim().split(/\s+/);
+  return words.length <= 6 ? title : `${words.slice(0, 6).join(" ")}…`;
+};
+
 const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowProps) => {
   const videos = getSubtopicVideos(subjectKey, topicId, subtopic);
   const [watched, setWatched] = useState<Set<string>>(() => {
     try {
-      const stored = localStorage.getItem("watched-videos");
+      const stored = localStorage.getItem("watched-video-ids");
       return stored ? new Set(JSON.parse(stored)) : new Set();
     } catch {
       return new Set();
     }
   });
-  const scrollRef = useRef<HTMLDivElement>(null);
 
   if (videos.length === 0) return null;
 
   const markWatched = (video: SubtopicVideo) => {
-    const next = new Set(watched).add(video.id);
+    const next = new Set(watched).add(video.videoId);
     setWatched(next);
     try {
-      localStorage.setItem("watched-videos", JSON.stringify([...next]));
+      localStorage.setItem("watched-video-ids", JSON.stringify([...next]));
     } catch {}
-    window.open(`https://www.youtube.com/watch?v=${video.youtubeId}`, "_blank", "noopener");
+
+    window.open(getYoutubeVideoUrl(video.videoId), "_blank", "noopener,noreferrer");
   };
 
   return (
     <div className="mt-2 mb-1">
-      <div
-        ref={scrollRef}
-        className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide snap-x snap-mandatory"
-        style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-      >
+      <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide snap-x snap-mandatory" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
         {videos.map((video, i) => (
           <motion.button
-            key={video.id}
+            key={`${subtopic}-${video.videoId}`}
             initial={{ opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: i * 0.06, duration: 0.25 }}
-            whileTap={{ scale: 0.95 }}
-            whileHover={{ scale: 1.03, y: -2 }}
+            whileTap={{ scale: 0.97 }}
+            whileHover={{ scale: 1.02, y: -2 }}
             onClick={() => markWatched(video)}
-            className="group relative flex-shrink-0 snap-start w-[180px] rounded-xl overflow-hidden bg-secondary/50 border border-border/50 shadow-sm hover:shadow-md hover:border-primary/30 transition-all duration-200 text-left focus:outline-none focus:ring-2 focus:ring-primary/40"
+            className="group relative w-[172px] flex-shrink-0 snap-start overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-all duration-200 text-left hover:border-primary/30 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary/40"
           >
-            {/* Thumbnail */}
-            <div className="relative aspect-video w-full bg-muted overflow-hidden">
+            <div className="relative aspect-video w-full overflow-hidden bg-secondary/60">
               <img
-                src={`https://img.youtube.com/vi/${video.youtubeId}/mqdefault.jpg`}
+                src={getYoutubeThumbnailUrl(video.videoId)}
                 alt={video.title}
-                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                 loading="lazy"
               />
-              {/* Play overlay */}
-              <div className="absolute inset-0 bg-background/0 group-hover:bg-background/30 transition-colors duration-200 flex items-center justify-center">
-                <div className="w-8 h-8 rounded-full bg-primary/90 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200 shadow-lg">
-                  <Play className="h-3.5 w-3.5 text-primary-foreground ml-0.5" />
+
+              <div className="absolute inset-0 flex items-center justify-center bg-background/0 transition-colors duration-200 group-hover:bg-background/35">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/90 opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100">
+                  <Play className="ml-0.5 h-4 w-4 text-primary-foreground" />
                 </div>
               </div>
-              {/* Watched indicator */}
-              {watched.has(video.id) && (
-                <div className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-primary flex items-center justify-center shadow-sm">
-                  <Check className="h-3 w-3 text-primary-foreground" />
+
+              {watched.has(video.videoId) && (
+                <div className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-semibold text-primary-foreground shadow-sm">
+                  <Check className="h-3 w-3" />
+                  Watched
                 </div>
               )}
             </div>
 
-            {/* Info */}
-            <div className="p-2.5 space-y-1.5">
-              <p className="text-xs font-medium text-card-foreground leading-tight line-clamp-2">
-                {video.title}
+            <div className="space-y-2 p-3">
+              <p className="line-clamp-2 text-sm font-medium leading-tight text-card-foreground">
+                {clampTitle(video.title)}
               </p>
-              <div className="flex items-center justify-between gap-1">
-                <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium border ${labelColors[video.label] || "bg-muted text-muted-foreground"}`}>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${labelColors[video.label] || "bg-muted text-muted-foreground"}`}>
                   {video.label}
                 </span>
-                <ExternalLink className="h-2.5 w-2.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+
+                <span className="inline-flex max-w-full items-center rounded-full border border-border bg-secondary/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                  <span className="truncate">{video.source}</span>
+                </span>
               </div>
-              <p className="text-[10px] text-muted-foreground truncate">{video.channel}</p>
+
+              <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                <span>YouTube</span>
+                <ExternalLink className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
+              </div>
             </div>
           </motion.button>
         ))}

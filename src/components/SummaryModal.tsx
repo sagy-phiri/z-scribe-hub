@@ -229,7 +229,7 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
     <>
       <div className="fixed inset-0 bg-foreground/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
         <div className="bg-card rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col border border-border">
-          {loading && <FactLoadingScreen />}
+          {loading && <FactLoadingScreen mode="summary" subjectKey={subjectKey} topicId={topicId} subtopic={subtopicName} />}
 
           {error && (
             <div className="text-center py-12 px-6">
