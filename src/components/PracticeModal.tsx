@@ -4,6 +4,7 @@ import { X, ChevronRight, Award, AlertCircle, CheckCircle2, Zap, Flame, RotateCc
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import FactLoadingScreen from "@/components/FactLoadingScreen";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 
@@ -216,14 +217,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
         {/* Content */}
         <div className="overflow-y-auto flex-1 px-5 py-4 relative z-10">
           {loading && (
-            <div className="flex flex-col items-center py-12">
-              <motion.div
-                className="h-12 w-12 border-4 border-primary/20 border-t-primary rounded-full"
-                animate={{ rotate: 360 }}
-                transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-              />
-              <p className="mt-4 text-muted-foreground text-sm">Entering focus tunnel...</p>
-            </div>
+            <FactLoadingScreen mode="questions" subjectKey={subjectKey} topicId={topicId} subtopic={subtopic} />
           )}
 
           {!loading && questions.length === 0 && (
