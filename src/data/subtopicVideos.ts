@@ -571,9 +571,8 @@ export function getSubtopicVideos(subjectKey: string, topicId: string, subtopic:
   return subtopicVideos[subjectKey]?.[topicId]?.[subtopic] || [];
 }
 
-/** Build a flat catalog of all subtopic video entries for the Videos page */
-export function getVideoCatalog() {
-  const { subjects } = require("@/data/subjects");
+/** Build a flat catalog of all subtopic video entries */
+export function getVideoCatalog(subjectsMap: Record<string, { name: string; topics: Array<{ id: string; name: string }> }>) {
   const catalog: Array<{
     subjectKey: string;
     subjectName: string;
@@ -584,13 +583,10 @@ export function getVideoCatalog() {
   }> = [];
 
   for (const [subjectKey, topics] of Object.entries(subtopicVideos)) {
-    const subjectInfo = (subjects as Record<string, { name: string }>)[subjectKey];
-    const subjectName = subjectInfo?.name || subjectKey;
+    const subjectName = subjectsMap[subjectKey]?.name || subjectKey;
 
     for (const [topicId, subtopics] of Object.entries(topics as Record<string, Record<string, SubtopicVideo[]>>)) {
-      // Find topic name from subjects data
-      const subjectData = (subjects as Record<string, { topics: Array<{ id: string; name: string }> }>)[subjectKey];
-      const topicData = subjectData?.topics?.find((t) => t.id === topicId);
+      const topicData = subjectsMap[subjectKey]?.topics?.find((t) => t.id === topicId);
       const topicName = topicData?.name || topicId;
 
       for (const [subtopic, videos] of Object.entries(subtopics)) {

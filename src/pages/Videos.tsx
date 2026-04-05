@@ -10,7 +10,7 @@ import { getVideoCatalog } from "@/data/subtopicVideos";
 const Videos = () => {
   const [search, setSearch] = useState("");
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
-  const catalog = useMemo(() => getVideoCatalog(), []);
+  const catalog = useMemo(() => getVideoCatalog(subjects), []);
   const allSubjects = useMemo(() => [...new Set(catalog.map((entry) => entry.subjectKey))], [catalog]);
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
