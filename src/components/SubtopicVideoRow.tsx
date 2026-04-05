@@ -34,13 +34,13 @@ const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowPro
   if (videos.length === 0) return null;
 
   const markWatched = (video: SubtopicVideo) => {
-    const next = new Set(watched).add(video.videoId);
+    const next = new Set(watched).add(video.youtubeId);
     setWatched(next);
     try {
       localStorage.setItem("watched-video-ids", JSON.stringify([...next]));
     } catch {}
 
-    window.open(getYoutubeVideoUrl(video.videoId), "_blank", "noopener,noreferrer");
+    window.open(getYoutubeVideoUrl(video.youtubeId), "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -48,7 +48,7 @@ const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowPro
       <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide snap-x snap-mandatory" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
         {videos.map((video, i) => (
           <motion.button
-            key={`${subtopic}-${video.videoId}`}
+            key={`${subtopic}-${video.youtubeId}`}
             initial={{ opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: i * 0.06, duration: 0.25 }}
@@ -59,7 +59,7 @@ const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowPro
           >
             <div className="relative aspect-video w-full overflow-hidden bg-secondary/60">
               <img
-                src={getYoutubeThumbnailUrl(video.videoId)}
+                src={getYoutubeThumbnailUrl(video.youtubeId)}
                 alt={video.title}
                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                 loading="lazy"
@@ -71,7 +71,7 @@ const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowPro
                 </div>
               </div>
 
-              {watched.has(video.videoId) && (
+              {watched.has(video.youtubeId) && (
                 <div className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-semibold text-primary-foreground shadow-sm">
                   <Check className="h-3 w-3" />
                   Watched
@@ -90,7 +90,7 @@ const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowPro
                 </span>
 
                 <span className="inline-flex max-w-full items-center rounded-full border border-border bg-secondary/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                  <span className="truncate">{video.source}</span>
+                  <span className="truncate">{video.channel}</span>
                 </span>
               </div>
 

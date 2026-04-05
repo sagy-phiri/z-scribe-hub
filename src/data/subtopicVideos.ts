@@ -6,6 +6,17 @@ export interface SubtopicVideo {
   channel: string;
 }
 
+// Aliases used by components
+export type { SubtopicVideo as SubtopicVideoType };
+
+export function getYoutubeThumbnailUrl(id: string): string {
+  return `https://img.youtube.com/vi/${id}/0.jpg`;
+}
+
+export function getYoutubeVideoUrl(id: string): string {
+  return `https://www.youtube.com/watch?v=${id}`;
+}
+
 // Map: subjectKey -> topicId -> subtopic name -> videos (max 5)
 export const subtopicVideos: Record<string, Record<string, Record<string, SubtopicVideo[]>>> = {
   mathematics: {
@@ -558,4 +569,38 @@ export const subtopicVideos: Record<string, Record<string, Record<string, Subtop
 /** Get videos for a specific subtopic */
 export function getSubtopicVideos(subjectKey: string, topicId: string, subtopic: string): SubtopicVideo[] {
   return subtopicVideos[subjectKey]?.[topicId]?.[subtopic] || [];
+}
+
+/** Build a flat catalog of all subtopic video entries */
+export function getVideoCatalog(subjectsMap: Record<string, { name: string; topics: Array<{ id: string; name: string }> }>) {
+  const catalog: Array<{
+    subjectKey: string;
+    subjectName: string;
+    topicId: string;
+    topicName: string;
+    subtopic: string;
+    videos: Array<SubtopicVideo & { source: string }>;
+  }> = [];
+
+  for (const [subjectKey, topics] of Object.entries(subtopicVideos)) {
+    const subjectName = subjectsMap[subjectKey]?.name || subjectKey;
+
+    for (const [topicId, subtopics] of Object.entries(topics as Record<string, Record<string, SubtopicVideo[]>>)) {
+      const topicData = subjectsMap[subjectKey]?.topics?.find((t) => t.id === topicId);
+      const topicName = topicData?.name || topicId;
+
+      for (const [subtopic, videos] of Object.entries(subtopics)) {
+        catalog.push({
+          subjectKey,
+          subjectName,
+          topicId,
+          topicName,
+          subtopic,
+          videos: videos.map((v) => ({ ...v, source: v.channel })),
+        });
+      }
+    }
+  }
+
+  return catalog;
 }
