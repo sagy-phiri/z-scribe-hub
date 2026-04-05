@@ -9,22 +9,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    let body: { subject?: string; topic?: string; subtopic?: string };
-    try {
-      body = await req.json();
-    } catch {
-      return new Response(JSON.stringify({ error: "Invalid JSON in request body" }), {
-        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const { subject, topic, subtopic } = body;
-    if (!subject || !topic || !subtopic) {
-      return new Response(JSON.stringify({ error: "Missing subject, topic, or subtopic" }), {
-        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
+    const { subject, topic, subtopic } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
@@ -35,7 +20,7 @@ serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model: "google/gemini-3-flash-preview",
         messages: [
           {
             role: "system",
@@ -71,8 +56,6 @@ Make it engaging and student-friendly. Use clear formatting.`,
     });
 
     if (!response.ok) {
-      const text = await response.text();
-      console.error("AI error:", response.status, text);
       if (response.status === 429) {
         return new Response(JSON.stringify({ error: "Rate limited. Please try again later." }), {
           status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -83,23 +66,12 @@ Make it engaging and student-friendly. Use clear formatting.`,
           status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      throw new Error(`AI gateway error: ${response.status}`);
+      const t = await response.text();
+      console.error("AI error:", response.status, t);
+      throw new Error("AI gateway error");
     }
 
-    const rawText = await response.text();
-    if (!rawText || rawText.trim().length === 0) {
-      console.error("AI returned empty response body");
-      throw new Error("AI returned an empty response");
-    }
-
-    let data: any;
-    try {
-      data = JSON.parse(rawText);
-    } catch (parseErr) {
-      console.error("Failed to parse AI response:", rawText.substring(0, 500));
-      throw new Error("AI returned invalid JSON");
-    }
-
+    const data = await response.json();
     const summary = data.choices?.[0]?.message?.content || "No summary generated.";
 
     return new Response(JSON.stringify({ summary }), {
