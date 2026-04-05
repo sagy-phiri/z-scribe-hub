@@ -579,7 +579,7 @@ export function getVideoCatalog(subjectsMap: Record<string, { name: string; topi
     topicId: string;
     topicName: string;
     subtopic: string;
-    videos: Array<SubtopicVideo & { source: string }>;
+    videos: SubtopicVideo[];
   }> = [];
 
   for (const [subjectKey, topics] of Object.entries(subtopicVideos)) {
