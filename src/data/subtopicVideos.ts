@@ -2,8 +2,18 @@ export interface SubtopicVideo {
   id: string;
   title: string;
   youtubeId: string;
+  videoId: string;
   label: "Quick explanation" | "Exam focus" | "Worked examples";
   channel: string;
+  source: string;
+}
+
+export function getYoutubeThumbnailUrl(videoId: string): string {
+  return `https://img.youtube.com/vi/${videoId}/0.jpg`;
+}
+
+export function getYoutubeVideoUrl(videoId: string): string {
+  return `https://www.youtube.com/watch?v=${videoId}`;
 }
 
 // Map: subjectKey -> topicId -> subtopic name -> videos (max 5)
