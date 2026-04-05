@@ -596,7 +596,7 @@ export function getVideoCatalog(subjectsMap: Record<string, { name: string; topi
           topicId,
           topicName,
           subtopic,
-          videos: videos.map((v) => ({ ...v, source: v.channel })),
+          videos,
         });
       }
     }
