@@ -4,17 +4,17 @@ export interface SubtopicVideo {
   youtubeId: string;
   label: "Quick explanation" | "Exam focus" | "Worked examples";
   channel: string;
-  /** Aliases for compatibility */
-  get videoId(): string;
-  get source(): string;
 }
 
-export function getYoutubeThumbnailUrl(videoId: string): string {
-  return `https://img.youtube.com/vi/${videoId}/0.jpg`;
+// Aliases used by components
+export type { SubtopicVideo as SubtopicVideoType };
+
+export function getYoutubeThumbnailUrl(id: string): string {
+  return `https://img.youtube.com/vi/${id}/0.jpg`;
 }
 
-export function getYoutubeVideoUrl(videoId: string): string {
-  return `https://www.youtube.com/watch?v=${videoId}`;
+export function getYoutubeVideoUrl(id: string): string {
+  return `https://www.youtube.com/watch?v=${id}`;
 }
 
 // Map: subjectKey -> topicId -> subtopic name -> videos (max 5)
