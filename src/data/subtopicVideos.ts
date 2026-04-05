@@ -570,3 +570,41 @@ export const subtopicVideos: Record<string, Record<string, Record<string, Subtop
 export function getSubtopicVideos(subjectKey: string, topicId: string, subtopic: string): SubtopicVideo[] {
   return subtopicVideos[subjectKey]?.[topicId]?.[subtopic] || [];
 }
+
+/** Build a flat catalog of all subtopic video entries for the Videos page */
+export function getVideoCatalog() {
+  const { subjects } = require("@/data/subjects");
+  const catalog: Array<{
+    subjectKey: string;
+    subjectName: string;
+    topicId: string;
+    topicName: string;
+    subtopic: string;
+    videos: Array<SubtopicVideo & { source: string }>;
+  }> = [];
+
+  for (const [subjectKey, topics] of Object.entries(subtopicVideos)) {
+    const subjectInfo = (subjects as Record<string, { name: string }>)[subjectKey];
+    const subjectName = subjectInfo?.name || subjectKey;
+
+    for (const [topicId, subtopics] of Object.entries(topics as Record<string, Record<string, SubtopicVideo[]>>)) {
+      // Find topic name from subjects data
+      const subjectData = (subjects as Record<string, { topics: Array<{ id: string; name: string }> }>)[subjectKey];
+      const topicData = subjectData?.topics?.find((t) => t.id === topicId);
+      const topicName = topicData?.name || topicId;
+
+      for (const [subtopic, videos] of Object.entries(subtopics)) {
+        catalog.push({
+          subjectKey,
+          subjectName,
+          topicId,
+          topicName,
+          subtopic,
+          videos: videos.map((v) => ({ ...v, source: v.channel })),
+        });
+      }
+    }
+  }
+
+  return catalog;
+}
