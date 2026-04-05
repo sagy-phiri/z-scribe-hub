@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect } from "react";
-import ReactMarkdown from "react-markdown";
 import LivingLayout from "@/components/LivingLayout";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -101,13 +100,7 @@ const Chat = () => {
                   ? "bg-primary text-primary-foreground rounded-br-md"
                   : "glass rounded-bl-md"
               }`}>
-                {msg.role === "assistant" ? (
-                  <div className="prose prose-sm dark:prose-invert max-w-none prose-p:my-1 prose-ul:my-1 prose-ol:my-1 prose-li:my-0.5 prose-headings:my-2 prose-headings:text-foreground prose-strong:text-foreground prose-code:text-primary prose-code:bg-secondary/50 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-secondary/50 prose-pre:rounded-lg">
-                    <ReactMarkdown>{msg.content}</ReactMarkdown>
-                  </div>
-                ) : (
-                  msg.content
-                )}
+                {msg.content}
               </div>
               {msg.role === "user" && (
                 <div className="bg-secondary rounded-lg p-1.5 h-7 w-7 shrink-0 flex items-center justify-center">
