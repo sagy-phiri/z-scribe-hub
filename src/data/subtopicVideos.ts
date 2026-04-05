@@ -2,10 +2,11 @@ export interface SubtopicVideo {
   id: string;
   title: string;
   youtubeId: string;
-  videoId: string;
   label: "Quick explanation" | "Exam focus" | "Worked examples";
   channel: string;
-  source: string;
+  /** Aliases for compatibility */
+  get videoId(): string;
+  get source(): string;
 }
 
 export function getYoutubeThumbnailUrl(videoId: string): string {
