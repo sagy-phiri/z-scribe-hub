@@ -90,7 +90,7 @@ const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowPro
                 </span>
 
                 <span className="inline-flex max-w-full items-center rounded-full border border-border bg-secondary/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                  <span className="truncate">{video.channel}</span>
+                  <span className="truncate">{video.source}</span>
                 </span>
               </div>
 
