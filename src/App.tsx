@@ -11,6 +11,7 @@ import Subjects from "./pages/Subjects.tsx";
 import Progress from "./pages/Progress.tsx";
 import Timetable from "./pages/Timetable.tsx";
 import Reports from "./pages/Reports.tsx";
+import Syllabi from "./pages/Syllabi.tsx";
 import Videos from "./pages/Videos.tsx";
 import Chat from "./pages/Chat.tsx";
 import Scanner from "./pages/Scanner.tsx";
