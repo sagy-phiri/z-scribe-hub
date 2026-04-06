@@ -182,7 +182,7 @@ const SectionCard = ({ section, index }: { section: ParsedSection; index: number
             const content = line.replace(/^[•\-→]\s*/, "");
             const colonIdx = content.indexOf(":");
 
-            return (
+            rendered.push(
               <motion.div
                 key={i}
                 initial={{ opacity: 0, x: -8 }}
@@ -202,13 +202,14 @@ const SectionCard = ({ section, index }: { section: ParsedSection; index: number
                 </p>
               </motion.div>
             );
+            return;
           }
 
           // Numbered items
           if (/^\d+[\.\)]/.test(line)) {
             const num = line.match(/^(\d+)/)?.[1];
             const content = line.replace(/^\d+[\.\)]\s*/, "");
-            return (
+            rendered.push(
               <motion.div
                 key={i}
                 initial={{ opacity: 0, x: -8 }}
@@ -222,22 +223,27 @@ const SectionCard = ({ section, index }: { section: ParsedSection; index: number
                 <p className="text-card-foreground text-[13px] leading-relaxed">{renderMathInText(content)}</p>
               </motion.div>
             );
+            return;
           }
 
           // Math/formula lines
           if (line.includes("$")) {
-            return (
+            rendered.push(
               <div key={i} className="bg-card/80 border border-border/50 rounded-xl px-3 py-2 my-1">
                 <div className="text-card-foreground text-[13px] leading-relaxed">{renderMathInText(line)}</div>
               </div>
             );
+            return;
           }
 
           // Regular text
-          return (
+          rendered.push(
             <p key={i} className="text-card-foreground text-[13px] leading-relaxed pl-1">{renderMathInText(line)}</p>
           );
-        })}
+          });
+
+          return rendered;
+        })()}
       </div>
     </motion.div>
   );
