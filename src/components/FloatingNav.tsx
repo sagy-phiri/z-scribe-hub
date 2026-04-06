@@ -2,7 +2,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import ThemeToggle from "@/components/ThemeToggle";
 import { motion, AnimatePresence } from "framer-motion";
-import { Home, BookOpen, BarChart3, Calendar, FileText, Play, MessageSquare, Camera, Settings, LogOut, Menu, X } from "lucide-react";
+import { Home, BookOpen, BarChart3, Calendar, FileText, Play, MessageSquare, Camera, Settings, LogOut, Menu, X, BookMarked } from "lucide-react";
 import { useState } from "react";
 
 const navItems = [
