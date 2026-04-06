@@ -92,9 +92,27 @@ const parseSections = (text: string): ParsedSection[] => {
   const lines = cleaned.split("\n");
   const sections: ParsedSection[] = [];
   let current: ParsedSection | null = null;
+  let inCodeBlock = false;
 
   for (const line of lines) {
     const trimmed = line.trim();
+
+    // Handle code blocks (ASCII diagrams)
+    if (trimmed.startsWith("```")) {
+      inCodeBlock = !inCodeBlock;
+      if (inCodeBlock && current) {
+        current.lines.push("```");
+      } else if (!inCodeBlock && current) {
+        current.lines.push("```");
+      }
+      continue;
+    }
+
+    if (inCodeBlock) {
+      if (current) current.lines.push(line); // preserve original spacing
+      continue;
+    }
+
     if (!trimmed) continue;
 
     // Detect section headers (emoji-prefixed lines)
