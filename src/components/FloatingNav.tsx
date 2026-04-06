@@ -11,6 +11,7 @@ const navItems = [
   { path: "/progress", icon: BarChart3, label: "Progress" },
   { path: "/timetable", icon: Calendar, label: "Timetable" },
   { path: "/reports", icon: FileText, label: "Reports" },
+  { path: "/syllabi", icon: BookMarked, label: "Syllabi" },
   { path: "/videos", icon: Play, label: "Videos" },
   { path: "/chat", icon: MessageSquare, label: "AI Chat" },
   { path: "/scanner", icon: Camera, label: "Scanner" },
