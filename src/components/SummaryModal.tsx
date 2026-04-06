@@ -152,9 +152,33 @@ const SectionCard = ({ section, index }: { section: ParsedSection; index: number
 
       {/* Section Content */}
       <div className="space-y-1.5 pl-1">
-        {section.lines.map((line, i) => {
-          // Bullet points
-          if (line.startsWith("•") || line.startsWith("-") || line.startsWith("→")) {
+        {(() => {
+          const rendered: React.ReactNode[] = [];
+          let codeBlockLines: string[] = [];
+          let inCode = false;
+
+          section.lines.forEach((line, i) => {
+            if (line === "```") {
+              if (inCode) {
+                // End code block - render as diagram
+                rendered.push(
+                  <div key={`code-${i}`} className="bg-card border border-border rounded-xl p-3 my-2 overflow-x-auto">
+                    <pre className="text-[11px] leading-relaxed text-foreground font-mono whitespace-pre">{codeBlockLines.join("\n")}</pre>
+                  </div>
+                );
+                codeBlockLines = [];
+              }
+              inCode = !inCode;
+              return;
+            }
+
+            if (inCode) {
+              codeBlockLines.push(line);
+              return;
+            }
+
+            // Bullet points
+            if (line.startsWith("•") || line.startsWith("-") || line.startsWith("→")) {
             const content = line.replace(/^[•\-→]\s*/, "");
             const colonIdx = content.indexOf(":");
 
