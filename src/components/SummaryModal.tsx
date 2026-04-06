@@ -62,7 +62,9 @@ interface ParsedSection {
 
 const sectionMeta: Record<string, { icon: React.ReactNode; bg: string; border: string }> = {
   "key-idea": { icon: <Lightbulb className="h-4 w-4 text-primary" />, bg: "bg-primary/5", border: "border-primary/20" },
+  "definitions": { icon: <BookOpen className="h-4 w-4 text-primary" />, bg: "bg-accent/20", border: "border-accent/30" },
   "core-points": { icon: <CheckCircle2 className="h-4 w-4 text-primary" />, bg: "bg-accent/30", border: "border-accent/40" },
+  "diagrams": { icon: <FlaskConical className="h-4 w-4 text-primary" />, bg: "bg-primary/5", border: "border-primary/15" },
   "example": { icon: <FlaskConical className="h-4 w-4 text-primary" />, bg: "bg-secondary/50", border: "border-border" },
   "exam-tip": { icon: <Target className="h-4 w-4 text-destructive" />, bg: "bg-destructive/5", border: "border-destructive/20" },
   "formulas": { icon: <Sparkles className="h-4 w-4 text-primary" />, bg: "bg-primary/5", border: "border-primary/20" },
