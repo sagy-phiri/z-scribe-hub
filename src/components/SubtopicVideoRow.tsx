@@ -53,7 +53,7 @@ const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowPro
   return (
     <div className="mt-2 mb-1">
       <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide snap-x snap-mandatory" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
-        {videos.map((video, i) => (
+        {validVideos.map((video, i) => (
           <motion.button
             key={`${subtopic}-${video.youtubeId}`}
             initial={{ opacity: 0, scale: 0.92 }}

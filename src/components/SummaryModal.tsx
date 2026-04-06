@@ -62,10 +62,10 @@ interface ParsedSection {
 
 const sectionMeta: Record<string, { icon: React.ReactNode; bg: string; border: string }> = {
   "key-idea": { icon: <Lightbulb className="h-4 w-4 text-primary" />, bg: "bg-primary/5", border: "border-primary/20" },
-  "core-points": { icon: <CheckCircle2 className="h-4 w-4 text-emerald-500" />, bg: "bg-emerald-500/5", border: "border-emerald-500/20" },
-  "example": { icon: <FlaskConical className="h-4 w-4 text-violet-500" />, bg: "bg-violet-500/5", border: "border-violet-500/20" },
-  "exam-tip": { icon: <Target className="h-4 w-4 text-amber-500" />, bg: "bg-amber-500/8", border: "border-amber-500/30" },
-  "formulas": { icon: <Sparkles className="h-4 w-4 text-blue-500" />, bg: "bg-blue-500/5", border: "border-blue-500/20" },
+  "core-points": { icon: <CheckCircle2 className="h-4 w-4 text-primary" />, bg: "bg-accent/30", border: "border-accent/40" },
+  "example": { icon: <FlaskConical className="h-4 w-4 text-primary" />, bg: "bg-secondary/50", border: "border-border" },
+  "exam-tip": { icon: <Target className="h-4 w-4 text-destructive" />, bg: "bg-destructive/5", border: "border-destructive/20" },
+  "formulas": { icon: <Sparkles className="h-4 w-4 text-primary" />, bg: "bg-primary/5", border: "border-primary/20" },
   "generic": { icon: <BookOpen className="h-4 w-4 text-muted-foreground" />, bg: "bg-secondary/40", border: "border-border" },
 };
 
