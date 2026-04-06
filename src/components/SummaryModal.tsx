@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import { X, BookOpen, Brain, Sparkles, ChevronRight, Play, Volume2, VolumeX, PenLine, Eye, Lightbulb, FlaskConical, Zap } from "lucide-react";
+import { X, BookOpen, Brain, Sparkles, ChevronRight, Volume2, VolumeX, PenLine, Lightbulb, Target, CheckCircle2, FlaskConical, AlertTriangle } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import ActiveNotes from "@/components/ActiveNotes";
 import SubtopicVideoRow from "@/components/SubtopicVideoRow";
@@ -19,19 +20,14 @@ interface SummaryModalProps {
   learningStyle?: string;
 }
 
-// Render LaTeX equations inline using KaTeX
 const renderMathInText = (text: string): React.ReactNode[] => {
-  // Match $$...$$ (display) and $...$ (inline)
   const parts: React.ReactNode[] = [];
   let remaining = text;
   let key = 0;
 
   while (remaining.length > 0) {
-    // Display math $$...$$
     const displayMatch = remaining.match(/\$\$(.*?)\$\$/s);
-    // Inline math $...$
     const inlineMatch = remaining.match(/\$(.*?)\$/);
-
     const match = displayMatch && inlineMatch
       ? (displayMatch.index! <= inlineMatch.index! ? displayMatch : inlineMatch)
       : displayMatch || inlineMatch;
@@ -40,45 +36,166 @@ const renderMathInText = (text: string): React.ReactNode[] => {
       parts.push(<span key={key++}>{remaining}</span>);
       break;
     }
-
-    // Text before the match
     if (match.index > 0) {
       parts.push(<span key={key++}>{remaining.slice(0, match.index)}</span>);
     }
-
     const isDisplay = match[0].startsWith("$$");
     const latex = match[1];
-
     try {
-      const html = katex.renderToString(latex, {
-        throwOnError: false,
-        displayMode: isDisplay,
-      });
+      const html = katex.renderToString(latex, { throwOnError: false, displayMode: isDisplay });
       parts.push(
-        <span
-          key={key++}
-          className={isDisplay ? "block my-3 text-center overflow-x-auto" : "inline"}
-          dangerouslySetInnerHTML={{ __html: html }}
-        />
+        <span key={key++} className={isDisplay ? "block my-3 text-center overflow-x-auto" : "inline"} dangerouslySetInnerHTML={{ __html: html }} />
       );
     } catch {
       parts.push(<code key={key++} className="text-destructive bg-destructive/10 px-1 rounded text-xs">{latex}</code>);
     }
-
     remaining = remaining.slice(match.index + match[0].length);
   }
-
   return parts;
 };
 
-// Visual learner icons for sections
-const sectionIcons = [
-  <Eye className="h-4 w-4" />,
-  <Lightbulb className="h-4 w-4" />,
-  <FlaskConical className="h-4 w-4" />,
-  <Zap className="h-4 w-4" />,
-  <Brain className="h-4 w-4" />,
-];
+interface ParsedSection {
+  type: "key-idea" | "core-points" | "example" | "exam-tip" | "formulas" | "generic";
+  title: string;
+  lines: string[];
+}
+
+const sectionMeta: Record<string, { icon: React.ReactNode; bg: string; border: string }> = {
+  "key-idea": { icon: <Lightbulb className="h-4 w-4 text-primary" />, bg: "bg-primary/5", border: "border-primary/20" },
+  "core-points": { icon: <CheckCircle2 className="h-4 w-4 text-emerald-500" />, bg: "bg-emerald-500/5", border: "border-emerald-500/20" },
+  "example": { icon: <FlaskConical className="h-4 w-4 text-violet-500" />, bg: "bg-violet-500/5", border: "border-violet-500/20" },
+  "exam-tip": { icon: <Target className="h-4 w-4 text-amber-500" />, bg: "bg-amber-500/8", border: "border-amber-500/30" },
+  "formulas": { icon: <Sparkles className="h-4 w-4 text-blue-500" />, bg: "bg-blue-500/5", border: "border-blue-500/20" },
+  "generic": { icon: <BookOpen className="h-4 w-4 text-muted-foreground" />, bg: "bg-secondary/40", border: "border-border" },
+};
+
+const classifySection = (title: string): string => {
+  const t = title.toLowerCase();
+  if (t.includes("key idea") || t.includes("quick summary") || t.includes("summary")) return "key-idea";
+  if (t.includes("core point") || t.includes("key concept") || t.includes("main idea") || t.includes("important point")) return "core-points";
+  if (t.includes("example") || t.includes("application") || t.includes("real-life") || t.includes("real life") || t.includes("scenario")) return "example";
+  if (t.includes("exam") || t.includes("tip") || t.includes("memory") || t.includes("trick") || t.includes("mnemonic")) return "exam-tip";
+  if (t.includes("formula") || t.includes("equation")) return "formulas";
+  if (t.includes("practice") || t.includes("question")) return "core-points";
+  return "generic";
+};
+
+const parseSections = (text: string): ParsedSection[] => {
+  const cleaned = text
+    .replace(/\*\*\*/g, "").replace(/\*\*/g, "").replace(/\*/g, "")
+    .replace(/###\s*/g, "").replace(/##\s*/g, "").replace(/#\s*/g, "");
+
+  const lines = cleaned.split("\n");
+  const sections: ParsedSection[] = [];
+  let current: ParsedSection | null = null;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    // Detect section headers (emoji-prefixed lines)
+    if (/^[🎯📚🔢💡🌟✍️⚡🧠📝🔬🔑📖✅💪🧪🔍📊🎓🧮⚗️🔋💫🌍]/.test(trimmed)) {
+      if (current) sections.push(current);
+      const type = classifySection(trimmed);
+      current = { type: type as ParsedSection["type"], title: trimmed, lines: [] };
+    } else {
+      if (!current) {
+        current = { type: "key-idea", title: "Overview", lines: [] };
+      }
+      current.lines.push(trimmed);
+    }
+  }
+  if (current) sections.push(current);
+  return sections;
+};
+
+const SectionCard = ({ section, index }: { section: ParsedSection; index: number }) => {
+  const meta = sectionMeta[section.type] || sectionMeta.generic;
+  const isExamTip = section.type === "exam-tip";
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.08, duration: 0.35, ease: "easeOut" }}
+      className={`rounded-2xl border ${meta.border} ${meta.bg} p-4 space-y-3 ${isExamTip ? "ring-1 ring-amber-500/20" : ""}`}
+    >
+      {/* Section Header */}
+      <div className="flex items-center gap-2.5">
+        <div className="rounded-lg bg-card p-1.5 shadow-sm border border-border/50">
+          {meta.icon}
+        </div>
+        <h4 className="text-sm font-heading font-bold text-foreground leading-tight">{section.title}</h4>
+      </div>
+
+      {/* Section Content */}
+      <div className="space-y-1.5 pl-1">
+        {section.lines.map((line, i) => {
+          // Bullet points
+          if (line.startsWith("•") || line.startsWith("-") || line.startsWith("→")) {
+            const content = line.replace(/^[•\-→]\s*/, "");
+            const colonIdx = content.indexOf(":");
+
+            return (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, x: -8 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: index * 0.08 + i * 0.03, duration: 0.25 }}
+                className="flex gap-2.5 py-1.5 pl-2 border-l-2 border-primary/20 hover:border-primary/50 hover:bg-card/50 rounded-r-lg transition-all"
+              >
+                <ChevronRight className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" />
+                <p className="text-card-foreground text-[13px] leading-relaxed">
+                  {colonIdx > 0 && colonIdx < 50 ? (
+                    <>
+                      <span className="font-semibold text-foreground">{content.slice(0, colonIdx)}</span>
+                      <span className="text-muted-foreground">:</span>
+                      {renderMathInText(content.slice(colonIdx + 1))}
+                    </>
+                  ) : renderMathInText(content)}
+                </p>
+              </motion.div>
+            );
+          }
+
+          // Numbered items
+          if (/^\d+[\.\)]/.test(line)) {
+            const num = line.match(/^(\d+)/)?.[1];
+            const content = line.replace(/^\d+[\.\)]\s*/, "");
+            return (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, x: -8 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: index * 0.08 + i * 0.03, duration: 0.25 }}
+                className="flex gap-2.5 py-1.5 pl-1"
+              >
+                <span className="bg-primary text-primary-foreground text-[10px] font-bold rounded-full h-5 w-5 flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+                  {num}
+                </span>
+                <p className="text-card-foreground text-[13px] leading-relaxed">{renderMathInText(content)}</p>
+              </motion.div>
+            );
+          }
+
+          // Math/formula lines
+          if (line.includes("$")) {
+            return (
+              <div key={i} className="bg-card/80 border border-border/50 rounded-xl px-3 py-2 my-1">
+                <div className="text-card-foreground text-[13px] leading-relaxed">{renderMathInText(line)}</div>
+              </div>
+            );
+          }
+
+          // Regular text
+          return (
+            <p key={i} className="text-card-foreground text-[13px] leading-relaxed pl-1">{renderMathInText(line)}</p>
+          );
+        })}
+      </div>
+    </motion.div>
+  );
+};
 
 const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicName, subjectKey, topicId, learningStyle = "mixed" }: SummaryModalProps) => {
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -86,7 +203,8 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
   const [showNotes, setShowNotes] = useState(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
-  const isVisual = learningStyle === "visual" || learningStyle === "mixed";
+  const showAudio = learningStyle === "auditory" || learningStyle === "mixed";
+  const showNotesPrompt = learningStyle === "reading" || learningStyle === "mixed";
 
   const handleSpeak = useCallback(() => {
     if (isSpeaking) {
@@ -107,246 +225,125 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
     setIsSpeaking(true);
   }, [summary, speechRate, isSpeaking]);
 
-  const showAudio = learningStyle === "auditory" || learningStyle === "mixed";
-  const showNotesPrompt = learningStyle === "reading" || learningStyle === "mixed";
-
   if (!loading && !summary && !error) return null;
 
-  const renderFormattedSummary = (text: string) => {
-    const cleaned = text
-      .replace(/\*\*\*/g, "")
-      .replace(/\*\*/g, "")
-      .replace(/\*/g, "")
-      .replace(/##\s*/g, "")
-      .replace(/###\s*/g, "")
-      .replace(/#\s*/g, "");
-
-    const lines = cleaned.split("\n");
-    let sectionIndex = 0;
-
-    return lines.map((line, i) => {
-      const trimmed = line.trim();
-      if (!trimmed) return null;
-
-      // Section headers with emoji
-      if (/^[🎯📚🔢💡🌟✍️⚡🧠📝🔬🔑📖✅💪🧪🔍📊🎓🧮⚗️🔋💫🌍]/.test(trimmed)) {
-        sectionIndex++;
-        const colors = [
-          "from-primary/20 to-primary/5 border-primary/40",
-          "from-accent/20 to-accent/5 border-accent/40",
-          "from-stat-purple/20 to-stat-purple/5 border-stat-purple/40",
-          "from-stat-amber/20 to-stat-amber/5 border-stat-amber/40",
-          "from-stat-blue/20 to-stat-blue/5 border-stat-blue/40",
-        ];
-        const colorClass = colors[(sectionIndex - 1) % colors.length];
-        return (
-          <div key={i} className={`mt-6 mb-3 first:mt-0 bg-gradient-to-r ${colorClass} border-l-4 rounded-r-xl px-4 py-3 flex items-center gap-3`}>
-            {isVisual && (
-              <div className="bg-card rounded-lg p-1.5 shadow-sm shrink-0">
-                {sectionIcons[(sectionIndex - 1) % sectionIcons.length]}
-              </div>
-            )}
-            <h4 className="text-base font-heading font-bold text-foreground">{trimmed}</h4>
-          </div>
-        );
-      }
-
-      // Formula/equation line (visual: render in a highlighted box)
-      if (trimmed.includes("$") || trimmed.match(/[=+\-×÷].*[=+\-×÷]/) || trimmed.match(/^\s*[A-Z][a-z]?\s*[+→=]/)) {
-        if (trimmed.includes("$")) {
-          return (
-            <div key={i} className={`my-3 ${isVisual ? "bg-gradient-to-r from-primary/5 to-accent/5 border border-primary/20 rounded-xl px-4 py-3 shadow-sm" : "px-2"}`}>
-              <div className="text-card-foreground text-sm leading-relaxed">
-                {renderMathInText(trimmed)}
-              </div>
-            </div>
-          );
-        }
-      }
-
-      // Bullet points
-      if (trimmed.startsWith("•") || trimmed.startsWith("-") || trimmed.startsWith("→")) {
-        const content = trimmed.replace(/^[•\-→]\s*/, "");
-        const colonIdx = content.indexOf(":");
-        
-        if (isVisual && colonIdx > 0 && colonIdx < 60) {
-          // Visual: card-style key-value pairs
-          return (
-            <div key={i} className="flex gap-3 py-2.5 pl-3 ml-2 border-l-2 border-primary/30 hover:border-primary hover:bg-primary/5 rounded-r-xl transition-all group">
-              <div className="bg-primary/10 rounded-lg p-1 shrink-0 mt-0.5 group-hover:bg-primary/20 transition-colors">
-                <ChevronRight className="h-3.5 w-3.5 text-primary" />
-              </div>
-              <p className="text-card-foreground text-sm leading-relaxed">
-                <span className="font-bold text-foreground bg-primary/10 px-1.5 py-0.5 rounded-md">{content.slice(0, colonIdx)}</span>
-                <span className="text-muted-foreground mx-1">—</span>
-                {renderMathInText(content.slice(colonIdx + 1))}
-              </p>
-            </div>
-          );
-        }
-        
-        if (colonIdx > 0 && colonIdx < 60) {
-          return (
-            <div key={i} className="flex gap-3 py-2 pl-3 ml-2 border-l-2 border-muted hover:border-primary/50 hover:bg-secondary/30 rounded-r-lg transition-colors">
-              <ChevronRight className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-              <p className="text-card-foreground text-sm leading-relaxed">
-                <span className="font-semibold text-foreground bg-primary/5 px-1 rounded">{content.slice(0, colonIdx)}</span>
-                <span className="text-muted-foreground">:</span>
-                {renderMathInText(content.slice(colonIdx + 1))}
-              </p>
-            </div>
-          );
-        }
-        return (
-          <div key={i} className="flex gap-3 py-2 pl-3 ml-2 border-l-2 border-muted hover:border-primary/50 hover:bg-secondary/30 rounded-r-lg transition-colors">
-            <ChevronRight className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-            <p className="text-card-foreground text-sm leading-relaxed">{renderMathInText(content)}</p>
-          </div>
-        );
-      }
-
-      // Numbered items
-      if (/^\d+[\.\)]/.test(trimmed)) {
-        const num = trimmed.match(/^(\d+)/)?.[1];
-        const content = trimmed.replace(/^\d+[\.\)]\s*/, "");
-        return (
-          <div key={i} className={`flex gap-3 py-2.5 pl-2 ml-1 group ${isVisual ? "hover:bg-primary/5 rounded-xl transition-colors" : ""}`}>
-            <span className="bg-primary text-primary-foreground text-xs font-bold rounded-full h-6 w-6 flex items-center justify-center shrink-0 mt-0.5 shadow-sm group-hover:scale-110 transition-transform">
-              {num}
-            </span>
-            <p className="text-card-foreground text-sm leading-relaxed">{renderMathInText(content)}</p>
-          </div>
-        );
-      }
-
-      return (
-        <p key={i} className="text-card-foreground text-sm leading-relaxed mb-2 pl-2">{renderMathInText(trimmed)}</p>
-      );
-    });
-  };
+  const sections = summary ? parseSections(summary) : [];
 
   return (
     <>
-      <div className="fixed inset-0 bg-foreground/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-        <div className="bg-card rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col border border-border">
-          {loading && <FactLoadingScreen mode="summary" subjectKey={subjectKey} topicId={topicId} subtopic={subtopicName} />}
+      <AnimatePresence>
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 bg-foreground/40 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            transition={{ duration: 0.3, ease: "easeOut" }}
+            className="bg-card rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col border border-border"
+          >
+            {loading && <FactLoadingScreen mode="summary" subjectKey={subjectKey} topicId={topicId} subtopic={subtopicName} />}
 
-          {error && (
-            <div className="text-center py-12 px-6">
-              <div className="bg-destructive/10 rounded-full h-16 w-16 flex items-center justify-center mx-auto mb-4">
-                <X className="h-8 w-8 text-destructive" />
-              </div>
-              <p className="text-destructive font-heading font-bold text-lg">{error}</p>
-              <Button onClick={onClose} variant="outline" className="mt-4">Go Back</Button>
-            </div>
-          )}
-
-          {summary && !loading && (
-            <>
-              {/* Header */}
-              <div className="bg-gradient-to-r from-primary/15 via-primary/5 to-accent/10 px-6 py-5 border-b border-border flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="bg-primary rounded-xl p-2.5 shadow-sm">
-                    <BookOpen className="h-5 w-5 text-primary-foreground" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-heading font-bold text-card-foreground leading-tight">
-                      {subtopicName || "Topic Summary"}
-                    </h3>
-                    <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
-                      <Sparkles className="h-3 w-3" /> AI-generated study guide
-                      {isVisual && <span className="ml-1 bg-primary/10 text-primary px-1.5 py-0.5 rounded-full text-[10px] font-medium">Visual Mode</span>}
-                    </p>
-                  </div>
+            {error && (
+              <div className="text-center py-12 px-6">
+                <div className="bg-destructive/10 rounded-full h-16 w-16 flex items-center justify-center mx-auto mb-4">
+                  <AlertTriangle className="h-8 w-8 text-destructive" />
                 </div>
-                <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-secondary p-2">
-                  <X className="h-5 w-5" />
-                </button>
+                <p className="text-destructive font-heading font-bold text-lg">{error}</p>
+                <Button onClick={onClose} variant="outline" className="mt-4">Go Back</Button>
               </div>
+            )}
 
-              {/* Content */}
-              <div className="overflow-y-auto flex-1 px-6 py-5 space-y-4">
-                {/* Auditory controls */}
-                {showAudio && (
-                  <div className="flex items-center gap-3 bg-secondary/30 rounded-xl p-3 border border-border">
-                    <Button size="sm" variant={isSpeaking ? "destructive" : "default"} onClick={handleSpeak} className="gap-2">
-                      {isSpeaking ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-                      {isSpeaking ? "Stop" : "Listen"}
-                    </Button>
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      Speed:
-                      {[0.75, 1, 1.25, 1.5].map((r) => (
-                        <button
-                          key={r}
-                          onClick={() => setSpeechRate(r)}
-                          className={`px-2 py-0.5 rounded ${speechRate === r ? "bg-primary text-primary-foreground" : "bg-secondary hover:bg-secondary/80"}`}
-                        >
-                          {r}x
-                        </button>
-                      ))}
+            {summary && !loading && (
+              <>
+                {/* Header */}
+                <div className="bg-gradient-to-r from-primary/15 via-primary/5 to-accent/10 px-5 py-4 border-b border-border flex items-center justify-between shrink-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="bg-primary rounded-xl p-2 shadow-sm shrink-0">
+                      <BookOpen className="h-4 w-4 text-primary-foreground" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-base font-heading font-bold text-card-foreground leading-tight truncate">
+                        {subtopicName || "Topic Summary"}
+                      </h3>
+                      <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
+                        <Sparkles className="h-3 w-3 shrink-0" /> AI study guide • {sections.length} sections
+                      </p>
                     </div>
                   </div>
-                )}
-
-                {/* Curated subtopic videos */}
-                {subjectKey && topicId && subtopicName && (
-                  <SubtopicVideoRow
-                    subjectKey={subjectKey}
-                    topicId={topicId}
-                    subtopic={subtopicName}
-                  />
-                )}
-
-                {/* Summary text */}
-                <div className="max-w-none space-y-1">
-                  {renderFormattedSummary(summary)}
+                  <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-secondary p-2 shrink-0">
+                    <X className="h-5 w-5" />
+                  </button>
                 </div>
 
-                {/* Visual mode: key takeaway card */}
-                {isVisual && (
-                  <div className="bg-gradient-to-br from-primary/10 via-accent/5 to-primary/5 border border-primary/20 rounded-2xl p-4 mt-4">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Sparkles className="h-4 w-4 text-primary" />
-                      <span className="text-xs font-bold text-primary uppercase tracking-wider">Quick Recall</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Close your eyes and try to recall the key points. Visual memory works best when you actively reconstruct what you learned!
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Footer */}
-              <div className="border-t border-border px-6 py-4 bg-secondary/20 shrink-0">
-                <div className="flex gap-3 mb-3">
-                  <Button onClick={onPractice} className="flex-1 gap-2 shadow-sm">
-                    <Brain className="h-4 w-4" />
-                    Practice Questions
-                  </Button>
-                  {showNotesPrompt && subjectKey && topicId && subtopicName && (
-                    <Button variant="outline" onClick={() => setShowNotes(true)} className="gap-2">
-                      <PenLine className="h-4 w-4" />
-                      Take Notes
-                    </Button>
+                {/* Content */}
+                <div className="overflow-y-auto flex-1 px-4 py-4 space-y-3">
+                  {/* Audio controls */}
+                  {showAudio && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="flex items-center gap-3 bg-secondary/30 rounded-xl p-2.5 border border-border"
+                    >
+                      <Button size="sm" variant={isSpeaking ? "destructive" : "default"} onClick={handleSpeak} className="gap-1.5 h-8 text-xs">
+                        {isSpeaking ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                        {isSpeaking ? "Stop" : "Listen"}
+                      </Button>
+                      <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                        {[0.75, 1, 1.25, 1.5].map((r) => (
+                          <button
+                            key={r}
+                            onClick={() => setSpeechRate(r)}
+                            className={`px-1.5 py-0.5 rounded transition-colors ${speechRate === r ? "bg-primary text-primary-foreground" : "bg-secondary hover:bg-secondary/80"}`}
+                          >
+                            {r}x
+                          </button>
+                        ))}
+                      </div>
+                    </motion.div>
                   )}
-                  <Button variant="outline" onClick={onClose}>Close</Button>
+
+                  {/* Videos */}
+                  {subjectKey && topicId && subtopicName && (
+                    <SubtopicVideoRow subjectKey={subjectKey} topicId={topicId} subtopic={subtopicName} />
+                  )}
+
+                  {/* Sections */}
+                  {sections.map((section, i) => (
+                    <SectionCard key={i} section={section} index={i} />
+                  ))}
                 </div>
-                <p className="text-[10px] text-muted-foreground text-center">
-                  BY RETHABILE PHIRI • Z-scribe LGCSE Study Hub
-                </p>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+
+                {/* Footer */}
+                <div className="border-t border-border px-5 py-3.5 bg-secondary/20 shrink-0">
+                  <div className="flex gap-2.5">
+                    <Button onClick={onPractice} className="flex-1 gap-2 shadow-sm h-9 text-sm">
+                      <Brain className="h-4 w-4" />
+                      Practice Questions
+                    </Button>
+                    {showNotesPrompt && subjectKey && topicId && subtopicName && (
+                      <Button variant="outline" onClick={() => setShowNotes(true)} className="gap-1.5 h-9 text-sm">
+                        <PenLine className="h-3.5 w-3.5" />
+                        Notes
+                      </Button>
+                    )}
+                    <Button variant="outline" onClick={onClose} className="h-9 text-sm">Close</Button>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground text-center mt-2">
+                    BY RETHABILE PHIRI • Z-scribe LGCSE Study Hub
+                  </p>
+                </div>
+              </>
+            )}
+          </motion.div>
+        </motion.div>
+      </AnimatePresence>
 
       {showNotes && subjectKey && topicId && subtopicName && (
-        <ActiveNotes
-          subjectKey={subjectKey}
-          topicId={topicId}
-          subtopic={subtopicName}
-          onClose={() => setShowNotes(false)}
-        />
+        <ActiveNotes subjectKey={subjectKey} topicId={topicId} subtopic={subtopicName} onClose={() => setShowNotes(false)} />
       )}
     </>
   );

@@ -31,7 +31,14 @@ const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowPro
     }
   });
 
-  if (videos.length === 0) return null;
+  // Filter out videos with invalid YouTube IDs
+  const validVideos = videos.filter((v) => {
+    if (!v.youtubeId || v.youtubeId.trim().length < 5) return false;
+    // YouTube IDs are 11 characters, alphanumeric + dash + underscore
+    return /^[a-zA-Z0-9_-]{10,12}$/.test(v.youtubeId.trim());
+  });
+
+  if (validVideos.length === 0) return null;
 
   const markWatched = (video: SubtopicVideo) => {
     const next = new Set(watched).add(video.youtubeId);
