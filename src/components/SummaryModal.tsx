@@ -62,7 +62,9 @@ interface ParsedSection {
 
 const sectionMeta: Record<string, { icon: React.ReactNode; bg: string; border: string }> = {
   "key-idea": { icon: <Lightbulb className="h-4 w-4 text-primary" />, bg: "bg-primary/5", border: "border-primary/20" },
+  "definitions": { icon: <BookOpen className="h-4 w-4 text-primary" />, bg: "bg-accent/20", border: "border-accent/30" },
   "core-points": { icon: <CheckCircle2 className="h-4 w-4 text-primary" />, bg: "bg-accent/30", border: "border-accent/40" },
+  "diagrams": { icon: <FlaskConical className="h-4 w-4 text-primary" />, bg: "bg-primary/5", border: "border-primary/15" },
   "example": { icon: <FlaskConical className="h-4 w-4 text-primary" />, bg: "bg-secondary/50", border: "border-border" },
   "exam-tip": { icon: <Target className="h-4 w-4 text-destructive" />, bg: "bg-destructive/5", border: "border-destructive/20" },
   "formulas": { icon: <Sparkles className="h-4 w-4 text-primary" />, bg: "bg-primary/5", border: "border-primary/20" },
@@ -72,7 +74,9 @@ const sectionMeta: Record<string, { icon: React.ReactNode; bg: string; border: s
 const classifySection = (title: string): string => {
   const t = title.toLowerCase();
   if (t.includes("key idea") || t.includes("quick summary") || t.includes("summary")) return "key-idea";
-  if (t.includes("core point") || t.includes("key concept") || t.includes("main idea") || t.includes("important point")) return "core-points";
+  if (t.includes("definition")) return "definitions";
+  if (t.includes("detailed note") || t.includes("core point") || t.includes("key concept") || t.includes("main idea") || t.includes("important point")) return "core-points";
+  if (t.includes("diagram") || t.includes("visual")) return "diagrams";
   if (t.includes("example") || t.includes("application") || t.includes("real-life") || t.includes("real life") || t.includes("scenario")) return "example";
   if (t.includes("exam") || t.includes("tip") || t.includes("memory") || t.includes("trick") || t.includes("mnemonic")) return "exam-tip";
   if (t.includes("formula") || t.includes("equation")) return "formulas";
@@ -88,9 +92,27 @@ const parseSections = (text: string): ParsedSection[] => {
   const lines = cleaned.split("\n");
   const sections: ParsedSection[] = [];
   let current: ParsedSection | null = null;
+  let inCodeBlock = false;
 
   for (const line of lines) {
     const trimmed = line.trim();
+
+    // Handle code blocks (ASCII diagrams)
+    if (trimmed.startsWith("```")) {
+      inCodeBlock = !inCodeBlock;
+      if (inCodeBlock && current) {
+        current.lines.push("```");
+      } else if (!inCodeBlock && current) {
+        current.lines.push("```");
+      }
+      continue;
+    }
+
+    if (inCodeBlock) {
+      if (current) current.lines.push(line); // preserve original spacing
+      continue;
+    }
+
     if (!trimmed) continue;
 
     // Detect section headers (emoji-prefixed lines)
@@ -130,13 +152,37 @@ const SectionCard = ({ section, index }: { section: ParsedSection; index: number
 
       {/* Section Content */}
       <div className="space-y-1.5 pl-1">
-        {section.lines.map((line, i) => {
-          // Bullet points
-          if (line.startsWith("•") || line.startsWith("-") || line.startsWith("→")) {
+        {(() => {
+          const rendered: React.ReactNode[] = [];
+          let codeBlockLines: string[] = [];
+          let inCode = false;
+
+          section.lines.forEach((line, i) => {
+            if (line === "```") {
+              if (inCode) {
+                // End code block - render as diagram
+                rendered.push(
+                  <div key={`code-${i}`} className="bg-card border border-border rounded-xl p-3 my-2 overflow-x-auto">
+                    <pre className="text-[11px] leading-relaxed text-foreground font-mono whitespace-pre">{codeBlockLines.join("\n")}</pre>
+                  </div>
+                );
+                codeBlockLines = [];
+              }
+              inCode = !inCode;
+              return;
+            }
+
+            if (inCode) {
+              codeBlockLines.push(line);
+              return;
+            }
+
+            // Bullet points
+            if (line.startsWith("•") || line.startsWith("-") || line.startsWith("→")) {
             const content = line.replace(/^[•\-→]\s*/, "");
             const colonIdx = content.indexOf(":");
 
-            return (
+            rendered.push(
               <motion.div
                 key={i}
                 initial={{ opacity: 0, x: -8 }}
@@ -156,13 +202,14 @@ const SectionCard = ({ section, index }: { section: ParsedSection; index: number
                 </p>
               </motion.div>
             );
+            return;
           }
 
           // Numbered items
           if (/^\d+[\.\)]/.test(line)) {
             const num = line.match(/^(\d+)/)?.[1];
             const content = line.replace(/^\d+[\.\)]\s*/, "");
-            return (
+            rendered.push(
               <motion.div
                 key={i}
                 initial={{ opacity: 0, x: -8 }}
@@ -176,22 +223,27 @@ const SectionCard = ({ section, index }: { section: ParsedSection; index: number
                 <p className="text-card-foreground text-[13px] leading-relaxed">{renderMathInText(content)}</p>
               </motion.div>
             );
+            return;
           }
 
           // Math/formula lines
           if (line.includes("$")) {
-            return (
+            rendered.push(
               <div key={i} className="bg-card/80 border border-border/50 rounded-xl px-3 py-2 my-1">
                 <div className="text-card-foreground text-[13px] leading-relaxed">{renderMathInText(line)}</div>
               </div>
             );
+            return;
           }
 
           // Regular text
-          return (
+          rendered.push(
             <p key={i} className="text-card-foreground text-[13px] leading-relaxed pl-1">{renderMathInText(line)}</p>
           );
-        })}
+          });
+
+          return rendered;
+        })()}
       </div>
     </motion.div>
   );

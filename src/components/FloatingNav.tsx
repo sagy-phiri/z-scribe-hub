@@ -2,7 +2,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import ThemeToggle from "@/components/ThemeToggle";
 import { motion, AnimatePresence } from "framer-motion";
-import { Home, BookOpen, BarChart3, Calendar, FileText, Play, MessageSquare, Camera, Settings, LogOut, Menu, X } from "lucide-react";
+import { Home, BookOpen, BarChart3, Calendar, FileText, Play, MessageSquare, Camera, Settings, LogOut, Menu, X, BookMarked } from "lucide-react";
 import { useState } from "react";
 
 const navItems = [
@@ -11,6 +11,7 @@ const navItems = [
   { path: "/progress", icon: BarChart3, label: "Progress" },
   { path: "/timetable", icon: Calendar, label: "Timetable" },
   { path: "/reports", icon: FileText, label: "Reports" },
+  { path: "/syllabi", icon: BookMarked, label: "Syllabi" },
   { path: "/videos", icon: Play, label: "Videos" },
   { path: "/chat", icon: MessageSquare, label: "AI Chat" },
   { path: "/scanner", icon: Camera, label: "Scanner" },

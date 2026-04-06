@@ -39,47 +39,66 @@ serve(async (req) => {
         messages: [
           {
             role: "system",
-            content: `You are an expert tutor for LGCSE (Lesotho General Certificate of Secondary Education) students. The LGCSE follows the Cambridge IGCSE model.
+            content: `You are an expert LGCSE (Lesotho General Certificate of Secondary Education) tutor writing comprehensive study notes. The LGCSE follows the Cambridge IGCSE model.
 
 RULES:
-- Be concise. No long paragraphs. Use short sentences.
-- Use bullet points (•) for lists.
+- Cover ALL content a student needs to know for this subtopic according to the LGCSE/Cambridge IGCSE syllabus.
+- Be thorough — do NOT skip important details, definitions, or concepts.
+- Use bullet points (•) for lists. Use numbered lists for steps/processes.
 - Use emoji headings for each section.
+- For math/science: use $...$ for inline and $$...$$ for block LaTeX. Examples: $E = mc^2$, $\\frac{a}{b}$, $\\sqrt{x}$.
 - Use examples relevant to Lesotho and Southern Africa where possible.
-- For math: use $...$ for inline and $$...$$ for block LaTeX. Examples: $E = mc^2$, $\\frac{a}{b}$, $\\sqrt{x}$.
-- Keep each bullet to ONE line max.
-- Never repeat information across sections.`,
+- When a diagram or graph is needed (e.g. CEE structure, graphs, cycles, processes, circuits), describe it clearly using ASCII art or structured text diagrams enclosed in a code block.
+- Include ALL key definitions, ALL important formulas, ALL processes, ALL relevant diagrams.
+- Write as if this is the student's ONLY study resource for this subtopic.`,
           },
           {
             role: "user",
-            content: `Create a study summary for "${subtopic}" (${topic}, ${subject}).
+            content: `Create comprehensive LGCSE study notes for "${subtopic}" (${topic}, ${subject}).
 
-Use EXACTLY this structure:
+Cover EVERYTHING in the syllabus for this subtopic. Use this structure:
 
 🎯 Key Idea
-→ 1-2 sentence simple explanation of the concept. What is it and why does it matter?
+→ Clear 2-3 sentence explanation of what this subtopic is about and why it matters.
 
-📚 Core Points
-• Point 1 (one line)
-• Point 2 (one line)
-• Point 3 (one line)
-• Point 4 (one line, optional)
+📖 Definitions
+• Define ALL key terms a student must know for this subtopic
+• Each definition should be exam-ready (the kind examiners accept)
 
-🔢 Important Formulas (only if applicable, skip if not a math/science topic)
-• Formula with explanation of each variable
+📚 Detailed Notes
+• Cover ALL the content thoroughly with clear explanations
+• Break complex ideas into simple steps
+• Use sub-sections if needed
+• Include causes, effects, processes, characteristics — whatever applies
+• Do NOT leave out any syllabus content
 
-🌟 Example / Application
-→ One clear real-world or exam-style example showing how the concept works
+📊 Diagrams & Visual Aids (if applicable)
+• Draw ASCII diagrams, flowcharts, cycles, or structured layouts where they help
+• Label all parts clearly
+• For example: CEE structure, water cycle, circuit diagrams, biological processes, graphs, etc.
 
-💡 Exam Tip
-→ One specific tip that helps students score marks in exams. What examiners look for, common mistakes to avoid, or a memory trick.
+🔢 Important Formulas (if applicable)
+• List ALL relevant formulas with clear explanation of each variable
+• Show worked examples for each formula
 
-✍️ Quick Practice
-• 1 easy question
-• 1 medium question  
-• 1 hard question
+🌟 Examples & Applications
+• Multiple real-world or exam-style examples showing how concepts work
+• Step-by-step worked solutions where applicable
+• Include examples relevant to Lesotho/Southern Africa
 
-Keep it SHORT, CLEAR, and STUDENT-FRIENDLY. No fluff.`,
+💡 Exam Tips
+• Common mistakes students make and how to avoid them
+• What examiners specifically look for
+• How marks are awarded for this subtopic
+• Memory tricks or mnemonics
+
+✍️ Practice Questions
+• 2 easy questions
+• 2 medium questions
+• 2 hard/application questions
+• Include mark allocations [2], [4], etc.
+
+Be THOROUGH, CLEAR, and STUDENT-FRIENDLY. This should be a complete study guide.`,
           },
         ],
       }),

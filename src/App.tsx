@@ -11,6 +11,7 @@ import Subjects from "./pages/Subjects.tsx";
 import Progress from "./pages/Progress.tsx";
 import Timetable from "./pages/Timetable.tsx";
 import Reports from "./pages/Reports.tsx";
+import Syllabi from "./pages/Syllabi.tsx";
 import Videos from "./pages/Videos.tsx";
 import Chat from "./pages/Chat.tsx";
 import Scanner from "./pages/Scanner.tsx";
@@ -34,6 +35,7 @@ const App = () => (
             <Route path="/progress" element={<Progress />} />
             <Route path="/timetable" element={<Timetable />} />
             <Route path="/reports" element={<Reports />} />
+            <Route path="/syllabi" element={<Syllabi />} />
             <Route path="/videos" element={<Videos />} />
             <Route path="/chat" element={<Chat />} />
             <Route path="/scanner" element={<Scanner />} />
