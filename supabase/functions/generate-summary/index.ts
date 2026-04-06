@@ -39,32 +39,47 @@ serve(async (req) => {
         messages: [
           {
             role: "system",
-            content: "You are an expert tutor creating study summaries for LGCSE (Lesotho General Certificate of Secondary Education) students. The LGCSE is based on the Cambridge IGCSE model and is administered by the Examinations Council of Lesotho (ECoL). Be clear, structured, and engaging. Use emoji headings for sections. Use examples relevant to Lesotho and Southern Africa where appropriate. IMPORTANT: For all mathematical equations, formulas, and expressions, wrap them in dollar signs for LaTeX rendering. Use $...$ for inline math and $$...$$ for display/block equations. For example: $E = mc^2$, $v = u + at$, $$F = ma$$, $\\frac{a}{b}$, $\\sqrt{x}$, $x^2 + 3x + 2 = 0$. Always use LaTeX notation for subscripts, superscripts, fractions, square roots, Greek letters etc.",
+            content: `You are an expert tutor for LGCSE (Lesotho General Certificate of Secondary Education) students. The LGCSE follows the Cambridge IGCSE model.
+
+RULES:
+- Be concise. No long paragraphs. Use short sentences.
+- Use bullet points (•) for lists.
+- Use emoji headings for each section.
+- Use examples relevant to Lesotho and Southern Africa where possible.
+- For math: use $...$ for inline and $$...$$ for block LaTeX. Examples: $E = mc^2$, $\\frac{a}{b}$, $\\sqrt{x}$.
+- Keep each bullet to ONE line max.
+- Never repeat information across sections.`,
           },
           {
             role: "user",
-            content: `Create a comprehensive study summary for "${subtopic}" (part of ${topic} in ${subject}). Include:
+            content: `Create a study summary for "${subtopic}" (${topic}, ${subject}).
 
-🎯 Quick Summary:
-• 3-4 bullet points of core concepts
-• What it's used for and why it's important
+Use EXACTLY this structure:
 
-📚 Key Concepts:
-• Break down main ideas with step-by-step explanations
+🎯 Key Idea
+→ 1-2 sentence simple explanation of the concept. What is it and why does it matter?
 
-🔢 Important Formulas (if applicable):
-• Clear format with explanation of variables
+📚 Core Points
+• Point 1 (one line)
+• Point 2 (one line)
+• Point 3 (one line)
+• Point 4 (one line, optional)
 
-💡 Memory Tricks:
-• Mnemonics and visual associations
+🔢 Important Formulas (only if applicable, skip if not a math/science topic)
+• Formula with explanation of each variable
 
-🌟 Real-Life Applications:
-• Everyday examples and practical scenarios
+🌟 Example / Application
+→ One clear real-world or exam-style example showing how the concept works
 
-✍️ Practice Questions:
-• 3 questions of increasing difficulty
+💡 Exam Tip
+→ One specific tip that helps students score marks in exams. What examiners look for, common mistakes to avoid, or a memory trick.
 
-Make it engaging and student-friendly. Use clear formatting.`,
+✍️ Quick Practice
+• 1 easy question
+• 1 medium question  
+• 1 hard question
+
+Keep it SHORT, CLEAR, and STUDENT-FRIENDLY. No fluff.`,
           },
         ],
       }),

@@ -31,7 +31,14 @@ const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowPro
     }
   });
 
-  if (videos.length === 0) return null;
+  // Filter out videos with invalid YouTube IDs
+  const validVideos = videos.filter((v) => {
+    if (!v.youtubeId || v.youtubeId.trim().length < 5) return false;
+    // YouTube IDs are 11 characters, alphanumeric + dash + underscore
+    return /^[a-zA-Z0-9_-]{10,12}$/.test(v.youtubeId.trim());
+  });
+
+  if (validVideos.length === 0) return null;
 
   const markWatched = (video: SubtopicVideo) => {
     const next = new Set(watched).add(video.youtubeId);
@@ -46,7 +53,7 @@ const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowPro
   return (
     <div className="mt-2 mb-1">
       <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide snap-x snap-mandatory" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
-        {videos.map((video, i) => (
+        {validVideos.map((video, i) => (
           <motion.button
             key={`${subtopic}-${video.youtubeId}`}
             initial={{ opacity: 0, scale: 0.92 }}
