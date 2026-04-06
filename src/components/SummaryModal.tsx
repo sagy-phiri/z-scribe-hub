@@ -74,7 +74,9 @@ const sectionMeta: Record<string, { icon: React.ReactNode; bg: string; border: s
 const classifySection = (title: string): string => {
   const t = title.toLowerCase();
   if (t.includes("key idea") || t.includes("quick summary") || t.includes("summary")) return "key-idea";
-  if (t.includes("core point") || t.includes("key concept") || t.includes("main idea") || t.includes("important point")) return "core-points";
+  if (t.includes("definition")) return "definitions";
+  if (t.includes("detailed note") || t.includes("core point") || t.includes("key concept") || t.includes("main idea") || t.includes("important point")) return "core-points";
+  if (t.includes("diagram") || t.includes("visual")) return "diagrams";
   if (t.includes("example") || t.includes("application") || t.includes("real-life") || t.includes("real life") || t.includes("scenario")) return "example";
   if (t.includes("exam") || t.includes("tip") || t.includes("memory") || t.includes("trick") || t.includes("mnemonic")) return "exam-tip";
   if (t.includes("formula") || t.includes("equation")) return "formulas";
