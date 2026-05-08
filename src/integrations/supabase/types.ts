@@ -138,6 +138,9 @@ export type Database = {
           school_name: string | null
           selected_subjects: string[] | null
           updated_at: string
+          vibe_interests: string[]
+          why_category: string | null
+          why_statement: string | null
         }
         Insert: {
           avatar_url?: string | null
@@ -149,6 +152,9 @@ export type Database = {
           school_name?: string | null
           selected_subjects?: string[] | null
           updated_at?: string
+          vibe_interests?: string[]
+          why_category?: string | null
+          why_statement?: string | null
         }
         Update: {
           avatar_url?: string | null
@@ -160,6 +166,9 @@ export type Database = {
           school_name?: string | null
           selected_subjects?: string[] | null
           updated_at?: string
+          vibe_interests?: string[]
+          why_category?: string | null
+          why_statement?: string | null
         }
         Relationships: []
       }

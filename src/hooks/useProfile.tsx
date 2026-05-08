@@ -10,6 +10,9 @@ export interface Profile {
   selected_subjects: string[];
   avatar_url: string | null;
   learning_style: string;
+  why_category: string | null;
+  why_statement: string | null;
+  vibe_interests: string[];
 }
 
 export const useProfile = () => {
@@ -43,6 +46,9 @@ export const useProfile = () => {
         selected_subjects: (data as any).selected_subjects || [],
         avatar_url: data.avatar_url,
         learning_style: (data as any).learning_style || "mixed",
+        why_category: (data as any).why_category ?? null,
+        why_statement: (data as any).why_statement ?? null,
+        vibe_interests: (data as any).vibe_interests || [],
       });
     }
     setLoading(false);
