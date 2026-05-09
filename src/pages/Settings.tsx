@@ -52,6 +52,41 @@ const Settings = () => {
         </div>
 
         <div className="bg-card rounded-xl border border-border p-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <Palette className="h-5 w-5 text-primary" />
+            <h3 className="font-heading font-bold text-foreground">Color Theme</h3>
+          </div>
+          <p className="text-sm text-muted-foreground">Pick a vibe. Changes apply instantly across the app.</p>
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+            {colorThemes.map((t) => {
+              const active = t.id === colorTheme.id;
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => setColorTheme(t.id)}
+                  className={`relative rounded-xl p-3 border-2 transition-all hover:scale-105 ${
+                    active ? "border-primary shadow-lg" : "border-border hover:border-primary/40"
+                  }`}
+                  style={{
+                    background: `linear-gradient(135deg, hsl(${t.primary}), hsl(${t.accent}))`,
+                  }}
+                >
+                  <div className="h-10" />
+                  <div className="text-[11px] font-semibold text-white drop-shadow mt-1 text-center leading-tight">
+                    {t.name}
+                  </div>
+                  {active && (
+                    <div className="absolute top-1.5 right-1.5 bg-white/90 rounded-full p-0.5">
+                      <Check className="h-3 w-3 text-primary" />
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="bg-card rounded-xl border border-border p-6 space-y-4">
           <h3 className="font-heading font-bold text-foreground">Learning Style</h3>
           <p className="text-sm text-muted-foreground">How do you prefer to learn? This affects how content is presented to you.</p>
           <LearningStyleSelector value={style} onChange={setStyle} />
