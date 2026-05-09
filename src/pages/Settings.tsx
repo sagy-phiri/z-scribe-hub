@@ -14,6 +14,7 @@ const Settings = () => {
   const { profile, refetch } = useProfile();
   const [style, setStyle] = useState<LearningStyle>("mixed");
   const [saving, setSaving] = useState(false);
+  const { theme: colorTheme, themes: colorThemes, setTheme: setColorTheme } = useColorTheme();
 
   useEffect(() => {
     if (profile?.learning_style) setStyle(profile.learning_style as LearningStyle);
