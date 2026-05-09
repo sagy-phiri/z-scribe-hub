@@ -5,8 +5,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import LearningStyleSelector, { type LearningStyle } from "@/components/LearningStyleSelector";
 import { Button } from "@/components/ui/button";
-import { Settings as SettingsIcon, Save } from "lucide-react";
+import { Settings as SettingsIcon, Save, Palette, Check } from "lucide-react";
 import { toast } from "sonner";
+import { useColorTheme } from "@/hooks/useColorTheme";
 
 const Settings = () => {
   const { user } = useAuth();
