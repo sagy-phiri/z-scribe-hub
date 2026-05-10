@@ -12,10 +12,6 @@ import { Clock, AlertTriangle, ChevronLeft, ChevronRight, FileText, Award, Targe
 import { toast } from "sonner";
 import FactLoadingScreen from "@/components/FactLoadingScreen";
 import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import remarkMath from "remark-math";
-import rehypeKatex from "rehype-katex";
-import "katex/dist/katex.min.css";
 
 type Phase = "select" | "loading" | "active" | "submitting" | "results";
 
