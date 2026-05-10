@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import LivingLayout from "@/components/LivingLayout";
 import { BookOpen, Brain, PenLine, BarChart3, Sparkles, Zap, Flame, MessageSquare, Camera, Play, Calendar } from "lucide-react";
+import PassProbabilityMeter from "@/components/PassProbabilityMeter";
 
 const quotes = [
   { text: "Success is not final, failure is not fatal: it is the courage to continue that counts.", author: "Winston Churchill" },
@@ -268,6 +269,11 @@ const Index = () => {
               {action.label}
             </motion.button>
           ))}
+        </motion.div>
+
+        {/* Pass Probability Meter */}
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.95 }}>
+          <PassProbabilityMeter />
         </motion.div>
 
         {/* Magnetic flow suggestion */}

@@ -246,7 +246,7 @@ const ExamSimulator = () => {
                 </div>
                 <div className="bg-card/80 backdrop-blur-xl rounded-2xl p-5 border border-border/30">
                   <div className="prose prose-sm dark:prose-invert max-w-none">
-                    <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>{q.question_text}</ReactMarkdown>
+                    <ReactMarkdown>{q.question_text}</ReactMarkdown>
                   </div>
                 </div>
                 <textarea
@@ -345,7 +345,7 @@ const ExamSimulator = () => {
                     <div>
                       <div className="text-[10px] font-bold uppercase tracking-wider text-stat-green mb-1">Worked solution</div>
                       <div className="bg-stat-green/5 border border-stat-green/20 rounded-lg p-2 text-xs prose prose-sm dark:prose-invert max-w-none">
-                        <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>{b.worked_solution}</ReactMarkdown>
+                        <ReactMarkdown>{b.worked_solution}</ReactMarkdown>
                       </div>
                     </div>
                   </div>
