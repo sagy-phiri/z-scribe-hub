@@ -55,6 +55,110 @@ export type Database = {
           },
         ]
       }
+      exam_attempts: {
+        Row: {
+          answers: Json
+          breakdown: Json | null
+          created_at: string
+          id: string
+          paper_id: string
+          paper_type: string
+          percentage: number
+          predicted_grade: string | null
+          started_at: string
+          status: string
+          subject_key: string
+          submitted_at: string | null
+          time_taken_seconds: number
+          total_marks: number
+          total_score: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          answers?: Json
+          breakdown?: Json | null
+          created_at?: string
+          id?: string
+          paper_id: string
+          paper_type: string
+          percentage?: number
+          predicted_grade?: string | null
+          started_at?: string
+          status?: string
+          subject_key: string
+          submitted_at?: string | null
+          time_taken_seconds?: number
+          total_marks?: number
+          total_score?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          answers?: Json
+          breakdown?: Json | null
+          created_at?: string
+          id?: string
+          paper_id?: string
+          paper_type?: string
+          percentage?: number
+          predicted_grade?: string | null
+          started_at?: string
+          status?: string
+          subject_key?: string
+          submitted_at?: string | null
+          time_taken_seconds?: number
+          total_marks?: number
+          total_score?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_attempts_paper_id_fkey"
+            columns: ["paper_id"]
+            isOneToOne: false
+            referencedRelation: "exam_papers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exam_papers: {
+        Row: {
+          created_at: string
+          duration_minutes: number
+          grade_boundaries: Json
+          id: string
+          paper_type: string
+          questions: Json
+          subject_key: string
+          title: string
+          total_marks: number
+        }
+        Insert: {
+          created_at?: string
+          duration_minutes?: number
+          grade_boundaries?: Json
+          id?: string
+          paper_type: string
+          questions: Json
+          subject_key: string
+          title: string
+          total_marks?: number
+        }
+        Update: {
+          created_at?: string
+          duration_minutes?: number
+          grade_boundaries?: Json
+          id?: string
+          paper_type?: string
+          questions?: Json
+          subject_key?: string
+          title?: string
+          total_marks?: number
+        }
+        Relationships: []
+      }
       examiner_reports: {
         Row: {
           created_at: string
