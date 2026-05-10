@@ -1,0 +1,374 @@
+import { useState, useEffect, useRef } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useProfile } from "@/hooks/useProfile";
+import { subjects } from "@/data/subjects";
+import LivingLayout from "@/components/LivingLayout";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Clock, AlertTriangle, ChevronLeft, ChevronRight, FileText, Award, Target, RotateCcw, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import FactLoadingScreen from "@/components/FactLoadingScreen";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import "katex/dist/katex.min.css";
+
+type Phase = "select" | "loading" | "active" | "submitting" | "results";
+
+interface ExamQuestion {
+  question_number: number;
+  question_text: string;
+  marks: number;
+  command_word?: string;
+  topic?: string;
+  difficulty?: string;
+}
+
+interface ExamPaper {
+  id: string;
+  title: string;
+  duration_minutes: number;
+  total_marks: number;
+  questions: ExamQuestion[];
+  paper_type: string;
+  subject_key: string;
+  grade_boundaries: Record<string, number>;
+}
+
+interface BreakdownRow {
+  question_number: number;
+  question_text: string;
+  topic: string;
+  marks: number;
+  marks_awarded: number;
+  student_answer: string;
+  worked_solution: string;
+  feedback: string;
+  improvement: string;
+}
+
+const ExamSimulator = () => {
+  const { user, loading: authLoading } = useAuth();
+  const { profile } = useProfile();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+
+  const [phase, setPhase] = useState<Phase>("select");
+  const [subjectKey, setSubjectKey] = useState<string>(params.get("subject") || "");
+  const [paperType, setPaperType] = useState<"paper1" | "paper2">("paper1");
+  const [paper, setPaper] = useState<ExamPaper | null>(null);
+  const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [startedAt, setStartedAt] = useState<number>(0);
+  const [results, setResults] = useState<{ percentage: number; predicted_grade: string; total_score: number; total_marks: number; breakdown: BreakdownRow[] } | null>(null);
+  const timerRef = useRef<number | null>(null);
+
+  const eligibleSubjects = (profile?.selected_subjects?.length ? profile.selected_subjects : Object.keys(subjects)) as string[];
+
+  useEffect(() => { if (!authLoading && !user) navigate("/auth"); }, [user, authLoading, navigate]);
+
+  // Countdown timer
+  useEffect(() => {
+    if (phase !== "active" || secondsLeft <= 0) return;
+    timerRef.current = window.setInterval(() => {
+      setSecondsLeft((s) => {
+        if (s <= 1) { window.clearInterval(timerRef.current!); handleSubmit(true); return 0; }
+        return s - 1;
+      });
+    }, 1000);
+    return () => { if (timerRef.current) window.clearInterval(timerRef.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  const formatTime = (s: number) => {
+    const m = Math.floor(s / 60).toString().padStart(2, "0");
+    const sec = (s % 60).toString().padStart(2, "0");
+    return `${m}:${sec}`;
+  };
+
+  const startExam = async () => {
+    if (!subjectKey || !user) return;
+    setPhase("loading");
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-exam-paper", { body: { subjectKey, paperType } });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      const p: ExamPaper = data.paper;
+      setPaper(p);
+      setSecondsLeft(p.duration_minutes * 60);
+      setStartedAt(Date.now());
+      setAnswers({});
+      setCurrentIdx(0);
+
+      const { data: attempt, error: aErr } = await supabase.from("exam_attempts").insert({
+        user_id: user.id, paper_id: p.id, subject_key: p.subject_key, paper_type: p.paper_type,
+        total_marks: p.total_marks, status: "in_progress",
+      }).select().single();
+      if (aErr) throw aErr;
+      setAttemptId(attempt.id);
+      setPhase("active");
+    } catch (e: any) {
+      toast.error(e.message || "Failed to start exam");
+      setPhase("select");
+    }
+  };
+
+  const handleSubmit = async (auto = false) => {
+    if (!attemptId || !paper) return;
+    if (timerRef.current) window.clearInterval(timerRef.current);
+    const timeTaken = Math.floor((Date.now() - startedAt) / 1000);
+    setPhase("submitting");
+    if (auto) toast("Time's up — submitting your paper");
+
+    try {
+      await supabase.from("exam_attempts").update({
+        answers, time_taken_seconds: timeTaken, status: "submitted",
+      }).eq("id", attemptId);
+
+      const { data, error } = await supabase.functions.invoke("grade-exam", { body: { attemptId } });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      const a = data.attempt;
+      setResults({
+        percentage: a.percentage,
+        predicted_grade: a.predicted_grade,
+        total_score: a.total_score,
+        total_marks: a.total_marks,
+        breakdown: a.breakdown,
+      });
+      setPhase("results");
+    } catch (e: any) {
+      toast.error(e.message || "Grading failed");
+      setPhase("active");
+    }
+  };
+
+  const reset = () => {
+    setPhase("select"); setPaper(null); setAttemptId(null); setAnswers({}); setResults(null); setCurrentIdx(0);
+  };
+
+  const answeredCount = paper ? paper.questions.filter(q => (answers[String(q.question_number)] || "").trim()).length : 0;
+
+  if (phase === "select") {
+    return (
+      <LivingLayout>
+        <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
+          <div className="text-center space-y-2">
+            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/30">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              <span className="text-xs font-bold text-primary">EXAM SIMULATION MODE</span>
+            </motion.div>
+            <h1 className="text-3xl font-heading font-bold">Real LGCSE Exam Conditions</h1>
+            <p className="text-sm text-muted-foreground">Timed paper. No hints. Examiner-style grading. Predicted grade.</p>
+          </div>
+
+          <div className="bg-card/80 backdrop-blur-xl rounded-2xl p-5 border border-border/30 space-y-4">
+            <div>
+              <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Subject</label>
+              <div className="grid grid-cols-2 gap-2 mt-2">
+                {eligibleSubjects.map((k) => {
+                  const s = subjects[k as keyof typeof subjects];
+                  if (!s) return null;
+                  return (
+                    <button key={k} onClick={() => setSubjectKey(k)} className={`p-3 rounded-xl border text-left transition-all ${subjectKey === k ? "border-primary bg-primary/10" : "border-border/30 hover:border-primary/50"}`}>
+                      <div className="text-2xl">{s.icon}</div>
+                      <div className="text-sm font-semibold mt-1">{s.name}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Paper Type</label>
+              <div className="grid grid-cols-2 gap-2 mt-2">
+                <button onClick={() => setPaperType("paper1")} className={`p-3 rounded-xl border text-left transition-all ${paperType === "paper1" ? "border-primary bg-primary/10" : "border-border/30 hover:border-primary/50"}`}>
+                  <div className="font-bold text-sm">Paper 1</div>
+                  <div className="text-xs text-muted-foreground">60 min · 40 marks · short structured</div>
+                </button>
+                <button onClick={() => setPaperType("paper2")} className={`p-3 rounded-xl border text-left transition-all ${paperType === "paper2" ? "border-primary bg-primary/10" : "border-border/30 hover:border-primary/50"}`}>
+                  <div className="font-bold text-sm">Paper 2</div>
+                  <div className="text-xs text-muted-foreground">120 min · 80 marks · extended response</div>
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-stat-amber/10 border border-stat-amber/30 rounded-xl p-3 flex gap-2">
+              <AlertTriangle className="h-4 w-4 text-stat-amber shrink-0 mt-0.5" />
+              <p className="text-xs text-stat-amber">Once started, the timer cannot be paused. Treat this like the real thing.</p>
+            </div>
+
+            <Button onClick={startExam} disabled={!subjectKey} className="w-full" size="lg">
+              <FileText className="h-4 w-4 mr-2" /> Start Exam
+            </Button>
+          </div>
+
+          <p className="text-[10px] text-muted-foreground/50 text-center">BY RETHABILE PHIRI · Z-scribe</p>
+        </div>
+      </LivingLayout>
+    );
+  }
+
+  if (phase === "loading") {
+    return <LivingLayout><div className="max-w-2xl mx-auto px-4 py-10"><FactLoadingScreen mode="questions" subjectKey={subjectKey} topicId="exam" subtopic={paperType} /></div></LivingLayout>;
+  }
+
+  if (phase === "active" && paper) {
+    const q = paper.questions[currentIdx];
+    const lowTime = secondsLeft < 300;
+    return (
+      <div className="fixed inset-0 bg-background z-40 flex flex-col">
+        {/* Exam header */}
+        <div className="border-b border-border/30 bg-card/80 backdrop-blur-xl px-4 py-3 shrink-0">
+          <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs text-muted-foreground truncate">{paper.title}</div>
+              <div className="text-[10px] text-muted-foreground/70">Q {currentIdx + 1}/{paper.questions.length} · {answeredCount} answered</div>
+            </div>
+            <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg font-mono font-bold tabular-nums ${lowTime ? "bg-destructive/15 text-destructive animate-pulse" : "bg-primary/10 text-primary"}`}>
+              <Clock className="h-4 w-4" /> {formatTime(secondsLeft)}
+            </div>
+          </div>
+          <div className="max-w-3xl mx-auto mt-2"><Progress value={(answeredCount / paper.questions.length) * 100} className="h-1" /></div>
+        </div>
+
+        {/* Question */}
+        <div className="flex-1 overflow-y-auto px-4 py-5">
+          <div className="max-w-3xl mx-auto space-y-4">
+            <AnimatePresence mode="wait">
+              <motion.div key={currentIdx} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.2 }} className="space-y-3">
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="font-bold bg-primary/10 text-primary px-2 py-1 rounded">Q{q.question_number}</span>
+                  {q.command_word && <span className="bg-secondary px-2 py-1 rounded font-medium">{q.command_word}</span>}
+                  <span className="ml-auto font-bold bg-stat-amber/15 text-stat-amber px-2 py-1 rounded">[{q.marks}]</span>
+                </div>
+                <div className="bg-card/80 backdrop-blur-xl rounded-2xl p-5 border border-border/30">
+                  <div className="prose prose-sm dark:prose-invert max-w-none">
+                    <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>{q.question_text}</ReactMarkdown>
+                  </div>
+                </div>
+                <textarea
+                  value={answers[String(q.question_number)] || ""}
+                  onChange={(e) => setAnswers(a => ({ ...a, [String(q.question_number)]: e.target.value }))}
+                  placeholder="Write your answer..."
+                  className="w-full p-4 border border-border/30 rounded-2xl bg-background/50 backdrop-blur-xl text-foreground min-h-[180px] resize-y focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                />
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </div>
+
+        {/* Footer nav */}
+        <div className="border-t border-border/30 bg-card/80 backdrop-blur-xl px-4 py-3 shrink-0">
+          <div className="max-w-3xl mx-auto flex items-center gap-2">
+            <Button variant="outline" size="sm" disabled={currentIdx === 0} onClick={() => setCurrentIdx(i => i - 1)}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <div className="flex-1 flex gap-1 overflow-x-auto px-1 py-1">
+              {paper.questions.map((qq, i) => {
+                const ans = (answers[String(qq.question_number)] || "").trim();
+                return (
+                  <button key={qq.question_number} onClick={() => setCurrentIdx(i)}
+                    className={`shrink-0 w-7 h-7 rounded text-[10px] font-bold transition-all ${i === currentIdx ? "bg-primary text-primary-foreground" : ans ? "bg-stat-green/20 text-stat-green" : "bg-secondary text-muted-foreground"}`}>
+                    {qq.question_number}
+                  </button>
+                );
+              })}
+            </div>
+            {currentIdx < paper.questions.length - 1 ? (
+              <Button size="sm" onClick={() => setCurrentIdx(i => i + 1)}><ChevronRight className="h-4 w-4" /></Button>
+            ) : (
+              <Button size="sm" onClick={() => handleSubmit(false)} className="bg-stat-green hover:bg-stat-green/90">Submit</Button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === "submitting") {
+    return <LivingLayout><div className="max-w-2xl mx-auto px-4 py-10"><FactLoadingScreen mode="questions" subjectKey={subjectKey} topicId="grading" subtopic="Examiner is marking your paper" /></div></LivingLayout>;
+  }
+
+  if (phase === "results" && results) {
+    const gradeColor =
+      results.predicted_grade === "A" ? "text-stat-green" :
+      results.predicted_grade === "B" ? "text-stat-blue" :
+      results.predicted_grade === "C" ? "text-primary" :
+      results.predicted_grade === "D" ? "text-stat-amber" :
+      "text-destructive";
+    return (
+      <LivingLayout>
+        <div className="max-w-3xl mx-auto px-4 py-6 space-y-5">
+          <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring" }}
+            className="bg-card/80 backdrop-blur-xl rounded-2xl p-6 border border-border/30 text-center space-y-3">
+            <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider">If exams were today, you would likely get</div>
+            <div className={`text-7xl font-heading font-bold ${gradeColor}`}>{results.predicted_grade}</div>
+            <div className="text-xl font-bold">{results.total_score} / {results.total_marks}<span className="text-muted-foreground text-sm"> ({results.percentage}%)</span></div>
+            <Progress value={results.percentage} className="h-2" />
+          </motion.div>
+
+          <div className="space-y-3">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2"><Target className="h-4 w-4" /> Question Breakdown</h2>
+            {results.breakdown.map((b) => {
+              const full = b.marks_awarded === b.marks;
+              const partial = b.marks_awarded > 0 && !full;
+              return (
+                <details key={b.question_number} className="bg-card/60 backdrop-blur-xl rounded-xl border border-border/30 overflow-hidden">
+                  <summary className="cursor-pointer p-3 flex items-center gap-3 hover:bg-secondary/30">
+                    <span className={`shrink-0 h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold ${full ? "bg-stat-green/20 text-stat-green" : partial ? "bg-stat-amber/20 text-stat-amber" : "bg-destructive/20 text-destructive"}`}>
+                      {b.question_number}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs text-muted-foreground truncate">{b.topic}</div>
+                      <div className="text-sm font-medium truncate">{b.question_text}</div>
+                    </div>
+                    <span className="shrink-0 text-xs font-bold">{b.marks_awarded}/{b.marks}</span>
+                  </summary>
+                  <div className="px-4 pb-4 pt-1 space-y-3 text-sm">
+                    <div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Your answer</div>
+                      <div className="bg-background/50 rounded-lg p-2 text-xs whitespace-pre-wrap">{b.student_answer || <em className="text-muted-foreground">(blank)</em>}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Examiner feedback</div>
+                      <div className="text-xs">{b.feedback}</div>
+                    </div>
+                    {b.improvement && (
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-primary mb-1">💡 To improve</div>
+                        <div className="text-xs text-primary">{b.improvement}</div>
+                      </div>
+                    )}
+                    <div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-stat-green mb-1">Worked solution</div>
+                      <div className="bg-stat-green/5 border border-stat-green/20 rounded-lg p-2 text-xs prose prose-sm dark:prose-invert max-w-none">
+                        <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>{b.worked_solution}</ReactMarkdown>
+                      </div>
+                    </div>
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" onClick={() => navigate("/")}><Award className="h-4 w-4 mr-2" /> Dashboard</Button>
+            <Button onClick={reset}><RotateCcw className="h-4 w-4 mr-2" /> New Exam</Button>
+          </div>
+          <p className="text-[10px] text-muted-foreground/50 text-center">BY RETHABILE PHIRI · Z-scribe</p>
+        </div>
+      </LivingLayout>
+    );
+  }
+
+  return null;
+};
+
+export default ExamSimulator;
