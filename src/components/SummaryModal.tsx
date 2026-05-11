@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import ActiveNotes from "@/components/ActiveNotes";
 import SubtopicVideoRow from "@/components/SubtopicVideoRow";
 import FactLoadingScreen from "@/components/FactLoadingScreen";
+import DiagramRenderer, { tryParseDiagram, type DiagramSpec } from "@/components/DiagramRenderer";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 
