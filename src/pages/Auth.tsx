@@ -26,7 +26,9 @@ const Auth = () => {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         toast.success("Welcome back!");
-        navigate("/dashboard");
+        const pending = sessionStorage.getItem("pending_buddy_code");
+        if (pending) { sessionStorage.removeItem("pending_buddy_code"); navigate(`/buddy/${pending}`); }
+        else navigate("/dashboard");
       } else {
         const { error } = await supabase.auth.signUp({
           email,
