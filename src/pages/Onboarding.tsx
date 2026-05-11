@@ -75,7 +75,7 @@ const Onboarding = () => {
         .eq("id", user.id);
       if (error) throw error;
       toast.success("Locked in. Let's go change your story 🔥");
-      navigate("/");
+      navigate("/dashboard");
     } catch (err: any) {
       toast.error(err.message || "Failed to save");
     } finally {

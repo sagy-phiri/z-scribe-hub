@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/hooks/useAuth";
+import RootRedirect from "./components/RootRedirect.tsx";
 import Index from "./pages/Index.tsx";
 import Landing from "./pages/Landing.tsx";
 import Auth from "./pages/Auth.tsx";
@@ -18,6 +19,9 @@ import Chat from "./pages/Chat.tsx";
 import Scanner from "./pages/Scanner.tsx";
 import Settings from "./pages/Settings.tsx";
 import ExamSimulator from "./pages/ExamSimulator.tsx";
+import Leaderboards from "./pages/Leaderboards.tsx";
+import Buddies from "./pages/Buddies.tsx";
+import BuddyInvite from "./pages/BuddyInvite.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -30,8 +34,9 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<Index />} />
+            <Route path="/" element={<RootRedirect />} />
             <Route path="/landing" element={<Landing />} />
+            <Route path="/dashboard" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/onboarding" element={<Onboarding />} />
             <Route path="/subjects" element={<Subjects />} />
@@ -44,6 +49,9 @@ const App = () => (
             <Route path="/scanner" element={<Scanner />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/exam" element={<ExamSimulator />} />
+            <Route path="/leaderboards" element={<Leaderboards />} />
+            <Route path="/buddies" element={<Buddies />} />
+            <Route path="/buddy/:code" element={<BuddyInvite />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

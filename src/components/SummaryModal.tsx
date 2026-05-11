@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import ActiveNotes from "@/components/ActiveNotes";
 import SubtopicVideoRow from "@/components/SubtopicVideoRow";
 import FactLoadingScreen from "@/components/FactLoadingScreen";
+import DiagramRenderer, { tryParseDiagram, type DiagramSpec } from "@/components/DiagramRenderer";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 
@@ -160,12 +161,18 @@ const SectionCard = ({ section, index }: { section: ParsedSection; index: number
           section.lines.forEach((line, i) => {
             if (line === "```") {
               if (inCode) {
-                // End code block - render as diagram
-                rendered.push(
-                  <div key={`code-${i}`} className="bg-card border border-border rounded-xl p-3 my-2 overflow-x-auto">
-                    <pre className="text-[11px] leading-relaxed text-foreground font-mono whitespace-pre">{codeBlockLines.join("\n")}</pre>
-                  </div>
-                );
+                // End code block - try diagram first, else ASCII fallback
+                const raw = codeBlockLines.join("\n").trim();
+                const spec = tryParseDiagram(raw);
+                if (spec) {
+                  rendered.push(<DiagramRenderer key={`diag-${i}`} spec={spec} />);
+                } else {
+                  rendered.push(
+                    <div key={`code-${i}`} className="bg-card border border-border rounded-xl p-3 my-2 overflow-x-auto">
+                      <pre className="text-[11px] leading-relaxed text-foreground font-mono whitespace-pre">{codeBlockLines.join("\n")}</pre>
+                    </div>
+                  );
+                }
                 codeBlockLines = [];
               }
               inCode = !inCode;

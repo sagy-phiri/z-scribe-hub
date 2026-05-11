@@ -6,7 +6,7 @@ import { subjects } from "@/data/subjects";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import LivingLayout from "@/components/LivingLayout";
-import { BookOpen, Brain, PenLine, BarChart3, Sparkles, Zap, Flame, MessageSquare, Camera, Play, Calendar } from "lucide-react";
+import { BookOpen, Brain, PenLine, BarChart3, Sparkles, Zap, Flame, MessageSquare, Camera, Play, Calendar, Trophy, Users } from "lucide-react";
 import PassProbabilityMeter from "@/components/PassProbabilityMeter";
 
 const quotes = [
@@ -28,8 +28,10 @@ const hubNodes = [
 const quickActions = [
   { label: "AI Chat", icon: MessageSquare, path: "/chat", color: "bg-primary/10 text-primary" },
   { label: "Scanner", icon: Camera, path: "/scanner", color: "bg-accent/10 text-accent" },
+  { label: "Leaderboards", icon: Trophy, path: "/leaderboards", color: "bg-stat-amber/10 text-stat-amber" },
+  { label: "Buddies", icon: Users, path: "/buddies", color: "bg-stat-green/10 text-stat-green" },
   { label: "Videos", icon: Play, path: "/videos", color: "bg-stat-purple/10 text-stat-purple" },
-  { label: "Timetable", icon: Calendar, path: "/timetable", color: "bg-stat-amber/10 text-stat-amber" },
+  { label: "Timetable", icon: Calendar, path: "/timetable", color: "bg-stat-blue/10 text-stat-blue" },
 ];
 
 const Index = () => {

@@ -55,6 +55,81 @@ export type Database = {
           },
         ]
       }
+      buddies: {
+        Row: {
+          created_at: string
+          id: string
+          user_a: string
+          user_b: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          user_a: string
+          user_b: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          user_a?: string
+          user_b?: string
+        }
+        Relationships: []
+      }
+      buddy_invites: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          code: string
+          created_at: string
+          from_user: string
+          id: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          code: string
+          created_at?: string
+          from_user: string
+          id?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          code?: string
+          created_at?: string
+          from_user?: string
+          id?: string
+        }
+        Relationships: []
+      }
+      buddy_nudges: {
+        Row: {
+          created_at: string
+          from_user: string
+          id: string
+          message: string
+          read_at: string | null
+          to_user: string
+        }
+        Insert: {
+          created_at?: string
+          from_user: string
+          id?: string
+          message?: string
+          read_at?: string | null
+          to_user: string
+        }
+        Update: {
+          created_at?: string
+          from_user?: string
+          id?: string
+          message?: string
+          read_at?: string | null
+          to_user?: string
+        }
+        Relationships: []
+      }
       exam_attempts: {
         Row: {
           answers: Json
@@ -237,6 +312,7 @@ export type Database = {
           created_at: string
           email: string
           full_name: string
+          handle: string | null
           id: string
           learning_style: string | null
           school_name: string | null
@@ -251,6 +327,7 @@ export type Database = {
           created_at?: string
           email: string
           full_name?: string
+          handle?: string | null
           id: string
           learning_style?: string | null
           school_name?: string | null
@@ -265,6 +342,7 @@ export type Database = {
           created_at?: string
           email?: string
           full_name?: string
+          handle?: string | null
           id?: string
           learning_style?: string | null
           school_name?: string | null
@@ -461,6 +539,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_weekly_leaderboard: {
+        Args: { school: string; scope: string }
+        Returns: {
+          accuracy: number
+          correct: number
+          handle: string
+          questions: number
+          school_name: string
+          user_id: string
+          xp: number
+        }[]
+      }
       mark_summary_read: {
         Args: {
           p_subject_key: string
