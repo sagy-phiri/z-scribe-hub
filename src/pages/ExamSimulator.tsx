@@ -8,10 +8,13 @@ import { subjects } from "@/data/subjects";
 import LivingLayout from "@/components/LivingLayout";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Clock, AlertTriangle, ChevronLeft, ChevronRight, FileText, Award, Target, RotateCcw, Sparkles } from "lucide-react";
+import { Clock, AlertTriangle, ChevronLeft, ChevronRight, FileText, Award, Target, RotateCcw, Sparkles, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import FactLoadingScreen from "@/components/FactLoadingScreen";
 import ReactMarkdown from "react-markdown";
+import ShareCard from "@/components/ShareCard";
+import { useRef as useRef2 } from "react";
+import { toPng } from "html-to-image";
 
 type Phase = "select" | "loading" | "active" | "submitting" | "results";
 
@@ -64,6 +67,7 @@ const ExamSimulator = () => {
   const [startedAt, setStartedAt] = useState<number>(0);
   const [results, setResults] = useState<{ percentage: number; predicted_grade: string; total_score: number; total_marks: number; breakdown: BreakdownRow[] } | null>(null);
   const timerRef = useRef<number | null>(null);
+  const shareRef = useRef<HTMLDivElement | null>(null);
 
   // Show every LGCSE subject — students can simulate any paper, not just the ones they pre-selected.
   const selectedSet = new Set(profile?.selected_subjects || []);
@@ -72,6 +76,28 @@ const ExamSimulator = () => {
     ...allKeys.filter((k) => selectedSet.has(k)),
     ...allKeys.filter((k) => !selectedSet.has(k)),
   ];
+
+  const shareResult = async () => {
+    if (!shareRef.current || !results) return;
+    try {
+      const dataUrl = await toPng(shareRef.current, { pixelRatio: 2, cacheBust: true });
+      const blob = await (await fetch(dataUrl)).blob();
+      const file = new File([blob], "z-scribe-result.png", { type: "image/png" });
+      if ((navigator as any).canShare?.({ files: [file] })) {
+        await (navigator as any).share({
+          files: [file],
+          title: "My Z-scribe result",
+          text: `I got ${results.percentage}% (predicted ${results.predicted_grade}) on Z-scribe!`,
+        });
+      } else {
+        const a = document.createElement("a");
+        a.href = dataUrl; a.download = "z-scribe-result.png"; a.click();
+        toast.success("Image downloaded — share it on WhatsApp/TikTok");
+      }
+    } catch {
+      toast.error("Could not generate share card");
+    }
+  };
 
   useEffect(() => { if (!authLoading && !user) navigate("/auth"); }, [user, authLoading, navigate]);
 
@@ -360,9 +386,24 @@ const ExamSimulator = () => {
             })}
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" onClick={() => navigate("/")}><Award className="h-4 w-4 mr-2" /> Dashboard</Button>
-            <Button onClick={reset}><RotateCcw className="h-4 w-4 mr-2" /> New Exam</Button>
+          {/* Hidden share card for export */}
+          <div style={{ position: "absolute", left: -9999, top: 0 }}>
+            <div ref={shareRef as any}>
+              <ShareCard
+                title={`${results.percentage}% on ${subjects[subjectKey as keyof typeof subjects]?.name || subjectKey}`}
+                subjectIcon={subjects[subjectKey as keyof typeof subjects]?.icon || "📘"}
+                subjectName={subjects[subjectKey as keyof typeof subjects]?.name || subjectKey}
+                metric={results.predicted_grade}
+                subline="Predicted grade"
+                handle={(profile as any)?.handle}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <Button variant="outline" size="sm" onClick={() => navigate("/dashboard")}><Award className="h-4 w-4 mr-1" /> Home</Button>
+            <Button variant="outline" size="sm" onClick={shareResult}><Share2 className="h-4 w-4 mr-1" /> Share</Button>
+            <Button size="sm" onClick={reset}><RotateCcw className="h-4 w-4 mr-1" /> New</Button>
           </div>
           <p className="text-[10px] text-muted-foreground/50 text-center">BY RETHABILE PHIRI · Z-scribe</p>
         </div>
