@@ -73,9 +73,12 @@ Cover EVERYTHING in the syllabus for this subtopic. Use this structure:
 • Do NOT leave out any syllabus content
 
 📊 Diagrams & Visual Aids (if applicable)
-• Draw ASCII diagrams, flowcharts, cycles, or structured layouts where they help
-• Label all parts clearly
-• For example: CEE structure, water cycle, circuit diagrams, biological processes, graphs, etc.
+• When the topic involves a CYCLE, PROCESS, LABELLED STRUCTURE, or COMPARISON, embed an animated diagram by emitting a fenced JSON code block. Use ONE of these schemas:
+  - Cycle/process: \`\`\`{"type":"cycle","title":"Water Cycle","steps":["Evaporation","Condensation","Precipitation","Collection"]}\`\`\`
+  - Labelled structure (parts on a 0–100 x/y grid): \`\`\`{"type":"labelled","title":"Plant Cell","centerLabel":"Cell","parts":[{"label":"Nucleus","x":50,"y":40},{"label":"Cell wall","x":10,"y":50},{"label":"Chloroplast","x":80,"y":35},{"label":"Vacuole","x":50,"y":80}]}\`\`\`
+  - Comparison: \`\`\`{"type":"compare","title":"Mitosis vs Meiosis","items":[{"name":"Mitosis","points":["1 division","2 cells","Identical"]},{"name":"Meiosis","points":["2 divisions","4 cells","Genetic variation"]}]}\`\`\`
+• Always wrap diagrams in fenced code blocks containing ONLY the JSON. Keep steps ≤6, parts ≤6, items ≤3.
+• If a diagram doesn't fit any schema, fall back to a labelled ASCII diagram in a code block.
 
 🔢 Important Formulas (if applicable)
 • List ALL relevant formulas with clear explanation of each variable
