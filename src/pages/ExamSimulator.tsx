@@ -65,7 +65,13 @@ const ExamSimulator = () => {
   const [results, setResults] = useState<{ percentage: number; predicted_grade: string; total_score: number; total_marks: number; breakdown: BreakdownRow[] } | null>(null);
   const timerRef = useRef<number | null>(null);
 
-  const eligibleSubjects = (profile?.selected_subjects?.length ? profile.selected_subjects : Object.keys(subjects)) as string[];
+  // Show every LGCSE subject — students can simulate any paper, not just the ones they pre-selected.
+  const selectedSet = new Set(profile?.selected_subjects || []);
+  const allKeys = Object.keys(subjects);
+  const eligibleSubjects = [
+    ...allKeys.filter((k) => selectedSet.has(k)),
+    ...allKeys.filter((k) => !selectedSet.has(k)),
+  ];
 
   useEffect(() => { if (!authLoading && !user) navigate("/auth"); }, [user, authLoading, navigate]);
 
