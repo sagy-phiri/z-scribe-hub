@@ -33,7 +33,7 @@ const generateHandle = () => {
 
 const Leaderboards = () => {
   const { user, loading: authLoading } = useAuth();
-  const { profile, refresh } = useProfile();
+  const { profile, refetch } = useProfile();
   const navigate = useNavigate();
   const [scope, setScope] = useState<Scope>("national");
   const [metric, setMetric] = useState<Metric>("xp");
@@ -49,7 +49,7 @@ const Leaderboards = () => {
       if ((profile as any).handle) return;
       const handle = generateHandle();
       await supabase.from("profiles").update({ handle } as any).eq("id", user.id);
-      refresh?.();
+      refetch?.();
     };
     assign();
   }, [user, profile]);
