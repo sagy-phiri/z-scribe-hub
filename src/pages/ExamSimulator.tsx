@@ -13,7 +13,6 @@ import { toast } from "sonner";
 import FactLoadingScreen from "@/components/FactLoadingScreen";
 import ReactMarkdown from "react-markdown";
 import ShareCard from "@/components/ShareCard";
-import { useRef as useRef2 } from "react";
 import { toPng } from "html-to-image";
 
 type Phase = "select" | "loading" | "active" | "submitting" | "results";
