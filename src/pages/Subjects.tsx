@@ -21,9 +21,13 @@ const Subjects = () => {
   const [currentSubtopic, setCurrentSubtopic] = useState<{ subjectKey: string; topicId: string; subtopic: string } | null>(null);
 
   const selectedKeys = profile?.selected_subjects || [];
+  const allEntries = Object.entries(subjects);
   const filteredSubjects = selectedKeys.length > 0
-    ? Object.entries(subjects).filter(([key]) => selectedKeys.includes(key))
-    : Object.entries(subjects);
+    ? [
+        ...allEntries.filter(([key]) => selectedKeys.includes(key)),
+        ...allEntries.filter(([key]) => !selectedKeys.includes(key)),
+      ]
+    : allEntries;
 
   const startTimeTracking = async (subjectKey: string) => {
     if (!user) return;

@@ -4,15 +4,16 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Home, BookOpen, BarChart3, Calendar, FileText, Play, MessageSquare, Camera,
-  Settings, LogOut, Menu, X, BookMarked, Trophy, Users,
+  Settings, LogOut, Menu, X, BookMarked, Trophy, Users, GraduationCap,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 const navItems = [
   { path: "/dashboard", icon: Home, label: "Hub" },
-  { path: "/subjects", icon: BookOpen, label: "Learn" },
+  { path: "/subjects", icon: BookOpen, label: "Subjects" },
   { path: "/progress", icon: BarChart3, label: "Progress" },
   { path: "/timetable", icon: Calendar, label: "Timetable" },
+  { path: "/exam", icon: GraduationCap, label: "Exam Sim" },
   { path: "/leaderboards", icon: Trophy, label: "Leaderboards" },
   { path: "/buddies", icon: Users, label: "Buddies" },
   { path: "/reports", icon: FileText, label: "Reports" },
@@ -23,136 +24,71 @@ const navItems = [
   { path: "/settings", icon: Settings, label: "Settings" },
 ];
 
-// Archimedean spiral positions r = a + b*i
-const computeSpiral = (count: number) => {
-  const a = 60;        // start radius
-  const b = 14;        // radial spacing per item
-  const angleStep = 0.95; // radians per item (~54°) — keeps single open spiral
-  return Array.from({ length: count }, (_, i) => {
-    const r = a + b * i;
-    const theta = -Math.PI / 2 + i * angleStep; // start pointing up
-    return { x: Math.cos(theta) * r, y: Math.sin(theta) * r };
-  });
-};
-
 const FloatingNav = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { signOut } = useAuth();
-  const [expanded, setExpanded] = useState(false);
-
-  const positions = useMemo(() => computeSpiral(navItems.length), []);
+  const [open, setOpen] = useState(false);
 
   return (
     <>
-      <motion.div
-        className="fixed bottom-6 left-1/2 -translate-x-1/2 md:bottom-auto md:top-1/2 md:left-6 md:-translate-y-1/2 md:translate-x-0 z-50"
-        initial={{ y: 100, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ type: "spring", stiffness: 200, damping: 25, delay: 0.3 }}
-      >
-        <div className="relative">
-          {/* Toggle button (the spiral origin) */}
-          <motion.button
-            onClick={() => setExpanded((e) => !e)}
-            className="relative z-10 flex items-center justify-center h-14 w-14 rounded-full bg-card/90 backdrop-blur-xl border border-primary/40 shadow-lg shadow-primary/30 hover:shadow-primary/50 transition-shadow"
-            whileTap={{ scale: 0.9 }}
-            whileHover={{ scale: 1.08 }}
-            animate={expanded ? { rotate: 360 } : { rotate: 0 }}
-            transition={{ duration: 0.6, type: "spring" }}
-          >
-            <AnimatePresence mode="wait">
-              {expanded ? (
-                <motion.div key="close" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }}>
-                  <X className="h-5 w-5 text-primary" />
-                </motion.div>
-              ) : (
-                <motion.div key="menu" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }}>
-                  <Menu className="h-5 w-5 text-foreground" />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </motion.button>
+      <div className="fixed top-4 right-4 z-50">
+        <motion.button
+          onClick={() => setOpen((o) => !o)}
+          className="flex items-center justify-center h-11 w-11 rounded-full bg-card/90 backdrop-blur-xl border border-primary/40 shadow-lg shadow-primary/20"
+          whileTap={{ scale: 0.92 }}
+          whileHover={{ scale: 1.05 }}
+          aria-label="Menu"
+        >
+          {open ? <X className="h-5 w-5 text-primary" /> : <Menu className="h-5 w-5 text-foreground" />}
+        </motion.button>
+      </div>
 
-          {/* Spiral items */}
-          <AnimatePresence>
-            {expanded &&
-              navItems.map((item, i) => {
+      <AnimatePresence>
+        {open && (
+          <>
+            <motion.div
+              className="fixed inset-0 z-40 bg-background/50 backdrop-blur-sm"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setOpen(false)}
+            />
+            <motion.nav
+              className="fixed top-16 right-4 z-50 w-60 max-h-[80vh] overflow-y-auto bg-card/95 backdrop-blur-xl border border-border/60 rounded-2xl shadow-2xl p-2"
+              initial={{ opacity: 0, y: -10, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.95 }}
+              transition={{ type: "spring", stiffness: 280, damping: 24 }}
+            >
+              {navItems.map((item) => {
                 const active = location.pathname === item.path;
-                const { x, y } = positions[i];
                 return (
-                  <motion.button
+                  <button
                     key={item.path}
-                    onClick={() => { navigate(item.path); setExpanded(false); }}
-                    className={`absolute top-1/2 left-1/2 -mt-6 -ml-6 h-12 w-12 rounded-full backdrop-blur-xl border flex items-center justify-center shadow-lg ${
+                    onClick={() => { navigate(item.path); setOpen(false); }}
+                    className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
                       active
-                        ? "bg-primary text-primary-foreground border-primary shadow-primary/50"
-                        : "bg-card/95 text-foreground border-border/50 hover:border-primary/60"
+                        ? "bg-primary/15 text-primary"
+                        : "text-foreground hover:bg-secondary/60"
                     }`}
-                    initial={{ x: 0, y: 0, scale: 0, opacity: 0 }}
-                    animate={{ x, y, scale: 1, opacity: 1 }}
-                    exit={{ x: 0, y: 0, scale: 0, opacity: 0, transition: { duration: 0.25, delay: (navItems.length - i) * 0.02 } }}
-                    transition={{
-                      type: "spring",
-                      stiffness: 220,
-                      damping: 20,
-                      delay: i * 0.05,
-                    }}
-                    whileHover={{ scale: 1.2, zIndex: 20 }}
-                    whileTap={{ scale: 0.9 }}
-                    aria-label={item.label}
-                    title={item.label}
                   >
-                    <item.icon className="h-5 w-5" />
-                    {active && (
-                      <motion.span
-                        layoutId="spiral-active-glow"
-                        className="absolute inset-0 rounded-full ring-2 ring-primary/60"
-                      />
-                    )}
-                    <span className="absolute top-full mt-1 text-[9px] font-semibold whitespace-nowrap text-muted-foreground bg-card/80 backdrop-blur px-1.5 py-0.5 rounded pointer-events-none">
-                      {item.label}
-                    </span>
-                  </motion.button>
+                    <item.icon className="h-4 w-4" />
+                    {item.label}
+                  </button>
                 );
               })}
-          </AnimatePresence>
-
-          {/* Utilities (theme + signout) — appear opposite the spiral */}
-          <AnimatePresence>
-            {expanded && (
-              <motion.div
-                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center gap-1 bg-card/90 backdrop-blur-xl border border-border/50 rounded-full px-2 py-1 shadow-lg"
-                style={{ x: -90, y: 80 }}
-                initial={{ scale: 0, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0, opacity: 0 }}
-                transition={{ delay: 0.2 }}
-              >
+              <div className="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-border/50 px-2">
                 <ThemeToggle />
                 <button
-                  onClick={() => { signOut(); navigate("/auth"); }}
-                  className="text-muted-foreground hover:text-destructive p-2 rounded-full transition-colors"
-                  aria-label="Sign out"
+                  onClick={() => { signOut(); navigate("/auth"); setOpen(false); }}
+                  className="flex items-center gap-2 text-sm text-muted-foreground hover:text-destructive px-2 py-1.5 rounded-md transition-colors"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-4 w-4" /> Sign out
                 </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </motion.div>
-
-      {/* Backdrop */}
-      <AnimatePresence>
-        {expanded && (
-          <motion.div
-            className="fixed inset-0 z-40 bg-background/40 backdrop-blur-sm"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setExpanded(false)}
-          />
+              </div>
+            </motion.nav>
+          </>
         )}
       </AnimatePresence>
     </>
