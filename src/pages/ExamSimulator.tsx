@@ -177,8 +177,38 @@ const ExamSimulator = () => {
   };
 
   const reset = () => {
-    setPhase("select"); setPaper(null); setAttemptId(null); setAnswers({}); setResults(null); setCurrentIdx(0);
+    setPhase("select"); setPaper(null); setAttemptId(null); setAnswers({}); setResults(null); setCurrentIdx(-1);
   };
+
+  // Parse sub-parts like "(a) ... (b) ..." inside a question
+  const parseParts = (text: string): { letter: string | null; text: string }[] => {
+    const matches = [...text.matchAll(/\(([a-z])\)/gi)];
+    if (matches.length < 2) return [{ letter: null, text }];
+    const out: { letter: string | null; text: string }[] = [];
+    const stem = text.slice(0, matches[0].index!).trim();
+    if (stem) out.push({ letter: null, text: stem });
+    for (let i = 0; i < matches.length; i++) {
+      const start = matches[i].index! + matches[i][0].length;
+      const end = i + 1 < matches.length ? matches[i + 1].index! : text.length;
+      out.push({ letter: matches[i][1].toLowerCase(), text: text.slice(start, end).trim() });
+    }
+    return out;
+  };
+
+  // Combine sub-part answers for a question into the single string used for grading
+  const combinedAnswer = (q: ExamQuestion) => {
+    const parts = parseParts(q.question_text).filter(p => p.letter);
+    if (parts.length === 0) return answers[String(q.question_number)] || "";
+    return parts
+      .map(p => {
+        const v = (answers[`${q.question_number}_${p.letter}`] || "").trim();
+        return v ? `(${p.letter}) ${v}` : "";
+      })
+      .filter(Boolean)
+      .join("\n\n");
+  };
+
+  const isQuestionAnswered = (q: ExamQuestion) => combinedAnswer(q).trim().length > 0;
 
   const answeredCount = paper ? paper.questions.filter(q => (answers[String(q.question_number)] || "").trim()).length : 0;
 
