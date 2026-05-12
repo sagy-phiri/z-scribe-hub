@@ -131,7 +131,7 @@ const ExamSimulator = () => {
       setSecondsLeft(p.duration_minutes * 60);
       setStartedAt(Date.now());
       setAnswers({});
-      setCurrentIdx(0);
+      setCurrentIdx(-1);
 
       const { data: attempt, error: aErr } = await supabase.from("exam_attempts").insert({
         user_id: user.id, paper_id: p.id, subject_key: p.subject_key, paper_type: p.paper_type,
