@@ -43,18 +43,6 @@ const FloatingNav = () => {
 
   const positions = useMemo(() => computeSpiral(navItems.length), []);
 
-  // Per-item floating drift offsets (deterministic per index)
-  const drift = useMemo(
-    () =>
-      navItems.map((_, i) => ({
-        dx: 6 + (i % 3) * 2,
-        dy: 6 + ((i + 1) % 3) * 2,
-        duration: 3.2 + ((i * 0.37) % 2),
-        delay: (i * 0.13) % 1.5,
-      })),
-    []
-  );
-
   return (
     <>
       <motion.div
