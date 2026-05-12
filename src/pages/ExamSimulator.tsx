@@ -154,8 +154,14 @@ const ExamSimulator = () => {
     if (auto) toast("Time's up — submitting your paper");
 
     try {
+      // Combine sub-part answers per question into one string per question_number
+      const finalAnswers: Record<string, string> = {};
+      paper.questions.forEach(q => {
+        const c = combinedAnswer(q);
+        if (c) finalAnswers[String(q.question_number)] = c;
+      });
       await supabase.from("exam_attempts").update({
-        answers, time_taken_seconds: timeTaken, status: "submitted",
+        answers: finalAnswers, time_taken_seconds: timeTaken, status: "submitted",
       }).eq("id", attemptId);
 
       const { data, error } = await supabase.functions.invoke("grade-exam", { body: { attemptId } });
