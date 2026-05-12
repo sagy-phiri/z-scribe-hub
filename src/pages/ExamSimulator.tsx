@@ -284,8 +284,14 @@ const ExamSimulator = () => {
   }
 
   if (phase === "active" && paper) {
-    const q = paper.questions[currentIdx];
+    const isCover = currentIdx === -1;
+    const q = !isCover ? paper.questions[currentIdx] : null;
+    const parts = q ? parseParts(q.question_text) : [];
     const lowTime = secondsLeft < 300;
+    const totalPages = paper.questions.length + 1; // +1 cover
+    const pageNumber = currentIdx + 2; // cover=1, q0=2...
+    const subjectName = subjects[paper.subject_key as keyof typeof subjects]?.name || paper.subject_key;
+
     return (
       <div className="fixed inset-0 bg-background z-40 flex flex-col">
         {/* Exam header */}
@@ -293,7 +299,9 @@ const ExamSimulator = () => {
           <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="text-xs text-muted-foreground truncate">{paper.title}</div>
-              <div className="text-[10px] text-muted-foreground/70">Q {currentIdx + 1}/{paper.questions.length} · {answeredCount} answered</div>
+              <div className="text-[10px] text-muted-foreground/70">
+                {isCover ? "Cover Page" : `Question ${q!.question_number} of ${paper.questions.length}`} · Page {pageNumber} of {totalPages} · {answeredCount} answered
+              </div>
             </div>
             <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg font-mono font-bold tabular-nums ${lowTime ? "bg-destructive/15 text-destructive animate-pulse" : "bg-primary/10 text-primary"}`}>
               <Clock className="h-4 w-4" /> {formatTime(secondsLeft)}
@@ -302,28 +310,81 @@ const ExamSimulator = () => {
           <div className="max-w-3xl mx-auto mt-2"><Progress value={(answeredCount / paper.questions.length) * 100} className="h-1" /></div>
         </div>
 
-        {/* Question */}
+        {/* Page body */}
         <div className="flex-1 overflow-y-auto px-4 py-5">
-          <div className="max-w-3xl mx-auto space-y-4">
+          <div className="max-w-3xl mx-auto">
             <AnimatePresence mode="wait">
-              <motion.div key={currentIdx} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.2 }} className="space-y-3">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="font-bold bg-primary/10 text-primary px-2 py-1 rounded">Q{q.question_number}</span>
-                  {q.command_word && <span className="bg-secondary px-2 py-1 rounded font-medium">{q.command_word}</span>}
-                  <span className="ml-auto font-bold bg-stat-amber/15 text-stat-amber px-2 py-1 rounded">[{q.marks}]</span>
-                </div>
-                <div className="bg-card/80 backdrop-blur-xl rounded-2xl p-5 border border-border/30">
-                  <div className="prose prose-sm dark:prose-invert max-w-none">
-                    <ReactMarkdown>{q.question_text}</ReactMarkdown>
+              {isCover ? (
+                <motion.div key="cover" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.25 }}
+                  className="bg-card/80 backdrop-blur-xl rounded-2xl p-6 sm:p-10 border border-border/30 space-y-6 min-h-[60vh]">
+                  <div className="text-center space-y-2 border-b border-border/30 pb-6">
+                    <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Examinations Council of Lesotho · Mock</div>
+                    <h1 className="text-2xl sm:text-3xl font-heading font-bold">{subjectName}</h1>
+                    <div className="text-sm font-semibold text-primary">{paper.paper_type === "paper1" ? "Paper 1" : "Paper 2"}</div>
+                    <div className="text-xs text-muted-foreground">Time: {paper.duration_minutes} minutes · Total marks: {paper.total_marks}</div>
                   </div>
-                </div>
-                <textarea
-                  value={answers[String(q.question_number)] || ""}
-                  onChange={(e) => setAnswers(a => ({ ...a, [String(q.question_number)]: e.target.value }))}
-                  placeholder="Write your answer..."
-                  className="w-full p-4 border border-border/30 rounded-2xl bg-background/50 backdrop-blur-xl text-foreground min-h-[180px] resize-y focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
-                />
-              </motion.div>
+
+                  <div className="space-y-3">
+                    <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Instructions to Candidates</h2>
+                    <ol className="list-decimal pl-5 space-y-2 text-sm">
+                      <li>Write your answers in the spaces provided below each question.</li>
+                      <li>Answer <strong>all</strong> questions.</li>
+                      <li>The number of marks is given in brackets <strong>[ ]</strong> at the end of each question.</li>
+                      <li>You may use a non-programmable calculator where appropriate.</li>
+                      <li>Show all working clearly. Marks may be awarded for working even if the final answer is incorrect.</li>
+                      <li>Use the <em>Turn over →</em> button at the bottom to move to the next page.</li>
+                      <li>Once the timer reaches zero, the paper will be submitted automatically.</li>
+                    </ol>
+                  </div>
+
+                  <div className="bg-stat-amber/10 border border-stat-amber/30 rounded-xl p-3 text-xs text-stat-amber">
+                    Treat this paper as if you were sitting the real LGCSE exam. No hints, no pausing.
+                  </div>
+
+                  <div className="text-center pt-4">
+                    <div className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground/60">— Page 1 —</div>
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.div key={`q-${currentIdx}`} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.2 }}
+                  className="bg-card/80 backdrop-blur-xl rounded-2xl p-5 sm:p-7 border border-border/30 space-y-5">
+                  <div className="flex items-center gap-2 text-xs flex-wrap">
+                    <span className="font-bold bg-primary/10 text-primary px-2 py-1 rounded">Question {q!.question_number}</span>
+                    {q!.command_word && <span className="bg-secondary px-2 py-1 rounded font-medium">{q!.command_word}</span>}
+                    {q!.topic && <span className="text-muted-foreground">{q!.topic}</span>}
+                    <span className="ml-auto font-bold bg-stat-amber/15 text-stat-amber px-2 py-1 rounded">[{q!.marks} marks]</span>
+                  </div>
+
+                  {parts.map((part, idx) => {
+                    const isStem = !part.letter;
+                    const key = isStem ? String(q!.question_number) : `${q!.question_number}_${part.letter}`;
+                    return (
+                      <div key={idx} className="space-y-2">
+                        <div className="flex gap-2">
+                          {part.letter && (
+                            <span className="font-bold text-foreground shrink-0">({part.letter})</span>
+                          )}
+                          <div className="prose prose-sm dark:prose-invert max-w-none flex-1">
+                            <ReactMarkdown>{part.text}</ReactMarkdown>
+                          </div>
+                        </div>
+                        {(part.letter || parts.length === 1) && (
+                          <textarea
+                            value={answers[key] || ""}
+                            onChange={(e) => setAnswers(a => ({ ...a, [key]: e.target.value }))}
+                            placeholder={part.letter ? `Answer for (${part.letter})...` : "Write your answer..."}
+                            className="w-full p-3 border border-dashed border-border/50 rounded-xl bg-background/40 text-foreground min-h-[110px] resize-y focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  <div className="text-center pt-3 border-t border-border/30">
+                    <div className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground/60">— Page {pageNumber} —</div>
+                  </div>
+                </motion.div>
+              )}
             </AnimatePresence>
           </div>
         </div>
@@ -331,12 +392,12 @@ const ExamSimulator = () => {
         {/* Footer nav */}
         <div className="border-t border-border/30 bg-card/80 backdrop-blur-xl px-4 py-3 shrink-0">
           <div className="max-w-3xl mx-auto flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled={currentIdx === 0} onClick={() => setCurrentIdx(i => i - 1)}>
+            <Button variant="outline" size="sm" disabled={isCover} onClick={() => setCurrentIdx(i => i - 1)}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <div className="flex-1 flex gap-1 overflow-x-auto px-1 py-1">
               {paper.questions.map((qq, i) => {
-                const ans = (answers[String(qq.question_number)] || "").trim();
+                const ans = isQuestionAnswered(qq);
                 return (
                   <button key={qq.question_number} onClick={() => setCurrentIdx(i)}
                     className={`shrink-0 w-7 h-7 rounded text-[10px] font-bold transition-all ${i === currentIdx ? "bg-primary text-primary-foreground" : ans ? "bg-stat-green/20 text-stat-green" : "bg-secondary text-muted-foreground"}`}>
@@ -346,7 +407,9 @@ const ExamSimulator = () => {
               })}
             </div>
             {currentIdx < paper.questions.length - 1 ? (
-              <Button size="sm" onClick={() => setCurrentIdx(i => i + 1)}><ChevronRight className="h-4 w-4" /></Button>
+              <Button size="sm" onClick={() => setCurrentIdx(i => i + 1)}>
+                Turn over <ChevronRight className="h-4 w-4 ml-1" />
+              </Button>
             ) : (
               <Button size="sm" onClick={() => handleSubmit(false)} className="bg-stat-green hover:bg-stat-green/90">Submit</Button>
             )}
