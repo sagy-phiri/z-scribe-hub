@@ -80,7 +80,6 @@ const FloatingNav = () => {
               navItems.map((item, i) => {
                 const active = location.pathname === item.path;
                 const { x, y } = positions[i];
-                const d = drift[i];
                 return (
                   <motion.button
                     key={item.path}
@@ -91,18 +90,13 @@ const FloatingNav = () => {
                         : "bg-card/95 text-foreground border-border/50 hover:border-primary/60"
                     }`}
                     initial={{ x: 0, y: 0, scale: 0, opacity: 0 }}
-                    animate={{
-                      x: [x, x + d.dx, x - d.dx, x],
-                      y: [y, y - d.dy, y + d.dy, y],
-                      scale: 1,
-                      opacity: 1,
-                    }}
+                    animate={{ x, y, scale: 1, opacity: 1 }}
                     exit={{ x: 0, y: 0, scale: 0, opacity: 0, transition: { duration: 0.25, delay: (navItems.length - i) * 0.02 } }}
                     transition={{
-                      x: { duration: d.duration, repeat: Infinity, ease: "easeInOut", delay: 0.4 + d.delay, times: [0, 0.33, 0.66, 1] },
-                      y: { duration: d.duration, repeat: Infinity, ease: "easeInOut", delay: 0.4 + d.delay, times: [0, 0.33, 0.66, 1] },
-                      scale: { type: "spring", stiffness: 260, damping: 18, delay: i * 0.04 },
-                      opacity: { duration: 0.2, delay: i * 0.04 },
+                      type: "spring",
+                      stiffness: 220,
+                      damping: 20,
+                      delay: i * 0.05,
                     }}
                     whileHover={{ scale: 1.2, zIndex: 20 }}
                     whileTap={{ scale: 0.9 }}
