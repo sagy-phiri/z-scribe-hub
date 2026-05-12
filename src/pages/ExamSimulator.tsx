@@ -216,7 +216,7 @@ const ExamSimulator = () => {
 
   const isQuestionAnswered = (q: ExamQuestion) => combinedAnswer(q).trim().length > 0;
 
-  const answeredCount = paper ? paper.questions.filter(q => (answers[String(q.question_number)] || "").trim()).length : 0;
+  const answeredCount = paper ? paper.questions.filter(isQuestionAnswered).length : 0;
 
   if (phase === "select") {
     return (
