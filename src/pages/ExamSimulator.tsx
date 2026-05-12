@@ -61,7 +61,7 @@ const ExamSimulator = () => {
   const [paper, setPaper] = useState<ExamPaper | null>(null);
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [currentIdx, setCurrentIdx] = useState(0);
+  const [currentIdx, setCurrentIdx] = useState(-1); // -1 = cover page
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [startedAt, setStartedAt] = useState<number>(0);
   const [results, setResults] = useState<{ percentage: number; predicted_grade: string; total_score: number; total_marks: number; breakdown: BreakdownRow[] } | null>(null);
