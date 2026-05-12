@@ -198,7 +198,7 @@ const ExamSimulator = () => {
           <div className="bg-card/80 backdrop-blur-xl rounded-2xl p-5 border border-border/30 space-y-4">
             <div>
               <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Subject</label>
-              <div className="grid grid-cols-2 gap-2 mt-2">
+              <div className="grid grid-cols-2 gap-2 mt-2 max-h-[50vh] overflow-y-auto pr-1">
                 {eligibleSubjects.map((k) => {
                   const s = subjects[k as keyof typeof subjects];
                   if (!s) return null;
@@ -210,6 +210,7 @@ const ExamSimulator = () => {
                   );
                 })}
               </div>
+              <div className="text-[10px] text-muted-foreground mt-1">{eligibleSubjects.length} subjects available · scroll to see all</div>
             </div>
 
             <div>
