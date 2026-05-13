@@ -72,13 +72,18 @@ Cover EVERYTHING in the syllabus for this subtopic. Use this structure:
 • Include causes, effects, processes, characteristics — whatever applies
 • Do NOT leave out any syllabus content
 
-📊 Diagrams & Visual Aids (if applicable)
-• When the topic involves a CYCLE, PROCESS, LABELLED STRUCTURE, or COMPARISON, embed an animated diagram by emitting a fenced JSON code block. Use ONE of these schemas:
-  - Cycle/process: \`\`\`{"type":"cycle","title":"Water Cycle","steps":["Evaporation","Condensation","Precipitation","Collection"]}\`\`\`
-  - Labelled structure (parts on a 0–100 x/y grid): \`\`\`{"type":"labelled","title":"Plant Cell","centerLabel":"Cell","parts":[{"label":"Nucleus","x":50,"y":40},{"label":"Cell wall","x":10,"y":50},{"label":"Chloroplast","x":80,"y":35},{"label":"Vacuole","x":50,"y":80}]}\`\`\`
-  - Comparison: \`\`\`{"type":"compare","title":"Mitosis vs Meiosis","items":[{"name":"Mitosis","points":["1 division","2 cells","Identical"]},{"name":"Meiosis","points":["2 divisions","4 cells","Genetic variation"]}]}\`\`\`
-• Always wrap diagrams in fenced code blocks containing ONLY the JSON. Keep steps ≤6, parts ≤6, items ≤3.
-• If a diagram doesn't fit any schema, fall back to a labelled ASCII diagram in a code block.
+📊 Diagrams & Visual Aids (REQUIRED whenever a visual concept exists)
+• ALWAYS embed AT LEAST ONE real diagram if the subtopic involves any visible structure, process, graph, circuit, apparatus, cycle, map, organism, organ, or geometry.
+• PREFERRED format — a real AI-drawn textbook diagram. Emit a fenced JSON code block containing ONLY:
+  \`\`\`{"type":"image","title":"<short caption>","prompt":"<DETAILED visual description of the diagram, listing every label, arrow, axis, and component a textbook would show, plus style: clean flat textbook illustration, white background>"}\`\`\`
+  Example prompt: "Labelled cross-section of a plant cell showing nucleus, cell wall, cell membrane, chloroplast, large central vacuole, cytoplasm and mitochondria, with thin black arrows pointing to each labelled part on a white background, clean textbook style".
+• Use 1–3 image diagrams per summary, one per major visual concept.
+• NEVER use ASCII art. NEVER use vague prompts like "diagram of a cell".
+• Only fall back to schematic diagrams when an image would not help. Schematic options:
+  - Cycle: \`\`\`{"type":"cycle","title":"Water Cycle","steps":["Evaporation","Condensation","Precipitation","Collection"]}\`\`\`
+  - Labelled (0–100 grid): \`\`\`{"type":"labelled","title":"...","centerLabel":"...","parts":[{"label":"...","x":50,"y":40}]}\`\`\`
+  - Compare: \`\`\`{"type":"compare","title":"...","items":[{"name":"...","points":["..."]}]}\`\`\`
+• Always wrap diagrams in fenced code blocks containing ONLY the JSON.
 
 🔢 Important Formulas (if applicable)
 • List ALL relevant formulas with clear explanation of each variable

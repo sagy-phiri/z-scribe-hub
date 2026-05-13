@@ -130,6 +130,30 @@ export type Database = {
         }
         Relationships: []
       }
+      diagram_images: {
+        Row: {
+          created_at: string
+          id: string
+          image_url: string
+          prompt: string
+          prompt_hash: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          image_url: string
+          prompt: string
+          prompt_hash: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          image_url?: string
+          prompt?: string
+          prompt_hash?: string
+        }
+        Relationships: []
+      }
       exam_attempts: {
         Row: {
           answers: Json

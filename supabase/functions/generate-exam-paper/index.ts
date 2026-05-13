@@ -60,7 +60,10 @@ REQUIREMENTS:
 - Cover a SPREAD of syllabus topics — do not cluster on one area
 - Each question MUST include: question_text, marks, marking_scheme (array of accepted answer points), worked_solution (step-by-step ideal answer), command_word, topic, difficulty (easy/medium/hard)
 - Marks across the paper must sum to exactly ${config.totalMarks}
-- Use ECOL phrasing — formal, precise, no Americanisms`,
+- Use ECOL phrasing — formal, precise, no Americanisms
+- DIAGRAMS & GRAPHS ARE MANDATORY: AT LEAST 60% of questions MUST refer to a diagram, graph, chart, map, circuit, apparatus, structure, or data table. For EVERY such question, populate "diagram_prompt" with a DETAILED visual description of the diagram/graph the candidate is meant to study (every label, axis, scale, arrow, value, component). Use clean textbook style. Examples: "Bar chart titled 'Monthly rainfall in Maseru 2023', x-axis Jan–Dec, y-axis 0–120 mm, bars showing values 5, 10, 25, 60, 90, 110, 100, 80, 40, 20, 10, 5, white background", or "Labelled diagram of the human heart showing right atrium, left atrium, right ventricle, left ventricle, aorta, pulmonary artery, vena cava, with arrows for blood flow direction".
+- For questions WITHOUT a visual, set "diagram_prompt" to an empty string.
+- Phrase diagram-based questions naturally: "Study the diagram/graph above and...", "Using the chart shown, calculate...", "Label parts A, B and C on the diagram."`,
           },
         ],
         tools: [{
@@ -85,8 +88,9 @@ REQUIREMENTS:
                       command_word: { type: "string" },
                       topic: { type: "string" },
                       difficulty: { type: "string", enum: ["easy", "medium", "hard"] },
+                      diagram_prompt: { type: "string", description: "Detailed visual description for the diagram/graph this question refers to. Empty string if no visual is needed." },
                     },
-                    required: ["question_number", "question_text", "marks", "marking_scheme", "worked_solution", "command_word", "topic", "difficulty"],
+                    required: ["question_number", "question_text", "marks", "marking_scheme", "worked_solution", "command_word", "topic", "difficulty", "diagram_prompt"],
                     additionalProperties: false,
                   },
                 },

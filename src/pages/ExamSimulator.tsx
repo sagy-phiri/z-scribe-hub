@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import FactLoadingScreen from "@/components/FactLoadingScreen";
 import ReactMarkdown from "react-markdown";
 import ShareCard from "@/components/ShareCard";
+import DiagramImage from "@/components/DiagramImage";
 import { toPng } from "html-to-image";
 
 type Phase = "select" | "loading" | "active" | "submitting" | "results";
@@ -24,6 +25,7 @@ interface ExamQuestion {
   command_word?: string;
   topic?: string;
   difficulty?: string;
+  diagram_prompt?: string;
 }
 
 interface ExamPaper {
@@ -354,6 +356,10 @@ const ExamSimulator = () => {
                     {q!.topic && <span className="text-muted-foreground">{q!.topic}</span>}
                     <span className="ml-auto font-bold bg-stat-amber/15 text-stat-amber px-2 py-1 rounded">[{q!.marks} marks]</span>
                   </div>
+
+                  {q!.diagram_prompt && q!.diagram_prompt.trim().length > 0 && (
+                    <DiagramImage prompt={q!.diagram_prompt} title={`Figure for Question ${q!.question_number}`} />
+                  )}
 
                   {parts.map((part, idx) => {
                     const isStem = !part.letter;
