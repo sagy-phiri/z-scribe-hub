@@ -1,6 +1,8 @@
 import { motion } from "framer-motion";
+import DiagramImage from "@/components/DiagramImage";
 
 export type DiagramSpec =
+  | { type: "image"; title?: string; prompt: string }
   | { type: "cycle"; title?: string; steps: string[] }
   | { type: "labelled"; title?: string; centerLabel?: string; parts: { label: string; x: number; y: number }[] }
   | { type: "compare"; title?: string; items: { name: string; points: string[] }[] };
@@ -135,6 +137,9 @@ const Compare = ({ title, items }: { title?: string; items: { name: string; poin
 
 const DiagramRenderer = ({ spec }: Props) => {
   if (!spec || !spec.type) return null;
+  if (spec.type === "image") {
+    return <DiagramImage prompt={spec.prompt} title={spec.title} />;
+  }
   return (
     <div className="bg-card/80 backdrop-blur-xl rounded-2xl p-3 border border-border/50 my-2">
       {spec.type === "cycle" && <Cycle title={spec.title} steps={spec.steps} />}
@@ -147,7 +152,7 @@ const DiagramRenderer = ({ spec }: Props) => {
 export const tryParseDiagram = (text: string): DiagramSpec | null => {
   try {
     const obj = JSON.parse(text);
-    if (obj && (obj.type === "cycle" || obj.type === "labelled" || obj.type === "compare")) {
+    if (obj && (obj.type === "image" || obj.type === "cycle" || obj.type === "labelled" || obj.type === "compare")) {
       return obj as DiagramSpec;
     }
   } catch {}
