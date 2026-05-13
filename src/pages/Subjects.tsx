@@ -72,7 +72,7 @@ const Subjects = () => {
         setSummary(cached.summary);
       } else {
         const { data, error: fnError } = await supabase.functions.invoke("generate-summary", {
-          body: { subject: subjectName, topic: topicName, subtopic },
+          body: { subject: subjectName, topic: topicName, subtopic, learningStyle: profile?.learning_style || "mixed" },
         });
         if (fnError) throw fnError;
         setSummary(data.summary);
