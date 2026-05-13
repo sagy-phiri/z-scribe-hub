@@ -9,7 +9,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    let body: { subject?: string; topic?: string; subtopic?: string };
+    let body: { subject?: string; topic?: string; subtopic?: string; learningStyle?: string };
     try {
       body = await req.json();
     } catch {
@@ -18,7 +18,7 @@ serve(async (req) => {
       });
     }
 
-    const { subject, topic, subtopic } = body;
+    const { subject, topic, subtopic, learningStyle } = body;
     if (!subject || !topic || !subtopic) {
       return new Response(JSON.stringify({ error: "Missing subject, topic, or subtopic" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
