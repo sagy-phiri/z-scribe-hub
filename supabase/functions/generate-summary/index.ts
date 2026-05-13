@@ -9,7 +9,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    let body: { subject?: string; topic?: string; subtopic?: string };
+    let body: { subject?: string; topic?: string; subtopic?: string; learningStyle?: string };
     try {
       body = await req.json();
     } catch {
@@ -18,7 +18,7 @@ serve(async (req) => {
       });
     }
 
-    const { subject, topic, subtopic } = body;
+    const { subject, topic, subtopic, learningStyle } = body;
     if (!subject || !topic || !subtopic) {
       return new Response(JSON.stringify({ error: "Missing subject, topic, or subtopic" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -72,14 +72,16 @@ Cover EVERYTHING in the syllabus for this subtopic. Use this structure:
 • Include causes, effects, processes, characteristics — whatever applies
 • Do NOT leave out any syllabus content
 
-📊 Diagrams & Visual Aids (REQUIRED whenever a visual concept exists)
-• ALWAYS embed AT LEAST ONE real diagram if the subtopic involves any visible structure, process, graph, circuit, apparatus, cycle, map, organism, organ, or geometry.
-• PREFERRED format — a real AI-drawn textbook diagram. Emit a fenced JSON code block containing ONLY:
-  \`\`\`{"type":"image","title":"<short caption>","prompt":"<DETAILED visual description of the diagram, listing every label, arrow, axis, and component a textbook would show, plus style: clean flat textbook illustration, white background>"}\`\`\`
-  Example prompt: "Labelled cross-section of a plant cell showing nucleus, cell wall, cell membrane, chloroplast, large central vacuole, cytoplasm and mitochondria, with thin black arrows pointing to each labelled part on a white background, clean textbook style".
-• Use 1–3 image diagrams per summary, one per major visual concept.
-• NEVER use ASCII art. NEVER use vague prompts like "diagram of a cell".
-• Only fall back to schematic diagrams when an image would not help. Schematic options:
+📊 Diagrams & Visual Aids (REQUIRED — be generous, this is critical)
+• You MUST embed ${learningStyle === "visual" ? "AT LEAST 4 and ideally 5–7" : "AT LEAST 2 and ideally 3–5"} real image diagrams in this summary. Visual learners depend on them.
+• Place a diagram next to EVERY concept that has any visual aspect: structures, processes, cycles, graphs, circuits, apparatus, anatomy, geography/maps, geometry, forces, waves, reactions, food chains, ecosystems, equipment setups, historical artefacts, etc.
+• Spread diagrams throughout the notes — do NOT cluster them all in one section. Insert one immediately after each relevant concept inline within 📚 Detailed Notes, 🌟 Examples & Applications, and any other section where it helps.
+• Required format — emit a fenced JSON code block containing ONLY:
+  \`\`\`{"type":"image","title":"<short caption>","prompt":"<DETAILED visual description listing every label, arrow, axis, and component, plus style: clean flat textbook illustration, white background>"}\`\`\`
+  Example: "Labelled cross-section of a plant cell showing nucleus, cell wall, cell membrane, chloroplast, large central vacuole, cytoplasm and mitochondria, thin black arrows pointing to each labelled part, white background, clean textbook style".
+• Each prompt MUST be specific and detailed (≥20 words). NEVER vague like "diagram of a cell". NEVER ASCII art.
+• If a graph is relevant, include one (axes labelled, units, key data points, title).
+• Schematic fallbacks (use sparingly, in addition to — not instead of — image diagrams):
   - Cycle: \`\`\`{"type":"cycle","title":"Water Cycle","steps":["Evaporation","Condensation","Precipitation","Collection"]}\`\`\`
   - Labelled (0–100 grid): \`\`\`{"type":"labelled","title":"...","centerLabel":"...","parts":[{"label":"...","x":50,"y":40}]}\`\`\`
   - Compare: \`\`\`{"type":"compare","title":"...","items":[{"name":"...","points":["..."]}]}\`\`\`
