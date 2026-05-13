@@ -68,7 +68,8 @@ const Subjects = () => {
         .eq("subtopic", subtopic)
         .maybeSingle();
 
-      if (cached?.summary) {
+      const hasImageDiagrams = cached?.summary?.includes('"type":"image"');
+      if (cached?.summary && hasImageDiagrams) {
         setSummary(cached.summary);
       } else {
         const { data, error: fnError } = await supabase.functions.invoke("generate-summary", {
