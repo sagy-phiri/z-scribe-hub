@@ -1,38 +1,107 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import LivingLayout from "@/components/LivingLayout";
-import SubtopicVideoRow from "@/components/SubtopicVideoRow";
-import { Play, Search } from "lucide-react";
+import { Play, Search, ExternalLink } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { subjects } from "@/data/subjects";
-import { getVideoCatalog } from "@/data/subtopicVideos";
+import { supabase } from "@/integrations/supabase/client";
+import { getYoutubeThumbnailUrl, getYoutubeVideoUrl } from "@/data/subtopicVideos";
+
+type DbVideo = {
+  id: string;
+  subject_key: string;
+  topic_id: string;
+  subtopic: string;
+  title: string;
+  youtube_id: string;
+  label: string;
+  source: string;
+  sort_order: number;
+};
+
+type Group = {
+  subjectKey: string;
+  subjectName: string;
+  topicId: string;
+  topicName: string;
+  subtopic: string;
+  videos: DbVideo[];
+};
 
 const Videos = () => {
   const [search, setSearch] = useState("");
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
-  const catalog = useMemo(() => getVideoCatalog(subjects), []);
-  const allSubjects = useMemo(() => [...new Set(catalog.map((entry) => entry.subjectKey))] as string[], [catalog]);
+  const [rows, setRows] = useState<DbVideo[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from("subtopic_videos")
+        .select("id,subject_key,topic_id,subtopic,title,youtube_id,label,source,sort_order")
+        .order("subject_key")
+        .order("topic_id")
+        .order("subtopic")
+        .order("sort_order");
+      if (!cancelled) {
+        if (error) console.error("videos load", error);
+        setRows(data ?? []);
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const groups: Group[] = useMemo(() => {
+    const map = new Map<string, Group>();
+    for (const v of rows) {
+      const key = `${v.subject_key}|${v.topic_id}|${v.subtopic}`;
+      const subject = subjects[v.subject_key];
+      const topic = subject?.topics?.find((t: any) => t.id === v.topic_id);
+      if (!map.has(key)) {
+        map.set(key, {
+          subjectKey: v.subject_key,
+          subjectName: subject?.name ?? v.subject_key,
+          topicId: v.topic_id,
+          topicName: topic?.name ?? v.topic_id,
+          subtopic: v.subtopic,
+          videos: [],
+        });
+      }
+      map.get(key)!.videos.push(v);
+    }
+    return Array.from(map.values());
+  }, [rows]);
+
+  const allSubjects = useMemo(
+    () => Array.from(new Set(groups.map((g) => g.subjectKey))),
+    [groups],
+  );
+
   const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    return catalog.filter((entry) => {
-      const matchesSubject = selectedSubject ? entry.subjectKey === selectedSubject : true;
-      const matchesSearch =
-        query.length === 0 ||
-        entry.subtopic.toLowerCase().includes(query) ||
-        entry.topicName.toLowerCase().includes(query) ||
-        entry.subjectName.toLowerCase().includes(query) ||
-        entry.videos.some(
-          (video) =>
-            video.title.toLowerCase().includes(query) ||
-            video.source.toLowerCase().includes(query) ||
-            video.label.toLowerCase().includes(query),
+    const q = search.trim().toLowerCase();
+    return groups.filter((g) => {
+      const matchSubject = selectedSubject ? g.subjectKey === selectedSubject : true;
+      const matchSearch =
+        q.length === 0 ||
+        g.subtopic.toLowerCase().includes(q) ||
+        g.topicName.toLowerCase().includes(q) ||
+        g.subjectName.toLowerCase().includes(q) ||
+        g.videos.some(
+          (v) =>
+            v.title.toLowerCase().includes(q) ||
+            v.source.toLowerCase().includes(q) ||
+            v.label.toLowerCase().includes(q),
         );
-
-      return matchesSubject && matchesSearch;
+      return matchSubject && matchSearch;
     });
-  }, [catalog, search, selectedSubject]);
-  const totalVideos = filtered.reduce((sum, entry) => sum + entry.videos.length, 0);
+  }, [groups, search, selectedSubject]);
+
+  const totalVideos = filtered.reduce((sum, g) => sum + g.videos.length, 0);
 
   return (
     <LivingLayout>
@@ -45,10 +114,9 @@ const Videos = () => {
                 Study Videos
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Curated by subtopic, generated from stored video IDs, and always opened directly in YouTube.
+                Curated by subtopic and managed in the backend. Opens directly in YouTube.
               </p>
             </div>
-
             <div className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
               {totalVideos} clips
             </div>
@@ -59,53 +127,94 @@ const Videos = () => {
             <Input
               placeholder="Search subtopics, labels, or sources..."
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
             />
           </div>
 
           <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-            <Button variant={selectedSubject === null ? "default" : "outline"} size="sm" onClick={() => setSelectedSubject(null)}>
+            <Button
+              variant={selectedSubject === null ? "default" : "outline"}
+              size="sm"
+              onClick={() => setSelectedSubject(null)}
+            >
               All subjects
             </Button>
-            {allSubjects.map((subjectKey) => (
+            {allSubjects.map((k) => (
               <Button
-                key={subjectKey}
-                variant={selectedSubject === subjectKey ? "default" : "outline"}
+                key={k}
+                variant={selectedSubject === k ? "default" : "outline"}
                 size="sm"
-                onClick={() => setSelectedSubject(subjectKey)}
+                onClick={() => setSelectedSubject(k)}
                 className="gap-1.5"
               >
-                <span>{subjects[subjectKey]?.icon}</span>
-                {subjects[subjectKey]?.name || subjectKey}
+                <span>{subjects[k]?.icon}</span>
+                {subjects[k]?.name || k}
               </Button>
             ))}
           </div>
         </div>
 
-        {filtered.map((entry) => (
-          <section key={`${entry.subjectKey}-${entry.topicId}-${entry.subtopic}`} className="space-y-2">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-base font-heading font-bold text-foreground">{entry.subtopic}</h3>
-                <p className="text-xs text-muted-foreground">
-                  {subjects[entry.subjectKey]?.icon} {entry.subjectName} • {entry.topicName}
-                </p>
+        {loading && (
+          <div className="py-12 text-center text-muted-foreground">Loading videos...</div>
+        )}
+
+        {!loading &&
+          filtered.map((g) => (
+            <section key={`${g.subjectKey}-${g.topicId}-${g.subtopic}`} className="space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-heading font-bold text-foreground">{g.subtopic}</h3>
+                  <p className="text-xs text-muted-foreground">
+                    {subjects[g.subjectKey]?.icon} {g.subjectName} • {g.topicName}
+                  </p>
+                </div>
+                <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
+                  {g.videos.length} videos
+                </span>
               </div>
 
-              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
-                {entry.videos.length} videos
-              </span>
-            </div>
+              <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 snap-x">
+                {g.videos.map((v) => (
+                  <a
+                    key={v.id}
+                    href={getYoutubeVideoUrl(v.youtube_id)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="snap-start shrink-0 w-64 rounded-2xl border border-border bg-card overflow-hidden hover:border-primary transition"
+                  >
+                    <div className="relative aspect-video bg-muted">
+                      <img
+                        src={getYoutubeThumbnailUrl(v.youtube_id)}
+                        alt={v.title}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 hover:opacity-100 transition">
+                        <Play className="h-10 w-10 text-white" />
+                      </div>
+                    </div>
+                    <div className="p-3 space-y-1">
+                      <p className="text-sm font-semibold text-foreground line-clamp-2">{v.title}</p>
+                      <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">{v.label}</span>
+                        <span>•</span>
+                        <span>{v.source}</span>
+                        <ExternalLink className="h-3 w-3 ml-auto" />
+                      </p>
+                    </div>
+                  </a>
+                ))}
+              </div>
+            </section>
+          ))}
 
-            <SubtopicVideoRow subjectKey={entry.subjectKey} topicId={entry.topicId} subtopic={entry.subtopic} />
-          </section>
-        ))}
-
-        {filtered.length === 0 && (
+        {!loading && filtered.length === 0 && (
           <div className="py-12 text-center">
             <Play className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-            <p className="text-muted-foreground">No curated subtopic videos match that search yet.</p>
+            <p className="text-muted-foreground">
+              No videos in the catalog yet. Add some via the admin page (next step).
+            </p>
           </div>
         )}
       </div>
