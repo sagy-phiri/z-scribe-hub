@@ -29,7 +29,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setLoading(false);
     });
 
-    return () => subscription.unsubscribe();
+    // Remember-me: if user opted out, clear stored supabase session when the tab closes.
+    const handlePageHide = () => {
+      if (localStorage.getItem("zscribe_remember") === "0") {
+        Object.keys(localStorage).forEach((k) => {
+          if (k.startsWith("sb-") && k.endsWith("-auth-token")) localStorage.removeItem(k);
+        });
+      }
+    };
+    window.addEventListener("pagehide", handlePageHide);
+
+    return () => {
+      subscription.unsubscribe();
+      window.removeEventListener("pagehide", handlePageHide);
+    };
   }, []);
 
   const signOut = async () => {

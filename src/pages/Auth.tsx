@@ -1,28 +1,113 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable/index";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { GraduationCap, BookOpen, Brain, CheckCircle2 } from "lucide-react";
+import { GraduationCap, Mail, AlertCircle, CheckCircle2, HelpCircle } from "lucide-react";
+
+const friendlyError = (raw: string): string => {
+  const m = raw.toLowerCase();
+  if (m.includes("invalid login") || m.includes("invalid credentials")) return "That email or password doesn't look right. Try again or reset your password.";
+  if (m.includes("email not confirmed") || m.includes("not verified") || m.includes("not confirmed")) return "Please verify your email before signing in. Check your inbox, spam, or junk folder.";
+  if (m.includes("already registered") || m.includes("user already") || m.includes("already exists")) return "An account with this email already exists. Try signing in instead.";
+  if (m.includes("password should be") || m.includes("weak")) return "Your password is too short. Use at least 6 characters.";
+  if (m.includes("rate") || m.includes("too many")) return "Too many attempts. Please wait a minute and try again.";
+  return "Something went wrong. Please try again.";
+};
 
 const Auth = () => {
-  const [isLogin, setIsLogin] = useState(true);
+  const [params] = useSearchParams();
+  const initialMode = params.get("mode") === "signup" ? false : true;
+  const [isLogin, setIsLogin] = useState(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [schoolName, setSchoolName] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [signupSuccess, setSignupSuccess] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
   const navigate = useNavigate();
+
+  const handleGoogle = async () => {
+    setGoogleLoading(true);
+    try {
+      localStorage.setItem("zscribe_remember", rememberMe ? "1" : "0");
+      const result = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: window.location.origin,
+      });
+      if (result.error) {
+        toast.error("Google sign-in failed. Please try again.");
+        setGoogleLoading(false);
+        return;
+      }
+      if (result.redirected) return;
+      navigate("/dashboard");
+    } catch {
+      toast.error("Google sign-in failed. Please try again.");
+      setGoogleLoading(false);
+    }
+  };
+
+  const applyRememberMe = () => {
+    localStorage.setItem("zscribe_remember", rememberMe ? "1" : "0");
+  };
+
+  const handleResend = async () => {
+    if (!email) {
+      toast.error("Enter your email first so we know where to send it.");
+      return;
+    }
+    setResendLoading(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email,
+        options: { emailRedirectTo: window.location.origin },
+      });
+      if (error) throw error;
+      toast.success("Verification email sent. Check your inbox, spam, junk, promotions, or other folder.");
+    } catch (err: any) {
+      toast.error(friendlyError(err.message || ""));
+    } finally {
+      setResendLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!email) {
+      toast.error("Enter your email first so we know where to send the link.");
+      return;
+    }
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) throw error;
+      toast.success("Password reset link sent. Check your inbox or spam folder.");
+    } catch (err: any) {
+      toast.error(friendlyError(err.message || ""));
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-
     try {
       if (isLogin) {
+        applyRememberMe();
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         toast.success("Welcome back!");
@@ -42,7 +127,7 @@ const Auth = () => {
         setSignupSuccess(true);
       }
     } catch (err: any) {
-      toast.error(err.message || "Authentication failed");
+      toast.error(friendlyError(err.message || ""));
     } finally {
       setLoading(false);
     }
@@ -50,34 +135,53 @@ const Auth = () => {
 
   if (signupSuccess) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center px-4">
-        <div className="w-full max-w-md text-center">
-          <div className="bg-card rounded-2xl border border-border shadow-sm p-8">
-            <div className="inline-flex items-center justify-center h-16 w-16 rounded-full bg-accent/10 mb-4">
-              <CheckCircle2 className="h-8 w-8 text-accent" />
-            </div>
-            <h2 className="text-2xl font-heading font-bold text-foreground mb-3">
-              Check Your Email! 📬
-            </h2>
-            <p className="text-muted-foreground text-sm mb-4">
-              We've sent a verification link to <span className="font-semibold text-foreground">{email}</span>
-            </p>
-            <div className="bg-secondary/50 rounded-xl p-4 text-left space-y-3 mb-6">
-              <h3 className="font-heading font-semibold text-foreground text-sm">What is Z-scribe?</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Z-scribe is your AI-powered LGCSE study companion. It generates summaries, practice questions with examiner-style marking, and tracks your progress across all 20 LGCSE subjects.
+      <div className="min-h-screen bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        <div className="w-full max-w-md">
+          <div className="bg-card rounded-2xl border border-border shadow-sm p-6 md:p-8">
+            <div className="text-center mb-5">
+              <div className="inline-flex items-center justify-center h-14 w-14 rounded-full bg-accent/10 mb-3">
+                <Mail className="h-7 w-7 text-accent" />
+              </div>
+              <h2 className="text-xl font-heading font-bold text-foreground mb-2">
+                Check your email to verify your account
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                We sent a verification link to{" "}
+                <span className="font-semibold text-foreground break-all">{email}</span>.
+                Open your email app and tap the confirmation link before signing in.
               </p>
-              <h3 className="font-heading font-semibold text-foreground text-sm">What to do next:</h3>
-              <ol className="text-xs text-muted-foreground space-y-1.5 list-decimal list-inside">
-                <li>Open the verification email and click the link</li>
-                <li>Sign in with your email and password</li>
-                <li>Choose the subjects you're studying</li>
-                <li>Start reading summaries and practising questions!</li>
-              </ol>
             </div>
-            <Button variant="outline" onClick={() => { setSignupSuccess(false); setIsLogin(true); }}>
-              Back to Sign In
-            </Button>
+
+            <div className="bg-secondary/50 rounded-xl p-4 space-y-2 text-xs text-muted-foreground mb-5">
+              {[
+                "Open your email inbox.",
+                "Search for \"Z-Scribe\" or \"Supabase\".",
+                "Check Spam, Junk, Promotions, or Other if you don't see it.",
+                "Tap the verification link.",
+                "Return here and sign in.",
+              ].map((s, i) => (
+                <div key={i} className="flex gap-2">
+                  <span className="font-bold text-primary">{i + 1}.</span>
+                  <span>{s}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2">
+              <Button className="w-full" onClick={() => { setSignupSuccess(false); setIsLogin(true); }}>
+                I verified my email — Sign In
+              </Button>
+              <Button variant="outline" className="w-full" onClick={handleResend} disabled={resendLoading}>
+                {resendLoading ? "Sending..." : "Resend verification email"}
+              </Button>
+              <Button variant="ghost" className="w-full" onClick={() => { setSignupSuccess(false); setIsLogin(false); }}>
+                Change email address
+              </Button>
+            </div>
+
+            <p className="text-[11px] text-muted-foreground text-center mt-5">
+              If you used the wrong email address, go back and sign up again with the correct email.
+            </p>
           </div>
         </div>
       </div>
@@ -85,110 +189,133 @@ const Auth = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4">
+    <div className="min-h-screen bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
       <div className="w-full max-w-md">
-        {/* Hero section */}
-        <div className="text-center mb-8">
+        <div className="text-center mb-6">
           <div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-primary/10 mb-3">
             <GraduationCap className="h-7 w-7 text-primary" />
           </div>
           <h1 className="text-3xl font-heading font-bold text-foreground">
-            Z-scribe <span className="text-primary">LGCSE</span>
+            Z-Scribe <span className="text-primary">LGCSE</span>
           </h1>
-          <p className="text-muted-foreground mt-2">Your AI-powered study companion</p>
-
-          {/* Feature pills */}
-          <div className="flex flex-wrap justify-center gap-2 mt-4">
-            {[
-              { icon: BookOpen, label: "AI Summaries" },
-              { icon: Brain, label: "Practice Qs" },
-              { icon: GraduationCap, label: "20 Subjects" },
-            ].map((f) => (
-              <span key={f.label} className="inline-flex items-center gap-1.5 text-xs font-medium bg-secondary text-secondary-foreground px-3 py-1.5 rounded-full">
-                <f.icon className="h-3 w-3" /> {f.label}
-              </span>
-            ))}
-          </div>
+          <p className="text-muted-foreground mt-2 text-sm">Your AI-powered study companion</p>
         </div>
 
-        <div className="bg-card rounded-2xl border border-border shadow-sm p-6">
-          <div className="flex gap-2 mb-6">
-            <Button
-              variant={isLogin ? "default" : "outline"}
-              className="flex-1"
-              onClick={() => setIsLogin(true)}
-            >
-              Sign In
-            </Button>
-            <Button
-              variant={!isLogin ? "default" : "outline"}
-              className="flex-1"
-              onClick={() => setIsLogin(false)}
-            >
-              Sign Up
-            </Button>
+        <div className="bg-card rounded-2xl border border-border shadow-sm p-5 md:p-6">
+          <div className="flex gap-2 mb-5">
+            <Button variant={isLogin ? "default" : "outline"} className="flex-1" onClick={() => setIsLogin(true)}>Sign In</Button>
+            <Button variant={!isLogin ? "default" : "outline"} className="flex-1" onClick={() => setIsLogin(false)}>Sign Up</Button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {!isLogin && (
+            <div className="text-xs text-muted-foreground bg-primary/5 border border-primary/15 rounded-lg p-3 mb-4">
+              Create your free Z-Scribe account. <span className="font-semibold text-foreground">Use an email address you can open</span> — we may send a verification link.
+            </div>
+          )}
+
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full mb-2"
+            onClick={handleGoogle}
+            disabled={googleLoading || loading}
+          >
+            <svg className="h-4 w-4 mr-2" viewBox="0 0 24 24"><path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#fbbc04" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#ea4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38z"/></svg>
+            {googleLoading ? "Opening Google..." : "Continue with Google"}
+          </Button>
+          <p className="text-[11px] text-muted-foreground text-center mb-4">
+            Fastest option. Use the Google account you normally use on your phone.
+          </p>
+
+          <div className="relative my-4">
+            <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div>
+            <div className="relative flex justify-center text-[10px] uppercase tracking-wider">
+              <span className="bg-card px-2 text-muted-foreground">or use email</span>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-3">
             {!isLogin && (
               <>
                 <div>
                   <Label htmlFor="fullName">Full Name</Label>
-                  <Input
-                    id="fullName"
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Thabo Mokoena"
-                    required={!isLogin}
-                  />
+                  <Input id="fullName" type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Thabo Mokoena" required={!isLogin} />
                 </div>
                 <div>
                   <Label htmlFor="schoolName">School Name</Label>
-                  <Input
-                    id="schoolName"
-                    type="text"
-                    value={schoolName}
-                    onChange={(e) => setSchoolName(e.target.value)}
-                    placeholder="e.g. Machabeng College"
-                    required={!isLogin}
-                  />
+                  <Input id="schoolName" type="text" value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="e.g. T'sakholo High School" required={!isLogin} />
                 </div>
               </>
             )}
             <div>
               <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="student@example.com"
-                required
-              />
+              <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="student@example.com" required />
             </div>
             <div>
               <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                required
-                minLength={6}
-              />
+              <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required minLength={6} />
+              {isLogin && (
+                <p className="text-[11px] text-muted-foreground mt-1.5">
+                  If you just created your account, verify your email first. Check inbox, spam or junk.
+                </p>
+              )}
             </div>
+
+            {isLogin && (
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                  <Checkbox checked={rememberMe} onCheckedChange={(v) => setRememberMe(v === true)} />
+                  Remember me on this device
+                </label>
+                <button type="button" onClick={handleForgotPassword} className="text-xs text-primary hover:underline">
+                  Forgot password?
+                </button>
+              </div>
+            )}
+            {isLogin && (
+              <p className="text-[10px] text-muted-foreground -mt-1">Only tick this on your own phone.</p>
+            )}
+
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? "Please wait..." : isLogin ? "Sign In" : "Create Account"}
             </Button>
           </form>
-        </div>
 
-        <p className="text-[10px] text-muted-foreground text-center mt-6">
-          Built with ❤️ by <span className="font-semibold text-foreground">RETHABILE PHIRI</span>
-        </p>
+          {isLogin && (
+            <div className="mt-4 flex items-center justify-between text-xs">
+              <button onClick={() => setHelpOpen(true)} className="inline-flex items-center gap-1 text-primary hover:underline">
+                <HelpCircle className="h-3 w-3" /> Need help signing in?
+              </button>
+              <button onClick={handleResend} disabled={resendLoading} className="text-muted-foreground hover:text-foreground">
+                {resendLoading ? "Sending..." : "Resend verification"}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
+
+      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Sign-in help</DialogTitle>
+          </DialogHeader>
+          <ul className="space-y-2.5 text-sm text-muted-foreground">
+            <li className="flex gap-2"><CheckCircle2 className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" /> Make sure you verified your email.</li>
+            <li className="flex gap-2"><CheckCircle2 className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" /> Check Spam/Junk for the verification email.</li>
+            <li className="flex gap-2"><CheckCircle2 className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" /> Make sure your email is typed correctly.</li>
+            <li className="flex gap-2"><CheckCircle2 className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" /> Use the same password you created.</li>
+            <li className="flex gap-2"><AlertCircle className="h-4 w-4 text-destructive flex-shrink-0 mt-0.5" /> If you forgot your password, tap <span className="font-semibold text-foreground">Forgot password</span>.</li>
+          </ul>
+          <div className="space-y-2 pt-2">
+            <Button variant="outline" className="w-full" onClick={handleResend} disabled={resendLoading}>
+              {resendLoading ? "Sending..." : "Resend verification email"}
+            </Button>
+            <Button variant="ghost" className="w-full" onClick={handleForgotPassword}>
+              Send password reset link
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

@@ -22,7 +22,6 @@ const LivingLayout = ({ children }: { children: ReactNode }) => {
       {/* Tiny footer */}
       <footer className="relative z-10 text-center py-3">
         <p className="text-[10px] text-muted-foreground/50">
-          BY <span className="font-semibold text-muted-foreground/70">RETHABILE PHIRI</span> • Z-scribe
         </p>
       </footer>
     </div>
