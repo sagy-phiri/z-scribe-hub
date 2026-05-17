@@ -95,7 +95,6 @@ const Chat = () => {
         body: {
           messages: newMessages,
           personality: selectedAI.id,
-          systemPrompt: selectedAI.systemPrompt,
         },
       });
       if (error) throw error;

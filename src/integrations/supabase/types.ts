@@ -644,6 +644,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_buddy_invite: { Args: { p_code: string }; Returns: Json }
       get_pilot_stats: { Args: { school: string }; Returns: Json }
       get_weekly_leaderboard: {
         Args: { school: string; scope: string }
