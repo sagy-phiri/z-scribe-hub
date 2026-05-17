@@ -50,6 +50,7 @@ export const useProfile = () => {
         why_category: (data as any).why_category ?? null,
         why_statement: (data as any).why_statement ?? null,
         vibe_interests: (data as any).vibe_interests || [],
+        pilot_mode: (data as any).pilot_mode === true,
       });
     }
     setLoading(false);
