@@ -92,7 +92,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
 
     try {
       const { data, error } = await supabase.functions.invoke("check-answer", {
-        body: { question: q.question_text, markingScheme: q.marking_scheme, studentAnswer: answer, maxMarks: q.marks },
+        body: { questionId: q.id, studentAnswer: answer },
       });
       if (error) throw error;
       setFeedback(data);
