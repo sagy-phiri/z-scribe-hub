@@ -27,18 +27,9 @@ const BuddyInvite = () => {
     if (!user || !code) return;
     setAccepting(true);
     try {
-      const { data: invite, error } = await (supabase as any)
-        .from("buddy_invites").select("*").eq("code", code).maybeSingle();
-      if (error || !invite) throw new Error("Invalid invite link");
-      if (invite.from_user === user.id) throw new Error("Can't add yourself");
-      if (invite.accepted_by) throw new Error("Invite already used");
-
-      const [a, b] = [invite.from_user, user.id].sort();
-      await (supabase as any).from("buddies").insert({ user_a: a, user_b: b });
-      await (supabase as any)
-        .from("buddy_invites")
-        .update({ accepted_by: user.id, accepted_at: new Date().toISOString() })
-        .eq("id", invite.id);
+      const { data, error } = await (supabase.rpc as any)("accept_buddy_invite", { p_code: code });
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.error || "Could not accept invite");
       setDone(true);
       toast.success("You're now study buddies 🤝");
       setTimeout(() => navigate("/buddies"), 1200);
