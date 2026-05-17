@@ -1,12 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Check, ExternalLink, Play } from "lucide-react";
-import { getSubtopicVideos, getYoutubeThumbnailUrl, getYoutubeVideoUrl, type SubtopicVideo } from "@/data/subtopicVideos";
+import { supabase } from "@/integrations/supabase/client";
 
 interface SubtopicVideoRowProps {
   subjectKey: string;
   topicId: string;
   subtopic: string;
+}
+
+interface DbVideo {
+  id: string;
+  title: string;
+  youtube_id: string;
+  label: string;
+  source: string;
 }
 
 const labelColors: Record<string, string> = {
@@ -20,8 +28,11 @@ const clampTitle = (title: string) => {
   return words.length <= 6 ? title : `${words.slice(0, 6).join(" ")}…`;
 };
 
+const getYoutubeThumbnailUrl = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+const getYoutubeVideoUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
+
 const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowProps) => {
-  const videos = getSubtopicVideos(subjectKey, topicId, subtopic);
+  const [videos, setVideos] = useState<DbVideo[]>([]);
   const [watched, setWatched] = useState<Set<string>>(() => {
     try {
       const stored = localStorage.getItem("watched-video-ids");
@@ -31,23 +42,35 @@ const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowPro
     }
   });
 
-  // Filter out videos with invalid YouTube IDs
-  const validVideos = videos.filter((v) => {
-    if (!v.youtubeId || v.youtubeId.trim().length < 5) return false;
-    // YouTube IDs are 11 characters, alphanumeric + dash + underscore
-    return /^[a-zA-Z0-9_-]{10,12}$/.test(v.youtubeId.trim());
-  });
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("subtopic_videos")
+        .select("id,title,youtube_id,label,source")
+        .eq("subject_key", subjectKey)
+        .eq("topic_id", topicId)
+        .eq("subtopic", subtopic)
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true });
+      if (!cancelled && data) setVideos(data as DbVideo[]);
+    })();
+    return () => { cancelled = true; };
+  }, [subjectKey, topicId, subtopic]);
+
+  const validVideos = videos.filter((v) =>
+    v.youtube_id && /^[a-zA-Z0-9_-]{10,12}$/.test(v.youtube_id.trim())
+  );
 
   if (validVideos.length === 0) return null;
 
-  const markWatched = (video: SubtopicVideo) => {
-    const next = new Set(watched).add(video.youtubeId);
+  const markWatched = (video: DbVideo) => {
+    const next = new Set(watched).add(video.youtube_id);
     setWatched(next);
     try {
       localStorage.setItem("watched-video-ids", JSON.stringify([...next]));
     } catch {}
-
-    window.open(getYoutubeVideoUrl(video.youtubeId), "_blank", "noopener,noreferrer");
+    window.open(getYoutubeVideoUrl(video.youtube_id), "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -55,7 +78,7 @@ const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowPro
       <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide snap-x snap-mandatory" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
         {validVideos.map((video, i) => (
           <motion.button
-            key={`${subtopic}-${video.youtubeId}`}
+            key={video.id}
             initial={{ opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: i * 0.06, duration: 0.25 }}
@@ -66,41 +89,37 @@ const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowPro
           >
             <div className="relative aspect-video w-full overflow-hidden bg-secondary/60">
               <img
-                src={getYoutubeThumbnailUrl(video.youtubeId)}
+                src={getYoutubeThumbnailUrl(video.youtube_id)}
                 alt={video.title}
                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                 loading="lazy"
               />
-
               <div className="absolute inset-0 flex items-center justify-center bg-background/0 transition-colors duration-200 group-hover:bg-background/35">
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/90 opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100">
                   <Play className="ml-0.5 h-4 w-4 text-primary-foreground" />
                 </div>
               </div>
-
-              {watched.has(video.youtubeId) && (
+              {watched.has(video.youtube_id) && (
                 <div className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-semibold text-primary-foreground shadow-sm">
                   <Check className="h-3 w-3" />
                   Watched
                 </div>
               )}
             </div>
-
             <div className="space-y-2 p-3">
               <p className="line-clamp-2 text-sm font-medium leading-tight text-card-foreground">
                 {clampTitle(video.title)}
               </p>
-
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${labelColors[video.label] || "bg-muted text-muted-foreground"}`}>
                   {video.label}
                 </span>
-
-                <span className="inline-flex max-w-full items-center rounded-full border border-border bg-secondary/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                  <span className="truncate">{video.source}</span>
-                </span>
+                {video.source && (
+                  <span className="inline-flex max-w-full items-center rounded-full border border-border bg-secondary/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                    <span className="truncate">{video.source}</span>
+                  </span>
+                )}
               </div>
-
               <div className="flex items-center justify-between text-[10px] text-muted-foreground">
                 <span>YouTube</span>
                 <ExternalLink className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
