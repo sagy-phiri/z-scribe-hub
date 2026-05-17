@@ -197,9 +197,9 @@ const Auth = () => {
             <GraduationCap className="h-7 w-7 text-primary" />
           </div>
           <h1 className="text-3xl font-heading font-bold text-foreground">
-            Z-Scribe <span className="text-primary">LGCSE</span>
+            Z-Scribe <span className="text-primary">Study Hub</span>
           </h1>
-          <p className="text-muted-foreground mt-2 text-sm">Your AI-powered study companion</p>
+          <p className="text-muted-foreground mt-2 text-sm">LGCSE topic-by-topic mastery</p>
         </div>
 
         <div className="bg-card rounded-2xl border border-border shadow-sm p-5 md:p-6">
