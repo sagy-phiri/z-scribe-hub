@@ -39,6 +39,7 @@ const Auth = () => {
   const [signupSuccess, setSignupSuccess] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
 
   const handleGoogle = async () => {
