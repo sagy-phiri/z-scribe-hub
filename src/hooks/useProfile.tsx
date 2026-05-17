@@ -13,6 +13,7 @@ export interface Profile {
   why_category: string | null;
   why_statement: string | null;
   vibe_interests: string[];
+  pilot_mode: boolean;
 }
 
 export const useProfile = () => {
