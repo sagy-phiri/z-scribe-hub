@@ -1,130 +1,66 @@
-## Scope
+# Z-Scribe Pilot-Ready Upgrade Plan
 
-Five connected changes across routing, exam coverage, social features, and nav UX.
+This is a large, multi-area upgrade. I'll ship it in phases so each phase is verifiable and the app stays usable between phases. Phases can be approved together or one-by-one.
 
----
+## Phase 1 — Auth upgrades & friendly errors
+- Add **Continue with Google** via Lovable Cloud managed Google OAuth (uses `lovable.auth.signInWithOAuth("google")`).
+- Add **Remember me** checkbox on sign-in. When unchecked, switch the Supabase client to `sessionStorage` (cleared on tab close) by re-initializing the auth storage at sign-in time via `supabase.auth.setSession` + a local flag; default stays `localStorage` for "remember me".
+- Map raw auth errors to friendly copy (wrong password, existing email, weak password, unverified email, Google failure).
+- Sign-up success screen: full-page "Verify your email" with the email shown, step-by-step (inbox, spam, promotions), **Resend verification**, **Change email**, **I verified — Sign in** buttons.
+- Sign-in page: helper text under password, **Need help signing in?** modal, **Forgot password** link, **Resend verification** action.
+- New `/reset-password` route for the recovery flow.
+- Mobile-first polish on Auth (safe-area padding so buttons aren't hidden by the browser bottom bar).
 
-### 1. Landing page as the root route
+## Phase 2 — AI cost reduction system
+- New table **`ai_cache`** (`cache_key`, `user_id` nullable, `prompt_type`, `input_hash`, `response jsonb`, `created_at`) with read-by-all + insert-by-edge-function policies; unique index on `(prompt_type, input_hash)`.
+- New table **`ai_usage_daily`** (`user_id`, `usage_date`, `count`) for per-student daily AI limits (default 15/day, adjustable).
+- Shared helper inside each edge function: `getOrSetCache(prompt_type, input, fn)` — check cache → return; otherwise call AI, store, return.
+- Apply to: `generate-summary`, `generate-questions`, `generate-diagram`, `check-answer`, `ai-chat`, `generate-exam-paper`.
+- When AI is unreachable or limit hit, edge functions return `{ fallback: true, message }` with HTTP 200; frontend shows: *"You've used today's AI help. You can still study summaries, practice questions, and review notes."*
+- Replace any 402/credits errors at the UI layer with the friendly copy.
 
-Currently `/` renders `Index` (the dashboard) and `/landing` renders `Landing`. So `z-scribe.lovable.app` lands logged-out users on the dashboard, not the marketing page.
+## Phase 3 — Stored summaries & practice questions (hardcoded-first)
+- Extend `study_summaries` rows to include the structured fields: `title`, `short_explanation`, `key_definitions`, `must_know_points`, `exam_tips`, `common_mistakes`, `revision_checklist` (stored as JSON in a new `content` jsonb column; keep legacy `summary` for back-compat).
+- `SummaryModal` flow: **load from `study_summaries` first** → if missing, only call AI when user taps **"Generate with AI"**. After generation, write back into `study_summaries` so it becomes hardcoded for everyone.
+- Seed Biology Grade-11 priority subtopics (Enzymes, Movement in/out of cells, Animal/Plant nutrition, Transport in plants/humans, Respiration, Ecology) with original Z-Scribe summaries (~7 sections each). Add Mathematics core topics next.
+- Extend `practice_questions` with: `model_answer`, `marking_points text[]`, `explanation`, `common_mistake`, `exam_skill_tested`. Seed ~100 original questions across the priority Biology topics + Math basics.
+- `PracticeModal`: show stored marking points immediately on submit; only call `check-answer` (AI) for nuanced feedback, and **cache the AI feedback** keyed by `(question_id, normalized_answer_hash)`.
+- Empty/fallback state component used by Subjects, Summaries, Progress, Practice when nothing is available yet.
 
-**Change**
-- `/` → renders `Landing` for unauthenticated users, redirects to `/dashboard` (new) for authenticated users.
-- `/dashboard` → new route for the existing `Index` page.
-- All in-app links currently pointing to `/` (FloatingNav "Hub", post-login redirects, onboarding completion, etc.) get updated to `/dashboard`.
+## Phase 4 — Pilot dashboard (T'sakholo High School)
+- New **/pilot** route (visible only to users with `school_name = "T'sakholo High School"` or a `pilot_mode` flag on profile).
+- Aggregations via a new SECURITY DEFINER function `get_pilot_stats(school text)` returning: active students (last 7d), total questions attempted, average accuracy, weakest topics (lowest accuracy), most-improved topics (week-over-week delta), daily activity counts.
+- "Export pilot report" button → client-side CSV download of the same stats.
 
----
+## Phase 5 — Landing page rewrite + Auth copy
+- Rewrite `src/pages/Landing.tsx` with the new structure: hero → founder story (Rethabile's research-to-Z-Scribe journey card) → The Z-Scribe Method (4 steps) → rewritten feature cards → pilot/trust section → sign-up help (6 step cards + warning) → final CTA.
+- Keep `BY RETHABILE PHIRI` **only** on the landing page footer; remove the byline from Auth, Index, anywhere else it appears.
+- Replace "past paper scans" copy with "question scanner" wording in Landing + Scanner page.
 
-### 2. Social Proof system
+## Phase 6 — Branding, metadata, domain prep
+- Update `index.html`: title "Z-Scribe Study Hub — LGCSE topic-by-topic mastery", meta description, canonical to `https://z-scribe.lovable.app`, OG tags, favicon hook (use existing if present), JSON-LD Organization.
+- Hide Lovable badge (Pro plan — uses `publish_settings--set_badge_visibility`).
+- Daily-rotating theme stays on by default; add a **"Lock daily theme"** toggle in Settings that pins the current palette.
 
-Three sub-features sharing one foundation (anonymous handles, already chosen as the privacy default).
-
-**a. School & national leaderboards (weekly)**
-- New `leaderboard_entries` table: `user_id`, `handle`, `school_name`, `week_start`, `xp_earned`, `accuracy_pct`, `questions_answered`.
-- Weekly window resets every Monday (computed in query, not stored).
-- Two views in a new `/leaderboards` page: **My School** and **National**, toggle between **XP** and **Accuracy** ranking. Top 50 shown, current user's rank highlighted even if outside top 50.
-- Data pulled from existing `answer_history` + `time_tracking` aggregated server-side via an edge function `weekly-leaderboard`.
-- Privacy: anonymous handle is auto-generated on first leaderboard view (e.g. `NightOwl_404`), stored on `profiles.handle`. Editable in Settings.
-
-**b. Study buddies**
-- New tables: `buddy_invites` (`from_user`, `to_email`, `code`, `accepted_at`), `buddies` (`user_a`, `user_b`, `created_at`).
-- Invite by shareable link `/buddy/:code` → recipient signs up/in → auto-pairs.
-- New `/buddies` page: list of buddies showing handle, current streak, last-active, **Send nudge** button.
-- Nudges = row in `buddy_nudges` (`from`, `to`, `message`, `sent_at`); shown as a notification toast on next dashboard load.
-
-**c. Shareable progress cards**
-- New component `ShareCard` rendered to a downloadable PNG via `html-to-image`.
-- Triggered after every exam submission and every practice session ≥80%.
-- Card shows: subject icon, score, topic name, Z-scribe wordmark, anonymous handle.
-- "Share" button uses Web Share API on mobile (WhatsApp/TikTok appear natively), falls back to download + copy-link on desktop.
-
----
-
-### 3. Exam Simulator: cover all subjects
-
-Today the picker only lists Sesotho. Cause is a hardcoded subjects list in `ExamSimulator.tsx`.
-
-**Change**
-- Pull the subject list from `src/data/subjects.ts` (single source of truth — same as the rest of the app).
-- Render every subject with its icon in the picker grid.
-- `generate-exam-paper` edge function is already subject-agnostic (takes `subject_key`); just confirm the prompt template adapts per subject by name.
-
----
-
-### 4. Animated, educational diagrams
-
-The current summaries embed static text-only diagrams. Goal: visually clear, lightly animated, still genuinely educational (not decorative).
-
-**Approach**
-- Build a `<DiagramRenderer />` component that parses a structured diagram block (already coming from the AI in summaries) and renders one of three SVG-based templates:
-  - **Cycle / process** (e.g. water cycle, mitosis stages) → animated arrows tracing each step.
-  - **Labelled structure** (e.g. cell, plant, circuit) → labels fade in sequentially with a pulse on the part being described.
-  - **Comparison / Venn / table** → smooth grow-in.
-- Animations via `framer-motion`, looping subtly so they reinforce learning without being distracting (≤2s loops, pause on hover).
-- Update `generate-summary` edge function prompt to emit a `diagram` JSON block alongside prose so the renderer has structured input. Backwards-compatible: fall back to current rendering if the block is missing.
+## Phase 7 — Polish
+- Dashboard: **Today's Mission** card + **Continue where you left off** button (reads last `student_progress.last_studied_at`).
+- Bottom safe-area padding utility added to layout.
+- Loading screens kept (FactLoadingScreen).
+- Replace raw error toasts globally with friendly copy.
 
 ---
 
-### 5. Spiral floating menu
-
-Replace the current vertical popover in `FloatingNav.tsx`.
-
-**Behaviour**
-- Tap menu button → 10 nav items burst out along a spiral (Archimedean: angle increases linearly, radius increases linearly) from the button.
-- One layer only — all items at their final spiral position simultaneously.
-- After landing, each item gently floats: small randomised orbit (±6 px, 3–5 s loop, staggered) so the cluster feels alive.
-- Active route item glows. Hover/tap scales it up. Tapping outside or the X collapses them back into the button along the same spiral.
-- Built with `framer-motion` `<motion.button>` per item, position computed from index.
+## Technical notes
+- DB migrations: `ai_cache`, `ai_usage_daily`, alter `study_summaries` add `content jsonb`, alter `practice_questions` add answer/marking columns, alter `profiles` add `pilot_mode boolean`, `theme_locked boolean`, `locked_theme text`. RLS: cache readable by all auth, usage per-user.
+- Edge functions get a shared `_shared/cache.ts` helper (inline since `_shared` doesn't inherit deno.json — use `npm:` specifiers).
+- Google OAuth: call `supabase--configure_social_auth providers:["google"]` and use `lovable.auth.signInWithOAuth` (new integrations folder auto-generated).
+- Remember-me: implement by storing a `zscribe_remember` flag; on app load, if false, copy session from localStorage to sessionStorage and clear localStorage so the session dies with the tab.
+- Seeded summaries/questions inserted via `supabase--insert` after the schema migration is approved.
 
 ---
 
-## Technical section
+## What I need from you
+This is ~6–8 hours of work across 25+ files. **Two questions before I start:**
 
-**Files / artifacts**
-
-Routing
-- `src/App.tsx` — swap `/` and add `/dashboard`; add `/leaderboards`, `/buddies`, `/buddy/:code`.
-- `src/hooks/useAuth.tsx` — post-login navigate to `/dashboard`.
-- `src/pages/Onboarding.tsx`, `src/pages/Auth.tsx`, `src/components/FloatingNav.tsx` — update "Hub" target.
-
-Database (one migration)
-- `profiles.handle TEXT UNIQUE`
-- `leaderboard_entries`, `buddy_invites`, `buddies`, `buddy_nudges` tables with RLS.
-- All tables: users read their own + their buddies' rows; leaderboard reads are public to authenticated users (handle only, no full name).
-
-Edge functions
-- `weekly-leaderboard` — aggregates current week's XP + accuracy from `answer_history`, returns top 50 + current user rank.
-- `generate-share-card-meta` (optional) — only if we want server-rendered OG images later. Not required for v1.
-
-Frontend new files
-- `src/pages/Leaderboards.tsx`
-- `src/pages/Buddies.tsx`
-- `src/pages/BuddyInvite.tsx` (handles `/buddy/:code`)
-- `src/components/ShareCard.tsx`
-- `src/components/DiagramRenderer.tsx` + 3 SVG templates in `src/components/diagrams/`
-- `src/components/SpiralNav.tsx` (replaces popover inside `FloatingNav.tsx`)
-
-Frontend edits
-- `src/pages/ExamSimulator.tsx` — read subjects from `src/data/subjects.ts`.
-- `src/components/SummaryModal.tsx` — render `<DiagramRenderer />` when AI returns a diagram block.
-- `supabase/functions/generate-summary/index.ts` — extend prompt to emit structured diagram JSON.
-
-Dependencies to add
-- `html-to-image` (share cards)
-
-**Out of scope for this round**
-- Push notifications for nudges (in-app toast only).
-- Server-rendered OG share images.
-- Streak loss-aversion mechanics (was a separate proposed build).
-
----
-
-## Build order
-
-1. Routing swap (`/` → Landing, `/dashboard` → Index) — fastest win, unblocks marketing URL.
-2. Exam simulator: all subjects.
-3. Spiral menu.
-4. Database migration + leaderboards page.
-5. Buddies (invite flow + nudges).
-6. Shareable progress cards.
-7. Animated diagrams (biggest scope, ships last).
+1. **Phase order** — ship all 7 phases in one go, or start with Phases 1+2+5 (auth, cost-reduction, landing) so you have a pilot-presentable build fastest?
+2. **Seed scope** — for the initial hardcoded content, is the Biology Grade-11 priority list (8 topics, ~7 subtopics each = ~50 summaries + ~100 questions) the right starting batch? Math + remaining Biology can be seeded in a follow-up.
