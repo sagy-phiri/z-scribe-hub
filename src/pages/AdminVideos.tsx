@@ -1,0 +1,440 @@
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import LivingLayout from "@/components/LivingLayout";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import {
+  Loader2,
+  Plus,
+  Save,
+  Trash2,
+  ShieldCheck,
+  RefreshCw,
+  ExternalLink,
+} from "lucide-react";
+import { subjects } from "@/data/subjects";
+
+type Video = {
+  id: string;
+  subject_key: string;
+  topic_id: string;
+  subtopic: string;
+  title: string;
+  youtube_id: string;
+  label: string;
+  source: string;
+  sort_order: number;
+  is_active: boolean;
+  last_verified_at: string | null;
+};
+
+const LABELS = ["Quick explanation", "Exam focus", "Worked examples"];
+
+function extractYoutubeId(input: string): string {
+  const trimmed = input.trim();
+  if (/^[\w-]{11}$/.test(trimmed)) return trimmed;
+  const m = trimmed.match(/(?:v=|youtu\.be\/|\/embed\/|\/shorts\/)([\w-]{11})/);
+  return m ? m[1] : trimmed;
+}
+
+const empty = {
+  subject_key: "",
+  topic_id: "",
+  subtopic: "",
+  title: "",
+  youtube_id: "",
+  label: "Quick explanation",
+  source: "",
+  sort_order: 0,
+};
+
+const AdminVideos = () => {
+  const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  const [rows, setRows] = useState<Video[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [verifying, setVerifying] = useState(false);
+  const [filterSubject, setFilterSubject] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<"all" | "active" | "broken">("all");
+  const [search, setSearch] = useState("");
+  const [draft, setDraft] = useState({ ...empty });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (!user) {
+      navigate("/auth");
+      return;
+    }
+    (async () => {
+      const { data } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user.id)
+        .eq("role", "admin")
+        .maybeSingle();
+      setIsAdmin(!!data);
+    })();
+  }, [user, authLoading, navigate]);
+
+  const load = async () => {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from("subtopic_videos")
+      .select("*")
+      .order("subject_key")
+      .order("topic_id")
+      .order("subtopic")
+      .order("sort_order");
+    if (error) toast.error(error.message);
+    setRows((data as Video[]) ?? []);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    if (isAdmin) load();
+  }, [isAdmin]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return rows.filter((v) => {
+      if (filterSubject !== "all" && v.subject_key !== filterSubject) return false;
+      if (filterStatus === "active" && !v.is_active) return false;
+      if (filterStatus === "broken" && v.is_active) return false;
+      if (q) {
+        const blob = `${v.title} ${v.subtopic} ${v.source} ${v.label}`.toLowerCase();
+        if (!blob.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [rows, filterSubject, filterStatus, search]);
+
+  const subjectKeys = Object.keys(subjects);
+  const draftTopics = draft.subject_key
+    ? (subjects[draft.subject_key]?.topics ?? []).map((t: any) => ({ id: t.id, name: t.name }))
+    : [];
+
+  const saveDraft = async () => {
+    if (!draft.subject_key || !draft.topic_id || !draft.subtopic || !draft.title || !draft.youtube_id) {
+      toast.error("Fill all required fields");
+      return;
+    }
+    setSaving(true);
+    const payload = { ...draft, youtube_id: extractYoutubeId(draft.youtube_id) };
+    const { error } = await supabase.from("subtopic_videos").insert(payload);
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success("Video added");
+    setDraft({ ...empty });
+    load();
+  };
+
+  const updateRow = async (id: string, patch: Partial<Video>) => {
+    const { error } = await supabase.from("subtopic_videos").update(patch).eq("id", id);
+    if (error) return toast.error(error.message);
+    setRows((r) => r.map((v) => (v.id === id ? { ...v, ...patch } : v)));
+  };
+
+  const deleteRow = async (id: string) => {
+    if (!confirm("Delete this video?")) return;
+    const { error } = await supabase.from("subtopic_videos").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    setRows((r) => r.filter((v) => v.id !== id));
+    toast.success("Deleted");
+  };
+
+  const runVerification = async (ids?: string[]) => {
+    setVerifying(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("verify-videos", {
+        body: ids ? { ids } : {},
+      });
+      if (error) throw error;
+      toast.success(`Checked ${data.checked} — ${data.ok} ok, ${data.broken} broken`);
+      load();
+    } catch (e: any) {
+      toast.error(e.message ?? "Verification failed");
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  if (authLoading || isAdmin === null) {
+    return (
+      <LivingLayout>
+        <div className="py-12 text-center text-muted-foreground">
+          <Loader2 className="h-6 w-6 animate-spin mx-auto" />
+        </div>
+      </LivingLayout>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <LivingLayout>
+        <div className="rounded-3xl border border-border bg-card/70 p-6 text-center space-y-2">
+          <ShieldCheck className="h-8 w-8 text-muted-foreground mx-auto" />
+          <h2 className="text-lg font-heading font-bold">Admin only</h2>
+          <p className="text-sm text-muted-foreground">
+            Your account does not have the <code>admin</code> role yet. Ask an admin to grant it, or
+            insert a row in <code>user_roles</code> with your user id and role <code>admin</code>.
+          </p>
+          {user && (
+            <p className="text-xs text-muted-foreground break-all">Your user id: {user.id}</p>
+          )}
+        </div>
+      </LivingLayout>
+    );
+  }
+
+  return (
+    <LivingLayout>
+      <div className="space-y-6">
+        <div className="rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <h2 className="text-2xl font-heading font-bold text-foreground">Manage Videos</h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                Add YouTube clips for any subtopic. Verification disables broken links automatically.
+              </p>
+            </div>
+            <Button onClick={() => runVerification()} disabled={verifying} variant="outline">
+              {verifying ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4 mr-2" />
+              )}
+              Verify all links
+            </Button>
+          </div>
+        </div>
+
+        {/* Add new */}
+        <div className="rounded-3xl border border-border bg-card/70 p-5 space-y-3">
+          <h3 className="font-heading font-bold flex items-center gap-2">
+            <Plus className="h-4 w-4" /> Add video
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <Label>Subject</Label>
+              <Select
+                value={draft.subject_key}
+                onValueChange={(v) => setDraft({ ...draft, subject_key: v, topic_id: "" })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select subject" />
+                </SelectTrigger>
+                <SelectContent>
+                  {subjectKeys.map((k) => (
+                    <SelectItem key={k} value={k}>
+                      {subjects[k].icon} {subjects[k].name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Topic</Label>
+              <Select
+                value={draft.topic_id}
+                onValueChange={(v) => setDraft({ ...draft, topic_id: v })}
+                disabled={!draft.subject_key}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select topic" />
+                </SelectTrigger>
+                <SelectContent>
+                  {draftTopics.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Subtopic name</Label>
+              <Input
+                value={draft.subtopic}
+                onChange={(e) => setDraft({ ...draft, subtopic: e.target.value })}
+                placeholder="e.g. Photosynthesis Equation"
+              />
+            </div>
+            <div>
+              <Label>Video title</Label>
+              <Input
+                value={draft.title}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label>YouTube URL or ID</Label>
+              <Input
+                value={draft.youtube_id}
+                onChange={(e) => setDraft({ ...draft, youtube_id: e.target.value })}
+                placeholder="https://youtube.com/watch?v=... or 11-char id"
+              />
+            </div>
+            <div>
+              <Label>Label</Label>
+              <Select value={draft.label} onValueChange={(v) => setDraft({ ...draft, label: v })}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LABELS.map((l) => (
+                    <SelectItem key={l} value={l}>
+                      {l}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Source (e.g. Cognito)</Label>
+              <Input
+                value={draft.source}
+                onChange={(e) => setDraft({ ...draft, source: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label>Sort order</Label>
+              <Input
+                type="number"
+                value={draft.sort_order}
+                onChange={(e) =>
+                  setDraft({ ...draft, sort_order: Number(e.target.value) || 0 })
+                }
+              />
+            </div>
+          </div>
+          <Button onClick={saveDraft} disabled={saving}>
+            {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+            Add video
+          </Button>
+        </div>
+
+        {/* Filters */}
+        <div className="rounded-3xl border border-border bg-card/70 p-5 space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <Input
+              placeholder="Search title, subtopic, source..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <Select value={filterSubject} onValueChange={setFilterSubject}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All subjects</SelectItem>
+                {subjectKeys.map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {subjects[k].name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={filterStatus} onValueChange={(v: any) => setFilterStatus(v)}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All ({rows.length})</SelectItem>
+                <SelectItem value="active">Active ({rows.filter((r) => r.is_active).length})</SelectItem>
+                <SelectItem value="broken">Broken ({rows.filter((r) => !r.is_active).length})</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {/* List */}
+        {loading ? (
+          <div className="py-12 text-center text-muted-foreground">
+            <Loader2 className="h-6 w-6 animate-spin mx-auto" />
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {filtered.map((v) => (
+              <div
+                key={v.id}
+                className="rounded-2xl border border-border bg-card/70 p-3 flex flex-col md:flex-row gap-3 md:items-center"
+              >
+                <img
+                  src={`https://img.youtube.com/vi/${v.youtube_id}/default.jpg`}
+                  alt=""
+                  className="h-16 w-28 object-cover rounded-lg shrink-0"
+                />
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-semibold text-sm truncate">{v.title}</p>
+                    {v.is_active ? (
+                      <Badge variant="secondary">active</Badge>
+                    ) : (
+                      <Badge variant="destructive">broken</Badge>
+                    )}
+                    <Badge variant="outline">{v.label}</Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {subjects[v.subject_key]?.name ?? v.subject_key} • {v.topic_id} • {v.subtopic} •{" "}
+                    {v.source}
+                  </p>
+                  {v.last_verified_at && (
+                    <p className="text-[10px] text-muted-foreground">
+                      Verified {new Date(v.last_verified_at).toLocaleString()}
+                    </p>
+                  )}
+                </div>
+                <div className="flex gap-1 shrink-0">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => window.open(`https://youtube.com/watch?v=${v.youtube_id}`, "_blank")}
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => runVerification([v.id])}
+                    disabled={verifying}
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => updateRow(v.id, { is_active: !v.is_active })}
+                  >
+                    {v.is_active ? "Hide" : "Show"}
+                  </Button>
+                  <Button size="sm" variant="destructive" onClick={() => deleteRow(v.id)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+            {filtered.length === 0 && (
+              <div className="py-8 text-center text-muted-foreground text-sm">No videos match.</div>
+            )}
+          </div>
+        )}
+      </div>
+    </LivingLayout>
+  );
+};
+
+export default AdminVideos;
