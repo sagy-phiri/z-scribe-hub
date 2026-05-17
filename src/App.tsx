@@ -8,6 +8,7 @@ import RootRedirect from "./components/RootRedirect.tsx";
 import Index from "./pages/Index.tsx";
 import Landing from "./pages/Landing.tsx";
 import Auth from "./pages/Auth.tsx";
+import ResetPassword from "./pages/ResetPassword.tsx";
 import Onboarding from "./pages/Onboarding.tsx";
 import Subjects from "./pages/Subjects.tsx";
 import Progress from "./pages/Progress.tsx";
@@ -38,6 +39,7 @@ const App = () => (
             <Route path="/landing" element={<Landing />} />
             <Route path="/dashboard" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/onboarding" element={<Onboarding />} />
             <Route path="/subjects" element={<Subjects />} />
             <Route path="/progress" element={<Progress />} />
