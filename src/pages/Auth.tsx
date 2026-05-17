@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { GraduationCap, Mail, AlertCircle, CheckCircle2, HelpCircle } from "lucide-react";
+import { GraduationCap, Mail, AlertCircle, CheckCircle2, HelpCircle, Eye, EyeOff } from "lucide-react";
 
 const friendlyError = (raw: string): string => {
   const m = raw.toLowerCase();
