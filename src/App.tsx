@@ -55,6 +55,7 @@ const App = () => (
             <Route path="/leaderboards" element={<Leaderboards />} />
             <Route path="/buddies" element={<Buddies />} />
             <Route path="/buddy/:code" element={<BuddyInvite />} />
+            <Route path="/pilot" element={<Pilot />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
