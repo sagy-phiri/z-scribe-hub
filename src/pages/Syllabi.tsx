@@ -25,7 +25,7 @@ const Syllabi = () => {
             <div>
               <h2 className="text-2xl font-heading font-bold text-foreground">LGCSE Syllabi</h2>
               <p className="text-xs text-muted-foreground">
-                Official Cambridge IGCSE / LGCSE syllabus documents for all subjects
+                Official LGCSE syllabus documents from the Examinations Council of Lesotho (ECoL).
               </p>
             </div>
           </div>
