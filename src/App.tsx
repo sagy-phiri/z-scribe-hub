@@ -23,6 +23,7 @@ import ExamSimulator from "./pages/ExamSimulator.tsx";
 import Leaderboards from "./pages/Leaderboards.tsx";
 import Buddies from "./pages/Buddies.tsx";
 import BuddyInvite from "./pages/BuddyInvite.tsx";
+import Pilot from "./pages/Pilot.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -54,6 +55,7 @@ const App = () => (
             <Route path="/leaderboards" element={<Leaderboards />} />
             <Route path="/buddies" element={<Buddies />} />
             <Route path="/buddy/:code" element={<BuddyInvite />} />
+            <Route path="/pilot" element={<Pilot />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { GraduationCap, Mail, AlertCircle, CheckCircle2, HelpCircle } from "lucide-react";
+import { GraduationCap, Mail, AlertCircle, CheckCircle2, HelpCircle, Eye, EyeOff } from "lucide-react";
 
 const friendlyError = (raw: string): string => {
   const m = raw.toLowerCase();
@@ -39,6 +39,7 @@ const Auth = () => {
   const [signupSuccess, setSignupSuccess] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
 
   const handleGoogle = async () => {
@@ -196,9 +197,9 @@ const Auth = () => {
             <GraduationCap className="h-7 w-7 text-primary" />
           </div>
           <h1 className="text-3xl font-heading font-bold text-foreground">
-            Z-Scribe <span className="text-primary">LGCSE</span>
+            Z-Scribe <span className="text-primary">Study Hub</span>
           </h1>
-          <p className="text-muted-foreground mt-2 text-sm">Your AI-powered study companion</p>
+          <p className="text-muted-foreground mt-2 text-sm">LGCSE topic-by-topic mastery</p>
         </div>
 
         <div className="bg-card rounded-2xl border border-border shadow-sm p-5 md:p-6">
@@ -253,7 +254,26 @@ const Auth = () => {
             </div>
             <div>
               <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required minLength={6} />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  required
+                  minLength={6}
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-muted-foreground hover:text-foreground rounded-md"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               {isLogin && (
                 <p className="text-[11px] text-muted-foreground mt-1.5">
                   If you just created your account, verify your email first. Check inbox, spam or junk.
