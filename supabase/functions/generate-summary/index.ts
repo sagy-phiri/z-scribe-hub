@@ -36,14 +36,12 @@ serve(async (req) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
 
-    // Identify caller (optional — for daily limit tracking)
-    let userId: string | null = null;
+    // Require authentication
     const authHeader = req.headers.get("Authorization");
-    if (authHeader) {
-      const token = authHeader.replace("Bearer ", "");
-      const { data } = await admin.auth.getUser(token);
-      userId = data.user?.id ?? null;
-    }
+    if (!authHeader) return json(401, { error: "Unauthorized" });
+    const { data: userData } = await admin.auth.getUser(authHeader.replace("Bearer ", ""));
+    const userId: string | null = userData.user?.id ?? null;
+    if (!userId) return json(401, { error: "Unauthorized" });
 
     const inputHash = await sha256(`${subject}|${topic}|${subtopic}|${learningStyle || "mixed"}`);
 
