@@ -66,7 +66,7 @@ const Landing = () => {
         <header className="px-5 py-4 flex items-center justify-between max-w-6xl mx-auto">
           <div className="flex items-center gap-2">
             <span className="text-lg font-heading font-bold bg-gradient-to-r from-primary to-glow-accent bg-clip-text text-transparent">
-              Z-Scribe
+              Z-Scribe Study Hub
             </span>
             <span className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">LGCSE</span>
           </div>
