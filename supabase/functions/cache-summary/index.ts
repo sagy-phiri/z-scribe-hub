@@ -11,6 +11,11 @@ serve(async (req) => {
 
   try {
     const { subjectKey, topicId, subtopic, summary } = await req.json();
+    if (!summary || typeof summary !== "string") {
+      return new Response(JSON.stringify({ skipped: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
