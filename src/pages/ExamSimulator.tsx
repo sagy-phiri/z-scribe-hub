@@ -275,7 +275,6 @@ const ExamSimulator = () => {
             </Button>
           </div>
 
-          <p className="text-[10px] text-muted-foreground/50 text-center">BY RETHABILE PHIRI · Z-scribe</p>
         </div>
       </LivingLayout>
     );
@@ -510,7 +509,6 @@ const ExamSimulator = () => {
             <Button variant="outline" size="sm" onClick={shareResult}><Share2 className="h-4 w-4 mr-1" /> Share</Button>
             <Button size="sm" onClick={reset}><RotateCcw className="h-4 w-4 mr-1" /> New</Button>
           </div>
-          <p className="text-[10px] text-muted-foreground/50 text-center">BY RETHABILE PHIRI · Z-scribe</p>
         </div>
       </LivingLayout>
     );

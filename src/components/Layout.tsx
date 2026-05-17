@@ -112,7 +112,6 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
       {/* Footer */}
       <footer className="border-t border-border/50 bg-card/50 py-3 text-center">
         <p className="text-[10px] text-muted-foreground">
-          BY <span className="font-semibold text-foreground">RETHABILE PHIRI</span> • Z-scribe LGCSE Study Hub
         </p>
       </footer>
     </div>

@@ -392,7 +392,6 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
                     <Button variant="outline" onClick={onClose} className="h-9 text-sm">Close</Button>
                   </div>
                   <p className="text-[10px] text-muted-foreground text-center mt-2">
-                    BY RETHABILE PHIRI • Z-scribe LGCSE Study Hub
                   </p>
                 </div>
               </>

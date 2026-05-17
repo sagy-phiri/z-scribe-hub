@@ -348,7 +348,6 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
         </div>
 
         <div className="border-t border-border/30 px-5 py-2 shrink-0 relative z-10">
-          <p className="text-[10px] text-muted-foreground/50 text-center">BY RETHABILE PHIRI • Z-scribe</p>
         </div>
       </motion.div>
     </div>
