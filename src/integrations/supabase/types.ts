@@ -14,6 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_cache: {
+        Row: {
+          cache_key: string
+          created_at: string
+          id: string
+          input_hash: string
+          prompt_type: string
+          response: Json
+          user_id: string | null
+        }
+        Insert: {
+          cache_key: string
+          created_at?: string
+          id?: string
+          input_hash: string
+          prompt_type: string
+          response: Json
+          user_id?: string | null
+        }
+        Update: {
+          cache_key?: string
+          created_at?: string
+          id?: string
+          input_hash?: string
+          prompt_type?: string
+          response?: Json
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      ai_usage_daily: {
+        Row: {
+          count: number
+          id: string
+          updated_at: string
+          usage_date: string
+          user_id: string
+        }
+        Insert: {
+          count?: number
+          id?: string
+          updated_at?: string
+          usage_date?: string
+          user_id: string
+        }
+        Update: {
+          count?: number
+          id?: string
+          updated_at?: string
+          usage_date?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       answer_history: {
         Row: {
           answer_text: string
@@ -290,12 +344,17 @@ export type Database = {
       }
       practice_questions: {
         Row: {
+          common_mistake: string | null
           created_at: string
           difficulty: string
+          exam_skill_tested: string | null
           examiner_notes: string | null
+          explanation: string | null
           id: string
+          marking_points: string[] | null
           marking_scheme: string[]
           marks: number
+          model_answer: string | null
           paper_reference: string | null
           question_text: string
           subject_key: string
@@ -303,12 +362,17 @@ export type Database = {
           topic_id: string
         }
         Insert: {
+          common_mistake?: string | null
           created_at?: string
           difficulty?: string
+          exam_skill_tested?: string | null
           examiner_notes?: string | null
+          explanation?: string | null
           id?: string
+          marking_points?: string[] | null
           marking_scheme?: string[]
           marks?: number
+          model_answer?: string | null
           paper_reference?: string | null
           question_text: string
           subject_key: string
@@ -316,12 +380,17 @@ export type Database = {
           topic_id: string
         }
         Update: {
+          common_mistake?: string | null
           created_at?: string
           difficulty?: string
+          exam_skill_tested?: string | null
           examiner_notes?: string | null
+          explanation?: string | null
           id?: string
+          marking_points?: string[] | null
           marking_scheme?: string[]
           marks?: number
+          model_answer?: string | null
           paper_reference?: string | null
           question_text?: string
           subject_key?: string
@@ -339,8 +408,11 @@ export type Database = {
           handle: string | null
           id: string
           learning_style: string | null
+          locked_theme: string | null
+          pilot_mode: boolean
           school_name: string | null
           selected_subjects: string[] | null
+          theme_locked: boolean
           updated_at: string
           vibe_interests: string[]
           why_category: string | null
@@ -354,8 +426,11 @@ export type Database = {
           handle?: string | null
           id: string
           learning_style?: string | null
+          locked_theme?: string | null
+          pilot_mode?: boolean
           school_name?: string | null
           selected_subjects?: string[] | null
+          theme_locked?: boolean
           updated_at?: string
           vibe_interests?: string[]
           why_category?: string | null
@@ -369,8 +444,11 @@ export type Database = {
           handle?: string | null
           id?: string
           learning_style?: string | null
+          locked_theme?: string | null
+          pilot_mode?: boolean
           school_name?: string | null
           selected_subjects?: string[] | null
+          theme_locked?: boolean
           updated_at?: string
           vibe_interests?: string[]
           why_category?: string | null
@@ -464,6 +542,7 @@ export type Database = {
       }
       study_summaries: {
         Row: {
+          content: Json | null
           created_at: string
           id: string
           subject_key: string
@@ -472,6 +551,7 @@ export type Database = {
           topic_id: string
         }
         Insert: {
+          content?: Json | null
           created_at?: string
           id?: string
           subject_key: string
@@ -480,6 +560,7 @@ export type Database = {
           topic_id: string
         }
         Update: {
+          content?: Json | null
           created_at?: string
           id?: string
           subject_key?: string
@@ -563,6 +644,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_pilot_stats: { Args: { school: string }; Returns: Json }
       get_weekly_leaderboard: {
         Args: { school: string; scope: string }
         Returns: {
