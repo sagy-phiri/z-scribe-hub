@@ -76,10 +76,14 @@ const Subjects = () => {
           body: { subject: subjectName, topic: topicName, subtopic, learningStyle: profile?.learning_style || "mixed" },
         });
         if (fnError) throw fnError;
-        setSummary(data.summary);
-        supabase.functions.invoke("cache-summary", {
-          body: { subjectKey, topicId: topic.id, subtopic, summary: data.summary },
-        }).catch(console.error);
+        if (data?.fallback || !data?.summary) {
+          setError(data?.message || "AI help is temporarily unavailable. Try again later.");
+        } else {
+          setSummary(data.summary);
+          supabase.functions.invoke("cache-summary", {
+            body: { subjectKey, topicId: topic.id, subtopic, summary: data.summary },
+          }).catch(console.error);
+        }
       }
 
       if (user) {
