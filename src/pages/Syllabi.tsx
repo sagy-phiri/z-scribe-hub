@@ -59,21 +59,15 @@ const Syllabi = () => {
                       Code: {s.subject_code} • {s.year_range}
                     </p>
                   </div>
-                  {s.download_url !== "#" ? (
-                    <a
-                      href={s.download_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:text-primary/80 bg-primary/10 hover:bg-primary/20 px-3 py-1.5 rounded-lg transition-colors shrink-0"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      PDF
-                    </a>
-                  ) : (
-                    <span className="text-[10px] text-muted-foreground bg-secondary px-2 py-1 rounded-lg shrink-0">
-                      Coming soon
-                    </span>
-                  )}
+                  <a
+                    href={s.download_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:text-primary/80 bg-primary/10 hover:bg-primary/20 px-3 py-1.5 rounded-lg transition-colors shrink-0"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    ECoL
+                  </a>
                 </div>
               </div>
             </motion.div>
