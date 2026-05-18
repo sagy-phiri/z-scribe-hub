@@ -246,9 +246,10 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
           )}
 
           {!loading && questions.length === 0 && (
-            <div className="text-center py-12">
+            <div className="text-center py-12 px-4">
               <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-              <p className="text-muted-foreground">No questions available yet.</p>
+              <p className="text-foreground font-medium">Questions for this subtopic are being prepared.</p>
+              <p className="text-xs text-muted-foreground mt-2">Check back soon — admin reviews each question before it's released.</p>
             </div>
           )}
 
