@@ -137,7 +137,7 @@ const Auth = () => {
 
   if (signupSuccess) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+      <main className="min-h-screen bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
         <div className="w-full max-w-md">
           <div className="bg-card rounded-2xl border border-border shadow-sm p-6 md:p-8">
             <div className="text-center mb-5">
@@ -186,9 +186,7 @@ const Auth = () => {
             </p>
           </div>
         </div>
-      </div>
-    );
-  }
+      </main>
 
   return (
     <main className="min-h-screen bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
