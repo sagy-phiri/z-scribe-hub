@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { callJsonWithFallback, isCreditsExhaustedError, creditsExhaustedResponse } from "../_shared/ai-providers.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,8 +12,6 @@ serve(async (req) => {
 
   try {
     const { attemptId } = await req.json();
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY missing");
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -37,7 +36,6 @@ serve(async (req) => {
     const questions = paper.questions as any[];
     const answers = (attempt.answers || {}) as Record<string, string>;
 
-    // Grade each question via AI in one call
     const gradingPayload = questions.map((q) => ({
       question_number: q.question_number,
       question_text: q.question_text,
@@ -46,55 +44,22 @@ serve(async (req) => {
       student_answer: answers[String(q.question_number)] || "",
     }));
 
-    const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
-          { role: "system", content: "You are a senior LGCSE examiner. Mark each answer strictly against the marking scheme. Award partial marks for partially correct answers. For blank or empty answers award 0." },
-          { role: "user", content: `Mark every question and return per-question marks awarded, brief feedback, and what the student should improve.\n\n${JSON.stringify(gradingPayload)}` },
-        ],
-        tools: [{
-          type: "function",
-          function: {
-            name: "submit_marks",
-            parameters: {
-              type: "object",
-              properties: {
-                results: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    properties: {
-                      question_number: { type: "number" },
-                      marks_awarded: { type: "number" },
-                      feedback: { type: "string" },
-                      improvement: { type: "string" },
-                    },
-                    required: ["question_number", "marks_awarded", "feedback", "improvement"],
-                    additionalProperties: false,
-                  },
-                },
-              },
-              required: ["results"],
-              additionalProperties: false,
-            },
-          },
-        }],
-        tool_choice: { type: "function", function: { name: "submit_marks" } },
-      }),
-    });
+    let parsed: any;
+    try {
+      parsed = await callJsonWithFallback(
+        "You are a senior LGCSE examiner. Mark each answer strictly against the marking scheme. Award partial marks for partially correct answers. For blank or empty answers award 0.",
+        `Mark every question and return JSON with EXACTLY this shape:
+{ "results": [ { "question_number": number, "marks_awarded": number, "feedback": string, "improvement": string } ] }
 
-    if (!aiRes.ok) {
-      if (aiRes.status === 429) return new Response(JSON.stringify({ error: "Rate limit reached." }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      if (aiRes.status === 402) return new Response(JSON.stringify({ error: "AI credits exhausted." }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      throw new Error(`AI gateway ${aiRes.status}`);
+Questions to mark:
+${JSON.stringify(gradingPayload)}`,
+        { functionName: "grade-exam", userId: user.id },
+      );
+    } catch (e) {
+      if (isCreditsExhaustedError(e)) return creditsExhaustedResponse(corsHeaders);
+      throw e;
     }
-
-    const aiData = await aiRes.json();
-    const args = JSON.parse(aiData.choices?.[0]?.message?.tool_calls?.[0]?.function?.arguments || "{}");
-    const results: any[] = args.results || [];
+    const results: any[] = parsed.results || [];
 
     const totalScore = results.reduce((s, r) => s + (r.marks_awarded || 0), 0);
     const totalMarks = paper.total_marks;
