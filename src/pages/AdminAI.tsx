@@ -14,6 +14,8 @@ import { ChevronUp, ChevronDown, Shield, Activity, CheckCircle2, XCircle } from 
 
 type Settings = {
   ai_enabled: boolean;
+  ai_mode: "auto" | "full" | "limited" | "no_ai";
+  daily_global_ai_calls_limit: number;
   lovable_ai_fallback_enabled: boolean;
   default_provider_priority: string[];
   free_daily_text_limit: number;
@@ -21,6 +23,8 @@ type Settings = {
   admin_daily_text_limit: number;
   summary_generation_enabled: boolean;
   question_generation_enabled: boolean;
+  auto_summary_generation_enabled: boolean;
+  auto_question_generation_enabled: boolean;
   scanner_enabled: boolean;
   vision_ai_enabled: boolean;
 };
