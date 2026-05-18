@@ -257,13 +257,13 @@ const Landing = () => {
             </Button>
           </motion.div>
         </section>
+      </main>
 
-        <footer className="border-t border-border/50 px-5 py-6 text-center">
-          <p className="text-[10px] text-muted-foreground tracking-widest">
-            BY <span className="font-semibold text-foreground">RETHABILE PHIRI</span> • Z-Scribe LGCSE Study Hub
-          </p>
-        </footer>
-      </div>
+      <footer className="relative z-10 border-t border-border/50 px-5 py-6 text-center">
+        <p className="text-[10px] text-muted-foreground tracking-widest">
+          BY <span className="font-semibold text-foreground">RETHABILE PHIRI</span> • Z-Scribe LGCSE Study Hub
+        </p>
+      </footer>
     </div>
   );
 };
