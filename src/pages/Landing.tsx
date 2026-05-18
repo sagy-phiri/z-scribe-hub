@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
+import Seo from "@/components/Seo";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import AnimatedBackground from "@/components/AnimatedBackground";
@@ -60,9 +61,30 @@ const Landing = () => {
 
   return (
     <div className="min-h-screen bg-background relative overflow-x-hidden pb-[env(safe-area-inset-bottom)]">
+      <Seo
+        title="Z-Scribe Study Hub — LGCSE topic-by-topic mastery"
+        description="Master LGCSE topic by topic with syllabus-aligned notes, original exam-style practice and progress tracking. Built for Basotho students."
+        path="/landing"
+        jsonLd={[
+          {
+            "@context": "https://schema.org",
+            "@type": "HowTo",
+            name: "How to create a Z-Scribe account",
+            description: "Sign up for Z-Scribe Study Hub and verify your email to start studying LGCSE topics.",
+            step: [
+              { "@type": "HowToStep", position: 1, name: "Click Create Account", text: "Enter your full name, school name, email and password. Tap Create Account." },
+              { "@type": "HowToStep", position: 2, name: "Open your email app", text: "Go to Gmail, Outlook, Yahoo Mail, or whichever email app you used." },
+              { "@type": "HowToStep", position: 3, name: "Check your inbox", text: "Look for an email from Z-Scribe asking you to confirm your email." },
+              { "@type": "HowToStep", position: 4, name: "Check Spam or Junk", text: "If you don't see it, open Spam, Junk, Promotions or Other." },
+              { "@type": "HowToStep", position: 5, name: "Tap the confirmation link", text: "Open the email and tap the confirm or verify link." },
+              { "@type": "HowToStep", position: 6, name: "Return to Z-Scribe", text: "Come back, tap Sign In, enter your email and password, and continue studying." },
+            ],
+          },
+        ]}
+      />
       <AnimatedBackground />
 
-      <div className="relative z-10">
+      <main className="relative z-10">
         <header className="px-5 py-4 flex items-center justify-between max-w-6xl mx-auto">
           <div className="flex items-center gap-2">
             <span className="text-lg font-heading font-bold bg-gradient-to-r from-primary to-glow-accent bg-clip-text text-transparent">
@@ -235,13 +257,13 @@ const Landing = () => {
             </Button>
           </motion.div>
         </section>
+      </main>
 
-        <footer className="border-t border-border/50 px-5 py-6 text-center">
-          <p className="text-[10px] text-muted-foreground tracking-widest">
-            BY <span className="font-semibold text-foreground">RETHABILE PHIRI</span> • Z-Scribe LGCSE Study Hub
-          </p>
-        </footer>
-      </div>
+      <footer className="relative z-10 border-t border-border/50 px-5 py-6 text-center">
+        <p className="text-[10px] text-muted-foreground tracking-widest">
+          BY <span className="font-semibold text-foreground">RETHABILE PHIRI</span> • Z-Scribe LGCSE Study Hub
+        </p>
+      </footer>
     </div>
   );
 };

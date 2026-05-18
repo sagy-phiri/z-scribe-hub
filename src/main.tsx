@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { HelmetProvider } from "react-helmet-async";
 import App from "./App.tsx";
 import "./index.css";
 import { colorThemes, applyColorTheme } from "./hooks/useColorTheme";
@@ -12,4 +13,8 @@ const savedColor = localStorage.getItem("z-color-theme") || "default";
 const initialColor = colorThemes.find((t) => t.id === savedColor) || colorThemes[0];
 applyColorTheme(initialColor);
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <HelmetProvider>
+    <App />
+  </HelmetProvider>,
+);

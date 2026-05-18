@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { GraduationCap, Mail, AlertCircle, CheckCircle2, HelpCircle, Eye, EyeOff } from "lucide-react";
+import Seo from "@/components/Seo";
 
 const friendlyError = (raw: string): string => {
   const m = raw.toLowerCase();
@@ -136,7 +137,7 @@ const Auth = () => {
 
   if (signupSuccess) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+      <main className="min-h-screen bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
         <div className="w-full max-w-md">
           <div className="bg-card rounded-2xl border border-border shadow-sm p-6 md:p-8">
             <div className="text-center mb-5">
@@ -185,12 +186,17 @@ const Auth = () => {
             </p>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+    <main className="min-h-screen bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+      <Seo
+        title={isLogin ? "Sign in to Z-Scribe Study Hub" : "Create your Z-Scribe account"}
+        description={isLogin ? "Sign in to continue your LGCSE study journey on Z-Scribe Study Hub." : "Create a free Z-Scribe account to start mastering LGCSE topics with exam-style practice."}
+        path="/auth"
+      />
       <div className="w-full max-w-md">
         <div className="text-center mb-6">
           <div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-primary/10 mb-3">
@@ -336,7 +342,7 @@ const Auth = () => {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </main>
   );
 };
 
