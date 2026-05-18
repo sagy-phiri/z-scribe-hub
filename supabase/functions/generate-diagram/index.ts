@@ -64,7 +64,7 @@ serve(async (req) => {
     if (!aiResp.ok) {
       const t = await aiResp.text();
       console.error("diagram ai err", aiResp.status, t);
-      if (aiResp.status === 429) return new Response(JSON.stringify({ error: "Rate limited. Try again shortly." }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      if (aiResp.status === 429) return new Response(JSON.stringify({ error: "Rate limited", code: "RATE_LIMITED", fallback: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       if (aiResp.status === 402) {
         // Notify admin via the shared alert pipeline
         try {
