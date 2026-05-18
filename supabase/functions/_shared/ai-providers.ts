@@ -88,6 +88,14 @@ export const PROVIDERS: Record<string, {
     envKeys: ["HUGGINGFACE_API_KEY", "HUGGINGFACE_API_KEYHUGGINGFACE_API_KEY"],
     call: (m, k) => callOpenAIStyle({ url: "https://router.huggingface.co/v1/chat/completions", key: k, model: "meta-llama/Llama-3.3-70B-Instruct:novita", messages: m }),
   },
+  nvidia: {
+    envKeys: ["NVIDIA_API_KEY"],
+    call: (m, k) => callOpenAIStyle({ url: "https://integrate.api.nvidia.com/v1/chat/completions", key: k, model: "meta/llama-3.3-70b-instruct", messages: m }),
+  },
+  cohere: {
+    envKeys: ["COHERE_API_KEY"],
+    call: (m, k) => callOpenAIStyle({ url: "https://api.cohere.ai/compatibility/v1/chat/completions", key: k, model: "command-r-plus", messages: m }),
+  },
   lovable: {
     envKeys: ["LOVABLE_API_KEY"],
     call: (m, k) => callOpenAIStyle({ url: "https://ai.gateway.lovable.dev/v1/chat/completions", key: k, model: "google/gemini-2.5-flash", messages: m }),
@@ -96,7 +104,7 @@ export const PROVIDERS: Record<string, {
 
 export const DEFAULT_PRIORITY = [
   "groq", "gemini", "openrouter", "mistral", "deepseek", "qwen",
-  "together", "fireworks", "cerebras", "huggingface", "lovable",
+  "together", "fireworks", "cerebras", "nvidia", "cohere", "huggingface", "lovable",
 ];
 
 function getKey(envKeys: string[]): string | null {
