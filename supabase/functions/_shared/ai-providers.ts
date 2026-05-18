@@ -194,3 +194,41 @@ export async function callWithFallback(
 
 export const FRIENDLY_CREDITS_MESSAGE =
   "Our AI tutor is taking a quick breather while we top up its energy. The Z-Scribe team has been notified and is on it — please try again in a few minutes. 🙏";
+
+export function safeJSON<T = any>(text: string): T | null {
+  if (!text) return null;
+  try { return JSON.parse(text) as T; } catch {}
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (fence) { try { return JSON.parse(fence[1]) as T; } catch {} }
+  const i = text.indexOf("{"), j = text.lastIndexOf("}");
+  if (i >= 0 && j > i) { try { return JSON.parse(text.slice(i, j + 1)) as T; } catch {} }
+  const a = text.indexOf("["), b = text.lastIndexOf("]");
+  if (a >= 0 && b > a) { try { return JSON.parse(text.slice(a, b + 1)) as T; } catch {} }
+  return null;
+}
+
+export async function callJsonWithFallback<T = any>(
+  systemPrompt: string,
+  userPrompt: string,
+  opts: { functionName?: string; userId?: string; priority?: string[] } = {},
+): Promise<T> {
+  const messages: ChatMsg[] = [
+    { role: "system", content: `${systemPrompt}\n\nIMPORTANT: Reply with VALID JSON ONLY. No markdown fences, no commentary.` },
+    { role: "user", content: userPrompt },
+  ];
+  const out = await callWithFallback(messages, opts);
+  const parsed = safeJSON<T>(out.text);
+  if (parsed === null) throw new Error("Invalid JSON response from AI");
+  return parsed;
+}
+
+export function creditsExhaustedResponse(corsHeaders: Record<string, string>) {
+  return new Response(
+    JSON.stringify({ error: FRIENDLY_CREDITS_MESSAGE, code: "AI_CREDITS_EXHAUSTED" }),
+    { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+  );
+}
+
+export function isCreditsExhaustedError(e: unknown): boolean {
+  return !!(e && typeof e === "object" && (e as any).code === "AI_CREDITS_EXHAUSTED");
+}
