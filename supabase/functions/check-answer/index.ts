@@ -1,10 +1,20 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { callWithFallback } from "../_shared/ai-providers.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
+
+function safeJSON(text: string): any | null {
+  try { return JSON.parse(text); } catch {}
+  const m = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (m) { try { return JSON.parse(m[1]); } catch {} }
+  const i = text.indexOf("{"), j = text.lastIndexOf("}");
+  if (i >= 0 && j > i) { try { return JSON.parse(text.slice(i, j + 1)); } catch {} }
+  return null;
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -26,7 +36,6 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: "Invalid input" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    // Server-side fetch of authoritative question + marking scheme
     const { data: q, error: qErr } = await supabase
       .from("practice_questions")
       .select("question_text, marking_scheme, marks")
@@ -36,52 +45,42 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: "Question not found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
+    const maxMarks = Number(q.marks) || 0;
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        messages: [
-          { role: "system", content: "You are an experienced LGCSE examiner marking student answers according to Cambridge marking schemes. Be fair but strict." },
-          { role: "user", content: `Question: ${q.question_text}\nMarking Scheme: ${(q.marking_scheme || []).join("; ")}\nMax Marks: ${q.marks}\nStudent's Answer: ${studentAnswer}\n\nEvaluate this answer according to the marking scheme.` },
-        ],
-        tools: [{
-          type: "function",
-          function: {
-            name: "evaluate_answer",
-            description: "Evaluate the student's answer",
-            parameters: {
-              type: "object",
-              properties: {
-                pointsAwarded: { type: "number" },
-                correct: { type: "boolean" },
-                feedback: { type: "string" },
-                improvementTips: { type: "string" },
-              },
-              required: ["pointsAwarded", "correct", "feedback", "improvementTips"],
-              additionalProperties: false,
-            },
-          },
-        }],
-        tool_choice: { type: "function", function: { name: "evaluate_answer" } },
-      }),
-    });
+    // Use the multi-provider chain (user keys first, Lovable last)
+    let result: any = null;
+    try {
+      const chosen = await callWithFallback([
+        { role: "system", content: "You are an experienced LGCSE examiner marking student answers according to Cambridge marking schemes. Be fair but strict. Reply with VALID JSON ONLY, no markdown fences." },
+        { role: "user", content: `Question: ${q.question_text}
+Marking Scheme: ${(q.marking_scheme || []).join("; ")}
+Max Marks: ${maxMarks}
+Student's Answer: ${studentAnswer}
 
-    if (!response.ok) {
-      if (response.status === 429) return new Response(JSON.stringify({ error: "Rate limited" }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      if (response.status === 402) return new Response(JSON.stringify({ error: "AI credits exhausted" }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      throw new Error("AI gateway error");
+Evaluate this answer and return JSON with EXACTLY these keys:
+{ "pointsAwarded": number, "correct": boolean, "feedback": string, "improvementTips": string }` },
+      ]);
+      result = safeJSON(chosen.text);
+    } catch (e) {
+      console.error("All providers failed:", e);
     }
 
-    const data = await response.json();
-    const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
-    const result = JSON.parse(toolCall?.function?.arguments || "{}");
+    // Graceful local fallback so the student can keep working even with no AI
+    if (!result || typeof result !== "object") {
+      const ans = studentAnswer.toLowerCase();
+      const keywords = (q.marking_scheme || []).flatMap((p: string) =>
+        p.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3)
+      );
+      const hits = keywords.length ? keywords.filter((k) => ans.includes(k)).length / keywords.length : 0;
+      const pts = Math.round(hits * maxMarks);
+      result = {
+        pointsAwarded: pts,
+        correct: pts >= maxMarks && maxMarks > 0,
+        feedback: "Marked offline using keyword matching — AI graders are temporarily unavailable.",
+        improvementTips: "Review the marking points and try to include the key terms.",
+      };
+    }
 
-    // Clamp points server-side so leaderboard XP cannot be inflated
-    const maxMarks = Number(q.marks) || 0;
     let pts = Number(result.pointsAwarded) || 0;
     if (pts < 0) pts = 0;
     if (pts > maxMarks) pts = maxMarks;
