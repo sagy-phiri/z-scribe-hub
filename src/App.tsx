@@ -25,6 +25,7 @@ import Buddies from "./pages/Buddies.tsx";
 import BuddyInvite from "./pages/BuddyInvite.tsx";
 import Pilot from "./pages/Pilot.tsx";
 import AdminVideos from "./pages/AdminVideos.tsx";
+import AdminAI from "./pages/AdminAI.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
