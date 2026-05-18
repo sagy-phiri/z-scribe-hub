@@ -10,6 +10,7 @@ import SummaryModal from "@/components/SummaryModal";
 import PracticeModal from "@/components/PracticeModal";
 import { toast } from "sonner";
 import { BookOpen } from "lucide-react";
+import Seo from "@/components/Seo";
 
 const Subjects = () => {
   const { user } = useAuth();
@@ -105,6 +106,26 @@ const Subjects = () => {
 
   return (
     <LivingLayout>
+      <Seo
+        title="LGCSE Subjects — Z-Scribe Study Hub"
+        description="Browse LGCSE subjects, open topic-by-topic summaries, and practise original exam-style questions."
+        path="/subjects"
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          name: "LGCSE Subjects on Z-Scribe",
+          itemListElement: Object.entries(subjects).map(([key, s]: [string, any], i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            item: {
+              "@type": "Course",
+              name: s?.name || key,
+              description: `LGCSE ${s?.name || key} — syllabus-aligned topics and exam-style practice.`,
+              provider: { "@type": "Organization", name: "Z-Scribe Study Hub" },
+            },
+          })),
+        }}
+      />
       <div className="max-w-4xl mx-auto px-4 py-6 space-y-4">
         <motion.div
           className="flex items-center gap-3 mb-2"

@@ -4,6 +4,7 @@ import LivingLayout from "@/components/LivingLayout";
 import { syllabi } from "@/data/syllabi";
 import { BookMarked, Download, Search, ExternalLink } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import Seo from "@/components/Seo";
 
 const Syllabi = () => {
   const [search, setSearch] = useState("");
@@ -16,6 +17,22 @@ const Syllabi = () => {
 
   return (
     <LivingLayout>
+      <Seo
+        title="LGCSE Syllabi — Z-Scribe Study Hub"
+        description="Official LGCSE syllabus documents from the Examinations Council of Lesotho (ECoL), in one place."
+        path="/syllabi"
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          name: "LGCSE Syllabi",
+          description: "Official LGCSE syllabus documents collected for Basotho students.",
+          isPartOf: { "@type": "WebSite", name: "Z-Scribe Study Hub", url: "https://z-scribe-hub.lovable.app" },
+          hasPart: syllabi.map((s) => ({
+            "@type": "CreativeWork",
+            name: `${s.subject_name} (${s.subject_code})`,
+          })),
+        }}
+      />
       <div className="max-w-4xl mx-auto space-y-5">
         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
           <div className="flex items-center gap-3 mb-1">
