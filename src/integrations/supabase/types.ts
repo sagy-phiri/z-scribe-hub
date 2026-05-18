@@ -44,6 +44,174 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_cache_v2: {
+        Row: {
+          cache_key: string
+          created_at: string
+          id: string
+          input_hash: string
+          model: string | null
+          provider: string | null
+          response: Json
+          subject: string | null
+          subtopic: string | null
+          task_type: string
+          topic: string | null
+        }
+        Insert: {
+          cache_key: string
+          created_at?: string
+          id?: string
+          input_hash: string
+          model?: string | null
+          provider?: string | null
+          response: Json
+          subject?: string | null
+          subtopic?: string | null
+          task_type: string
+          topic?: string | null
+        }
+        Update: {
+          cache_key?: string
+          created_at?: string
+          id?: string
+          input_hash?: string
+          model?: string | null
+          provider?: string | null
+          response?: Json
+          subject?: string | null
+          subtopic?: string | null
+          task_type?: string
+          topic?: string | null
+        }
+        Relationships: []
+      }
+      ai_provider_status: {
+        Row: {
+          enabled: boolean
+          failure_count: number
+          id: string
+          last_error: string | null
+          last_failure_at: string | null
+          last_success_at: string | null
+          provider: string
+          success_count: number
+          updated_at: string
+        }
+        Insert: {
+          enabled?: boolean
+          failure_count?: number
+          id?: string
+          last_error?: string | null
+          last_failure_at?: string | null
+          last_success_at?: string | null
+          provider: string
+          success_count?: number
+          updated_at?: string
+        }
+        Update: {
+          enabled?: boolean
+          failure_count?: number
+          id?: string
+          last_error?: string | null
+          last_failure_at?: string | null
+          last_success_at?: string | null
+          provider?: string
+          success_count?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ai_settings: {
+        Row: {
+          admin_daily_text_limit: number
+          ai_enabled: boolean
+          created_at: string
+          default_provider_priority: Json
+          free_daily_text_limit: number
+          id: number
+          lovable_ai_fallback_enabled: boolean
+          question_generation_enabled: boolean
+          scanner_enabled: boolean
+          summary_generation_enabled: boolean
+          teacher_daily_text_limit: number
+          updated_at: string
+          vision_ai_enabled: boolean
+        }
+        Insert: {
+          admin_daily_text_limit?: number
+          ai_enabled?: boolean
+          created_at?: string
+          default_provider_priority?: Json
+          free_daily_text_limit?: number
+          id?: number
+          lovable_ai_fallback_enabled?: boolean
+          question_generation_enabled?: boolean
+          scanner_enabled?: boolean
+          summary_generation_enabled?: boolean
+          teacher_daily_text_limit?: number
+          updated_at?: string
+          vision_ai_enabled?: boolean
+        }
+        Update: {
+          admin_daily_text_limit?: number
+          ai_enabled?: boolean
+          created_at?: string
+          default_provider_priority?: Json
+          free_daily_text_limit?: number
+          id?: number
+          lovable_ai_fallback_enabled?: boolean
+          question_generation_enabled?: boolean
+          scanner_enabled?: boolean
+          summary_generation_enabled?: boolean
+          teacher_daily_text_limit?: number
+          updated_at?: string
+          vision_ai_enabled?: boolean
+        }
+        Relationships: []
+      }
+      ai_usage: {
+        Row: {
+          created_at: string
+          estimated_cost: number
+          estimated_tokens: number
+          id: string
+          model: string | null
+          provider: string | null
+          subject: string | null
+          subtopic: string | null
+          task_type: string
+          topic: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          estimated_cost?: number
+          estimated_tokens?: number
+          id?: string
+          model?: string | null
+          provider?: string | null
+          subject?: string | null
+          subtopic?: string | null
+          task_type: string
+          topic?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          estimated_cost?: number
+          estimated_tokens?: number
+          id?: string
+          model?: string | null
+          provider?: string | null
+          subject?: string | null
+          subtopic?: string | null
+          task_type?: string
+          topic?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       ai_usage_daily: {
         Row: {
           count: number
@@ -816,6 +984,132 @@ export type Database = {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
+        }
+        Relationships: []
+      }
+      zscribe_questions: {
+        Row: {
+          accepted_keywords: Json
+          common_mistakes: Json
+          created_at: string
+          difficulty: string
+          exam_skill_tested: string | null
+          explanation: string | null
+          generated_by_model: string | null
+          generated_by_provider: string | null
+          id: string
+          marking_points: Json
+          marks: number
+          model_answer: string | null
+          question_text: string
+          question_type: string
+          status: string
+          subject: string
+          subtopic: string
+          topic: string
+          updated_at: string
+        }
+        Insert: {
+          accepted_keywords?: Json
+          common_mistakes?: Json
+          created_at?: string
+          difficulty?: string
+          exam_skill_tested?: string | null
+          explanation?: string | null
+          generated_by_model?: string | null
+          generated_by_provider?: string | null
+          id?: string
+          marking_points?: Json
+          marks?: number
+          model_answer?: string | null
+          question_text: string
+          question_type?: string
+          status?: string
+          subject: string
+          subtopic: string
+          topic: string
+          updated_at?: string
+        }
+        Update: {
+          accepted_keywords?: Json
+          common_mistakes?: Json
+          created_at?: string
+          difficulty?: string
+          exam_skill_tested?: string | null
+          explanation?: string | null
+          generated_by_model?: string | null
+          generated_by_provider?: string | null
+          id?: string
+          marking_points?: Json
+          marks?: number
+          model_answer?: string | null
+          question_text?: string
+          question_type?: string
+          status?: string
+          subject?: string
+          subtopic?: string
+          topic?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      zscribe_summaries: {
+        Row: {
+          common_mistakes: Json
+          created_at: string
+          exam_tips: Json
+          generated_by_model: string | null
+          generated_by_provider: string | null
+          id: string
+          key_definitions: Json
+          must_know_points: Json
+          quick_revision_checklist: Json
+          short_summary: string
+          status: string
+          subject: string
+          subtopic: string
+          syllabus_alignment_notes: string | null
+          title: string
+          topic: string
+          updated_at: string
+        }
+        Insert: {
+          common_mistakes?: Json
+          created_at?: string
+          exam_tips?: Json
+          generated_by_model?: string | null
+          generated_by_provider?: string | null
+          id?: string
+          key_definitions?: Json
+          must_know_points?: Json
+          quick_revision_checklist?: Json
+          short_summary: string
+          status?: string
+          subject: string
+          subtopic: string
+          syllabus_alignment_notes?: string | null
+          title: string
+          topic: string
+          updated_at?: string
+        }
+        Update: {
+          common_mistakes?: Json
+          created_at?: string
+          exam_tips?: Json
+          generated_by_model?: string | null
+          generated_by_provider?: string | null
+          id?: string
+          key_definitions?: Json
+          must_know_points?: Json
+          quick_revision_checklist?: Json
+          short_summary?: string
+          status?: string
+          subject?: string
+          subtopic?: string
+          syllabus_alignment_notes?: string | null
+          title?: string
+          topic?: string
+          updated_at?: string
         }
         Relationships: []
       }

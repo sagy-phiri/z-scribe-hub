@@ -1,66 +1,100 @@
-# Z-Scribe Pilot-Ready Upgrade Plan
+# Z-Scribe AI Router & Permanent Content Caching
 
-This is a large, multi-area upgrade. I'll ship it in phases so each phase is verifiable and the app stays usable between phases. Phases can be approved together or one-by-one.
+## Goal
+Centralize all AI calls through one edge function (`zscribe-ai-router`) that checks the database first, then a cache, then tries your own provider keys in priority order, and only falls back to Lovable AI as last resort. Permanently store every generated summary/question so the same content is never regenerated.
 
-## Phase 1 — Auth upgrades & friendly errors
-- Add **Continue with Google** via Lovable Cloud managed Google OAuth (uses `lovable.auth.signInWithOAuth("google")`).
-- Add **Remember me** checkbox on sign-in. When unchecked, switch the Supabase client to `sessionStorage` (cleared on tab close) by re-initializing the auth storage at sign-in time via `supabase.auth.setSession` + a local flag; default stays `localStorage` for "remember me".
-- Map raw auth errors to friendly copy (wrong password, existing email, weak password, unverified email, Google failure).
-- Sign-up success screen: full-page "Verify your email" with the email shown, step-by-step (inbox, spam, promotions), **Resend verification**, **Change email**, **I verified — Sign in** buttons.
-- Sign-in page: helper text under password, **Need help signing in?** modal, **Forgot password** link, **Resend verification** action.
-- New `/reset-password` route for the recovery flow.
-- Mobile-first polish on Auth (safe-area padding so buttons aren't hidden by the browser bottom bar).
+## Phase 1 — Database (single migration)
 
-## Phase 2 — AI cost reduction system
-- New table **`ai_cache`** (`cache_key`, `user_id` nullable, `prompt_type`, `input_hash`, `response jsonb`, `created_at`) with read-by-all + insert-by-edge-function policies; unique index on `(prompt_type, input_hash)`.
-- New table **`ai_usage_daily`** (`user_id`, `usage_date`, `count`) for per-student daily AI limits (default 15/day, adjustable).
-- Shared helper inside each edge function: `getOrSetCache(prompt_type, input, fn)` — check cache → return; otherwise call AI, store, return.
-- Apply to: `generate-summary`, `generate-questions`, `generate-diagram`, `check-answer`, `ai-chat`, `generate-exam-paper`.
-- When AI is unreachable or limit hit, edge functions return `{ fallback: true, message }` with HTTP 200; frontend shows: *"You've used today's AI help. You can still study summaries, practice questions, and review notes."*
-- Replace any 402/credits errors at the UI layer with the friendly copy.
+New tables:
+- **`zscribe_summaries`** — id, subject, topic, subtopic, title, short_summary, key_definitions jsonb, must_know_points jsonb, exam_tips jsonb, common_mistakes jsonb, quick_revision_checklist jsonb, syllabus_alignment_notes, generated_by_provider, generated_by_model, status (`draft|approved|needs_review`), timestamps. Unique on (subject, topic, subtopic).
+- **`zscribe_questions`** — id, subject, topic, subtopic, difficulty, question_type, marks, question_text, model_answer, marking_points jsonb, accepted_keywords jsonb, explanation, common_mistakes jsonb, exam_skill_tested, generated_by_provider, generated_by_model, status, timestamps.
+- **`ai_cache_v2`** (new, complements existing `ai_cache`) — id, cache_key (unique), task_type, subject, topic, subtopic, input_hash, provider, model, response jsonb, created_at.
+- **`ai_usage`** — id, user_id, task_type, provider, model, subject, topic, subtopic, estimated_tokens, estimated_cost, created_at.
+- **`ai_settings`** — single-row config table with `ai_enabled`, `lovable_ai_fallback_enabled`, `default_provider_priority` jsonb, daily limits (free/teacher/admin), feature toggles, timestamps. Seeded with defaults you specified.
+- **`ai_provider_status`** — id, provider (unique), enabled bool, last_error, last_failure_at, success_count, failure_count. Used by router + admin UI.
 
-## Phase 3 — Stored summaries & practice questions (hardcoded-first)
-- Extend `study_summaries` rows to include the structured fields: `title`, `short_explanation`, `key_definitions`, `must_know_points`, `exam_tips`, `common_mistakes`, `revision_checklist` (stored as JSON in a new `content` jsonb column; keep legacy `summary` for back-compat).
-- `SummaryModal` flow: **load from `study_summaries` first** → if missing, only call AI when user taps **"Generate with AI"**. After generation, write back into `study_summaries` so it becomes hardcoded for everyone.
-- Seed Biology Grade-11 priority subtopics (Enzymes, Movement in/out of cells, Animal/Plant nutrition, Transport in plants/humans, Respiration, Ecology) with original Z-Scribe summaries (~7 sections each). Add Mathematics core topics next.
-- Extend `practice_questions` with: `model_answer`, `marking_points text[]`, `explanation`, `common_mistake`, `exam_skill_tested`. Seed ~100 original questions across the priority Biology topics + Math basics.
-- `PracticeModal`: show stored marking points immediately on submit; only call `check-answer` (AI) for nuanced feedback, and **cache the AI feedback** keyed by `(question_id, normalized_answer_hash)`.
-- Empty/fallback state component used by Subjects, Summaries, Progress, Practice when nothing is available yet.
+RLS:
+- `zscribe_summaries`: anyone reads `approved` + `ai_generated/needs_review`; only admin writes/updates status.
+- `zscribe_questions`: students read only `approved`; admin reads all and writes.
+- `ai_cache_v2`: service-role only.
+- `ai_usage`: users read own; service-role writes.
+- `ai_settings` & `ai_provider_status`: anyone reads; admin updates.
 
-## Phase 4 — Pilot dashboard (T'sakholo High School)
-- New **/pilot** route (visible only to users with `school_name = "T'sakholo High School"` or a `pilot_mode` flag on profile).
-- Aggregations via a new SECURITY DEFINER function `get_pilot_stats(school text)` returning: active students (last 7d), total questions attempted, average accuracy, weakest topics (lowest accuracy), most-improved topics (week-over-week delta), daily activity counts.
-- "Export pilot report" button → client-side CSV download of the same stats.
+## Phase 2 — Required secrets
 
-## Phase 5 — Landing page rewrite + Auth copy
-- Rewrite `src/pages/Landing.tsx` with the new structure: hero → founder story (Rethabile's research-to-Z-Scribe journey card) → The Z-Scribe Method (4 steps) → rewritten feature cards → pilot/trust section → sign-up help (6 step cards + warning) → final CTA.
-- Keep `BY RETHABILE PHIRI` **only** on the landing page footer; remove the byline from Auth, Index, anywhere else it appears.
-- Replace "past paper scans" copy with "question scanner" wording in Landing + Scanner page.
+Request via secrets tool (only those not already set): `GEMINI_API_KEY`, `QWEN_API_KEY`, `OCR_SPACE_API_KEY`. Already present: GROQ, OPENROUTER, MISTRAL, DEEPSEEK, TOGETHER, FIREWORKS, CEREBRAS, HUGGINGFACE, LOVABLE.
 
-## Phase 6 — Branding, metadata, domain prep
-- Update `index.html`: title "Z-Scribe Study Hub — LGCSE topic-by-topic mastery", meta description, canonical to `https://z-scribe.lovable.app`, OG tags, favicon hook (use existing if present), JSON-LD Organization.
-- Hide Lovable badge (Pro plan — uses `publish_settings--set_badge_visibility`).
-- Daily-rotating theme stays on by default; add a **"Lock daily theme"** toggle in Settings that pins the current palette.
+(Note: you have `Gemini_API_Key` and `HUGGINGFACE_API_KEYHUGGINGFACE_API_KEY` — router will read both casings; recommend re-adding with clean names.)
 
-## Phase 7 — Polish
-- Dashboard: **Today's Mission** card + **Continue where you left off** button (reads last `student_progress.last_studied_at`).
-- Bottom safe-area padding utility added to layout.
-- Loading screens kept (FactLoadingScreen).
-- Replace raw error toasts globally with friendly copy.
+## Phase 3 — `zscribe-ai-router` edge function
 
----
+Single function handling `task_type`: `summary | question | explanation | hint | marking_feedback | chat`.
+
+Flow per request:
+1. Authenticate user; load `ai_settings`.
+2. **DB-first** (for `summary`/`question`): look up by subject+topic+subtopic; return immediately if found.
+3. **Cache check**: hash input → look up `ai_cache_v2`; return if hit.
+4. **Quota check**: count today's `ai_usage` rows for user vs role limit.
+5. **Provider loop** in priority order from `ai_settings.default_provider_priority`:
+   - Skip providers disabled in `ai_provider_status` or missing key.
+   - Per-provider adapter normalizes to OpenAI chat-completions shape.
+   - Order: Groq → Gemini → OpenRouter → Mistral → DeepSeek → Qwen → Together → Fireworks → Cerebras → HuggingFace → Lovable.
+   - On success: record success, break.
+   - On 429/5xx/network error: record failure in `ai_provider_status`, try next.
+6. Persist: insert structured row in `zscribe_summaries`/`zscribe_questions` (status `needs_review` for questions, `ai_generated`/`needs_review` for summaries), upsert `ai_cache_v2`, insert `ai_usage`.
+7. Return content to client. If everything fails → friendly fallback string.
+
+Each provider adapter lives in the same file as a small function `callGroq(messages)`, `callGemini(...)`, etc. Strict-JSON output enforced via response_format/tool calls where supported, otherwise parsed defensively.
+
+## Phase 4 — OCR-first scanner
+
+Update `scan-question` edge function:
+1. Call OCR.space with image → extract text.
+2. Return extracted text to client for student to edit.
+3. Client posts edited text to `zscribe-ai-router` with `task_type=explanation`.
+4. Vision AI only if `ai_settings.vision_ai_enabled` and OCR returns nothing.
+
+## Phase 5 — Refactor existing callers
+
+- `generate-summary`: thin wrapper that calls `zscribe-ai-router` (or delete and update `Subjects.tsx` to invoke router directly).
+- `generate-questions`: same treatment.
+- Frontend `Subjects.tsx`/`PracticeModal.tsx` paths unchanged in API surface — still call `supabase.functions.invoke('generate-summary', ...)` etc. but those now route through `zscribe-ai-router`.
+
+## Phase 6 — Admin AI dashboard
+
+New page `/admin/ai` (admin-only):
+- Toggle global AI / Lovable fallback / per-provider enable.
+- Drag-reorder provider priority (writes to `ai_settings.default_provider_priority`).
+- Daily limits sliders.
+- Tabs: **Summaries** / **Questions** with status filters and Approve/Edit/Reject/Regenerate buttons.
+- Stats panel: usage per provider (last 7/30 days), cache-hit rate, AI-avoided count (DB hits), failure counts.
+
+Add nav link in admin area.
+
+## Phase 7 — Student UX polish
+
+- Summaries display "AI-generated Z-Scribe summary. Pending final review." badge when status ≠ approved.
+- Students only see approved questions in practice.
+- Friendly fallback toast when router returns the unavailable message.
 
 ## Technical notes
-- DB migrations: `ai_cache`, `ai_usage_daily`, alter `study_summaries` add `content jsonb`, alter `practice_questions` add answer/marking columns, alter `profiles` add `pilot_mode boolean`, `theme_locked boolean`, `locked_theme text`. RLS: cache readable by all auth, usage per-user.
-- Edge functions get a shared `_shared/cache.ts` helper (inline since `_shared` doesn't inherit deno.json — use `npm:` specifiers).
-- Google OAuth: call `supabase--configure_social_auth providers:["google"]` and use `lovable.auth.signInWithOAuth` (new integrations folder auto-generated).
-- Remember-me: implement by storing a `zscribe_remember` flag; on app load, if false, copy session from localStorage to sessionStorage and clear localStorage so the session dies with the tab.
-- Seeded summaries/questions inserted via `supabase--insert` after the schema migration is approved.
 
----
+- All provider adapters use `fetch` with 25s timeout and one retry on transient errors.
+- Hashing: SHA-256 of `${task}|${subject}|${topic}|${subtopic}|${normalizedInput}`.
+- Daily quota: `count(*) from ai_usage where user_id=? and created_at::date = current_date`.
+- Provider health tracked so a recently-failed provider is deprioritized for N minutes.
+- `ai_settings` exposed via a read-only RPC for the client (so the router toggles don't need a round-trip).
 
-## What I need from you
-This is ~6–8 hours of work across 25+ files. **Two questions before I start:**
+## Out of scope (this build)
+- Backfilling existing summaries into `zscribe_summaries` structured format (existing `study_summaries` table stays intact; new content goes to new table going forward — the router checks both).
+- Cost estimation accuracy beyond a coarse token estimate.
 
-1. **Phase order** — ship all 7 phases in one go, or start with Phases 1+2+5 (auth, cost-reduction, landing) so you have a pilot-presentable build fastest?
-2. **Seed scope** — for the initial hardcoded content, is the Biology Grade-11 priority list (8 topics, ~7 subtopics each = ~50 summaries + ~100 questions) the right starting batch? Math + remaining Biology can be seeded in a follow-up.
+## Order of execution
+1. Migration (Phase 1) — wait for your approval.
+2. Request missing secrets (Phase 2).
+3. Build router + adapters (Phase 3).
+4. Refactor scanner + existing callers (Phase 4–5).
+5. Build admin page (Phase 6).
+6. Student-side badges (Phase 7).
+
+Approve and I'll start with the migration.
