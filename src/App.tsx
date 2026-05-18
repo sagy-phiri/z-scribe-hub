@@ -59,6 +59,7 @@ const App = () => (
             <Route path="/buddy/:code" element={<BuddyInvite />} />
             <Route path="/pilot" element={<Pilot />} />
             <Route path="/admin/videos" element={<AdminVideos />} />
+            <Route path="/admin/ai" element={<AdminAI />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
