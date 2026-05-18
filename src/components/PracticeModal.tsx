@@ -94,13 +94,37 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
     setChecking(true);
 
     try {
-      const { data, error } = await supabase.functions.invoke("check-answer", {
-        body: { questionId: q.id, studentAnswer: answer },
-      });
-      if (error) throw error;
-      setFeedback(data);
+      let data: any = null;
 
-      // Emotional feedback
+      // No-AI / Limited mode: skip AI grader entirely and use keyword marking.
+      if (mode !== "full") {
+        const m = await markAnswer(q.id, answer, "practice");
+        if (m) {
+          data = {
+            pointsAwarded: m.pointsAwarded,
+            correct: m.correct,
+            feedback: m.feedback,
+            improvementTips: m.improvementTips,
+          };
+        }
+      } else {
+        const { data: aiData, error } = await supabase.functions.invoke("check-answer", {
+          body: { questionId: q.id, studentAnswer: answer },
+        });
+        if (!error && aiData && typeof aiData.pointsAwarded === "number") data = aiData;
+      }
+
+      // Final fallback: try keyword marking if AI failed.
+      if (!data) {
+        const m = await markAnswer(q.id, answer, "practice");
+        if (m) data = {
+          pointsAwarded: m.pointsAwarded, correct: m.correct,
+          feedback: m.feedback, improvementTips: m.improvementTips,
+        };
+      }
+      if (!data) { toast.error("Couldn't grade right now — try again in a moment."); return; }
+
+      setFeedback(data);
       setEmotionalState(data.correct ? "correct" : "incorrect");
 
       const earnedXP = data.correct ? q.marks * 10 : Math.floor(data.pointsAwarded * 3);
@@ -117,7 +141,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
           p_user_id: user.id, p_subject_key: subjectKey, p_topic_id: topicId, p_subtopic: subtopic, p_correct: data.correct,
         });
       }
-    } catch { toast.error("Failed to check answer"); } finally { setChecking(false); }
+    } finally { setChecking(false); }
   };
 
   const nextQuestion = () => {
