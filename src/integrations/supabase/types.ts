@@ -751,6 +751,7 @@ export type Database = {
           note_text: string
           subject_key: string
           subtopic: string
+          summary_id: string | null
           topic_id: string
           updated_at: string | null
           user_id: string
@@ -764,6 +765,7 @@ export type Database = {
           note_text: string
           subject_key: string
           subtopic: string
+          summary_id?: string | null
           topic_id: string
           updated_at?: string | null
           user_id: string
@@ -777,11 +779,20 @@ export type Database = {
           note_text?: string
           subject_key?: string
           subtopic?: string
+          summary_id?: string | null
           topic_id?: string
           updated_at?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "student_notes_summary_id_fkey"
+            columns: ["summary_id"]
+            isOneToOne: false
+            referencedRelation: "zscribe_summaries"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       student_progress: {
         Row: {
@@ -824,6 +835,56 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      student_summary_progress: {
+        Row: {
+          active_recall_attempts: Json
+          checklist_completed: Json
+          completed_at: string | null
+          completed_sections: Json
+          id: string
+          listen_progress: number
+          listened: boolean
+          saved_to_notes: boolean
+          summary_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          active_recall_attempts?: Json
+          checklist_completed?: Json
+          completed_at?: string | null
+          completed_sections?: Json
+          id?: string
+          listen_progress?: number
+          listened?: boolean
+          saved_to_notes?: boolean
+          summary_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active_recall_attempts?: Json
+          checklist_completed?: Json
+          completed_at?: string | null
+          completed_sections?: Json
+          id?: string
+          listen_progress?: number
+          listened?: boolean
+          saved_to_notes?: boolean
+          summary_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_summary_progress_summary_id_fkey"
+            columns: ["summary_id"]
+            isOneToOne: false
+            referencedRelation: "zscribe_summaries"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       study_summaries: {
         Row: {
@@ -1085,16 +1146,31 @@ export type Database = {
       }
       zscribe_summaries: {
         Row: {
+          active_recall: Json
+          approved_by: string | null
+          big_idea: string | null
+          career_connections: Json
           common_mistakes: Json
           created_at: string
+          difficulty_level: string | null
+          exam_keywords: Json
           exam_tips: Json
           generated_by_model: string | null
           generated_by_provider: string | null
+          hook: string | null
           id: string
           key_definitions: Json
+          listen_script: string | null
+          memory_tricks: Json
+          mini_practice: Json
           must_know_points: Json
+          quick_recap: Json
           quick_revision_checklist: Json
+          read_time_minutes: number | null
+          real_life_uses: Json
+          say_this_not_that: Json
           short_summary: string
+          simple_explanation: Json
           status: string
           subject: string
           subtopic: string
@@ -1104,16 +1180,31 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          active_recall?: Json
+          approved_by?: string | null
+          big_idea?: string | null
+          career_connections?: Json
           common_mistakes?: Json
           created_at?: string
+          difficulty_level?: string | null
+          exam_keywords?: Json
           exam_tips?: Json
           generated_by_model?: string | null
           generated_by_provider?: string | null
+          hook?: string | null
           id?: string
           key_definitions?: Json
+          listen_script?: string | null
+          memory_tricks?: Json
+          mini_practice?: Json
           must_know_points?: Json
+          quick_recap?: Json
           quick_revision_checklist?: Json
+          read_time_minutes?: number | null
+          real_life_uses?: Json
+          say_this_not_that?: Json
           short_summary: string
+          simple_explanation?: Json
           status?: string
           subject: string
           subtopic: string
@@ -1123,16 +1214,31 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          active_recall?: Json
+          approved_by?: string | null
+          big_idea?: string | null
+          career_connections?: Json
           common_mistakes?: Json
           created_at?: string
+          difficulty_level?: string | null
+          exam_keywords?: Json
           exam_tips?: Json
           generated_by_model?: string | null
           generated_by_provider?: string | null
+          hook?: string | null
           id?: string
           key_definitions?: Json
+          listen_script?: string | null
+          memory_tricks?: Json
+          mini_practice?: Json
           must_know_points?: Json
+          quick_recap?: Json
           quick_revision_checklist?: Json
+          read_time_minutes?: number | null
+          real_life_uses?: Json
+          say_this_not_that?: Json
           short_summary?: string
+          simple_explanation?: Json
           status?: string
           subject?: string
           subtopic?: string
@@ -1142,6 +1248,71 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      zscribe_visuals: {
+        Row: {
+          animation_code: string | null
+          created_at: string
+          description: string | null
+          id: string
+          image_url: string | null
+          labels: Json
+          sort_order: number
+          status: string
+          subject: string
+          subtopic: string
+          summary_id: string | null
+          svg_code: string | null
+          title: string
+          topic: string
+          updated_at: string
+          visual_type: string
+        }
+        Insert: {
+          animation_code?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          labels?: Json
+          sort_order?: number
+          status?: string
+          subject: string
+          subtopic: string
+          summary_id?: string | null
+          svg_code?: string | null
+          title: string
+          topic: string
+          updated_at?: string
+          visual_type?: string
+        }
+        Update: {
+          animation_code?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          labels?: Json
+          sort_order?: number
+          status?: string
+          subject?: string
+          subtopic?: string
+          summary_id?: string | null
+          svg_code?: string | null
+          title?: string
+          topic?: string
+          updated_at?: string
+          visual_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "zscribe_visuals_summary_id_fkey"
+            columns: ["summary_id"]
+            isOneToOne: false
+            referencedRelation: "zscribe_summaries"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
