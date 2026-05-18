@@ -39,8 +39,9 @@ export function useAiMode(): AiModeState {
     load();
 
     // Re-evaluate when settings change (admin override) or every 60s as a safety net.
+    // Unique channel name avoids "callbacks after subscribe" errors under StrictMode double-mount.
     const channel = supabase
-      .channel("ai_settings_changes")
+      .channel(`ai_settings_changes_${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "ai_settings" }, load)
       .subscribe();
     const interval = window.setInterval(load, 60_000);
