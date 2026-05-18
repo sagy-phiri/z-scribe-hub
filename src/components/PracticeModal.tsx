@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import FactLoadingScreen from "@/components/FactLoadingScreen";
 import { useAuth } from "@/hooks/useAuth";
+import { useAiMode } from "@/hooks/useAiMode";
+import { markAnswer } from "@/lib/aiClient";
 import { toast } from "sonner";
 
 interface Question {
