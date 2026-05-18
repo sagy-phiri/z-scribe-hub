@@ -187,6 +187,8 @@ const Auth = () => {
           </div>
         </div>
       </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
