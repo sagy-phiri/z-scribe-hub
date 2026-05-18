@@ -1,0 +1,2 @@
+INSERT INTO public.user_roles (user_id, role) VALUES ('8da191ec-54c8-4d9d-a6fc-28bbd5c47a54', 'admin') ON CONFLICT (user_id, role) DO NOTHING;
+DELETE FROM public.ai_usage_daily WHERE user_id = '8da191ec-54c8-4d9d-a6fc-28bbd5c47a54' AND usage_date = CURRENT_DATE;
