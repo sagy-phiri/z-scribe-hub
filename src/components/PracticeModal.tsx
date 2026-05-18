@@ -73,11 +73,9 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
 
     let available = (data || []).filter(q => !answeredIds.includes(q.id));
     if (available.length === 0 && (!data || data.length === 0)) {
-      try {
-        const { data: genData, error: genErr } = await supabase.functions.invoke("generate-questions", { body: { subjectKey, topicId, subtopic } });
-        if (genErr) throw genErr;
-        available = (genData.questions || []).filter((q: Question) => !answeredIds.includes(q.id));
-      } catch { toast.error("Failed to generate questions"); }
+      // Don't auto-trigger AI generation from student devices — admins prepare questions.
+      // Banner + empty state communicate this clearly.
+      available = [];
     } else if (available.length === 0) {
       available = data || [];
       toast.info("You've answered all questions! Showing them again.");
