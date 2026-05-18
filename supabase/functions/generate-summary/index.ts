@@ -33,10 +33,12 @@ serve(async (req) => {
     );
 
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) return json(401, { error: "Unauthorized" });
-    const { data: userData } = await admin.auth.getUser(authHeader.replace("Bearer ", ""));
-    const userId = userData.user?.id ?? null;
-    if (!userId) return json(401, { error: "Unauthorized" });
+    let userId: string | null = null;
+    if (authHeader) {
+      const { data: userData } = await admin.auth.getUser(authHeader.replace("Bearer ", ""));
+      userId = userData.user?.id ?? null;
+    }
+    if (!userId) return json(200, { fallback: true, message: FALLBACK_MSG });
 
     const { data: settings } = await admin.from("ai_settings").select("*").eq("id", 1).maybeSingle();
     if (settings?.ai_enabled === false) return json(200, { fallback: true, message: FALLBACK_MSG });
