@@ -88,6 +88,9 @@ export type Database = {
       }
       ai_provider_status: {
         Row: {
+          balance_issue: boolean
+          consecutive_failures: number
+          cooldown_until: string | null
           enabled: boolean
           failure_count: number
           id: string
@@ -95,10 +98,14 @@ export type Database = {
           last_failure_at: string | null
           last_success_at: string | null
           provider: string
+          rate_limited: boolean
           success_count: number
           updated_at: string
         }
         Insert: {
+          balance_issue?: boolean
+          consecutive_failures?: number
+          cooldown_until?: string | null
           enabled?: boolean
           failure_count?: number
           id?: string
@@ -106,10 +113,14 @@ export type Database = {
           last_failure_at?: string | null
           last_success_at?: string | null
           provider: string
+          rate_limited?: boolean
           success_count?: number
           updated_at?: string
         }
         Update: {
+          balance_issue?: boolean
+          consecutive_failures?: number
+          cooldown_until?: string | null
           enabled?: boolean
           failure_count?: number
           id?: string
@@ -117,6 +128,7 @@ export type Database = {
           last_failure_at?: string | null
           last_success_at?: string | null
           provider?: string
+          rate_limited?: boolean
           success_count?: number
           updated_at?: string
         }
@@ -126,8 +138,14 @@ export type Database = {
         Row: {
           admin_daily_text_limit: number
           ai_enabled: boolean
+          ai_mode: string
+          auto_question_generation_enabled: boolean
+          auto_summary_generation_enabled: boolean
           created_at: string
+          daily_global_ai_budget: number
+          daily_global_ai_calls_limit: number
           default_provider_priority: Json
+          free_daily_image_limit: number
           free_daily_text_limit: number
           id: number
           lovable_ai_fallback_enabled: boolean
@@ -141,8 +159,14 @@ export type Database = {
         Insert: {
           admin_daily_text_limit?: number
           ai_enabled?: boolean
+          ai_mode?: string
+          auto_question_generation_enabled?: boolean
+          auto_summary_generation_enabled?: boolean
           created_at?: string
+          daily_global_ai_budget?: number
+          daily_global_ai_calls_limit?: number
           default_provider_priority?: Json
+          free_daily_image_limit?: number
           free_daily_text_limit?: number
           id?: number
           lovable_ai_fallback_enabled?: boolean
@@ -156,8 +180,14 @@ export type Database = {
         Update: {
           admin_daily_text_limit?: number
           ai_enabled?: boolean
+          ai_mode?: string
+          auto_question_generation_enabled?: boolean
+          auto_summary_generation_enabled?: boolean
           created_at?: string
+          daily_global_ai_budget?: number
+          daily_global_ai_calls_limit?: number
           default_provider_priority?: Json
+          free_daily_image_limit?: number
           free_daily_text_limit?: number
           id?: number
           lovable_ai_fallback_enabled?: boolean
@@ -1119,6 +1149,11 @@ export type Database = {
     }
     Functions: {
       accept_buddy_invite: { Args: { p_code: string }; Returns: Json }
+      compute_ai_mode: { Args: never; Returns: string }
+      consume_ai_quota: {
+        Args: { p_task_type: string; p_user_id: string }
+        Returns: Json
+      }
       delete_email: {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
@@ -1172,6 +1207,19 @@ export type Database = {
           msg_id: number
           read_ct: number
         }[]
+      }
+      record_provider_failure: {
+        Args: {
+          p_balance_issue?: boolean
+          p_error: string
+          p_provider: string
+          p_rate_limited?: boolean
+        }
+        Returns: undefined
+      }
+      record_provider_success: {
+        Args: { p_provider: string }
+        Returns: undefined
       }
       upsert_student_progress: {
         Args: {

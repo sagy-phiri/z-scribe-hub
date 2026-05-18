@@ -14,6 +14,8 @@ import { ChevronUp, ChevronDown, Shield, Activity, CheckCircle2, XCircle } from 
 
 type Settings = {
   ai_enabled: boolean;
+  ai_mode: "auto" | "full" | "limited" | "no_ai";
+  daily_global_ai_calls_limit: number;
   lovable_ai_fallback_enabled: boolean;
   default_provider_priority: string[];
   free_daily_text_limit: number;
@@ -21,6 +23,8 @@ type Settings = {
   admin_daily_text_limit: number;
   summary_generation_enabled: boolean;
   question_generation_enabled: boolean;
+  auto_summary_generation_enabled: boolean;
+  auto_question_generation_enabled: boolean;
   scanner_enabled: boolean;
   vision_ai_enabled: boolean;
 };
@@ -124,6 +128,29 @@ const AdminAI = () => {
 
           <TabsContent value="controls">
             <Card>
+              <CardHeader><CardTitle>AI Mode</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-xs text-muted-foreground">
+                  Current effective mode is computed from health + budget when set to <strong>auto</strong>. Override here to force a mode for the whole app.
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {(["auto","full","limited","no_ai"] as const).map((m) => (
+                    <Button key={m} size="sm"
+                      variant={settings.ai_mode === m ? "default" : "outline"}
+                      onClick={() => updateSettings({ ai_mode: m })}>
+                      {m === "no_ai" ? "No-AI" : m.charAt(0).toUpperCase() + m.slice(1)}
+                    </Button>
+                  ))}
+                </div>
+                <label className="text-xs space-y-1 block pt-2">
+                  <div>Daily global AI calls limit</div>
+                  <Input type="number" value={settings.daily_global_ai_calls_limit}
+                    onChange={(e) => updateSettings({ daily_global_ai_calls_limit: Number(e.target.value) })} />
+                </label>
+              </CardContent>
+            </Card>
+
+            <Card className="mt-4">
               <CardHeader><CardTitle>Global toggles</CardTitle></CardHeader>
               <CardContent className="space-y-3">
                 {[
@@ -131,6 +158,8 @@ const AdminAI = () => {
                   ["lovable_ai_fallback_enabled", "Allow Lovable AI as last-resort fallback"],
                   ["summary_generation_enabled", "Summary generation"],
                   ["question_generation_enabled", "Question generation (admin-only)"],
+                  ["auto_summary_generation_enabled", "Auto-generate summaries on demand"],
+                  ["auto_question_generation_enabled", "Auto-generate questions (off in pilot)"],
                   ["scanner_enabled", "Scanner (OCR.space first)"],
                   ["vision_ai_enabled", "Vision AI fallback when OCR fails"],
                 ].map(([k, label]) => (

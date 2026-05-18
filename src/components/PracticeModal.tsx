@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import FactLoadingScreen from "@/components/FactLoadingScreen";
 import { useAuth } from "@/hooks/useAuth";
+import { useAiMode } from "@/hooks/useAiMode";
+import { markAnswer } from "@/lib/aiClient";
 import { toast } from "sonner";
 
 interface Question {
@@ -27,6 +29,7 @@ interface PracticeModalProps {
 
 const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModalProps) => {
   const { user } = useAuth();
+  const { mode } = useAiMode();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -70,11 +73,9 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
 
     let available = (data || []).filter(q => !answeredIds.includes(q.id));
     if (available.length === 0 && (!data || data.length === 0)) {
-      try {
-        const { data: genData, error: genErr } = await supabase.functions.invoke("generate-questions", { body: { subjectKey, topicId, subtopic } });
-        if (genErr) throw genErr;
-        available = (genData.questions || []).filter((q: Question) => !answeredIds.includes(q.id));
-      } catch { toast.error("Failed to generate questions"); }
+      // Don't auto-trigger AI generation from student devices — admins prepare questions.
+      // Banner + empty state communicate this clearly.
+      available = [];
     } else if (available.length === 0) {
       available = data || [];
       toast.info("You've answered all questions! Showing them again.");
@@ -91,13 +92,37 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
     setChecking(true);
 
     try {
-      const { data, error } = await supabase.functions.invoke("check-answer", {
-        body: { questionId: q.id, studentAnswer: answer },
-      });
-      if (error) throw error;
-      setFeedback(data);
+      let data: any = null;
 
-      // Emotional feedback
+      // No-AI / Limited mode: skip AI grader entirely and use keyword marking.
+      if (mode !== "full") {
+        const m = await markAnswer(q.id, answer, "practice");
+        if (m) {
+          data = {
+            pointsAwarded: m.pointsAwarded,
+            correct: m.correct,
+            feedback: m.feedback,
+            improvementTips: m.improvementTips,
+          };
+        }
+      } else {
+        const { data: aiData, error } = await supabase.functions.invoke("check-answer", {
+          body: { questionId: q.id, studentAnswer: answer },
+        });
+        if (!error && aiData && typeof aiData.pointsAwarded === "number") data = aiData;
+      }
+
+      // Final fallback: try keyword marking if AI failed.
+      if (!data) {
+        const m = await markAnswer(q.id, answer, "practice");
+        if (m) data = {
+          pointsAwarded: m.pointsAwarded, correct: m.correct,
+          feedback: m.feedback, improvementTips: m.improvementTips,
+        };
+      }
+      if (!data) { toast.error("Couldn't grade right now — try again in a moment."); return; }
+
+      setFeedback(data);
       setEmotionalState(data.correct ? "correct" : "incorrect");
 
       const earnedXP = data.correct ? q.marks * 10 : Math.floor(data.pointsAwarded * 3);
@@ -114,7 +139,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
           p_user_id: user.id, p_subject_key: subjectKey, p_topic_id: topicId, p_subtopic: subtopic, p_correct: data.correct,
         });
       }
-    } catch { toast.error("Failed to check answer"); } finally { setChecking(false); }
+    } finally { setChecking(false); }
   };
 
   const nextQuestion = () => {
@@ -221,9 +246,10 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
           )}
 
           {!loading && questions.length === 0 && (
-            <div className="text-center py-12">
+            <div className="text-center py-12 px-4">
               <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-              <p className="text-muted-foreground">No questions available yet.</p>
+              <p className="text-foreground font-medium">Questions for this subtopic are being prepared.</p>
+              <p className="text-xs text-muted-foreground mt-2">Check back soon — admin reviews each question before it's released.</p>
             </div>
           )}
 
