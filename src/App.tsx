@@ -26,6 +26,7 @@ import BuddyInvite from "./pages/BuddyInvite.tsx";
 import Pilot from "./pages/Pilot.tsx";
 import AdminVideos from "./pages/AdminVideos.tsx";
 import AdminAI from "./pages/AdminAI.tsx";
+import SummaryStudio from "./pages/SummaryStudio.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -60,6 +61,7 @@ const App = () => (
             <Route path="/pilot" element={<Pilot />} />
             <Route path="/admin/videos" element={<AdminVideos />} />
             <Route path="/admin/ai" element={<AdminAI />} />
+            <Route path="/admin/summary-studio" element={<SummaryStudio />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
