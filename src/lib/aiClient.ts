@@ -1,0 +1,86 @@
+import { supabase } from "@/integrations/supabase/client";
+
+export type AiMode = "full" | "limited" | "no_ai";
+export type AiSource = "db" | "cache" | "ai" | "fallback";
+
+export interface AiResponse<T = any> {
+  mode: AiMode;
+  source: AiSource;
+  ok: boolean;
+  message?: string;
+  data: T;
+  remaining?: number;
+  globalRemaining?: number;
+}
+
+const FRIENDLY_FALLBACK =
+  "AI help is temporarily paused, but Z-Scribe still works. Continue with summaries, practice questions, model answers, and progress tracking.";
+
+interface RouterArgs {
+  task_type: "summary" | "question" | "explanation" | "hint" | "chat" | "marking_feedback";
+  subject?: string;
+  topic?: string;
+  subtopic?: string;
+  input?: string;
+  messages?: { role: string; content: string }[];
+  difficulty?: string;
+  count?: number;
+  force_refresh?: boolean;
+  admin_generate?: boolean;
+}
+
+/** Single typed entry point for all AI calls. Never throws — always returns a structured response. */
+export async function callAi<T = any>(args: RouterArgs): Promise<AiResponse<T>> {
+  try {
+    const { data, error } = await supabase.functions.invoke("zscribe-ai-router", { body: args });
+    if (error) {
+      return { mode: "no_ai", source: "fallback", ok: false, message: FRIENDLY_FALLBACK, data: {} as T };
+    }
+    const r = (data ?? {}) as any;
+    const isFallback = r.source === "fallback";
+    return {
+      mode: (r.mode as AiMode) || "full",
+      source: (r.source as AiSource) || "fallback",
+      ok: !isFallback,
+      message: r.message,
+      data: r as T,
+      remaining: r.remaining,
+      globalRemaining: r.global_remaining,
+    };
+  } catch {
+    return { mode: "no_ai", source: "fallback", ok: false, message: FRIENDLY_FALLBACK, data: {} as T };
+  }
+}
+
+export interface MarkResult {
+  pointsAwarded: number;
+  maxMarks: number;
+  correct: boolean;
+  feedback: string;
+  improvementTips: string;
+  matchedPoints: string[];
+  missingPoints: string[];
+  modelAnswer?: string | null;
+  commonMistakes?: string[];
+  explanation?: string | null;
+  source: "keyword_marking" | "ai";
+}
+
+/** No-AI keyword marking (works always). Pass source="zscribe" for new question table, "practice" for legacy. */
+export async function markAnswer(questionId: string, studentAnswer: string, source: "zscribe" | "practice" = "practice"): Promise<MarkResult | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke("mark-answer", {
+      body: { questionId, studentAnswer, source },
+    });
+    if (error || !data) return null;
+    return data as MarkResult;
+  } catch { return null; }
+}
+
+export const AI_FRIENDLY_MESSAGES = {
+  paused: FRIENDLY_FALLBACK,
+  preparing: "This content is being prepared. You can still practise questions and review other topics.",
+  questionsPreparing: "Questions for this subtopic are being prepared.",
+  scannerDisabled: "Camera scanner is paused. You can still type your question into Chat.",
+  noUses: "You've used today's AI help. You can still study saved summaries and questions.",
+};
