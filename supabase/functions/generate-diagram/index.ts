@@ -65,7 +65,24 @@ serve(async (req) => {
       const t = await aiResp.text();
       console.error("diagram ai err", aiResp.status, t);
       if (aiResp.status === 429) return new Response(JSON.stringify({ error: "Rate limited. Try again shortly." }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      if (aiResp.status === 402) return new Response(JSON.stringify({ error: "AI credits exhausted." }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      if (aiResp.status === 402) {
+        // Notify admin via the shared alert pipeline
+        try {
+          const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+          const url = Deno.env.get("SUPABASE_URL")!;
+          await fetch(`${url}/functions/v1/send-transactional-email`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceKey}`, apikey: serviceKey },
+            body: JSON.stringify({
+              templateName: "ai-credits-alert",
+              recipientEmail: "SaggyPhiri@outlook.com",
+              idempotencyKey: `ai-credits-generate-diagram-${Math.floor(Date.now() / (30 * 60 * 1000))}`,
+              templateData: { functionName: "generate-diagram", errorMessage: "Lovable image credits exhausted (402)", triggeredAt: new Date().toISOString(), userId: user.id },
+            }),
+          }).catch(() => {});
+        } catch {}
+        return new Response(JSON.stringify({ error: "Our diagram artist is recharging — the Z-Scribe team has been notified. Please try again in a few minutes.", code: "AI_CREDITS_EXHAUSTED" }), { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
       throw new Error(`AI gateway ${aiResp.status}`);
     }
 
