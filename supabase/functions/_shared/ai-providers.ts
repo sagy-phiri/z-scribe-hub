@@ -112,13 +112,52 @@ function getKey(envKeys: string[]): string | null {
   return null;
 }
 
+const ADMIN_ALERT_EMAIL = "SaggyPhiri@outlook.com";
+const alertCooldown = new Map<string, number>();
+const ALERT_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes
+
+async function notifyAdminCreditsExhausted(functionName: string, errorMessage: string, userId?: string) {
+  try {
+    const last = alertCooldown.get(functionName) || 0;
+    if (Date.now() - last < ALERT_COOLDOWN_MS) return;
+    alertCooldown.set(functionName, Date.now());
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !serviceKey) return;
+
+    await fetch(`${supabaseUrl}/functions/v1/send-transactional-email`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${serviceKey}`,
+        apikey: serviceKey,
+      },
+      body: JSON.stringify({
+        templateName: "ai-credits-alert",
+        recipientEmail: ADMIN_ALERT_EMAIL,
+        idempotencyKey: `ai-credits-${functionName}-${Math.floor(Date.now() / ALERT_COOLDOWN_MS)}`,
+        templateData: {
+          functionName,
+          errorMessage: errorMessage.slice(0, 300),
+          triggeredAt: new Date().toISOString(),
+          userId,
+        },
+      }),
+    }).catch((e) => console.error("admin alert email failed", e));
+  } catch (e) {
+    console.error("notifyAdminCreditsExhausted error", e);
+  }
+}
+
 export async function callWithFallback(
   messages: ChatMsg[],
-  opts: { priority?: string[]; allowLovable?: boolean; enabledMap?: Map<string, boolean>; recordStatus?: (provider: string, success: boolean, error?: string) => void } = {},
+  opts: { priority?: string[]; allowLovable?: boolean; enabledMap?: Map<string, boolean>; recordStatus?: (provider: string, success: boolean, error?: string) => void; functionName?: string; userId?: string } = {},
 ): Promise<ProviderResult> {
   const priority = opts.priority ?? DEFAULT_PRIORITY;
   const allowLovable = opts.allowLovable !== false;
   const errors: Record<string, string> = {};
+  let lovableCreditsExhausted = false;
   for (const name of priority) {
     if (name === "lovable" && !allowLovable) continue;
     if (opts.enabledMap && opts.enabledMap.get(name) === false) continue;
@@ -132,7 +171,64 @@ export async function callWithFallback(
       const msg = e instanceof Error ? e.message : String(e);
       errors[name] = msg.slice(0, 200);
       opts.recordStatus?.(name, false, msg);
+      if (name === "lovable" && (msg.includes("402") || /credit/i.test(msg))) {
+        lovableCreditsExhausted = true;
+      }
     }
   }
-  throw new Error(`All providers failed: ${JSON.stringify(errors)}`);
+  if (lovableCreditsExhausted) {
+    await notifyAdminCreditsExhausted(
+      opts.functionName || "unknown",
+      errors["lovable"] || "AI credits exhausted",
+      opts.userId,
+    );
+    const err: any = new Error("AI_CREDITS_EXHAUSTED");
+    err.code = "AI_CREDITS_EXHAUSTED";
+    err.providerErrors = errors;
+    throw err;
+  }
+  const err: any = new Error(`All providers failed: ${JSON.stringify(errors)}`);
+  err.providerErrors = errors;
+  throw err;
+}
+
+export const FRIENDLY_CREDITS_MESSAGE =
+  "Our AI tutor is taking a quick breather while we top up its energy. The Z-Scribe team has been notified and is on it — please try again in a few minutes. 🙏";
+
+export function safeJSON<T = any>(text: string): T | null {
+  if (!text) return null;
+  try { return JSON.parse(text) as T; } catch {}
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (fence) { try { return JSON.parse(fence[1]) as T; } catch {} }
+  const i = text.indexOf("{"), j = text.lastIndexOf("}");
+  if (i >= 0 && j > i) { try { return JSON.parse(text.slice(i, j + 1)) as T; } catch {} }
+  const a = text.indexOf("["), b = text.lastIndexOf("]");
+  if (a >= 0 && b > a) { try { return JSON.parse(text.slice(a, b + 1)) as T; } catch {} }
+  return null;
+}
+
+export async function callJsonWithFallback<T = any>(
+  systemPrompt: string,
+  userPrompt: string,
+  opts: { functionName?: string; userId?: string; priority?: string[] } = {},
+): Promise<T> {
+  const messages: ChatMsg[] = [
+    { role: "system", content: `${systemPrompt}\n\nIMPORTANT: Reply with VALID JSON ONLY. No markdown fences, no commentary.` },
+    { role: "user", content: userPrompt },
+  ];
+  const out = await callWithFallback(messages, opts);
+  const parsed = safeJSON<T>(out.text);
+  if (parsed === null) throw new Error("Invalid JSON response from AI");
+  return parsed;
+}
+
+export function creditsExhaustedResponse(corsHeaders: Record<string, string>) {
+  return new Response(
+    JSON.stringify({ error: FRIENDLY_CREDITS_MESSAGE, code: "AI_CREDITS_EXHAUSTED" }),
+    { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+  );
+}
+
+export function isCreditsExhaustedError(e: unknown): boolean {
+  return !!(e && typeof e === "object" && (e as any).code === "AI_CREDITS_EXHAUSTED");
 }

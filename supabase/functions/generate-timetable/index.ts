@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { callJsonWithFallback, isCreditsExhaustedError, creditsExhaustedResponse } from "../_shared/ai-providers.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -13,9 +14,6 @@ serve(async (req) => {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
-
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -25,7 +23,6 @@ serve(async (req) => {
     if (!user) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     const userId = user.id;
 
-    // Get student progress to identify weak areas
     const { data: progress } = await supabase
       .from("student_progress")
       .select("*")
@@ -35,63 +32,20 @@ serve(async (req) => {
       .filter((p: any) => p.questions_attempted > 0 && (p.questions_correct / p.questions_attempted) < 0.6)
       .map((p: any) => p.subject_key);
 
-    // Generate AI timetable
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        messages: [
-          {
-            role: "system",
-            content: "You are a study planning expert for LGCSE students in Lesotho. Create practical, balanced weekly timetables.",
-          },
-          {
-            role: "user",
-            content: `Create a weekly study timetable for an LGCSE student. Their weak areas are: ${weakAreas.join(", ") || "none identified yet"}. Schedule after-school study sessions (15:00-20:00 weekdays, 08:00-17:00 weekends). Include breaks. Prioritize weak areas.`,
-          },
-        ],
-        tools: [{
-          type: "function",
-          function: {
-            name: "create_timetable",
-            description: "Create a weekly study timetable",
-            parameters: {
-              type: "object",
-              properties: {
-                entries: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    properties: {
-                      day_of_week: { type: "number", description: "0=Sunday, 6=Saturday" },
-                      start_time: { type: "string", description: "HH:MM format" },
-                      end_time: { type: "string", description: "HH:MM format" },
-                      subject_key: { type: "string" },
-                      notes: { type: "string" },
-                    },
-                    required: ["day_of_week", "start_time", "end_time", "subject_key"],
-                    additionalProperties: false,
-                  },
-                },
-              },
-              required: ["entries"],
-              additionalProperties: false,
-            },
-          },
-        }],
-        tool_choice: { type: "function", function: { name: "create_timetable" } },
-      }),
-    });
+    let parsed: any;
+    try {
+      parsed = await callJsonWithFallback(
+        "You are a study planning expert for LGCSE students in Lesotho. Create practical, balanced weekly timetables.",
+        `Create a weekly study timetable for an LGCSE student. Their weak areas are: ${weakAreas.join(", ") || "none identified yet"}. Schedule after-school study sessions (15:00-20:00 weekdays, 08:00-17:00 weekends). Include breaks. Prioritize weak areas.
 
-    if (!response.ok) throw new Error("AI gateway error");
-
-    const data = await response.json();
-    const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
-    const parsed = JSON.parse(toolCall?.function?.arguments || "{}");
+Return JSON with EXACTLY this shape:
+{ "entries": [ { "day_of_week": number (0=Sunday..6=Saturday), "start_time": "HH:MM", "end_time": "HH:MM", "subject_key": string, "notes": string } ] }`,
+        { functionName: "generate-timetable", userId },
+      );
+    } catch (e) {
+      if (isCreditsExhaustedError(e)) return creditsExhaustedResponse(corsHeaders);
+      throw e;
+    }
     const entries = parsed.entries || [];
 
     const subjectKeys = Object.keys(await import("../../src/data/subjects.ts").catch(() => ({})));

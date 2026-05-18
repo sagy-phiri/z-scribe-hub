@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { callJsonWithFallback, isCreditsExhaustedError, creditsExhaustedResponse } from "../_shared/ai-providers.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -20,78 +21,34 @@ serve(async (req) => {
     if (typeof notes !== "string" || notes.length > 10000) {
       return new Response(JSON.stringify({ error: "Invalid notes" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
-    const systemPrompt = `You are an LGCSE study assistant that analyzes student notes. You must return a JSON response using the analyze_notes tool.
+    const systemPrompt = `You are an LGCSE study assistant. Analyze a student's notes on "${subtopic}" (${subject} > ${topic}) against the LGCSE/IGCSE curriculum. Identify missing concepts, misunderstandings, suggestions, and provide an improved version of the notes. Be encouraging but thorough. Simple, clear language for secondary students.
 
-Analyze the student's notes on "${subtopic}" (${subject} > ${topic}) against the LGCSE/IGCSE curriculum.
+Return JSON with EXACTLY this shape:
+{
+  "missingConcepts": string[],
+  "misunderstandings": string[],
+  "suggestions": string[],
+  "improvedNotes": string
+}`;
 
-Evaluate:
-1. What key concepts are missing from their notes
-2. Any misunderstandings or inaccuracies
-3. Specific suggestions for improvement
-4. An improved, more complete version of their notes
-
-Be encouraging but thorough. Keep language simple and clear for secondary school students.`;
-
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: `Here are my notes:\n\n${notes}` },
-        ],
-        tools: [
-          {
-            type: "function",
-            function: {
-              name: "analyze_notes",
-              description: "Return analysis of student notes",
-              parameters: {
-                type: "object",
-                properties: {
-                  missingConcepts: { type: "array", items: { type: "string" }, description: "Key concepts the student missed" },
-                  misunderstandings: { type: "array", items: { type: "string" }, description: "Any inaccuracies found" },
-                  suggestions: { type: "array", items: { type: "string" }, description: "Tips for improvement" },
-                  improvedNotes: { type: "string", description: "A better, more complete version of the student's notes" },
-                },
-                required: ["missingConcepts", "misunderstandings", "suggestions", "improvedNotes"],
-                additionalProperties: false,
-              },
-            },
-          },
-        ],
-        tool_choice: { type: "function", function: { name: "analyze_notes" } },
-      }),
-    });
-
-    if (!response.ok) {
-      const status = response.status;
-      if (status === 429) return new Response(JSON.stringify({ error: "Rate limit exceeded, please try again later." }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      if (status === 402) return new Response(JSON.stringify({ error: "AI credits exhausted. Please add funds." }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      throw new Error(`AI gateway error: ${status}`);
+    try {
+      const result = await callJsonWithFallback(
+        systemPrompt,
+        `Here are my notes:\n\n${notes}`,
+        { functionName: "analyze-notes", userId: user.id },
+      );
+      return new Response(JSON.stringify(result), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e) {
+      if (isCreditsExhaustedError(e)) return creditsExhaustedResponse(corsHeaders);
+      throw e;
     }
-
-    const data = await response.json();
-    const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
-    if (!toolCall) throw new Error("No tool call returned");
-
-    const result = JSON.parse(toolCall.function.arguments);
-
-    return new Response(JSON.stringify(result), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
   } catch (e) {
     console.error("analyze-notes error:", e);
     return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 });
