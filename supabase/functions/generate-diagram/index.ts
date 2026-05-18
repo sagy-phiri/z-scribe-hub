@@ -64,7 +64,7 @@ serve(async (req) => {
     if (!aiResp.ok) {
       const t = await aiResp.text();
       console.error("diagram ai err", aiResp.status, t);
-      if (aiResp.status === 429) return new Response(JSON.stringify({ error: "Rate limited. Try again shortly." }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      if (aiResp.status === 429) return new Response(JSON.stringify({ error: "Rate limited", code: "RATE_LIMITED", fallback: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       if (aiResp.status === 402) {
         // Notify admin via the shared alert pipeline
         try {
@@ -81,9 +81,9 @@ serve(async (req) => {
             }),
           }).catch(() => {});
         } catch {}
-        return new Response(JSON.stringify({ error: "Our diagram artist is recharging — the Z-Scribe team has been notified. Please try again in a few minutes.", code: "AI_CREDITS_EXHAUSTED" }), { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ error: "Diagram unavailable", code: "AI_CREDITS_EXHAUSTED", fallback: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
-      throw new Error(`AI gateway ${aiResp.status}`);
+      return new Response(JSON.stringify({ error: `AI gateway ${aiResp.status}`, fallback: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const data = await aiResp.json();

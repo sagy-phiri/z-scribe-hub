@@ -30,7 +30,7 @@ const DiagramImage = ({ prompt, title, className }: Props) => {
         const { data, error: fnErr } = await supabase.functions.invoke("generate-diagram", { body: { prompt } });
         if (cancelled) return;
         if (fnErr) throw fnErr;
-        if (data?.error) throw new Error(data.error);
+        if (data?.fallback || data?.error) throw new Error(data?.error || "Diagram unavailable");
         const url = data?.imageUrl as string;
         if (!url) throw new Error("No image");
         memoryCache.set(prompt, url);
