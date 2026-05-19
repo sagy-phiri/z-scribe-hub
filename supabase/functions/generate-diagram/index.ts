@@ -2,14 +2,16 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { callWithFallback, isCreditsExhaustedError } from "../_shared/ai-providers.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-type ImageResult = {
+type DiagramResult = {
   imageUrl: string;
+  svgCode: string;
   provider: string;
 };
 
@@ -103,6 +105,7 @@ serve(async (req) => {
     const topic = body.topic || null;
     const subtopic = body.subtopic || null;
     const forceRegenerate = Boolean(body.forceRegenerate ?? false);
+    const saveToVisuals = Boolean(body.saveToVisuals ?? true);
 
     if (!prompt || typeof prompt !== "string" || prompt.trim().length < 3) {
       return jsonResponse({ error: "Missing or invalid prompt" }, 400);
@@ -112,13 +115,14 @@ serve(async (req) => {
       return jsonResponse({ error: "Prompt is too long. Keep it below 2500 characters." }, 400);
     }
 
-    const normalizedPrompt = prompt.trim().toLowerCase();
+    const normalizedPrompt = `${subject || ""}|${topic || ""}|${subtopic || ""}|${prompt}`.trim().toLowerCase();
+
     const hash = await sha256(normalizedPrompt);
 
     if (!forceRegenerate) {
       const { data: cached, error: cacheError } = await supabase
         .from("diagram_images")
-        .select("image_url, provider")
+        .select("image_url, provider, svg_code")
         .eq("prompt_hash", hash)
         .maybeSingle();
 
@@ -129,26 +133,28 @@ serve(async (req) => {
       if (cached?.image_url) {
         return jsonResponse({
           imageUrl: cached.image_url,
+          svgCode: cached.svg_code || null,
           cached: true,
           provider: cached.provider || "cache",
         });
       }
     }
 
-    const fullPrompt = buildEducationalDiagramPrompt(prompt, subject, topic, subtopic);
+    const fullPrompt = buildSvgDiagramPrompt(prompt, subject, topic, subtopic);
 
-    const { imageUrl, provider } = await generateImageWithFallback({
+    const { imageUrl, svgCode, provider } = await generateSvgDiagramWithRouter({
       prompt: fullPrompt,
       promptHash: hash,
       supabase,
       userId: user.id,
     });
 
-    await supabase.from("diagram_images").upsert(
+    const { error: cacheSaveError } = await supabase.from("diagram_images").upsert(
       {
         prompt_hash: hash,
         prompt,
         image_url: imageUrl,
+        svg_code: svgCode,
         provider,
         subject,
         topic,
@@ -161,8 +167,27 @@ serve(async (req) => {
       },
     );
 
+    if (cacheSaveError) {
+      console.error("Could not save diagram_images cache:", cacheSaveError.message);
+    }
+
+    if (saveToVisuals && subject && topic && subtopic) {
+      await saveToZscribeVisuals({
+        supabase,
+        subject,
+        topic,
+        subtopic,
+        svgCode,
+        imageUrl,
+        provider,
+        userId: user.id,
+        prompt,
+      });
+    }
+
     return jsonResponse({
       imageUrl,
+      svgCode,
       cached: false,
       provider,
     });
@@ -179,17 +204,17 @@ serve(async (req) => {
   }
 });
 
-function buildEducationalDiagramPrompt(
+function buildSvgDiagramPrompt(
   prompt: string,
   subject?: string | null,
   topic?: string | null,
   subtopic?: string | null,
 ) {
   return `
-Create an educational diagram for Z-Scribe.
+Create a clean educational SVG diagram for Z-Scribe.
 
 Purpose:
-This image will be used in a study app for LGCSE students.
+This diagram will be used in a study app for LGCSE students.
 
 Subject: ${subject || "Not specified"}
 Topic: ${topic || "Not specified"}
@@ -198,224 +223,170 @@ Subtopic: ${subtopic || "Not specified"}
 Diagram request:
 ${prompt}
 
-Style requirements:
-- Educational textbook-style diagram
-- Clean flat illustration
-- White or very light background
-- High contrast
-- Clear labels
-- Simple arrows where useful
-- Scientifically accurate
-- No clutter
-- No watermarks
-- No realistic photography
-- No scary or graphic imagery
-- No unnecessary decoration
-- Make it easy for a student to understand quickly
+Return ONLY valid JSON. No markdown. No explanation outside JSON.
 
-Label requirements:
-- Use short readable labels
-- Keep label text large enough
-- Prefer simple school-level wording
-- Make the diagram useful for revision
+JSON format:
+{
+  "title": "short title",
+  "description": "short description",
+  "svg_code": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 500'>...</svg>",
+  "labels": [
+    { "label": "string", "x": 100, "y": 100 }
+  ]
+}
 
-Output:
-Generate the final diagram image.
+SVG rules:
+- Must be valid SVG.
+- Must include xmlns="http://www.w3.org/2000/svg".
+- Use viewBox="0 0 800 500".
+- Use simple shapes, arrows, labels, and clean colours.
+- White or very light background.
+- Scientifically accurate.
+- No scripts.
+- No external images.
+- No foreignObject.
+- No copyrighted logos.
+- No watermarks.
+- Label text must be readable.
+- Make it useful for revision and exams.
+- Keep it mobile-friendly.
 `;
 }
 
-async function generateImageWithFallback(args: {
+async function generateSvgDiagramWithRouter(args: {
   prompt: string;
   promptHash: string;
   supabase: ReturnType<typeof createClient>;
   userId: string;
-}): Promise<ImageResult> {
-  const providers = [
-    {
-      name: "gemini",
-      enabled: Boolean(Deno.env.get("GEMINI_API_KEY")),
-      call: () =>
-        generateWithGeminiImage({
-          prompt: args.prompt,
-          promptHash: args.promptHash,
-          supabase: args.supabase,
-        }),
-    },
-    {
-      name: "lovable",
-      enabled: Boolean(Deno.env.get("LOVABLE_API_KEY")),
-      call: () => generateWithLovableImage(args.prompt),
-    },
-  ];
+}): Promise<DiagramResult> {
+  let provider = "fallback";
 
-  const errors: string[] = [];
+  try {
+    const out = await callWithFallback(
+      [
+        {
+          role: "system",
+          content:
+            "You are Z-Scribe Visual Engine. You create valid educational SVG diagrams. Return only valid JSON when requested.",
+        },
+        {
+          role: "user",
+          content: args.prompt,
+        },
+      ],
+      {
+        functionName: "generate-diagram-svg",
+        userId: args.userId,
+      },
+    );
 
-  for (const provider of providers) {
-    if (!provider.enabled) {
-      errors.push(`${provider.name}: missing API key`);
-      continue;
+    provider = out.provider || "ai-router";
+
+    const parsed = safeJsonParse(out.text);
+    const rawSvg = String(parsed.svg_code || "").trim();
+
+    if (!rawSvg || !rawSvg.includes("<svg")) {
+      throw new Error("AI router returned no valid SVG.");
     }
 
-    try {
-      const result = await provider.call();
+    const svgCode = sanitizeSvg(rawSvg);
+    const imageUrl = await uploadSvgToStorage({
+      supabase: args.supabase,
+      svgCode,
+      promptHash: args.promptHash,
+    });
 
-      if (result?.imageUrl) {
-        return {
-          imageUrl: result.imageUrl,
-          provider: provider.name,
-        };
-      }
+    return {
+      imageUrl,
+      svgCode,
+      provider,
+    };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "Unknown SVG generation error";
 
-      errors.push(`${provider.name}: no image returned`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "unknown provider error";
+    console.error("SVG router generation failed:", message);
 
-      console.error(`${provider.name} failed:`, message);
-      errors.push(`${provider.name}: ${message}`);
-
-      continue;
+    if (isCreditsExhaustedError(e)) {
+      console.error("AI credits/providers exhausted. Using safe fallback SVG.");
     }
+
+    const fallbackSvg = buildFallbackSvg(args.prompt);
+    const imageUrl = await uploadSvgToStorage({
+      supabase: args.supabase,
+      svgCode: fallbackSvg,
+      promptHash: `${args.promptHash}-fallback`,
+    });
+
+    return {
+      imageUrl,
+      svgCode: fallbackSvg,
+      provider: `${provider}-fallback-svg`,
+    };
   }
-
-  throw new Error(`All image providers failed: ${errors.join(" | ")}`);
 }
 
-async function generateWithGeminiImage(args: {
-  prompt: string;
-  promptHash: string;
+async function uploadSvgToStorage(args: {
   supabase: ReturnType<typeof createClient>;
-}): Promise<{ imageUrl: string }> {
-  const apiKey = Deno.env.get("GEMINI_API_KEY");
-
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY missing");
-  }
-
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${apiKey}`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
-            parts: [
-              {
-                text: args.prompt,
-              },
-            ],
-          },
-        ],
-        generationConfig: {
-          responseModalities: ["TEXT", "IMAGE"],
-        },
-      }),
-    },
-  );
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Gemini image failed ${response.status}: ${errorText}`);
-  }
-
-  const data = await response.json();
-
-  const parts = data?.candidates?.[0]?.content?.parts || [];
-
-  let imageBase64 = "";
-  let mimeType = "image/png";
-
-  for (const part of parts) {
-    if (part?.inlineData?.data) {
-      imageBase64 = part.inlineData.data;
-      mimeType = part.inlineData.mimeType || "image/png";
-      break;
-    }
-
-    if (part?.inline_data?.data) {
-      imageBase64 = part.inline_data.data;
-      mimeType = part.inline_data.mime_type || "image/png";
-      break;
-    }
-  }
-
-  if (!imageBase64) {
-    throw new Error("Gemini returned no inline image data");
-  }
-
-  const imageBytes = base64ToUint8Array(imageBase64);
-
-  const extension =
-    mimeType.includes("jpeg") || mimeType.includes("jpg") ? "jpg" : mimeType.includes("webp") ? "webp" : "png";
-
-  const filePath = `generated/${args.promptHash}.${extension}`;
-
+  svgCode: string;
+  promptHash: string;
+}) {
   await ensureBucketExists(args.supabase, "diagram-images");
 
-  const { error: uploadError } = await args.supabase.storage.from("diagram-images").upload(filePath, imageBytes, {
-    contentType: mimeType,
+  const filePath = `generated/${args.promptHash}.svg`;
+  const svgBytes = new TextEncoder().encode(args.svgCode);
+
+  const { error: uploadError } = await args.supabase.storage.from("diagram-images").upload(filePath, svgBytes, {
+    contentType: "image/svg+xml",
     upsert: true,
   });
 
   if (uploadError) {
-    throw new Error(`Supabase image upload failed: ${uploadError.message}`);
+    throw new Error(`Supabase SVG upload failed: ${uploadError.message}`);
   }
 
   const { data: publicData } = args.supabase.storage.from("diagram-images").getPublicUrl(filePath);
 
   if (!publicData?.publicUrl) {
-    throw new Error("Could not get public URL for uploaded diagram");
+    throw new Error("Could not get public URL for uploaded SVG diagram");
   }
 
-  return {
-    imageUrl: publicData.publicUrl,
-  };
+  return publicData.publicUrl;
 }
 
-async function generateWithLovableImage(prompt: string): Promise<{ imageUrl: string }> {
-  const apiKey = Deno.env.get("LOVABLE_API_KEY");
-
-  if (!apiKey) {
-    throw new Error("LOVABLE_API_KEY missing");
-  }
-
-  const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
+async function saveToZscribeVisuals(args: {
+  supabase: ReturnType<typeof createClient>;
+  subject: string;
+  topic: string;
+  subtopic: string;
+  svgCode: string;
+  imageUrl: string;
+  provider: string;
+  userId: string;
+  prompt: string;
+}) {
+  const { error } = await args.supabase.from("zscribe_visuals").upsert(
+    {
+      subject: args.subject,
+      topic: args.topic,
+      subtopic: args.subtopic,
+      visual_type: "svg_diagram",
+      title: `${args.subtopic} Diagram`,
+      description: args.prompt,
+      svg_code: args.svgCode,
+      image_url: args.imageUrl,
+      status: "needs_review",
+      generated_by_provider: args.provider,
+      created_by: args.userId,
+      updated_at: new Date().toISOString(),
     },
-    body: JSON.stringify({
-      model: "google/gemini-2.5-flash-image",
-      messages: [
-        {
-          role: "user",
-          content: prompt,
-        },
-      ],
-      modalities: ["image", "text"],
-    }),
-  });
+    {
+      onConflict: "subject,topic,subtopic",
+    },
+  );
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Lovable image failed ${response.status}: ${errorText}`);
+  if (error) {
+    console.error("Could not save to zscribe_visuals:", error.message);
   }
-
-  const data = await response.json();
-
-  const imageUrl: string | undefined = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-
-  if (!imageUrl) {
-    throw new Error("Lovable returned no image URL");
-  }
-
-  return {
-    imageUrl,
-  };
 }
 
 async function ensureBucketExists(supabase: ReturnType<typeof createClient>, bucketName: string) {
@@ -433,7 +404,7 @@ async function ensureBucketExists(supabase: ReturnType<typeof createClient>, buc
   const { error: createError } = await supabase.storage.createBucket(bucketName, {
     public: true,
     fileSizeLimit: 5 * 1024 * 1024,
-    allowedMimeTypes: ["image/png", "image/jpeg", "image/webp"],
+    allowedMimeTypes: ["image/png", "image/jpeg", "image/webp", "image/svg+xml"],
   });
 
   if (createError) {
@@ -441,13 +412,77 @@ async function ensureBucketExists(supabase: ReturnType<typeof createClient>, buc
   }
 }
 
-function base64ToUint8Array(base64: string) {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
+function safeJsonParse(text: string) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    const match = text.match(/\{[\s\S]*\}/);
 
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
+    if (!match) {
+      throw new Error("AI did not return valid JSON.");
+    }
+
+    try {
+      return JSON.parse(match[0]);
+    } catch {
+      throw new Error("AI returned broken JSON.");
+    }
+  }
+}
+
+function sanitizeSvg(svg: string) {
+  let cleaned = svg.trim();
+
+  cleaned = cleaned.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "");
+  cleaned = cleaned.replace(/<foreignObject[\s\S]*?>[\s\S]*?<\/foreignObject>/gi, "");
+  cleaned = cleaned.replace(/\son\w+="[^"]*"/gi, "");
+  cleaned = cleaned.replace(/\son\w+='[^']*'/gi, "");
+
+  if (!cleaned.includes("<svg")) {
+    throw new Error("Invalid SVG: missing <svg> tag.");
   }
 
-  return bytes;
+  if (!cleaned.includes("xmlns=")) {
+    cleaned = cleaned.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+
+  if (!cleaned.includes("viewBox=")) {
+    cleaned = cleaned.replace("<svg", '<svg viewBox="0 0 800 500"');
+  }
+
+  return cleaned;
+}
+
+function buildFallbackSvg(prompt: string) {
+  const safePrompt = escapeXml(prompt.slice(0, 120));
+
+  return `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <rect width="800" height="500" fill="#f8fafc"/>
+  <rect x="40" y="40" width="720" height="420" rx="28" fill="#ffffff" stroke="#c4b5fd" stroke-width="4"/>
+  <circle cx="150" cy="170" r="70" fill="#ede9fe" stroke="#7c3aed" stroke-width="4"/>
+  <rect x="280" y="120" width="360" height="100" rx="20" fill="#e0f2fe" stroke="#0284c7" stroke-width="4"/>
+  <path d="M220 170 C250 170 250 170 280 170" stroke="#334155" stroke-width="5" fill="none" marker-end="url(#arrow)"/>
+  <text x="150" y="175" text-anchor="middle" font-family="Arial" font-size="22" font-weight="700" fill="#4c1d95">Idea</text>
+  <text x="460" y="175" text-anchor="middle" font-family="Arial" font-size="22" font-weight="700" fill="#075985">Explanation</text>
+  <text x="400" y="310" text-anchor="middle" font-family="Arial" font-size="26" font-weight="800" fill="#111827">Z-Scribe Diagram</text>
+  <text x="400" y="350" text-anchor="middle" font-family="Arial" font-size="18" fill="#475569">${safePrompt}</text>
+  <text x="400" y="395" text-anchor="middle" font-family="Arial" font-size="16" fill="#64748b">AI diagram fallback generated. Edit this visual in Visuals Studio.</text>
+
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#334155"/>
+    </marker>
+  </defs>
+</svg>
+`.trim();
+}
+
+function escapeXml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
 }
