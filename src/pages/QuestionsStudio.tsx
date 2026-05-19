@@ -26,6 +26,11 @@ import {
   Plus,
   Shield,
   Target,
+  X,
+  RotateCcw,
+  Zap,
+  Flame,
+  Award,
   FileText,
 } from "lucide-react";
 
@@ -214,11 +219,13 @@ const QuestionsStudio = () => {
       return;
     }
 
+    const nextNumber = questions.length + 1;
+
     const row = {
       subject: subjectName,
       topic: topicName,
       subtopic,
-      question_title: `${subtopic} Question`,
+      question_title: `Question ${nextNumber}`,
       question_text: "",
       student_instructions: "Answer the question in the space provided.",
       question_type: "short_answer",
@@ -227,11 +234,12 @@ const QuestionsStudio = () => {
       time_limit_minutes: 2,
       assessment_objective: "AO1 knowledge",
       command_word: "state",
+      syllabus_content: "",
       syllabus_skill: "",
       context: "",
-      answer_space_type: "lines",
+      answer_space_type: "paragraph",
       answer_space_lines: 4,
-      answer_space_placeholder: "Write your answer here...",
+      answer_space_placeholder: "Type your answer...",
       model_answer: "",
       marking_points: [],
       accepted_keywords: [],
@@ -296,10 +304,11 @@ const QuestionsStudio = () => {
             <div className="rounded-xl bg-primary/15 p-2">
               <HelpCircle className="h-5 w-5 text-primary" />
             </div>
+
             <div className="min-w-0">
               <h1 className="text-xl sm:text-2xl font-bold">Questions Studio</h1>
               <p className="text-xs text-muted-foreground">
-                Create, edit, mark, approve, and publish exam-style questions.
+                Create questions that look and behave like the real practice card.
               </p>
             </div>
           </div>
@@ -455,7 +464,7 @@ const QuestionsStudio = () => {
                   <SelectContent>
                     {questions.map((q, index) => (
                       <SelectItem key={q.id} value={q.id}>
-                        Q{index + 1}: {q.question_title || "Untitled"} · {q.marks || 1} marks
+                        Q{index + 1}: {q.question_title || `Question ${index + 1}`} · {q.marks || 1} marks
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -471,9 +480,11 @@ const QuestionsStudio = () => {
                       }`}
                     >
                       <div className="font-semibold truncate">
-                        Q{index + 1}. {q.question_title || "Untitled"}
+                        Q{index + 1}. {q.question_title || `Question ${index + 1}`}
                       </div>
+
                       <p className="mt-1 line-clamp-2 text-muted-foreground">{q.question_text || "No text yet"}</p>
+
                       <div className="mt-2 flex flex-wrap gap-1">
                         <Badge variant="secondary" className="text-[10px]">
                           {q.marks} marks
@@ -556,6 +567,7 @@ const QuestionsStudio = () => {
                       {q.status}
                     </Badge>
                   </div>
+
                   <p className="truncate text-muted-foreground">{q.question_title}</p>
                 </button>
               ))}
@@ -592,8 +604,11 @@ const QuestionEditor = ({
       </CardHeader>
 
       <CardContent className="space-y-3">
-        <Tabs defaultValue="question">
-          <TabsList className="w-full grid grid-cols-2 sm:grid-cols-4 h-auto">
+        <Tabs defaultValue="preview">
+          <TabsList className="w-full grid grid-cols-2 sm:grid-cols-5 h-auto">
+            <TabsTrigger value="preview" className="text-xs">
+              Preview
+            </TabsTrigger>
             <TabsTrigger value="question" className="text-xs">
               Question
             </TabsTrigger>
@@ -608,6 +623,10 @@ const QuestionEditor = ({
             </TabsTrigger>
           </TabsList>
 
+          <TabsContent value="preview" className="pt-3">
+            <PracticeCardPreview question={question} />
+          </TabsContent>
+
           <TabsContent value="question" className="space-y-3 pt-3">
             <FieldText
               label="Question title"
@@ -615,6 +634,7 @@ const QuestionEditor = ({
               onSave={(v) => onSave({ question_title: v })}
               disabled={!canEdit}
             />
+
             <FieldText
               label="Question text"
               value={question.question_text || ""}
@@ -622,6 +642,7 @@ const QuestionEditor = ({
               textarea
               disabled={!canEdit}
             />
+
             <FieldText
               label="Student instructions"
               value={question.student_instructions || "Answer the question in the space provided."}
@@ -647,6 +668,7 @@ const QuestionEditor = ({
                 onChange={(v) => onSave({ question_type: v })}
                 disabled={!canEdit}
               />
+
               <SmallSelect
                 label="Difficulty"
                 value={question.difficulty || "medium"}
@@ -654,12 +676,14 @@ const QuestionEditor = ({
                 onChange={(v) => onSave({ difficulty: v })}
                 disabled={!canEdit}
               />
+
               <NumberField
                 label="Marks"
                 value={question.marks || 1}
                 onSave={(v) => onSave({ marks: v })}
                 disabled={!canEdit}
               />
+
               <NumberField
                 label="Minutes"
                 value={question.time_limit_minutes || 1}
@@ -676,6 +700,7 @@ const QuestionEditor = ({
                 onChange={(v) => onSave({ command_word: v })}
                 disabled={!canEdit}
               />
+
               <SmallSelect
                 label="Assessment objective"
                 value={question.assessment_objective || "AO1 knowledge"}
@@ -686,12 +711,21 @@ const QuestionEditor = ({
             </div>
 
             <FieldText
+              label="Syllabus content"
+              value={question.syllabus_content || ""}
+              onSave={(v) => onSave({ syllabus_content: v })}
+              textarea
+              disabled={!canEdit}
+            />
+
+            <FieldText
               label="Syllabus skill"
               value={question.syllabus_skill || ""}
               onSave={(v) => onSave({ syllabus_skill: v })}
               textarea
               disabled={!canEdit}
             />
+
             <FieldText
               label="Context"
               value={question.context || ""}
@@ -705,11 +739,12 @@ const QuestionEditor = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <SmallSelect
                 label="Answer space type"
-                value={question.answer_space_type || "lines"}
+                value={question.answer_space_type || "paragraph"}
                 options={["short_text", "paragraph", "lines", "working_space", "table", "diagram"]}
                 onChange={(v) => onSave({ answer_space_type: v })}
                 disabled={!canEdit}
               />
+
               <NumberField
                 label="Answer lines"
                 value={question.answer_space_lines || 4}
@@ -720,12 +755,12 @@ const QuestionEditor = ({
 
             <FieldText
               label="Placeholder"
-              value={question.answer_space_placeholder || "Write your answer here..."}
+              value={question.answer_space_placeholder || "Type your answer..."}
               onSave={(v) => onSave({ answer_space_placeholder: v })}
               disabled={!canEdit}
             />
 
-            <StudentQuestionPreview question={question} />
+            <PracticeCardPreview question={question} />
           </TabsContent>
 
           <TabsContent value="marking" className="space-y-3 pt-3">
@@ -736,42 +771,49 @@ const QuestionEditor = ({
               textarea
               disabled={!canEdit}
             />
+
             <JsonField
               label="Marking points"
               value={question.marking_points || []}
               onSave={(v) => onSave({ marking_points: v })}
               disabled={!canEdit}
             />
+
             <JsonField
               label="Accepted keywords"
               value={question.accepted_keywords || []}
               onSave={(v) => onSave({ accepted_keywords: v })}
               disabled={!canEdit}
             />
+
             <JsonField
               label="Rejected phrases"
               value={question.rejected_phrases || []}
               onSave={(v) => onSave({ rejected_phrases: v })}
               disabled={!canEdit}
             />
+
             <JsonField
               label="Common mistakes"
               value={question.common_mistakes || []}
               onSave={(v) => onSave({ common_mistakes: v })}
               disabled={!canEdit}
             />
+
             <JsonField
               label="Say this, not that"
               value={question.say_this_not_that || []}
               onSave={(v) => onSave({ say_this_not_that: v })}
               disabled={!canEdit}
             />
+
             <JsonField
               label="Answer checking rules"
               value={question.answer_checking_rules || []}
               onSave={(v) => onSave({ answer_checking_rules: v })}
               disabled={!canEdit}
             />
+
             <FieldText
               label="Explanation after marking"
               value={question.explanation || ""}
@@ -790,6 +832,7 @@ const QuestionEditor = ({
                 onChange={(v) => onSave({ diagram_required: v === "yes" })}
                 disabled={!canEdit}
               />
+
               <SmallSelect
                 label="Visual type"
                 value={question.visual_type || "none"}
@@ -806,23 +849,24 @@ const QuestionEditor = ({
               textarea
               disabled={!canEdit}
             />
+
             <FieldText
               label="Visual image URL"
               value={question.visual_image_url || ""}
               onSave={(v) => onSave({ visual_image_url: v })}
               disabled={!canEdit}
             />
+
             <JsonField
               label="Visual labels"
               value={question.visual_labels || []}
               onSave={(v) => onSave({ visual_labels: v })}
               disabled={!canEdit}
             />
+
             <SvgField value={question.visual_svg || ""} onSave={(v) => onSave({ visual_svg: v })} disabled={!canEdit} />
           </TabsContent>
         </Tabs>
-
-        <StudentQuestionPreview question={question} />
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 border-t pt-3">
           <Button
@@ -853,89 +897,155 @@ const QuestionEditor = ({
   );
 };
 
-const StudentQuestionPreview = ({ question }: { question: any }) => (
-  <Card className="bg-muted/30">
-    <CardHeader className="pb-2">
-      <CardTitle className="text-sm flex items-center gap-2">
-        <Eye className="h-4 w-4" />
-        Student preview
-      </CardTitle>
-    </CardHeader>
+const PracticeCardPreview = ({ question }: { question: any }) => {
+  const [answer, setAnswer] = useState("");
 
-    <CardContent className="space-y-3">
-      <div className="flex flex-wrap gap-1">
-        <Badge>{question.marks || 1} marks</Badge>
-        {question.command_word && <Badge variant="outline">{question.command_word}</Badge>}
+  return (
+    <div className="rounded-3xl border border-white/10 bg-[#151821] shadow-2xl overflow-hidden text-white">
+      <div className="p-4 sm:p-6 space-y-4">
+        <div className="flex items-start gap-3">
+          <div className="h-12 w-12 rounded-2xl bg-primary/20 flex items-center justify-center">
+            <Award className="h-6 w-6 text-primary" />
+          </div>
+
+          <div className="flex-1 min-w-0">
+            <h3 className="font-bold text-lg truncate">{question.subtopic || "Subtopic"}</h3>
+            <p className="text-xs text-slate-400">Focus Mode • Practice</p>
+          </div>
+
+          <div className="flex items-center gap-3 text-slate-300">
+            <button className="flex items-center gap-1 text-sm">
+              <RotateCcw className="h-4 w-4" />
+              Reset
+            </button>
+            <X className="h-5 w-5" />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-5 text-sm">
+          <span className="flex items-center gap-1 text-primary font-bold">
+            <Zap className="h-4 w-4" /> 0 XP
+          </span>
+          <span className="flex items-center gap-1 text-orange-400 font-bold">
+            <Flame className="h-4 w-4" /> 0 streak
+          </span>
+          <span className="text-slate-400">0/0 correct</span>
+        </div>
+
+        <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+          <div className="h-full w-0 bg-primary" />
+        </div>
       </div>
 
-      {question.student_instructions && (
-        <p className="text-xs text-muted-foreground">{question.student_instructions}</p>
-      )}
+      <div className="border-t border-white/5 p-4 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <Badge className="rounded-full bg-primary/20 text-primary hover:bg-primary/20">
+            {question.question_title || "Question 1"}
+          </Badge>
 
-      <p className="whitespace-pre-wrap text-sm leading-relaxed">{question.question_text || "No question text yet."}</p>
-
-      {question.visual_svg && (
-        <div className="rounded-xl border bg-white p-2 overflow-auto">
-          <div dangerouslySetInnerHTML={{ __html: question.visual_svg }} />
+          <div className="flex gap-2">
+            <Badge className="rounded-full bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/20">
+              {question.difficulty || "Easy"}
+            </Badge>
+            <Badge className="rounded-full bg-primary/20 text-primary hover:bg-primary/20">
+              {question.marks || 1} marks
+            </Badge>
+          </div>
         </div>
-      )}
 
-      {!question.visual_svg && question.visual_image_url && (
-        <img
-          src={question.visual_image_url}
-          alt="Question visual"
-          className="rounded-xl border bg-white w-full object-contain"
-        />
-      )}
+        <div className="rounded-2xl bg-blue-500/10 border border-blue-500/30 px-4 py-3 text-blue-300 text-sm font-semibold flex items-center gap-2">
+          <FileText className="h-4 w-4" />
+          {question.syllabus_content || `${question.subject || "Subject"} • ${question.topic || "Topic"}`}
+        </div>
 
-      <AnswerSpacePreview question={question} />
-    </CardContent>
-  </Card>
-);
+        {question.visual_svg && (
+          <div className="rounded-2xl border border-white/10 bg-white p-3 overflow-auto">
+            <div dangerouslySetInnerHTML={{ __html: question.visual_svg }} />
+          </div>
+        )}
 
-const AnswerSpacePreview = ({ question }: { question: any }) => {
+        {!question.visual_svg && question.visual_image_url && (
+          <img
+            src={question.visual_image_url}
+            alt="Question visual"
+            className="rounded-2xl border border-white/10 bg-white w-full object-contain"
+          />
+        )}
+
+        <div className="rounded-2xl bg-[#171b26] border border-white/5 px-4 py-8">
+          <p className="text-center sm:text-left whitespace-pre-wrap text-lg sm:text-xl font-bold leading-relaxed">
+            {question.question_text || "Question text will appear here."}
+          </p>
+        </div>
+
+        {question.student_instructions && <p className="text-xs text-slate-400">{question.student_instructions}</p>}
+
+        <AnswerInput question={question} value={answer} onChange={setAnswer} />
+
+        <Button
+          className="w-full h-12 rounded-2xl bg-primary hover:bg-primary/90 text-white font-bold gap-2"
+          disabled={!answer.trim()}
+        >
+          <Zap className="h-5 w-5" />
+          Submit Answer
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+const AnswerInput = ({
+  question,
+  value,
+  onChange,
+}: {
+  question: any;
+  value: string;
+  onChange: (v: string) => void;
+}) => {
+  const type = question.answer_space_type || "paragraph";
   const lines = Math.max(Number(question.answer_space_lines || 4), 1);
-  const type = question.answer_space_type || "lines";
+  const placeholder = question.answer_space_placeholder || "Type your answer...";
 
   if (type === "short_text") {
-    return <Input disabled placeholder={question.answer_space_placeholder || "Write your answer here..."} />;
-  }
-
-  if (type === "paragraph") {
     return (
-      <Textarea
-        disabled
-        className="min-h-[120px]"
-        placeholder={question.answer_space_placeholder || "Write your answer here..."}
+      <Input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="h-14 rounded-2xl border-white/5 bg-[#10131c] text-white placeholder:text-slate-400"
       />
     );
   }
 
   if (type === "working_space") {
     return (
-      <div className="rounded-xl border bg-white p-3 space-y-3">
-        <p className="text-xs font-semibold text-muted-foreground">Working space</p>
-        {Array.from({ length: lines }).map((_, i) => (
-          <div key={i} className="border-b border-dashed h-6" />
-        ))}
-      </div>
+      <Textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Show your working..."
+        className="rounded-2xl border-white/5 bg-[#10131c] text-white placeholder:text-slate-400"
+        style={{ minHeight: `${Math.max(lines * 32, 140)}px` }}
+      />
     );
   }
 
   if (type === "diagram") {
     return (
-      <div className="rounded-xl border border-dashed bg-white p-6 text-center text-sm text-muted-foreground">
-        Draw your diagram here.
+      <div className="rounded-2xl border border-dashed border-white/15 bg-[#10131c] p-6 text-center text-slate-400">
+        Student diagram space
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border bg-white p-3 space-y-3">
-      {Array.from({ length: lines }).map((_, i) => (
-        <div key={i} className="border-b h-6" />
-      ))}
-    </div>
+    <Textarea
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className="rounded-2xl border-white/5 bg-[#10131c] text-white placeholder:text-slate-400"
+      style={{ minHeight: `${Math.max(lines * 32, 140)}px` }}
+    />
   );
 };
 
