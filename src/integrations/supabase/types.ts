@@ -1404,7 +1404,18 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "moderator" | "user"
+      app_role:
+        | "admin"
+        | "moderator"
+        | "user"
+        | "super_admin"
+        | "content_editor"
+        | "summary_editor"
+        | "question_editor"
+        | "quote_editor"
+        | "visuals_editor"
+        | "teacher"
+        | "student"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1532,7 +1543,19 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "moderator", "user"],
+      app_role: [
+        "admin",
+        "moderator",
+        "user",
+        "super_admin",
+        "content_editor",
+        "summary_editor",
+        "question_editor",
+        "quote_editor",
+        "visuals_editor",
+        "teacher",
+        "student",
+      ],
     },
   },
 } as const
