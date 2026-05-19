@@ -1,5 +1,8 @@
+/// <reference lib="deno.ns" />
+
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { callWithFallback, isCreditsExhaustedError } from "../_shared/ai-providers.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,6 +18,15 @@ type SubtopicItem = {
   subtopic: string;
 };
 
+type ResultItem = {
+  subjectKey: string;
+  topicId: string;
+  subtopic: string;
+  status: "generated" | "updated" | "skipped" | "failed";
+  provider?: string;
+  error?: string;
+};
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -27,15 +39,25 @@ serve(async (req) => {
       return jsonResponse({ error: "Unauthorized: missing auth header" }, 401);
     }
 
-    const authClient = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY")!,
-      {
-        global: {
-          headers: { Authorization: authHeader },
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+    if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) {
+      return jsonResponse(
+        {
+          error:
+            "Missing Supabase environment variables. Check SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY.",
         },
-      }
-    );
+        500,
+      );
+    }
+
+    const authClient = createClient(supabaseUrl, supabaseAnonKey, {
+      global: {
+        headers: { Authorization: authHeader },
+      },
+    });
 
     const {
       data: { user },
@@ -48,15 +70,11 @@ serve(async (req) => {
 
     const userEmail = user.email?.toLowerCase() || "";
 
-    const { data: profile } = await authClient
-      .from("profiles")
-      .select("role")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    const supabase = createClient(supabaseUrl, serviceRoleKey);
 
-    const isSuperAdmin =
-      userEmail === "saggyphiri@outlook.com" ||
-      profile?.role === "super_admin";
+    const { data: profile } = await supabase.from("profiles").select("role").eq("user_id", user.id).maybeSingle();
+
+    const isSuperAdmin = userEmail === "saggyphiri@outlook.com" || profile?.role === "super_admin";
 
     if (!isSuperAdmin) {
       return jsonResponse(
@@ -65,40 +83,24 @@ serve(async (req) => {
           email: userEmail,
           role: profile?.role || null,
         },
-        403
+        403,
       );
     }
 
     const body = await req.json().catch(() => ({}));
 
-    const batchSize = Number(body.batchSize ?? 2);
-    const offset = Number(body.offset ?? 0);
+    const batchSize = clampNumber(Number(body.batchSize ?? 1), 1, 5);
+    const offset = Math.max(Number(body.offset ?? 0), 0);
     const subjectFilter = body.subjectKey || body.subject || null;
 
-    const availableProviders = getAvailableProviders();
-
-    if (availableProviders.length === 0) {
-      return jsonResponse(
-        {
-          error:
-            "No AI provider API keys configured. Add GEMINI_API_KEY, QWEN_API_KEY, or LOVABLE_API_KEY.",
-        },
-        500
-      );
-    }
-
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-    );
+    const forceRegenerate = Boolean(body.forceRegenerate ?? false);
+    const dryRun = Boolean(body.dryRun ?? false);
 
     let allSubtopics = getAllSubtopics();
 
     if (subjectFilter) {
       allSubtopics = allSubtopics.filter(
-        (item) =>
-          item.subjectKey.toLowerCase() ===
-          String(subjectFilter).toLowerCase()
+        (item) => item.subjectKey.toLowerCase() === String(subjectFilter).toLowerCase(),
       );
     }
 
@@ -106,9 +108,11 @@ serve(async (req) => {
 
     if (batch.length === 0) {
       return jsonResponse({
+        success: true,
         done: true,
         total: allSubtopics.length,
         generated: 0,
+        updated: 0,
         skipped: 0,
         failed: 0,
         nextOffset: offset,
@@ -117,35 +121,27 @@ serve(async (req) => {
     }
 
     let generated = 0;
+    let updated = 0;
     let skipped = 0;
     let failed = 0;
 
-    const results: Array<{
-      subjectKey: string;
-      topicId: string;
-      subtopic: string;
-      status: "generated" | "skipped" | "failed";
-      provider?: string;
-      error?: string;
-    }> = [];
+    const results: ResultItem[] = [];
 
     for (const item of batch) {
       try {
         const { data: existing, error: existingError } = await supabase
           .from("study_summaries")
-          .select("id")
+          .select("id, summary")
           .eq("subject_key", item.subjectKey)
           .eq("topic_id", item.topicId)
           .eq("subtopic", item.subtopic)
           .maybeSingle();
 
         if (existingError) {
-          throw new Error(
-            `Database check failed for ${item.subtopic}: ${existingError.message}`
-          );
+          throw new Error(`Database check failed for ${item.subtopic}: ${existingError.message}`);
         }
 
-        if (existing) {
+        if (existing && !forceRegenerate) {
           skipped++;
           results.push({
             subjectKey: item.subjectKey,
@@ -156,47 +152,64 @@ serve(async (req) => {
           continue;
         }
 
-        const { summary, provider } = await generateSummaryWithFallback(item);
-
-        if (!summary || summary.trim().length === 0) {
-          throw new Error("AI returned an empty summary.");
+        if (dryRun) {
+          skipped++;
+          results.push({
+            subjectKey: item.subjectKey,
+            topicId: item.topicId,
+            subtopic: item.subtopic,
+            status: "skipped",
+          });
+          continue;
         }
 
-        const { error: upsertError } = await supabase
-          .from("study_summaries")
-          .upsert(
-            {
-              subject_key: item.subjectKey,
-              topic_id: item.topicId,
-              subtopic: item.subtopic,
-              summary,
-            },
-            {
-              onConflict: "subject_key,topic_id,subtopic",
-            }
-          );
+        const { summary, provider } = await generateSummaryWithRouter(item, user.id);
+
+        if (!summary || summary.trim().length < 50) {
+          throw new Error("AI router returned an empty or too-short summary.");
+        }
+
+        const { error: upsertError } = await supabase.from("study_summaries").upsert(
+          {
+            subject_key: item.subjectKey,
+            topic_id: item.topicId,
+            subtopic: item.subtopic,
+            summary: summary.trim(),
+          },
+          {
+            onConflict: "subject_key,topic_id,subtopic",
+          },
+        );
 
         if (upsertError) {
-          throw new Error(
-            `Failed to save summary for ${item.subtopic}: ${upsertError.message}`
-          );
+          throw new Error(`Failed to save summary for ${item.subtopic}: ${upsertError.message}`);
         }
 
-        generated++;
-        results.push({
-          subjectKey: item.subjectKey,
-          topicId: item.topicId,
-          subtopic: item.subtopic,
-          status: "generated",
-          provider,
-        });
+        if (existing && forceRegenerate) {
+          updated++;
+          results.push({
+            subjectKey: item.subjectKey,
+            topicId: item.topicId,
+            subtopic: item.subtopic,
+            status: "updated",
+            provider,
+          });
+        } else {
+          generated++;
+          results.push({
+            subjectKey: item.subjectKey,
+            topicId: item.topicId,
+            subtopic: item.subtopic,
+            status: "generated",
+            provider,
+          });
+        }
 
-        await delay(400);
+        await delay(250);
       } catch (error) {
         failed++;
 
-        const message =
-          error instanceof Error ? error.message : "Unknown generation error";
+        const message = error instanceof Error ? error.message : "Unknown generation error";
 
         console.error(`Error processing ${item.subtopic}:`, message);
 
@@ -216,103 +229,82 @@ serve(async (req) => {
     const done = nextOffset >= allSubtopics.length;
 
     return jsonResponse({
+      success: true,
       done,
       total: allSubtopics.length,
       batchSize,
       offset,
       nextOffset,
       generated,
+      updated,
       skipped,
       failed,
-      providersAvailable: availableProviders,
+      forceRegenerate,
+      dryRun,
       results,
+      hint:
+        skipped > 0 && !forceRegenerate
+          ? "Some items were skipped because summaries already exist. Send forceRegenerate: true to update existing summaries."
+          : null,
     });
   } catch (error) {
     console.error("Bulk summary function error:", error);
 
     return jsonResponse(
       {
+        success: false,
         error: error instanceof Error ? error.message : "Unknown error",
       },
-      500
+      500,
     );
   }
 });
 
-function jsonResponse(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      ...corsHeaders,
-      "Content-Type": "application/json",
-    },
-  });
-}
-
-function delay(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function getAvailableProviders() {
-  const providers: string[] = [];
-
-  if (Deno.env.get("GEMINI_API_KEY")) providers.push("gemini");
-  if (Deno.env.get("QWEN_API_KEY")) providers.push("qwen");
-  if (Deno.env.get("LOVABLE_API_KEY")) providers.push("lovable");
-
-  return providers;
-}
-
-async function generateSummaryWithFallback(item: SubtopicItem) {
-  const prompt = buildSummaryPrompt(item);
-
-  const providers = [
+async function generateSummaryWithRouter(item: SubtopicItem, userId: string) {
+  const messages = [
     {
-      name: "gemini",
-      enabled: !!Deno.env.get("GEMINI_API_KEY"),
-      call: () => callGemini(prompt),
+      role: "system",
+      content: `
+You are Z-Scribe Summary Engine.
+
+Your job:
+Create powerful, interactive, exam-focused study summaries for LGCSE students in Lesotho.
+
+Never create boring textbook-style paragraphs.
+Never copy official ECoL wording directly.
+Use original Z-Scribe wording that is syllabus-aligned and student-friendly.
+
+Return clean Markdown.
+Use emoji section headings.
+Use short paragraphs.
+Make the summary feel like a study coach.
+`,
     },
     {
-      name: "qwen",
-      enabled: !!Deno.env.get("QWEN_API_KEY"),
-      call: () => callQwen(prompt),
-    },
-    {
-      name: "lovable",
-      enabled: !!Deno.env.get("LOVABLE_API_KEY"),
-      call: () => callLovable(prompt),
+      role: "user",
+      content: buildSummaryPrompt(item),
     },
   ];
 
-  const errors: string[] = [];
+  try {
+    const out = await callWithFallback(messages, {
+      functionName: "bulk-generate-summaries",
+      userId,
+    });
 
-  for (const provider of providers) {
-    if (!provider.enabled) {
-      errors.push(`${provider.name}: missing API key`);
-      continue;
-    }
-
-    try {
-      const result = await provider.call();
-
-      if (result && result.trim().length > 0) {
-        return {
-          summary: result.trim(),
-          provider: provider.name,
-        };
-      }
-
-      errors.push(`${provider.name}: empty response`);
-    } catch (error) {
-      errors.push(
-        `${provider.name}: ${
-          error instanceof Error ? error.message : "unknown error"
-        }`
+    return {
+      summary: out.text,
+      provider: out.provider,
+    };
+  } catch (error) {
+    if (isCreditsExhaustedError(error)) {
+      throw new Error(
+        "All AI credits/providers appear exhausted or unavailable. Check AI provider secrets, billing, rate limits, and ai-providers.ts fallback sequence.",
       );
     }
-  }
 
-  throw new Error(`All AI providers failed: ${errors.join(" | ")}`);
+    throw error;
+  }
 }
 
 function buildSummaryPrompt(item: SubtopicItem) {
@@ -338,19 +330,19 @@ Very important:
 
 Use this exact structure:
 
-🎯 Hook
+🎯 **Hook**
 Write a short opening that makes the student care about this subtopic.
 
-🧠 Big Idea
+🧠 **Big Idea**
 Write one powerful sentence explaining the main idea of the subtopic.
 
-📚 Simple Explanation
+📚 **Simple Explanation**
 Explain the subtopic in short, clear sections. Use simple language and examples.
 
-🔑 Words You Must Know
+🔑 **Words You Must Know**
 List the most important terms and define them clearly in original wording.
 
-🔢 Formulas / Equations
+🔢 **Formulas / Equations**
 Only include this section if the subtopic needs formulas, equations, or calculations.
 For each formula include:
 - formula
@@ -360,33 +352,33 @@ For each formula include:
 - common mistake
 - one worked example
 
-👀 Visual Learning
+👀 **Visual Learning**
 Describe the best diagram, flowchart, graph, labelled diagram, or animation for this subtopic.
 Make it specific enough that a developer/admin can create it later.
 
-🌍 Where This Matters
+🌍 **Where This Matters**
 Explain real-life uses of this subtopic.
 
-💼 Career Connection
+💼 **Career Connection**
 List careers where this subtopic matters and explain briefly why.
 
-✅ Words Examiners Want
+✅ **Words Examiners Want**
 List the exact key words/phrases students should use in exam answers.
 
-🚫 Say This, Not That
+🚫 **Say This, Not That**
 Give direct correction cards.
 Format:
 Do not write: ...
 Write this instead: ...
 Why it scores marks: ...
 
-⚠️ Don’t Lose Marks Here
+⚠️ **Don’t Lose Marks Here**
 List common traps as warnings.
 
-🧩 Memory Trick
+🧩 **Memory Trick**
 Give a simple memory trick, analogy, or mnemonic.
 
-🧪 Prove You Understand
+🧪 **Prove You Understand**
 Give 3 short exam-style practice questions.
 For each question include:
 - question
@@ -394,136 +386,30 @@ For each question include:
 - answer
 - marking points
 
-🔥 If You Remember Nothing Else
+🔥 **If You Remember Nothing Else**
 End with 3 short points the student must remember.
 
 Keep the answer organised and ready to display inside a study app.
 `;
 }
 
-async function callGemini(prompt: string) {
-  const apiKey = Deno.env.get("GEMINI_API_KEY");
-
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY missing");
-  }
-
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent?key=${apiKey}`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: prompt }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 2200,
-        },
-      }),
-    }
-  );
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Gemini failed ${response.status}: ${errorText}`);
-  }
-
-  const data = await response.json();
-
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+function jsonResponse(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "application/json",
+    },
+  });
 }
 
-async function callQwen(prompt: string) {
-  const apiKey = Deno.env.get("QWEN_API_KEY");
-
-  if (!apiKey) {
-    throw new Error("QWEN_API_KEY missing");
-  }
-
-  const response = await fetch(
-    "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "qwen-turbo",
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are an expert LGCSE tutor creating engaging, exam-focused Z-Scribe summaries for students.",
-          },
-          {
-            role: "user",
-            content: prompt,
-          },
-        ],
-        temperature: 0.7,
-        max_tokens: 2200,
-      }),
-    }
-  );
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Qwen failed ${response.status}: ${errorText}`);
-  }
-
-  const data = await response.json();
-
-  return data.choices?.[0]?.message?.content || "";
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function callLovable(prompt: string) {
-  const apiKey = Deno.env.get("LOVABLE_API_KEY");
-
-  if (!apiKey) {
-    throw new Error("LOVABLE_API_KEY missing");
-  }
-
-  const response = await fetch(
-    "https://ai.gateway.lovable.dev/v1/chat/completions",
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash-lite",
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are an expert tutor creating study summaries for LGCSE students. Be clear, structured, engaging, and exam-focused.",
-          },
-          {
-            role: "user",
-            content: prompt,
-          },
-        ],
-      }),
-    }
-  );
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Lovable AI failed ${response.status}: ${errorText}`);
-  }
-
-  const data = await response.json();
-
-  return data.choices?.[0]?.message?.content || "";
+function clampNumber(value: number, min: number, max: number) {
+  if (Number.isNaN(value)) return min;
+  return Math.min(Math.max(value, min), max);
 }
 
 function getAllSubtopics() {
@@ -684,12 +570,7 @@ function getAllSubtopics() {
         {
           id: "measurement",
           name: "Measurements & Units",
-          subtopics: [
-            "SI Units",
-            "Length & Time Measurement",
-            "Scalars & Vectors",
-            "Speed, Velocity & Acceleration",
-          ],
+          subtopics: ["SI Units", "Length & Time Measurement", "Scalars & Vectors", "Speed, Velocity & Acceleration"],
         },
         {
           id: "mechanics",
@@ -716,13 +597,7 @@ function getAllSubtopics() {
         {
           id: "states",
           name: "States of Matter",
-          subtopics: [
-            "Solids, Liquids & Gases",
-            "Particle Theory",
-            "Changes of State",
-            "Diffusion",
-            "Gas Laws",
-          ],
+          subtopics: ["Solids, Liquids & Gases", "Particle Theory", "Changes of State", "Diffusion", "Gas Laws"],
         },
         {
           id: "atoms",
