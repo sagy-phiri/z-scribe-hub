@@ -1,9 +1,13 @@
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
-import { Home, BookOpen, BarChart3, Calendar, Menu, X, LogOut, FileText, Play, MessageSquare, Camera, Settings } from "lucide-react";
+import {
+  Home, BookOpen, BarChart3, Calendar, Menu, X, LogOut, FileText, Play,
+  MessageSquare, Camera, Settings, Shield, Layers, HelpCircle, Image as ImageIcon, Users,
+} from "lucide-react";
 
 const navItems = [
   { path: "/", label: "Home", icon: Home },
@@ -15,6 +19,15 @@ const navItems = [
   { path: "/chat", label: "AI Chat", icon: MessageSquare },
   { path: "/scanner", label: "Scanner", icon: Camera },
   { path: "/settings", label: "Settings", icon: Settings },
+];
+
+const adminItems = [
+  { path: "/admin/subject-builder", label: "Subject Builder", icon: Layers, perm: "subject_builder.view" },
+  { path: "/admin/summary-studio", label: "Summary Studio", icon: FileText, perm: "summary_studio.view" },
+  { path: "/admin/questions-studio", label: "Questions Studio", icon: HelpCircle, perm: "questions_studio.view" },
+  { path: "/admin/visuals-studio", label: "Visuals Studio", icon: ImageIcon, perm: "visuals_studio.view" },
+  { path: "/admin/users-roles", label: "Users & Roles", icon: Users, perm: "users_roles.view" },
+  { path: "/admin/ai", label: "AI Settings", icon: Shield, perm: "ai_settings.view" },
 ];
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
