@@ -27,6 +27,10 @@ import Pilot from "./pages/Pilot.tsx";
 import AdminVideos from "./pages/AdminVideos.tsx";
 import AdminAI from "./pages/AdminAI.tsx";
 import SummaryStudio from "./pages/SummaryStudio.tsx";
+import SubjectBuilder from "./pages/SubjectBuilder.tsx";
+import QuestionsStudio from "./pages/QuestionsStudio.tsx";
+import VisualsStudio from "./pages/VisualsStudio.tsx";
+import UsersRoles from "./pages/UsersRoles.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
