@@ -32,9 +32,11 @@ const adminItems = [
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
   const { user, signOut } = useAuth();
+  const { isSuperAdmin, hasPermission, canSeeAdminMenu } = useAdminAccess();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const visibleAdminItems = adminItems.filter((i) => isSuperAdmin || hasPermission(i.perm));
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
