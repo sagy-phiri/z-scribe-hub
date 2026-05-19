@@ -613,12 +613,7 @@ function getAllSubtopics() {
       ],
     },
   };
-{
-  "batchSize": 1,
-  "offset": 0,
-  "subjectKey": "biology",
-  "forceRegenerate": true
-}
+
   const result: SubtopicItem[] = [];
 
   for (const [key, subject] of Object.entries(subjects)) {
