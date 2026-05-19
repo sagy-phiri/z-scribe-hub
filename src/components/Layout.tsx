@@ -128,6 +128,18 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                 </button>
               );
             })}
+            {canSeeAdminMenu && visibleAdminItems.length > 0 && (
+              <>
+                <div className="px-3 pt-3 pb-1 text-[10px] uppercase tracking-wider text-primary/70 font-semibold">Admin</div>
+                {visibleAdminItems.map((item) => (
+                  <button key={item.path}
+                    onClick={() => { navigate(item.path); setMobileOpen(false); }}
+                    className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium text-foreground hover:bg-primary/10">
+                    <item.icon className="h-4 w-4" /> {item.label}
+                  </button>
+                ))}
+              </>
+            )}
           </nav>
         )}
       </header>
