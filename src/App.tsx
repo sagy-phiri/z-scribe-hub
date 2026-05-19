@@ -27,6 +27,10 @@ import Pilot from "./pages/Pilot.tsx";
 import AdminVideos from "./pages/AdminVideos.tsx";
 import AdminAI from "./pages/AdminAI.tsx";
 import SummaryStudio from "./pages/SummaryStudio.tsx";
+import SubjectBuilder from "./pages/SubjectBuilder.tsx";
+import QuestionsStudio from "./pages/QuestionsStudio.tsx";
+import VisualsStudio from "./pages/VisualsStudio.tsx";
+import UsersRoles from "./pages/UsersRoles.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -62,6 +66,10 @@ const App = () => (
             <Route path="/admin/videos" element={<AdminVideos />} />
             <Route path="/admin/ai" element={<AdminAI />} />
             <Route path="/admin/summary-studio" element={<SummaryStudio />} />
+            <Route path="/admin/subject-builder" element={<SubjectBuilder />} />
+            <Route path="/admin/questions-studio" element={<QuestionsStudio />} />
+            <Route path="/admin/visuals-studio" element={<VisualsStudio />} />
+            <Route path="/admin/users-roles" element={<UsersRoles />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

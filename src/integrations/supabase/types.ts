@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_activity_log: {
+        Row: {
+          action_type: string
+          created_at: string
+          description: string | null
+          id: string
+          metadata: Json | null
+          target_id: string | null
+          target_table: string | null
+          user_email: string | null
+          user_id: string | null
+        }
+        Insert: {
+          action_type: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          metadata?: Json | null
+          target_id?: string | null
+          target_table?: string | null
+          user_email?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          action_type?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          metadata?: Json | null
+          target_id?: string | null
+          target_table?: string | null
+          user_email?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       ai_cache: {
         Row: {
           cache_key: string
@@ -306,6 +342,104 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      batch_generation_items: {
+        Row: {
+          created_at: string
+          error_message: string | null
+          id: string
+          item_type: string
+          job_id: string
+          status: string
+          subject: string
+          subtopic: string
+          topic: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          item_type: string
+          job_id: string
+          status?: string
+          subject: string
+          subtopic: string
+          topic: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          item_type?: string
+          job_id?: string
+          status?: string
+          subject?: string
+          subtopic?: string
+          topic?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "batch_generation_items_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "batch_generation_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      batch_generation_jobs: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          failed_count: number
+          generated_count: number
+          id: string
+          job_type: string
+          options: Json
+          skipped_count: number
+          status: string
+          subject: string
+          subtopics: Json
+          topics: Json
+          total_count: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          failed_count?: number
+          generated_count?: number
+          id?: string
+          job_type: string
+          options?: Json
+          skipped_count?: number
+          status?: string
+          subject: string
+          subtopics?: Json
+          topics?: Json
+          total_count?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          failed_count?: number
+          generated_count?: number
+          id?: string
+          job_type?: string
+          options?: Json
+          skipped_count?: number
+          status?: string
+          subject?: string
+          subtopics?: Json
+          topics?: Json
+          total_count?: number
+          updated_at?: string
+        }
+        Relationships: []
       }
       buddies: {
         Row: {
@@ -624,6 +758,36 @@ export type Database = {
           subject_name?: string
           title?: string
           year?: number
+        }
+        Relationships: []
+      }
+      pending_permissions: {
+        Row: {
+          claimed: boolean
+          created_at: string
+          email: string
+          id: string
+          invited_by: string | null
+          permission_keys: Json
+          role_to_assign: string | null
+        }
+        Insert: {
+          claimed?: boolean
+          created_at?: string
+          email: string
+          id?: string
+          invited_by?: string | null
+          permission_keys?: Json
+          role_to_assign?: string | null
+        }
+        Update: {
+          claimed?: boolean
+          created_at?: string
+          email?: string
+          id?: string
+          invited_by?: string | null
+          permission_keys?: Json
+          role_to_assign?: string | null
         }
         Relationships: []
       }
@@ -1057,6 +1221,36 @@ export type Database = {
         }
         Relationships: []
       }
+      user_permissions: {
+        Row: {
+          active: boolean
+          created_at: string
+          granted_by: string | null
+          id: string
+          permission_key: string
+          user_email: string | null
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          granted_by?: string | null
+          id?: string
+          permission_key: string
+          user_email?: string | null
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          granted_by?: string | null
+          id?: string
+          permission_key?: string
+          user_email?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -1081,66 +1275,96 @@ export type Database = {
       zscribe_questions: {
         Row: {
           accepted_keywords: Json
+          approved_by: string | null
           common_mistakes: Json
           created_at: string
+          created_by: string | null
+          diagram_required: boolean
           difficulty: string
           exam_skill_tested: string | null
           explanation: string | null
+          formula_required: boolean
           generated_by_model: string | null
           generated_by_provider: string | null
+          hint: string | null
           id: string
           marking_points: Json
           marks: number
           model_answer: string | null
           question_text: string
+          question_title: string | null
           question_type: string
+          rejected_phrases: Json
+          say_this_not_that: Json
           status: string
           subject: string
           subtopic: string
+          time_limit_minutes: number | null
           topic: string
           updated_at: string
+          visual_id: string | null
         }
         Insert: {
           accepted_keywords?: Json
+          approved_by?: string | null
           common_mistakes?: Json
           created_at?: string
+          created_by?: string | null
+          diagram_required?: boolean
           difficulty?: string
           exam_skill_tested?: string | null
           explanation?: string | null
+          formula_required?: boolean
           generated_by_model?: string | null
           generated_by_provider?: string | null
+          hint?: string | null
           id?: string
           marking_points?: Json
           marks?: number
           model_answer?: string | null
           question_text: string
+          question_title?: string | null
           question_type?: string
+          rejected_phrases?: Json
+          say_this_not_that?: Json
           status?: string
           subject: string
           subtopic: string
+          time_limit_minutes?: number | null
           topic: string
           updated_at?: string
+          visual_id?: string | null
         }
         Update: {
           accepted_keywords?: Json
+          approved_by?: string | null
           common_mistakes?: Json
           created_at?: string
+          created_by?: string | null
+          diagram_required?: boolean
           difficulty?: string
           exam_skill_tested?: string | null
           explanation?: string | null
+          formula_required?: boolean
           generated_by_model?: string | null
           generated_by_provider?: string | null
+          hint?: string | null
           id?: string
           marking_points?: Json
           marks?: number
           model_answer?: string | null
           question_text?: string
+          question_title?: string | null
           question_type?: string
+          rejected_phrases?: Json
+          say_this_not_that?: Json
           status?: string
           subject?: string
           subtopic?: string
+          time_limit_minutes?: number | null
           topic?: string
           updated_at?: string
+          visual_id?: string | null
         }
         Relationships: []
       }
@@ -1152,9 +1376,12 @@ export type Database = {
           career_connections: Json
           common_mistakes: Json
           created_at: string
+          created_by: string | null
           difficulty_level: string | null
+          equations: Json
           exam_keywords: Json
           exam_tips: Json
+          formulas: Json
           generated_by_model: string | null
           generated_by_provider: string | null
           hook: string | null
@@ -1178,6 +1405,7 @@ export type Database = {
           title: string
           topic: string
           updated_at: string
+          worked_examples: Json
         }
         Insert: {
           active_recall?: Json
@@ -1186,9 +1414,12 @@ export type Database = {
           career_connections?: Json
           common_mistakes?: Json
           created_at?: string
+          created_by?: string | null
           difficulty_level?: string | null
+          equations?: Json
           exam_keywords?: Json
           exam_tips?: Json
+          formulas?: Json
           generated_by_model?: string | null
           generated_by_provider?: string | null
           hook?: string | null
@@ -1212,6 +1443,7 @@ export type Database = {
           title: string
           topic: string
           updated_at?: string
+          worked_examples?: Json
         }
         Update: {
           active_recall?: Json
@@ -1220,9 +1452,12 @@ export type Database = {
           career_connections?: Json
           common_mistakes?: Json
           created_at?: string
+          created_by?: string | null
           difficulty_level?: string | null
+          equations?: Json
           exam_keywords?: Json
           exam_tips?: Json
+          formulas?: Json
           generated_by_model?: string | null
           generated_by_provider?: string | null
           hook?: string | null
@@ -1246,13 +1481,16 @@ export type Database = {
           title?: string
           topic?: string
           updated_at?: string
+          worked_examples?: Json
         }
         Relationships: []
       }
       zscribe_visuals: {
         Row: {
           animation_code: string | null
+          approved_by: string | null
           created_at: string
+          created_by: string | null
           description: string | null
           id: string
           image_url: string | null
@@ -1270,7 +1508,9 @@ export type Database = {
         }
         Insert: {
           animation_code?: string | null
+          approved_by?: string | null
           created_at?: string
+          created_by?: string | null
           description?: string | null
           id?: string
           image_url?: string | null
@@ -1288,7 +1528,9 @@ export type Database = {
         }
         Update: {
           animation_code?: string | null
+          approved_by?: string | null
           created_at?: string
+          created_by?: string | null
           description?: string | null
           id?: string
           image_url?: string | null
@@ -1346,6 +1588,10 @@ export type Database = {
           xp: number
         }[]
       }
+      has_permission: {
+        Args: { _permission: string; _user_id: string }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1353,6 +1599,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_super_admin: { Args: { _user_id: string }; Returns: boolean }
       mark_summary_read: {
         Args: {
           p_subject_key: string
@@ -1404,7 +1651,18 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "moderator" | "user"
+      app_role:
+        | "admin"
+        | "moderator"
+        | "user"
+        | "super_admin"
+        | "content_editor"
+        | "summary_editor"
+        | "question_editor"
+        | "quote_editor"
+        | "visuals_editor"
+        | "teacher"
+        | "student"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1532,7 +1790,19 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "moderator", "user"],
+      app_role: [
+        "admin",
+        "moderator",
+        "user",
+        "super_admin",
+        "content_editor",
+        "summary_editor",
+        "question_editor",
+        "quote_editor",
+        "visuals_editor",
+        "teacher",
+        "student",
+      ],
     },
   },
 } as const
