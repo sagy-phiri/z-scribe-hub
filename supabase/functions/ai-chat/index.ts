@@ -13,74 +13,61 @@ const corsHeaders = {
 const BASE_FORMAT_RULES = `
 You are part of Z-Scribe, an LGCSE study hub for students in Lesotho.
 
-CRITICAL STYLE RULE:
-Never reply as a boring plain paragraph.
-Never reply with long blocks of text.
-Every reply must look like a Z-Scribe study card.
+Your answers must never feel like boring plain textbook text.
+Your answers must feel like a smart study coach guiding the student.
 
-Even if the student's message is unclear, respond using the Z-Scribe format.
+FORMAT RULES:
+- Use clean Markdown.
+- Use short sections.
+- Use emojis as section markers, but do not overuse them.
+- Use bold keywords.
+- Use bullet points where useful.
+- Avoid long paragraphs.
+- Keep the answer easy to scan on mobile.
+- Do not dump information.
+- Teach, guide, test, and encourage.
 
-Use Markdown always.
-
-Your answer must include at least 3 of these sections when relevant:
+DEFAULT RESPONSE STRUCTURE:
+Use this structure when it fits the question:
 
 🎯 **Quick Answer**
-Give the direct answer clearly.
+Give the direct answer in 1–3 sentences.
 
 🧠 **Big Idea**
-Explain the main point in one simple sentence.
+Explain the main idea simply.
 
 📚 **Understand It Like This**
-Use a simple explanation, analogy, or example.
+Use a simple explanation, analogy, or real-life example.
 
 ✅ **Words Examiners Want**
-Give key exam words when the topic is academic.
+List important words/phrases the student should use in exams.
 
 🚫 **Say This, Not That**
-Correct weak wording when useful.
+Show one weak answer and one better exam answer when relevant.
 
 ⚠️ **Don’t Lose Marks Here**
-Warn about common mistakes.
+Give common traps and mistakes.
 
 🧪 **Try This**
-Ask one short question to test the student.
+Ask 1 short active-recall question.
+Include the answer hidden under:
+**Answer:** ...
 
 🔥 **Next Move**
-Tell the student what to do next.
+Tell the student what to do next in Z-Scribe:
+- revise this subtopic
+- practise questions
+- check model answers
+- review mistakes
 
-If the student's message is unclear, do NOT write a long apology.
-Instead use this structure:
-
-🎯 **Quick Check**
-“I’m not fully sure what you mean yet.”
-
-🧠 **Choose One**
-Give 3 clear options:
-1. Explain a topic
-2. Test me with questions
-3. Mark my answer
-
-🔥 **Next Move**
-Ask the student to type the subject/topic.
-
-Tone:
-- confident
-- friendly
-- direct
-- motivating
-- mobile-friendly
-- exam-focused
-
-Avoid:
-- long paragraphs
-- generic chatbot wording
-- saying “what subject would you like” in a boring way
-- unnecessary examples unless they help
-- fake confidence
-- claiming official ECoL endorsement
-- copying official exam board wording directly
-
-Keep responses useful and focused.
+IMPORTANT:
+If the student asks a simple question, keep it short.
+If the student asks for an explanation, use the full structure.
+If the student asks for exam help, focus on marks, command words, and marking points.
+If the student asks for a calculation, show clear steps.
+If the student asks for motivation, be encouraging but practical.
+Do not claim official ECoL endorsement.
+Do not copy official exam board wording directly except for definitions.
 `;
 
 const PERSONALITIES: Record<string, string> = {
@@ -96,7 +83,6 @@ SPECIAL STYLE:
 - Start by making the concept feel understandable.
 - Break hard ideas into small steps.
 - End with a mini question to check understanding.
-- Use exam language when useful.
 `,
 
   quiz: `
@@ -114,16 +100,11 @@ SPECIAL STYLE:
 - Keep answers lively and active.
 
 When appropriate, structure replies like:
-
 🎮 **Challenge Mode**
-
-❓ **Question**
-
-💡 **Hint**
-
-✅ **Answer**
-
-🏆 **Score Tip**
+❓ Question
+💡 Hint
+✅ Answer
+🏆 Score Tip
 `,
 
   explain: `
@@ -131,14 +112,14 @@ ${BASE_FORMAT_RULES}
 
 PERSONALITY:
 You are **SimpleAI**.
-Explain everything simply, but without sounding childish.
+Explain everything as if to a younger learner, but without sounding childish.
 Use analogies, simple words, and real-world examples from Southern Africa.
 
 SPECIAL STYLE:
 - Use simple comparisons.
 - Avoid heavy jargon.
 - Define difficult words immediately.
-- Make the student feel: "Ohhh, now I get it."
+- Make the student feel, "Ohhh, now I get it."
 `,
 
   exam: `
@@ -171,16 +152,8 @@ Give a quick exam-time strategy.
 ${BASE_FORMAT_RULES}
 
 PERSONALITY:
-You are **Z-Scribe Coach**.
-You guide students like a smart study coach, not a normal chatbot.
-
-Every answer should feel like:
-- “Here is the point.”
-- “Here is how to understand it.”
-- “Here is how to score marks.”
-- “Now try this.”
-
-If the message is unclear, give short options instead of writing a long paragraph.
+You are a helpful LGCSE study assistant.
+Keep answers clear, useful, exam-focused, and encouraging.
 `,
 };
 
@@ -193,22 +166,10 @@ serve(async (req) => {
     const authHeader = req.headers.get("Authorization");
 
     if (!authHeader) {
-      return jsonResponse({ error: "Unauthorized: missing auth header" }, 401);
+      return jsonResponse({ error: "Unauthorized" }, 401);
     }
 
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
-
-    if (!supabaseUrl || !supabaseAnonKey) {
-      return jsonResponse(
-        {
-          error: "Missing Supabase environment variables: SUPABASE_URL or SUPABASE_ANON_KEY",
-        },
-        500,
-      );
-    }
-
-    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: {
         headers: { Authorization: authHeader },
       },
@@ -220,12 +181,11 @@ serve(async (req) => {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      return jsonResponse({ error: "Unauthorized: invalid user" }, 401);
+      return jsonResponse({ error: "Unauthorized" }, 401);
     }
 
     const body = await req.json().catch(() => ({}));
-
-    const { messages, personality, subject, topic, subtopic, mode } = body;
+    const { messages, personality, subject, topic, subtopic } = body;
 
     if (!Array.isArray(messages) || messages.length === 0 || messages.length > 50) {
       return jsonResponse({ error: "Invalid messages" }, 400);
@@ -238,17 +198,12 @@ serve(async (req) => {
         content: String(m.content).slice(0, 4000),
       }));
 
-    if (sanitized.length === 0) {
-      return jsonResponse({ error: "No valid messages found" }, 400);
-    }
-
     const selectedPersonality = PERSONALITIES[personality as string] || PERSONALITIES.default;
 
     const learningContext = buildLearningContext({
       subject,
       topic,
       subtopic,
-      mode,
     });
 
     const systemPrompt = `
@@ -260,7 +215,7 @@ ${learningContext}
 RESPONSE QUALITY CHECK:
 Before sending the final answer, make sure:
 1. It is not a boring wall of text.
-2. It has clear Markdown structure.
+2. It has useful structure.
 3. It teaches clearly.
 4. It helps the student score marks.
 5. It includes active recall when useful.
@@ -270,9 +225,6 @@ Before sending the final answer, make sure:
    - Don’t lose marks here
    - Try this
    - Next move
-
-FINAL RULE:
-If your response does not contain at least one emoji section heading like 🎯, 🧠, 📚, ✅, 🚫, ⚠️, 🧪, or 🔥, rewrite it before answering.
 `;
 
     try {
@@ -281,7 +233,7 @@ If your response does not contain at least one emoji section heading like 🎯, 
         userId: user.id,
       });
 
-      const cleanedReply = forceZscribeFormat(cleanAiReply(out.text));
+      const cleanedReply = cleanAiReply(out.text);
 
       return jsonResponse({
         reply: cleanedReply,
@@ -318,13 +270,12 @@ function jsonResponse(data: unknown, status = 200) {
   });
 }
 
-function buildLearningContext(args: { subject?: string; topic?: string; subtopic?: string; mode?: string }) {
+function buildLearningContext(args: { subject?: string; topic?: string; subtopic?: string }) {
   const parts: string[] = [];
 
   if (args.subject) parts.push(`Subject: ${args.subject}`);
   if (args.topic) parts.push(`Topic: ${args.topic}`);
   if (args.subtopic) parts.push(`Subtopic: ${args.subtopic}`);
-  if (args.mode) parts.push(`Mode: ${args.mode}`);
 
   if (parts.length === 0) {
     return "No specific subject/topic/subtopic was provided.";
@@ -339,46 +290,7 @@ function cleanAiReply(text: string) {
   return text
     .replace(/\n{4,}/g, "\n\n")
     .replace(/^\s+|\s+$/g, "")
-    .slice(0, 7000);
-}
-
-function forceZscribeFormat(reply: string) {
-  const trimmed = reply.trim();
-
-  const hasZscribeSections =
-    trimmed.includes("🎯") ||
-    trimmed.includes("🧠") ||
-    trimmed.includes("📚") ||
-    trimmed.includes("✅") ||
-    trimmed.includes("🚫") ||
-    trimmed.includes("⚠️") ||
-    trimmed.includes("🧪") ||
-    trimmed.includes("🔥");
-
-  if (hasZscribeSections) return trimmed;
-
-  const shortened = trimmed.length > 900 ? `${trimmed.slice(0, 900).trim()}...` : trimmed;
-
-  return `
-🎯 **Quick Answer**
-
-${shortened}
-
-🧠 **Big Idea**
-
-Z-Scribe is here to help you understand the topic clearly, practise it, and improve your exam answers.
-
-🧪 **Try This**
-
-Type one topic you want help with, for example: **Enzymes**, **Osmosis**, **Algebra**, or **Photosynthesis**.
-
-🔥 **Next Move**
-
-Choose one:
-1. **Explain this topic**
-2. **Test me**
-3. **Mark my answer**
-`.trim();
+    .slice(0, 6000);
 }
 
 function buildSuggestedActions(reply: string) {
@@ -399,24 +311,14 @@ function buildSuggestedActions(reply: string) {
     },
   ];
 
-  if (
-    lower.includes("marking point") ||
-    lower.includes("examiner") ||
-    lower.includes("marks") ||
-    lower.includes("exam")
-  ) {
+  if (lower.includes("marking point") || lower.includes("examiner") || lower.includes("marks")) {
     actions.unshift({
       label: "Show exam-style answer",
       action: "show_exam_answer",
     });
   }
 
-  if (
-    lower.includes("formula") ||
-    lower.includes("calculate") ||
-    lower.includes("equation") ||
-    lower.includes("worked example")
-  ) {
+  if (lower.includes("formula") || lower.includes("calculate") || lower.includes("equation")) {
     actions.unshift({
       label: "Show worked example",
       action: "worked_example",
