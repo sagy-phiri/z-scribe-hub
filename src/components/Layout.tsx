@@ -78,6 +78,21 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                 </button>
               );
             })}
+            {canSeeAdminMenu && visibleAdminItems.length > 0 && (
+              <div className="relative group ml-1">
+                <button className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-all">
+                  <Shield className="h-3.5 w-3.5" /> Admin
+                </button>
+                <div className="absolute right-0 top-full mt-1 w-56 rounded-lg border border-border/50 bg-popover shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
+                  {visibleAdminItems.map((item) => (
+                    <button key={item.path} onClick={() => navigate(item.path)}
+                      className="flex items-center gap-2 w-full px-3 py-2 text-xs hover:bg-secondary/50 text-left">
+                      <item.icon className="h-3.5 w-3.5" /> {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </nav>
 
           <div className="flex items-center gap-2">
