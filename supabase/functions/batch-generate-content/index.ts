@@ -1,15 +1,21 @@
 /// <reference lib="deno.ns" />
 
-// Batch generate summaries / questions / visuals for a subject.
-// Body:
+// Safe batch generator for summaries / questions / visuals.
+// This version avoids Edge Function shutdown by processing ONLY ONE item per request.
+//
+// Body examples:
 // {
-//   subject: "Biology",
-//   subject_key: "biology",
-//   job_type: "summaries" | "questions" | "visuals",
-//   regenerate?: boolean,
-//   subtopics?: [{ topic: string, subtopic: string }],
-//   limit?: number,
-//   offset?: number
+//   "subject": "biology",
+//   "job_type": "summaries",
+//   "offset": 0,
+//   "regenerate": true
+// }
+//
+// {
+//   "subject": "biology",
+//   "job_type": "visuals",
+//   "offset": 0,
+//   "regenerate": true
 // }
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -41,6 +47,10 @@ type SubjectMap = Record<
 >;
 
 const SUPER_ADMIN_EMAIL = "saggyphiri@outlook.com";
+
+// Keep this function fast. One AI call can already take time.
+const MAX_ITEMS_PER_REQUEST = 1;
+const AI_TIMEOUT_MS = 18000;
 
 const SUBJECTS: SubjectMap = {
   biology: {
@@ -333,8 +343,12 @@ serve(async (req) => {
     }
 
     const authHeader = req.headers.get("Authorization");
+
     if (!authHeader) {
-      return json(401, { success: false, error: "Unauthorized" });
+      return json(401, {
+        success: false,
+        error: "Unauthorized: missing auth header",
+      });
     }
 
     const authClient = createClient(supabaseUrl, anonKey, {
@@ -351,7 +365,10 @@ serve(async (req) => {
     } = await authClient.auth.getUser();
 
     if (userError || !user) {
-      return json(401, { success: false, error: "Unauthorized" });
+      return json(401, {
+        success: false,
+        error: "Unauthorized: invalid user",
+      });
     }
 
     const userEmail = user.email?.toLowerCase() || "";
@@ -376,7 +393,10 @@ serve(async (req) => {
     const jobType = body.job_type || body.jobType;
     const regenerate = Boolean(body.regenerate ?? body.forceRegenerate ?? false);
     const offset = Math.max(Number(body.offset ?? 0), 0);
-    const limit = clamp(Number(body.limit ?? body.batchSize ?? 3), 1, 5);
+
+    // Force one item per request to prevent Edge Function shutdown.
+    const limit = MAX_ITEMS_PER_REQUEST;
+
     const providedSubs = Array.isArray(body.subtopics) ? body.subtopics : null;
 
     if (!subjectRaw || !jobType) {
@@ -439,6 +459,8 @@ serve(async (req) => {
           offset,
           limit,
           subjectKey,
+          safeMode: true,
+          note: "Processes one item per Edge Function request to prevent shutdown.",
         },
       })
       .select()
@@ -522,7 +544,9 @@ serve(async (req) => {
 
         if (result.skipped) {
           skipped++;
+
           await updateBatchItem(admin, itemRow?.id, "skipped", null, result.id);
+
           results.push({
             topic: target.topic,
             subtopic: target.subtopic,
@@ -532,7 +556,9 @@ serve(async (req) => {
           });
         } else {
           generated++;
+
           await updateBatchItem(admin, itemRow?.id, "generated", null, result.id);
+
           results.push({
             topic: target.topic,
             subtopic: target.subtopic,
@@ -543,6 +569,7 @@ serve(async (req) => {
         }
       } catch (e) {
         failed++;
+
         const message = e instanceof Error ? e.message : "Unknown generation error";
 
         await updateBatchItem(admin, itemRow?.id, "failed", message, null);
@@ -595,7 +622,7 @@ serve(async (req) => {
       done,
       regenerate,
       results,
-      message: done ? "Batch completed." : "Batch paused safely. Call again with nextOffset to continue.",
+      message: done ? "Batch completed." : "Processed one item safely. Call again with nextOffset to continue.",
     });
   } catch (e) {
     return json(500, {
@@ -663,8 +690,17 @@ Rules:
 - Do not copy ECoL wording directly.
 `;
 
-  const out = await callRouter(prompt, "batch-summary", userId);
-  const parsed = safeJsonParse(out.text);
+  let parsed: any;
+  let provider = "ai-router";
+
+  try {
+    const out = await callRouterWithTimeout(prompt, "batch-summary", userId);
+    provider = out.provider;
+    parsed = safeJsonParse(out.text);
+  } catch (e) {
+    provider = "fallback-no-ai";
+    parsed = buildFallbackSummary(subject, topic, subtopic);
+  }
 
   const row = {
     subject,
@@ -685,9 +721,9 @@ Rules:
     mini_practice: parsed.mini_practice || [],
     quick_recap: parsed.quick_recap || [],
     listen_script: parsed.listen_script || "",
-    status: "needs_review",
-    generated_by_provider: out.provider,
-    generated_by_model: out.model || null,
+    status: provider === "fallback-no-ai" ? "draft" : "needs_review",
+    generated_by_provider: provider,
+    generated_by_model: parsed.model || null,
     created_by: userId,
     updated_at: new Date().toISOString(),
   };
@@ -702,7 +738,7 @@ Rules:
     throw new Error(`Summary save failed: ${error.message}`);
   }
 
-  return { id: data.id, provider: out.provider };
+  return { id: data.id, provider };
 }
 
 async function generateQuestions(args: {
@@ -765,12 +801,22 @@ Rules:
 - Include marking points.
 `;
 
-  const out = await callRouter(prompt, "batch-questions", userId);
-  const parsed = safeJsonParse(out.text);
-  const questions = Array.isArray(parsed.questions) ? parsed.questions : [];
+  let questions: any[] = [];
+  let provider = "ai-router";
+
+  try {
+    const out = await callRouterWithTimeout(prompt, "batch-questions", userId);
+    provider = out.provider;
+    const parsed = safeJsonParse(out.text);
+    questions = Array.isArray(parsed.questions) ? parsed.questions : [];
+  } catch {
+    provider = "fallback-no-ai";
+    questions = buildFallbackQuestions(subject, topic, subtopic);
+  }
 
   if (questions.length === 0) {
-    throw new Error("AI returned no questions.");
+    questions = buildFallbackQuestions(subject, topic, subtopic);
+    provider = "fallback-no-ai";
   }
 
   const rows = questions.map((q: any) => ({
@@ -791,9 +837,9 @@ Rules:
     exam_skill_tested: q.exam_skill_tested || "",
     explanation: q.explanation || "",
     hint: q.hint || "",
-    status: "needs_review",
-    generated_by_provider: out.provider,
-    generated_by_model: out.model || null,
+    status: provider === "fallback-no-ai" ? "draft" : "needs_review",
+    generated_by_provider: provider,
+    generated_by_model: null,
     created_by: userId,
     updated_at: new Date().toISOString(),
   }));
@@ -804,7 +850,7 @@ Rules:
     throw new Error(`Questions save failed: ${error.message}`);
   }
 
-  return { id: data?.[0]?.id || "questions-created", provider: out.provider };
+  return { id: data?.[0]?.id || "questions-created", provider };
 }
 
 async function generateVisual(args: {
@@ -843,7 +889,7 @@ JSON structure:
   "title": "string",
   "description": "string",
   "visual_type": "svg_diagram",
-  "svg_code": "<svg ...>...</svg>",
+  "svg_code": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 500'>...</svg>",
   "labels": [{"label": "string", "x": 0, "y": 0}]
 }
 
@@ -858,11 +904,21 @@ SVG rules:
 - No copyrighted material.
 `;
 
-  const out = await callRouter(prompt, "batch-visuals", userId);
-  const parsed = safeJsonParse(out.text);
+  let parsed: any;
+  let provider = "ai-router";
+
+  try {
+    const out = await callRouterWithTimeout(prompt, "batch-visuals", userId);
+    provider = out.provider;
+    parsed = safeJsonParse(out.text);
+  } catch {
+    provider = "fallback-svg";
+    parsed = buildFallbackVisual(subject, topic, subtopic);
+  }
 
   if (!parsed.svg_code || !String(parsed.svg_code).includes("<svg")) {
-    throw new Error("AI returned no valid SVG code.");
+    parsed = buildFallbackVisual(subject, topic, subtopic);
+    provider = "fallback-svg";
   }
 
   const row = {
@@ -872,11 +928,11 @@ SVG rules:
     visual_type: parsed.visual_type || "svg_diagram",
     title: parsed.title || `${subtopic} Diagram`,
     description: parsed.description || "",
-    svg_code: parsed.svg_code,
+    svg_code: sanitizeSvg(parsed.svg_code),
     labels: parsed.labels || [],
-    status: "needs_review",
-    generated_by_provider: out.provider,
-    generated_by_model: out.model || null,
+    status: provider === "fallback-svg" ? "draft" : "needs_review",
+    generated_by_provider: provider,
+    generated_by_model: null,
     created_by: userId,
     updated_at: new Date().toISOString(),
   };
@@ -891,7 +947,19 @@ SVG rules:
     throw new Error(`Visual save failed: ${error.message}`);
   }
 
-  return { id: data.id, provider: out.provider };
+  return { id: data.id, provider };
+}
+
+async function callRouterWithTimeout(prompt: string, functionName: string, userId: string) {
+  const aiPromise = callRouter(prompt, functionName, userId);
+
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    setTimeout(() => {
+      reject(new Error(`AI timed out after ${AI_TIMEOUT_MS}ms`));
+    }, AI_TIMEOUT_MS);
+  });
+
+  return Promise.race([aiPromise, timeoutPromise]);
 }
 
 async function callRouter(prompt: string, functionName: string, userId: string) {
@@ -901,7 +969,7 @@ async function callRouter(prompt: string, functionName: string, userId: string) 
         {
           role: "system",
           content:
-            "You are Z-Scribe AI Router. Follow the user output format exactly. Return valid JSON when requested.",
+            "You are Z-Scribe AI Router. Follow the requested output format exactly. Return valid JSON when requested.",
         },
         {
           role: "user",
@@ -941,6 +1009,7 @@ async function getSubtopics(admin: any, subjectKey: string, subjectName: string)
 
   [...(a.data ?? []), ...(b.data ?? []), ...(c.data ?? [])].forEach((r: any) => {
     if (!r.topic || !r.subtopic) return;
+
     set.set(`${r.topic}||${r.subtopic}`, {
       topic: r.topic,
       subtopic: r.subtopic,
@@ -948,6 +1017,92 @@ async function getSubtopics(admin: any, subjectKey: string, subjectName: string)
   });
 
   return Array.from(set.values());
+}
+
+function buildFallbackSummary(subject: string, topic: string, subtopic: string) {
+  return {
+    title: `${subtopic} Summary`,
+    hook: `This draft summary for ${subtopic} is ready for editing.`,
+    big_idea: `${subtopic} is part of ${topic} in ${subject}.`,
+    simple_explanation: [
+      `This section is a safe fallback draft because AI was unavailable or too slow.`,
+      `Edit this in Summary Studio to add the final Z-Scribe explanation.`,
+      `Add examples, diagrams, exam keywords, and common traps before publishing.`,
+    ],
+    key_definitions: [],
+    real_life_uses: [],
+    career_connections: [],
+    exam_keywords: [],
+    say_this_not_that: [],
+    common_traps: ["Do not publish this fallback draft before editing it."],
+    memory_tricks: [],
+    active_recall: [
+      {
+        question: `What is the main idea of ${subtopic}?`,
+        answer: "Add the final answer in Summary Studio.",
+      },
+    ],
+    mini_practice: [],
+    quick_recap: [
+      "This is a fallback draft.",
+      "Edit before publishing.",
+      "Use the regenerate button later if AI becomes available.",
+    ],
+    listen_script: `This is a draft summary for ${subtopic}. Edit it before publishing.`,
+  };
+}
+
+function buildFallbackQuestions(subject: string, topic: string, subtopic: string) {
+  return [
+    {
+      question_title: `${subtopic} Basic Recall`,
+      question_text: `State one important fact about ${subtopic}.`,
+      question_type: "short_answer",
+      difficulty: "easy",
+      marks: 1,
+      model_answer: "Add model answer in Questions Studio.",
+      marking_points: ["Correct relevant fact"],
+      accepted_keywords: [],
+      rejected_phrases: [],
+      common_mistakes: ["Leaving the answer too vague"],
+      say_this_not_that: [],
+      exam_skill_tested: "Recall",
+      explanation: `Fallback draft question for ${subject} > ${topic} > ${subtopic}.`,
+      hint: "Think about the main idea of the subtopic.",
+    },
+  ];
+}
+
+function buildFallbackVisual(subject: string, topic: string, subtopic: string) {
+  const safeTitle = escapeXml(`${subtopic} Diagram`);
+  const safeSubject = escapeXml(subject);
+  const safeTopic = escapeXml(topic);
+
+  return {
+    title: `${subtopic} Diagram`,
+    description: `Fallback SVG draft for ${subject} > ${topic} > ${subtopic}.`,
+    visual_type: "svg_diagram",
+    svg_code: `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <rect width="800" height="500" fill="#f8fafc"/>
+  <rect x="50" y="50" width="700" height="400" rx="28" fill="#ffffff" stroke="#c4b5fd" stroke-width="4"/>
+  <circle cx="190" cy="190" r="75" fill="#ede9fe" stroke="#7c3aed" stroke-width="4"/>
+  <rect x="340" y="130" width="280" height="120" rx="22" fill="#e0f2fe" stroke="#0284c7" stroke-width="4"/>
+  <path d="M265 190 C300 190 305 190 340 190" stroke="#334155" stroke-width="5" fill="none" marker-end="url(#arrow)"/>
+  <text x="190" y="198" text-anchor="middle" font-family="Arial" font-size="22" font-weight="700" fill="#4c1d95">Idea</text>
+  <text x="480" y="198" text-anchor="middle" font-family="Arial" font-size="22" font-weight="700" fill="#075985">Explanation</text>
+  <text x="400" y="330" text-anchor="middle" font-family="Arial" font-size="28" font-weight="800" fill="#111827">${safeTitle}</text>
+  <text x="400" y="370" text-anchor="middle" font-family="Arial" font-size="18" fill="#475569">${safeSubject} • ${safeTopic}</text>
+  <text x="400" y="410" text-anchor="middle" font-family="Arial" font-size="16" fill="#64748b">Fallback visual draft. Edit in Visuals Studio.</text>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#334155"/>
+    </marker>
+  </defs>
+</svg>
+`.trim(),
+    labels: [],
+  };
 }
 
 function normalizeSubjectKey(value: string) {
@@ -977,6 +1132,7 @@ function safeJsonParse(text: string) {
     return JSON.parse(text);
   } catch {
     const match = text.match(/\{[\s\S]*\}/);
+
     if (!match) {
       throw new Error("AI did not return valid JSON.");
     }
@@ -1009,9 +1165,36 @@ function updateBatchItem(
     .eq("id", id);
 }
 
-function clamp(value: number, min: number, max: number) {
-  if (Number.isNaN(value)) return min;
-  return Math.min(Math.max(value, min), max);
+function sanitizeSvg(svg: string) {
+  let cleaned = String(svg || "").trim();
+
+  cleaned = cleaned.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "");
+  cleaned = cleaned.replace(/<foreignObject[\s\S]*?>[\s\S]*?<\/foreignObject>/gi, "");
+  cleaned = cleaned.replace(/\son\w+="[^"]*"/gi, "");
+  cleaned = cleaned.replace(/\son\w+='[^']*'/gi, "");
+
+  if (!cleaned.includes("<svg")) {
+    throw new Error("Invalid SVG: missing <svg> tag.");
+  }
+
+  if (!cleaned.includes("xmlns=")) {
+    cleaned = cleaned.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+
+  if (!cleaned.includes("viewBox=")) {
+    cleaned = cleaned.replace("<svg", '<svg viewBox="0 0 800 500"');
+  }
+
+  return cleaned;
+}
+
+function escapeXml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
 }
 
 function json(status: number, body: unknown) {
