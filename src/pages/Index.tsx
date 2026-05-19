@@ -6,23 +6,116 @@ import { subjects } from "@/data/subjects";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import LivingLayout from "@/components/LivingLayout";
-import { BookOpen, Brain, PenLine, BarChart3, Sparkles, Zap, Flame, MessageSquare, Camera, Play, Calendar, Trophy, Users } from "lucide-react";
+import {
+  BookOpen,
+  Brain,
+  PenLine,
+  BarChart3,
+  Sparkles,
+  Zap,
+  Flame,
+  MessageSquare,
+  Camera,
+  Play,
+  Calendar,
+  Trophy,
+  Users,
+} from "lucide-react";
 import PassProbabilityMeter from "@/components/PassProbabilityMeter";
 
 const quotes = [
-  { text: "Success is not final, failure is not fatal: it is the courage to continue that counts.", author: "Winston Churchill" },
+  {
+    text: "Success is not final, failure is not fatal: it is the courage to continue that counts.",
+    author: "Winston Churchill",
+  },
   { text: "Education is the most powerful weapon which you can use to change the world.", author: "Nelson Mandela" },
   { text: "The beautiful thing about learning is that no one can take it away from you.", author: "B.B. King" },
   { text: "The only way to do great work is to love what you do.", author: "Steve Jobs" },
   { text: "It always seems impossible until it's done.", author: "Nelson Mandela" },
+
+  { text: "Start where you are. Use what you have. Do what you can.", author: "Arthur Ashe" },
+  { text: "Dream big. Start small. Act now.", author: "Robin Sharma" },
+  { text: "Believe you can and you're halfway there.", author: "Theodore Roosevelt" },
+  { text: "The future belongs to those who prepare for it today.", author: "Malcolm X" },
+  { text: "An investment in knowledge pays the best interest.", author: "Benjamin Franklin" },
+
+  { text: "One topic mastered today is one step closer to the result you want.", author: "Z-Scribe" },
+  {
+    text: "Do not just read to finish. Read to understand, practise to remember, and review to improve.",
+    author: "Z-Scribe",
+  },
+  {
+    text: "Top achievers are not born in the exam room. They are built in the quiet hours of practice.",
+    author: "Z-Scribe",
+  },
+  { text: "Every mistake is a message. Listen to it, fix it, and try again.", author: "Z-Scribe" },
+  { text: "If the topic feels hard, that is exactly where growth begins.", author: "Z-Scribe" },
+  { text: "You do not need to master the whole syllabus today. Master the next subtopic.", author: "Z-Scribe" },
+  { text: "Practice until the question pattern stops surprising you.", author: "Z-Scribe" },
+  { text: "Your marks improve when your mistakes stop repeating.", author: "Z-Scribe" },
+  { text: "Small revision done daily beats panic done late.", author: "Z-Scribe" },
+  { text: "Read the summary. Try the question. Check the mistake. Repeat the win.", author: "Z-Scribe" },
+
+  { text: "Discipline is choosing your future over your excuses.", author: "Z-Scribe" },
+  { text: "The student who reviews mistakes becomes dangerous in the exam room.", author: "Z-Scribe" },
+  { text: "Do not study everything randomly. Attack one weakness at a time.", author: "Z-Scribe" },
+  { text: "A weak topic is not your enemy. It is your next upgrade.", author: "Z-Scribe" },
+  { text: "You are not behind. You are one focused session away from progress.", author: "Z-Scribe" },
+  { text: "Confidence comes from proof. Practice gives you proof.", author: "Z-Scribe" },
+  { text: "The syllabus looks big until you break it into topics.", author: "Z-Scribe" },
+  { text: "Your future self is watching what you choose to do today.", author: "Z-Scribe" },
+  {
+    text: "Marks are not magic. They come from correct words, clear steps, and repeated practice.",
+    author: "Z-Scribe",
+  },
+  { text: "The exam rewards understanding, not panic.", author: "Z-Scribe" },
+
+  { text: "One question answered properly is better than ten pages read without focus.", author: "Z-Scribe" },
+  { text: "Do not chase motivation only. Build a routine that works even when motivation is low.", author: "Z-Scribe" },
+  { text: "If you can explain it simply, you are starting to own it.", author: "Z-Scribe" },
+  { text: "The goal is not to look busy. The goal is to improve.", author: "Z-Scribe" },
+  { text: "A top achiever is just a student who refused to practise blindly.", author: "Z-Scribe" },
+  { text: "Learn the idea. Use the right words. Show the examiner the mark.", author: "Z-Scribe" },
+  { text: "Every subtopic you master removes fear from the exam.", author: "Z-Scribe" },
+  { text: "Your notes help you understand. Your practice proves you understand.", author: "Z-Scribe" },
+  { text: "Do not fear difficult questions. Train for them.", author: "Z-Scribe" },
+  { text: "Today’s focus becomes tomorrow’s confidence.", author: "Z-Scribe" },
 ];
 
 // Hub node config
 const hubNodes = [
-  { id: "learn", label: "Learn", icon: BookOpen, path: "/subjects", color: "from-primary to-glow-purple", desc: "Study subjects & topics" },
-  { id: "practice", label: "Practice", icon: Brain, path: "/subjects", color: "from-accent to-stat-blue", desc: "Test your knowledge" },
-  { id: "notes", label: "Notes", icon: PenLine, path: "/subjects", color: "from-stat-purple to-primary", desc: "Write & refine notes" },
-  { id: "progress", label: "Progress", icon: BarChart3, path: "/progress", color: "from-stat-green to-accent", desc: "Track your growth" },
+  {
+    id: "learn",
+    label: "Learn",
+    icon: BookOpen,
+    path: "/subjects",
+    color: "from-primary to-glow-purple",
+    desc: "Study subjects & topics",
+  },
+  {
+    id: "practice",
+    label: "Practice",
+    icon: Brain,
+    path: "/subjects",
+    color: "from-accent to-stat-blue",
+    desc: "Test your knowledge",
+  },
+  {
+    id: "notes",
+    label: "Notes",
+    icon: PenLine,
+    path: "/subjects",
+    color: "from-stat-purple to-primary",
+    desc: "Write & refine notes",
+  },
+  {
+    id: "progress",
+    label: "Progress",
+    icon: BarChart3,
+    path: "/progress",
+    color: "from-stat-green to-accent",
+    desc: "Track your growth",
+  },
 ];
 
 const quickActions = [
@@ -60,9 +153,10 @@ const Index = () => {
     if (!user) return;
     const selectedKeys = profile?.selected_subjects || [];
     let total = 0;
-    const subjectEntries = selectedKeys.length > 0
-      ? Object.entries(subjects).filter(([k]) => selectedKeys.includes(k))
-      : Object.entries(subjects);
+    const subjectEntries =
+      selectedKeys.length > 0
+        ? Object.entries(subjects).filter(([k]) => selectedKeys.includes(k))
+        : Object.entries(subjects);
     subjectEntries.forEach(([_, s]) => s.topics.forEach((t) => (total += t.subtopics.length)));
 
     const { data: progress } = await supabase
@@ -71,7 +165,7 @@ const Index = () => {
       .eq("user_id", user.id);
 
     const topicsStudied = new Set((progress || []).map((p) => p.subtopic)).size;
-    const xp = (progress || []).reduce((sum, p) => sum + (p.questions_correct * 10), 0);
+    const xp = (progress || []).reduce((sum, p) => sum + p.questions_correct * 10, 0);
 
     const { data: timeData } = await supabase
       .from("time_tracking")
@@ -112,7 +206,6 @@ const Index = () => {
   return (
     <LivingLayout>
       <div className="max-w-5xl mx-auto px-4 py-6 space-y-8" ref={containerRef}>
-
         {/* Greeting — compact, alive */}
         <motion.div
           className="text-center pt-4"
@@ -145,10 +238,28 @@ const Index = () => {
           transition={{ delay: 0.2, duration: 0.6 }}
         >
           {[
-            { value: stats.streak, label: "Streak", icon: Flame, color: "text-stat-amber", glow: "shadow-stat-amber/20" },
+            {
+              value: stats.streak,
+              label: "Streak",
+              icon: Flame,
+              color: "text-stat-amber",
+              glow: "shadow-stat-amber/20",
+            },
             { value: stats.xp, label: "XP", icon: Zap, color: "text-primary", glow: "shadow-primary/20" },
-            { value: stats.topicsStudied, label: "Studied", icon: BookOpen, color: "text-stat-purple", glow: "shadow-stat-purple/20" },
-            { value: stats.totalTopics, label: "Total", icon: Sparkles, color: "text-stat-blue", glow: "shadow-stat-blue/20" },
+            {
+              value: stats.topicsStudied,
+              label: "Studied",
+              icon: BookOpen,
+              color: "text-stat-purple",
+              glow: "shadow-stat-purple/20",
+            },
+            {
+              value: stats.totalTopics,
+              label: "Total",
+              icon: Sparkles,
+              color: "text-stat-blue",
+              glow: "shadow-stat-blue/20",
+            },
           ].map((stat, i) => (
             <motion.div
               key={stat.label}
@@ -166,12 +277,7 @@ const Index = () => {
         </motion.div>
 
         {/* AI Core Hub — orbiting nodes */}
-        <motion.div
-          className="relative"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.4 }}
-        >
+        <motion.div className="relative" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>
           {/* Central core */}
           <div className="flex justify-center mb-6">
             <motion.div
@@ -187,10 +293,7 @@ const Index = () => {
               style={{ borderRadius: "50%" }}
             >
               <div className="h-20 w-20 sm:h-24 sm:w-24 rounded-full bg-gradient-to-br from-primary/20 to-accent/20 border border-primary/30 backdrop-blur-xl flex items-center justify-center">
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
-                >
+                <motion.div animate={{ rotate: 360 }} transition={{ duration: 20, repeat: Infinity, ease: "linear" }}>
                   <Sparkles className="h-8 w-8 sm:h-10 sm:w-10 text-primary" />
                 </motion.div>
               </div>
@@ -225,7 +328,9 @@ const Index = () => {
               >
                 <div className="bg-card/70 backdrop-blur-xl border border-border/40 rounded-2xl p-5 sm:p-6 text-center relative overflow-hidden transition-all group-hover:border-primary/40 group-hover:shadow-lg group-hover:shadow-primary/10">
                   {/* Background gradient */}
-                  <div className={`absolute inset-0 bg-gradient-to-br ${node.color} opacity-0 group-hover:opacity-10 transition-opacity duration-500`} />
+                  <div
+                    className={`absolute inset-0 bg-gradient-to-br ${node.color} opacity-0 group-hover:opacity-10 transition-opacity duration-500`}
+                  />
 
                   <motion.div
                     className={`inline-flex p-3 rounded-2xl bg-gradient-to-br ${node.color} mb-3`}
@@ -287,10 +392,7 @@ const Index = () => {
           whileHover={{ borderColor: "hsl(var(--primary) / 0.3)" }}
         >
           <div className="flex items-center justify-center gap-2 mb-2">
-            <motion.div
-              animate={{ rotate: [0, 10, -10, 0] }}
-              transition={{ duration: 2, repeat: Infinity }}
-            >
+            <motion.div animate={{ rotate: [0, 10, -10, 0] }} transition={{ duration: 2, repeat: Infinity }}>
               <Zap className="h-5 w-5 text-primary" />
             </motion.div>
             <span className="text-xs font-bold text-primary uppercase tracking-wider">Suggested Flow</span>
@@ -299,7 +401,11 @@ const Index = () => {
             {["Learn", "→", "Practice", "→", "Review", "→", "Notes"].map((step, i) => (
               <motion.span
                 key={i}
-                className={step === "→" ? "text-primary/50" : "bg-secondary/50 px-2.5 py-1 rounded-lg font-medium text-foreground"}
+                className={
+                  step === "→"
+                    ? "text-primary/50"
+                    : "bg-secondary/50 px-2.5 py-1 rounded-lg font-medium text-foreground"
+                }
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 1.1 + i * 0.1 }}
