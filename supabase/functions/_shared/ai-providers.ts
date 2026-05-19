@@ -107,6 +107,7 @@ export const PROVIDERS: Record<string, ProviderDefinition> = {
         providerName: "groq",
         url: "https://api.groq.com/openai/v1/chat/completions",
         key: k,
+        // Groq
         model: Deno.env.get("GROQ_MODEL") || "llama-3.1-8b-instant",
         messages: m,
       }),
