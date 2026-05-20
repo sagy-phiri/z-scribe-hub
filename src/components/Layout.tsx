@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
 import {
   Home, BookOpen, BarChart3, Calendar, Menu, X, LogOut, FileText, Play,
-  MessageSquare, Camera, Settings, Shield, Layers, HelpCircle, Image as ImageIcon, Users,
+  MessageSquare, Camera, Settings, Shield, HelpCircle, Image as ImageIcon, Users,
 } from "lucide-react";
 
 const navItems = [
