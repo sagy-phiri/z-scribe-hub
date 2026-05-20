@@ -78,25 +78,10 @@ const SubjectBuilder = () => {
     }
   };
 
-  const startBatch = async (jobType: "summaries" | "visuals" | "questions") => {
-    if (!canGenerate) return;
-    setGenerating(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("batch-generate-content", {
-        body: { subject: subject.name, subject_key: subjectKey, job_type: jobType },
-      });
-      if (error) throw error;
-      if (data?.job_id) {
-        const { data: job } = await supabase.from("batch_generation_jobs").select("*").eq("id", data.job_id).maybeSingle();
-        setActiveJob(job);
-        toast.success(`${jobType} job started — ${data.queued} items queued.`);
-      }
-    } catch (e: any) {
-      toast.error(e.message ?? "Failed to start batch");
-    } finally {
-      setGenerating(false);
-    }
+  const startBatch = async (_jobType: "summaries" | "visuals" | "questions") => {
+    toast.info("Bulk generation is disabled. Generate content one subtopic at a time in Summary Studio or Questions Studio.");
   };
+
 
   if (aLoading) return null;
   if (!isSuperAdmin && !hasPermission("subject_builder.view")) return <Navigate to="/" replace />;
