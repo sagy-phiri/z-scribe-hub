@@ -239,6 +239,7 @@ export type Database = {
       ai_usage: {
         Row: {
           created_at: string
+          error_message: string | null
           estimated_cost: number
           estimated_tokens: number
           id: string
@@ -246,12 +247,14 @@ export type Database = {
           provider: string | null
           subject: string | null
           subtopic: string | null
+          success: boolean | null
           task_type: string
           topic: string | null
           user_id: string | null
         }
         Insert: {
           created_at?: string
+          error_message?: string | null
           estimated_cost?: number
           estimated_tokens?: number
           id?: string
@@ -259,12 +262,14 @@ export type Database = {
           provider?: string | null
           subject?: string | null
           subtopic?: string | null
+          success?: boolean | null
           task_type: string
           topic?: string | null
           user_id?: string | null
         }
         Update: {
           created_at?: string
+          error_message?: string | null
           estimated_cost?: number
           estimated_tokens?: number
           id?: string
@@ -272,6 +277,7 @@ export type Database = {
           provider?: string | null
           subject?: string | null
           subtopic?: string | null
+          success?: boolean | null
           task_type?: string
           topic?: string | null
           user_id?: string | null
@@ -1275,14 +1281,22 @@ export type Database = {
       zscribe_questions: {
         Row: {
           accepted_keywords: Json
+          answer_checking_rules: Json | null
+          answer_space_lines: number | null
+          answer_space_placeholder: string | null
+          answer_space_type: string | null
           approved_by: string | null
+          assessment_objective: string | null
+          command_word: string | null
           common_mistakes: Json
+          context: string | null
           created_at: string
           created_by: string | null
           diagram_required: boolean
           difficulty: string
           exam_skill_tested: string | null
           explanation: string | null
+          formula_reference: string | null
           formula_required: boolean
           generated_by_model: string | null
           generated_by_provider: string | null
@@ -1297,23 +1311,39 @@ export type Database = {
           rejected_phrases: Json
           say_this_not_that: Json
           status: string
+          student_instructions: string | null
           subject: string
           subtopic: string
+          syllabus_content: string | null
+          syllabus_skill: string | null
           time_limit_minutes: number | null
           topic: string
           updated_at: string
           visual_id: string | null
+          visual_image_url: string | null
+          visual_labels: Json | null
+          visual_prompt: string | null
+          visual_svg: string | null
+          visual_type: string | null
         }
         Insert: {
           accepted_keywords?: Json
+          answer_checking_rules?: Json | null
+          answer_space_lines?: number | null
+          answer_space_placeholder?: string | null
+          answer_space_type?: string | null
           approved_by?: string | null
+          assessment_objective?: string | null
+          command_word?: string | null
           common_mistakes?: Json
+          context?: string | null
           created_at?: string
           created_by?: string | null
           diagram_required?: boolean
           difficulty?: string
           exam_skill_tested?: string | null
           explanation?: string | null
+          formula_reference?: string | null
           formula_required?: boolean
           generated_by_model?: string | null
           generated_by_provider?: string | null
@@ -1328,23 +1358,39 @@ export type Database = {
           rejected_phrases?: Json
           say_this_not_that?: Json
           status?: string
+          student_instructions?: string | null
           subject: string
           subtopic: string
+          syllabus_content?: string | null
+          syllabus_skill?: string | null
           time_limit_minutes?: number | null
           topic: string
           updated_at?: string
           visual_id?: string | null
+          visual_image_url?: string | null
+          visual_labels?: Json | null
+          visual_prompt?: string | null
+          visual_svg?: string | null
+          visual_type?: string | null
         }
         Update: {
           accepted_keywords?: Json
+          answer_checking_rules?: Json | null
+          answer_space_lines?: number | null
+          answer_space_placeholder?: string | null
+          answer_space_type?: string | null
           approved_by?: string | null
+          assessment_objective?: string | null
+          command_word?: string | null
           common_mistakes?: Json
+          context?: string | null
           created_at?: string
           created_by?: string | null
           diagram_required?: boolean
           difficulty?: string
           exam_skill_tested?: string | null
           explanation?: string | null
+          formula_reference?: string | null
           formula_required?: boolean
           generated_by_model?: string | null
           generated_by_provider?: string | null
@@ -1359,12 +1405,20 @@ export type Database = {
           rejected_phrases?: Json
           say_this_not_that?: Json
           status?: string
+          student_instructions?: string | null
           subject?: string
           subtopic?: string
+          syllabus_content?: string | null
+          syllabus_skill?: string | null
           time_limit_minutes?: number | null
           topic?: string
           updated_at?: string
           visual_id?: string | null
+          visual_image_url?: string | null
+          visual_labels?: Json | null
+          visual_prompt?: string | null
+          visual_svg?: string | null
+          visual_type?: string | null
         }
         Relationships: []
       }
@@ -1377,6 +1431,7 @@ export type Database = {
           common_mistakes: Json
           created_at: string
           created_by: string | null
+          custom_sections: Json | null
           difficulty_level: string | null
           equations: Json
           exam_keywords: Json
@@ -1415,6 +1470,7 @@ export type Database = {
           common_mistakes?: Json
           created_at?: string
           created_by?: string | null
+          custom_sections?: Json | null
           difficulty_level?: string | null
           equations?: Json
           exam_keywords?: Json
@@ -1453,6 +1509,7 @@ export type Database = {
           common_mistakes?: Json
           created_at?: string
           created_by?: string | null
+          custom_sections?: Json | null
           difficulty_level?: string | null
           equations?: Json
           exam_keywords?: Json

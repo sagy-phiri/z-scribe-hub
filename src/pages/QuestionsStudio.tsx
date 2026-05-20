@@ -131,20 +131,27 @@ const QuestionsStudio = () => {
     setAllQuestions(data || []);
   };
 
+  const [lastDebug, setLastDebug] = useState<any>(null);
+
   const generateQuestions = async () => {
     if (!subjectName || !topicName || !subtopic) {
       toast.error("Pick subject, topic, and subtopic first");
       return;
     }
 
+    const safeCount = Math.max(1, Math.min(20, Number(count) || 1));
+
     setBusy(true);
+    // Clear stale questions immediately so old ones do not remain visible
+    setQuestions([]);
+    setSelectedQuestionId("");
 
     const { data, error } = await supabase.functions.invoke("generate-questions", {
       body: {
         subject: subjectName,
         topic: topicName,
         subtopic,
-        count,
+        count: safeCount,
         difficultyMix,
         questionType,
         includeVisuals,
@@ -159,10 +166,23 @@ const QuestionsStudio = () => {
       return;
     }
 
+    setLastDebug({
+      requestedCount: data?.requestedCount,
+      count: data?.count,
+      provider: data?.provider,
+      model: data?.model,
+      subject: subjectName,
+      topic: topicName,
+      subtopic,
+    });
+
     if (data?.questions?.length) {
+      // Use returned questions immediately, then reload from DB filtered by exact tuple
       setQuestions(data.questions);
       setSelectedQuestionId(data.questions[0]?.id || "");
-      toast.success(`Generated ${data.questions.length} questions`);
+      toast.success(`Generated ${data.questions.length} question(s)`);
+      // Reload from DB to ensure we only show this subtopic's rows
+      await loadQuestions();
       refreshList();
       return;
     }
@@ -390,10 +410,11 @@ const QuestionsStudio = () => {
                 <Input
                   type="number"
                   min={1}
-                  max={10}
+                  max={20}
                   value={count}
-                  onChange={(e) => setCount(Number(e.target.value))}
+                  onChange={(e) => setCount(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
                 />
+
 
                 <Select value={includeVisuals ? "yes" : "no"} onValueChange={(v) => setIncludeVisuals(v === "yes")}>
                   <SelectTrigger>
@@ -448,6 +469,33 @@ const QuestionsStudio = () => {
             </CardContent>
           </Card>
         )}
+
+        {user?.email?.toLowerCase() === "saggyphiri@outlook.com" && lastDebug && (
+          <Card className="border-primary/30 bg-primary/5">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xs flex items-center gap-2">
+                <Shield className="h-3.5 w-3.5 text-primary" /> Super-admin debug
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-[11px] font-mono grid grid-cols-2 md:grid-cols-3 gap-2">
+              <div>requested: <b>{lastDebug.requestedCount}</b></div>
+              <div>returned: <b>{lastDebug.count}</b></div>
+              <div>loaded in UI: <b>{questions.length}</b></div>
+              <div className="col-span-2 truncate">provider: {lastDebug.provider}</div>
+              <div className="truncate">model: {lastDebug.model}</div>
+              <div className="col-span-3 truncate">{lastDebug.subject} › {lastDebug.topic} › {lastDebug.subtopic}</div>
+            </CardContent>
+          </Card>
+        )}
+
+        {busy && questions.length === 0 && (
+          <Card>
+            <CardContent className="py-8 text-center text-sm text-muted-foreground flex items-center justify-center gap-2">
+              <RefreshCcw className="h-4 w-4 animate-spin" /> Generating fresh questions…
+            </CardContent>
+          </Card>
+        )}
+
 
         {questions.length > 0 && (
           <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-4">

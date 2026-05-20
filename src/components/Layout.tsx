@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
 import {
   Home, BookOpen, BarChart3, Calendar, Menu, X, LogOut, FileText, Play,
-  MessageSquare, Camera, Settings, Shield, Layers, HelpCircle, Image as ImageIcon, Users,
+  MessageSquare, Camera, Settings, Shield, HelpCircle, Image as ImageIcon, Users,
 } from "lucide-react";
 
 const navItems = [
@@ -22,10 +22,10 @@ const navItems = [
 ];
 
 const adminItems = [
-  { path: "/admin/subject-builder", label: "Subject Builder", icon: Layers, perm: "subject_builder.view" },
   { path: "/admin/summary-studio", label: "Summary Studio", icon: FileText, perm: "summary_studio.view" },
   { path: "/admin/questions-studio", label: "Questions Studio", icon: HelpCircle, perm: "questions_studio.view" },
   { path: "/admin/visuals-studio", label: "Visuals Studio", icon: ImageIcon, perm: "visuals_studio.view" },
+  { path: "/admin/videos", label: "Videos Manager", icon: Play, perm: "videos.view" },
   { path: "/admin/users-roles", label: "Users & Roles", icon: Users, perm: "users_roles.view" },
   { path: "/admin/ai", label: "AI Settings", icon: Shield, perm: "ai_settings.view" },
 ];

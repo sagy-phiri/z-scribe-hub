@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 
+const SUPER_ADMIN_EMAIL = "saggyphiri@outlook.com";
+
 export interface AdminAccess {
   loading: boolean;
   isSuperAdmin: boolean;
@@ -16,6 +18,8 @@ export const useAdminAccess = (): AdminAccess => {
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [permissions, setPermissions] = useState<Set<string>>(new Set());
 
+  const emailIsSuper = (user?.email || "").toLowerCase() === SUPER_ADMIN_EMAIL;
+
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
@@ -23,6 +27,10 @@ export const useAdminAccess = (): AdminAccess => {
       setPermissions(new Set());
       setLoading(false);
       return;
+    }
+    // Hardcoded fallback — always treat saggyPhiri@outlook.com as super admin
+    if (emailIsSuper) {
+      setIsSuperAdmin(true);
     }
     let alive = true;
     (async () => {
@@ -32,16 +40,15 @@ export const useAdminAccess = (): AdminAccess => {
       ]);
       if (!alive) return;
       const roleSet = new Set((roles ?? []).map((r: any) => r.role));
-      setIsSuperAdmin(roleSet.has("super_admin") || roleSet.has("admin"));
+      setIsSuperAdmin(emailIsSuper || roleSet.has("super_admin") || roleSet.has("admin"));
       setPermissions(new Set((perms ?? []).map((p: any) => p.permission_key)));
       setLoading(false);
     })();
     return () => { alive = false; };
-  }, [user, authLoading]);
+  }, [user, authLoading, emailIsSuper]);
 
-  const hasPermission = (key: string) => isSuperAdmin || permissions.has(key);
-  const canSeeAdminMenu =
-    isSuperAdmin || permissions.size > 0;
+  const hasPermission = (key: string) => emailIsSuper || isSuperAdmin || permissions.has(key);
+  const canSeeAdminMenu = emailIsSuper || isSuperAdmin || permissions.size > 0;
 
-  return { loading, isSuperAdmin, permissions, hasPermission, canSeeAdminMenu };
+  return { loading, isSuperAdmin: emailIsSuper || isSuperAdmin, permissions, hasPermission, canSeeAdminMenu };
 };
