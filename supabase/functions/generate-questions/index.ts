@@ -12,18 +12,20 @@ const corsHeaders = {
 
 const SUPER_ADMIN_EMAIL = "saggyphiri@outlook.com";
 const MAX_QUESTIONS = 20;
-const CHUNK_SIZE = 5;
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: {
-      ...corsHeaders,
-      "Content-Type": "application/json",
-    },
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
-type GeneratedQuestion = Record<string, any>;
+type ProviderOptions = {
+  priority?: string[];
+  allowLovable?: boolean;
+  enabledMap?: Map<string, boolean>;
+  userId: string;
+  admin: any;
+};
 
 function clean(value: unknown) {
   return String(value || "").trim();
@@ -56,21 +58,11 @@ function safeJSON(text: string): any | null {
     }
   }
 
-  const i = text.indexOf("{");
-  const j = text.lastIndexOf("}");
-  if (i >= 0 && j > i) {
+  const firstObject = text.indexOf("{");
+  const lastObject = text.lastIndexOf("}");
+  if (firstObject >= 0 && lastObject > firstObject) {
     try {
-      return JSON.parse(text.slice(i, j + 1));
-    } catch {
-      // continue
-    }
-  }
-
-  const a = text.indexOf("[");
-  const b = text.lastIndexOf("]");
-  if (a >= 0 && b > a) {
-    try {
-      return { questions: JSON.parse(text.slice(a, b + 1)) };
+      return JSON.parse(text.slice(firstObject, lastObject + 1));
     } catch {
       // continue
     }
@@ -100,119 +92,6 @@ function sanitizeSvg(svg: string) {
   return cleaned;
 }
 
-function getAnswerSpaceType(questionType: string, commandWord: string) {
-  const qt = questionType.toLowerCase();
-  const cw = commandWord.toLowerCase();
-
-  if (qt.includes("calculation") || cw === "calculate") return "working_space";
-  if (qt.includes("diagram")) return "diagram";
-  if (qt.includes("essay")) return "paragraph";
-  if (cw === "explain" || cw === "describe" || cw === "evaluate") {
-    return "paragraph";
-  }
-  return "paragraph";
-}
-
-function getAnswerSpaceLines(marks: number, answerType: string) {
-  if (answerType === "short_text") return 2;
-  if (answerType === "working_space") return Math.max(5, marks + 3);
-  if (answerType === "diagram") return Math.max(6, marks + 3);
-  return Math.max(4, marks + 2);
-}
-
-function defaultMarkingPoints(q: GeneratedQuestion, marks: number) {
-  const answer = clean(q.model_answer);
-  const command = clean(q.command_word) || "state";
-
-  if (Array.isArray(q.marking_points) && q.marking_points.length > 0) {
-    return q.marking_points;
-  }
-
-  const points = [];
-
-  for (let i = 1; i <= marks; i++) {
-    points.push({
-      point:
-        i === 1
-          ? `Award 1 mark for a correct ${command} response linked to ${clean(q.syllabus_skill) || "the subtopic"}.`
-          : `Award 1 mark for a further correct detail, keyword, example, calculation step, or explanation.`,
-      mark: 1,
-      note: answer
-        ? `The student's answer should match the model answer idea: ${answer.slice(0, 180)}`
-        : "The student's answer must be scientifically/mathematically correct and relevant to the question.",
-    });
-  }
-
-  return points;
-}
-
-function defaultCheckingRules(q: GeneratedQuestion, marks: number) {
-  if (Array.isArray(q.answer_checking_rules) && q.answer_checking_rules.length > 0) {
-    return q.answer_checking_rules;
-  }
-
-  const rules = [];
-
-  for (let i = 1; i <= marks; i++) {
-    rules.push({
-      rule:
-        i === 1
-          ? `Check that the student answers the command word "${clean(q.command_word) || "state"}" correctly.`
-          : `Check for an additional valid marking point, keyword, step, unit, or explanation.`,
-      marks: 1,
-      required: i === 1,
-    });
-  }
-
-  return rules;
-}
-
-function defaultAcceptedKeywords(q: GeneratedQuestion) {
-  const existing = ensureArray(q.accepted_keywords);
-  if (existing.length > 0) return existing;
-
-  const words = [clean(q.subtopic), clean(q.command_word), clean(q.syllabus_skill)].filter(Boolean);
-
-  return words.length > 0 ? words : ["correct idea", "relevant keyword"];
-}
-
-function defaultRejectedPhrases(q: GeneratedQuestion) {
-  const existing = ensureArray(q.rejected_phrases);
-  if (existing.length > 0) return existing;
-
-  return ["vague answer with no key term", "answer not linked to the question", "incorrect scientific wording"];
-}
-
-function defaultCommonMistakes(q: GeneratedQuestion) {
-  const existing = ensureArray(q.common_mistakes);
-  if (existing.length > 0) return existing;
-
-  return [
-    `Not answering the command word "${clean(q.command_word) || "state"}".`,
-    "Writing a memorised sentence that does not fit the question.",
-    "Leaving out important keywords or units where needed.",
-  ];
-}
-
-function defaultSayThisNotThat(q: GeneratedQuestion) {
-  const existing = ensureArray(q.say_this_not_that);
-  if (existing.length > 0) return existing;
-
-  return [
-    {
-      dont_write: "It just happens.",
-      write_this: clean(q.model_answer) || `Use correct keywords linked to ${clean(q.subtopic) || "the subtopic"}.`,
-      why_it_scores: "The improved answer is specific and matches the marking points.",
-    },
-  ];
-}
-
-function normalizeDifficulty(value: string) {
-  const v = value.toLowerCase();
-  if (["easy", "medium", "hard", "challenge"].includes(v)) return v;
-  return "medium";
-}
-
 function normalizeQuestionType(value: string) {
   const v = value.toLowerCase();
 
@@ -230,6 +109,14 @@ function normalizeQuestionType(value: string) {
   return allowed.includes(v) ? v : "short_answer";
 }
 
+function normalizeDifficulty(value: string) {
+  const v = value.toLowerCase();
+
+  if (["easy", "medium", "hard", "challenge"].includes(v)) return v;
+
+  return "medium";
+}
+
 function normalizeCommandWord(value: string, questionType: string) {
   const v = value.toLowerCase();
 
@@ -239,56 +126,315 @@ function normalizeCommandWord(value: string, questionType: string) {
 
   if (questionType === "calculation") return "calculate";
   if (questionType === "essay") return "explain";
+  if (questionType === "diagram_labeling") return "label";
+
   return "state";
 }
 
-function buildFallbackQuestion(args: { number: number; subject: string; topic: string; subtopic: string }) {
+function answerSpaceFor(questionType: string, commandWord: string) {
+  if (questionType === "calculation") return "working_space";
+  if (questionType === "diagram_labeling") return "diagram";
+  if (questionType === "essay") return "paragraph";
+
+  if (["explain", "describe", "compare", "evaluate", "suggest"].includes(commandWord)) {
+    return "paragraph";
+  }
+
+  return "paragraph";
+}
+
+function answerLinesFor(marks: number, answerSpaceType: string) {
+  if (answerSpaceType === "short_text") return 2;
+  if (answerSpaceType === "working_space") return Math.max(6, marks + 4);
+  if (answerSpaceType === "diagram") return Math.max(6, marks + 4);
+  if (answerSpaceType === "table") return Math.max(5, marks + 3);
+  return Math.max(4, marks + 2);
+}
+
+function isFilledString(value: unknown) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function hasNonEmptyArray(value: unknown) {
+  return Array.isArray(value) && value.length > 0;
+}
+
+function questionQualityScore(q: any) {
+  let score = 0;
+
+  if (isFilledString(q.question_text)) score++;
+  if (isFilledString(q.syllabus_content)) score++;
+  if (isFilledString(q.syllabus_skill)) score++;
+  if (isFilledString(q.context)) score++;
+  if (isFilledString(q.model_answer)) score++;
+  if (hasNonEmptyArray(q.marking_points)) score++;
+  if (hasNonEmptyArray(q.accepted_keywords)) score++;
+  if (hasNonEmptyArray(q.rejected_phrases)) score++;
+  if (hasNonEmptyArray(q.common_mistakes)) score++;
+  if (hasNonEmptyArray(q.say_this_not_that)) score++;
+  if (hasNonEmptyArray(q.answer_checking_rules)) score++;
+  if (isFilledString(q.explanation)) score++;
+
+  return score;
+}
+
+function isQuestionGoodEnough(q: any) {
+  return questionQualityScore(q) >= 11;
+}
+
+const ONE_QUESTION_SCHEMA = `{
+  "question_title": "Question 1",
+  "question_text": "full original exam-style question",
+  "student_instructions": "Answer the question in the space provided.",
+
+  "question_type": "multiple_choice|short_answer|structured|essay|calculation|diagram_labeling|data_response|practical",
+  "difficulty": "easy|medium|hard|challenge",
+  "marks": 2,
+  "time_limit_minutes": 2,
+
+  "assessment_objective": "AO1 knowledge|AO2 application|AO3 analysis/practical",
+  "command_word": "state|define|describe|explain|compare|suggest|calculate|evaluate",
+  "syllabus_content": "the syllabus content being tested, in original wording",
+  "syllabus_skill": "the exact skill students must show",
+  "context": "the scenario or situation used in the question",
+
+  "answer_space_type": "short_text|paragraph|lines|working_space|table|diagram",
+  "answer_space_lines": 4,
+  "answer_space_placeholder": "Type your answer...",
+
+  "model_answer": "clear complete model answer",
+  "marking_points": [
+    { "point": "marking point", "mark": 1, "note": "why this earns the mark" }
+  ],
+  "accepted_keywords": ["keyword or accepted phrase"],
+  "rejected_phrases": ["wrong or weak phrase"],
+  "common_mistakes": ["mistake students make"],
+  "say_this_not_that": [
+    {
+      "dont_write": "weak answer",
+      "write_this": "better exam wording",
+      "why_it_scores": "reason it scores"
+    }
+  ],
+  "answer_checking_rules": [
+    {
+      "rule": "what the marker must check",
+      "marks": 1,
+      "required": true
+    }
+  ],
+
+  "exam_skill_tested": "exam skill being tested",
+  "explanation": "teaching explanation shown after marking",
+
+  "formula_required": false,
+  "formula_reference": "",
+  "diagram_required": false,
+
+  "visual": {
+    "needed": false,
+    "visual_prompt": "",
+    "visual_type": "none|svg_diagram|graph|table|flowchart|labelled_diagram",
+    "svg_code": "",
+    "labels": []
+  }
+}`;
+
+function buildOneQuestionMessages(args: {
+  subject: string;
+  topic: string;
+  subtopic: string;
+  questionNumber: number;
+  totalQuestions: number;
+  difficultyMix: string;
+  questionType: string;
+  includeVisuals: boolean;
+}): ChatMsg[] {
+  const system = `You are Z-Scribe's LGCSE Exam Question Engine.
+
+You create ORIGINAL exam-style questions for LGCSE students in Lesotho.
+
+Important:
+- Do NOT copy ECoL past paper wording.
+- Do NOT invent paper references.
+- Do NOT say the question is official.
+- Do NOT leave any field empty.
+- Your output will be saved directly into a database for automatic marking.
+
+Use examiner logic:
+syllabus content + command word + context + marks + mark scheme = exam-style question.
+
+Return valid JSON only.`;
+
+  const user = `Create exactly ONE complete question.
+
+Subject: ${args.subject}
+Topic: ${args.topic}
+Subtopic: ${args.subtopic}
+Question number: ${args.questionNumber} of ${args.totalQuestions}
+Difficulty request: ${args.difficultyMix}
+Question type request: ${args.questionType}
+Include visuals if useful: ${args.includeVisuals ? "yes" : "no"}
+
+Return this JSON object only:
+${ONE_QUESTION_SCHEMA}
+
+Strict requirements:
+- question_title must be "Question ${args.questionNumber}".
+- Fill syllabus_content.
+- Fill syllabus_skill.
+- Fill context.
+- Fill model_answer.
+- Fill marking_points with enough points to match the marks.
+- Fill accepted_keywords.
+- Fill rejected_phrases.
+- Fill common_mistakes.
+- Fill say_this_not_that.
+- Fill answer_checking_rules.
+- Fill explanation.
+- Do not include hints.
+- If this is a calculation question, use a real formula and set formula_required true.
+- If no formula is needed, formula_required false and formula_reference "".
+- If no visual is needed, visual.needed false and svg_code "".
+- Make the question different from common textbook examples.
+- Make it suitable for a student to type an answer in the answer box.`;
+
+  return [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ];
+}
+
+function buildRepairMessages(args: {
+  question: any;
+  subject: string;
+  topic: string;
+  subtopic: string;
+  questionNumber: number;
+}): ChatMsg[] {
+  const system = `You repair incomplete exam questions.
+
+Return valid JSON only.
+Do not leave empty fields.
+Do not copy official exam wording.`;
+
+  const user = `Repair this question so it becomes a complete Z-Scribe LGCSE exam-style question.
+
+Subject: ${args.subject}
+Topic: ${args.topic}
+Subtopic: ${args.subtopic}
+Question number: ${args.questionNumber}
+
+Current incomplete question:
+${JSON.stringify(args.question, null, 2)}
+
+Return this complete JSON object only:
+${ONE_QUESTION_SCHEMA}
+
+Repair rules:
+- question_title must be "Question ${args.questionNumber}".
+- Fill every empty field.
+- marking_points must not be empty.
+- accepted_keywords must not be empty.
+- rejected_phrases must not be empty.
+- common_mistakes must not be empty.
+- say_this_not_that must not be empty.
+- answer_checking_rules must not be empty.
+- syllabus_content, syllabus_skill, context, model_answer and explanation must not be empty.
+- Marks must match the marking points.`;
+
+  return [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ];
+}
+
+function createEmergencyQuestion(args: {
+  subject: string;
+  topic: string;
+  subtopic: string;
+  questionNumber: number;
+  difficulty: string;
+  questionType: string;
+}) {
+  const questionType = normalizeQuestionType(args.questionType);
+  const commandWord = questionType === "calculation" ? "calculate" : "explain";
+  const marks = questionType === "calculation" ? 3 : 2;
+  const answerSpaceType = answerSpaceFor(questionType, commandWord);
+
   return {
-    question_title: `Question ${args.number}`,
-    question_text: `State one important fact about ${args.subtopic}.`,
+    question_title: `Question ${args.questionNumber}`,
+    question_text:
+      commandWord === "calculate"
+        ? `A student investigates ${args.subtopic}. Calculate or explain the result using the correct idea from ${args.topic}.`
+        : `Explain one important idea about ${args.subtopic}.`,
     student_instructions: "Answer the question in the space provided.",
-    question_type: "short_answer",
-    difficulty: "easy",
-    marks: 1,
-    time_limit_minutes: 1,
+
+    question_type: questionType,
+    difficulty: normalizeDifficulty(args.difficulty),
+    marks,
+    time_limit_minutes: marks,
+
     assessment_objective: "AO1 knowledge",
-    command_word: "state",
-    syllabus_content: `${args.subtopic} in ${args.topic}.`,
-    syllabus_skill: `Recall a correct fact about ${args.subtopic}.`,
-    context: `This question tests basic knowledge of ${args.subtopic}.`,
-    answer_space_type: "paragraph",
-    answer_space_lines: 3,
+    command_word: commandWord,
+    syllabus_content: `${args.subtopic} under ${args.topic} in ${args.subject}.`,
+    syllabus_skill: `Use correct scientific knowledge and keywords about ${args.subtopic}.`,
+    context: `This question tests understanding of ${args.subtopic} in a simple LGCSE-style situation.`,
+
+    answer_space_type: answerSpaceType,
+    answer_space_lines: answerLinesFor(marks, answerSpaceType),
     answer_space_placeholder: "Type your answer...",
-    model_answer: `A correct answer should state a relevant fact about ${args.subtopic}.`,
+
+    model_answer: `A correct answer should explain ${args.subtopic} accurately using relevant keywords from ${args.topic}.`,
     marking_points: [
       {
-        point: `States one correct fact about ${args.subtopic}.`,
+        point: `States or explains a correct idea about ${args.subtopic}.`,
         mark: 1,
-        note: "The fact must be relevant and accurate.",
+        note: "The idea must be accurate and relevant.",
+      },
+      {
+        point: "Uses correct scientific wording or gives a relevant example.",
+        mark: 1,
+        note: "The answer must be specific enough to earn the mark.",
       },
     ],
-    accepted_keywords: [args.subtopic],
-    rejected_phrases: ["irrelevant answer", "vague answer"],
-    common_mistakes: ["Writing an answer that is not linked to the subtopic."],
+    accepted_keywords: [args.subtopic, args.topic, "correct explanation"],
+    rejected_phrases: ["vague answer", "irrelevant answer", "incorrect scientific wording"],
+    common_mistakes: [
+      "Not answering the command word.",
+      "Giving a general answer that is not linked to the subtopic.",
+      "Leaving out key terms.",
+    ],
     say_this_not_that: [
       {
-        dont_write: "It is important.",
-        write_this: `State a specific fact about ${args.subtopic}.`,
-        why_it_scores: "It is specific and can be matched to the mark scheme.",
+        dont_write: "It changes.",
+        write_this: `Explain exactly how or why ${args.subtopic} changes or works.`,
+        why_it_scores: "It gives a clear idea that can be matched to a mark.",
       },
     ],
     answer_checking_rules: [
       {
-        rule: `Check that the answer gives one correct fact about ${args.subtopic}.`,
+        rule: `Check for one correct idea about ${args.subtopic}.`,
         marks: 1,
         required: true,
       },
+      {
+        rule: "Check for correct scientific wording or a relevant example.",
+        marks: 1,
+        required: false,
+      },
     ],
-    exam_skill_tested: "Recall",
-    explanation: `This question checks whether the student knows a basic fact about ${args.subtopic}.`,
-    formula_required: false,
-    formula_reference: "",
+
+    exam_skill_tested: `Explaining ${args.subtopic}`,
+    explanation: `This question checks whether the student understands ${args.subtopic} and can express the idea clearly using correct exam wording.`,
+
+    formula_required: questionType === "calculation",
+    formula_reference:
+      questionType === "calculation"
+        ? "Use the relevant formula for this subtopic if numerical values are provided."
+        : "",
     diagram_required: false,
+
     visual: {
       needed: false,
       visual_prompt: "",
@@ -299,41 +445,33 @@ function buildFallbackQuestion(args: { number: number; subject: string; topic: s
   };
 }
 
-function normalizeQuestion(args: {
-  raw: GeneratedQuestion;
-  number: number;
+function normalizeForDatabase(args: {
+  raw: any;
   subject: string;
   topic: string;
   subtopic: string;
+  questionNumber: number;
+  provider: string;
+  model: string;
+  userId: string;
 }) {
-  const q = {
-    ...args.raw,
-    subject: args.subject,
-    topic: args.topic,
-    subtopic: args.subtopic,
-  };
+  const q = args.raw || {};
+  const visual = q.visual || {};
 
   const questionType = normalizeQuestionType(clean(q.question_type));
   const commandWord = normalizeCommandWord(clean(q.command_word), questionType);
   const marks = clamp(Number(q.marks || 2), 1, 12);
-  const answerSpaceType = clean(q.answer_space_type) || getAnswerSpaceType(questionType, commandWord);
+  const answerSpaceType = clean(q.answer_space_type) || answerSpaceFor(questionType, commandWord);
 
-  const visual = q.visual || {};
   const svg = sanitizeSvg(visual.svg_code || q.visual_svg || "");
 
-  const questionText = clean(q.question_text) || `Answer this question about ${args.subtopic}.`;
-
-  const modelAnswer =
-    clean(q.model_answer) ||
-    `A correct answer should directly answer the command word "${commandWord}" using accurate information about ${args.subtopic}.`;
-
-  const normalized = {
+  return {
     subject: args.subject,
     topic: args.topic,
     subtopic: args.subtopic,
 
-    question_title: `Question ${args.number}`,
-    question_text: questionText,
+    question_title: `Question ${args.questionNumber}`,
+    question_text: clean(q.question_text) || `Answer this question about ${args.subtopic}.`,
     student_instructions: clean(q.student_instructions) || "Answer the question in the space provided.",
 
     question_type: questionType,
@@ -343,39 +481,28 @@ function normalizeQuestion(args: {
 
     assessment_objective: clean(q.assessment_objective) || "AO1 knowledge",
     command_word: commandWord,
-    syllabus_content: clean(q.syllabus_content) || `${args.subtopic} as part of ${args.topic} in ${args.subject}.`,
-    syllabus_skill: clean(q.syllabus_skill) || `Use correct knowledge and keywords for ${args.subtopic}.`,
-    context: clean(q.context) || `This question is based on the LGCSE subtopic ${args.subtopic}.`,
+    syllabus_content: clean(q.syllabus_content) || `${args.subtopic} under ${args.topic} in ${args.subject}.`,
+    syllabus_skill: clean(q.syllabus_skill) || `Use correct knowledge and exam wording for ${args.subtopic}.`,
+    context: clean(q.context) || `This question is based on ${args.subtopic}.`,
 
     answer_space_type: answerSpaceType,
-    answer_space_lines: clamp(Number(q.answer_space_lines || getAnswerSpaceLines(marks, answerSpaceType)), 1, 20),
+    answer_space_lines: clamp(Number(q.answer_space_lines || answerLinesFor(marks, answerSpaceType)), 1, 20),
     answer_space_placeholder: clean(q.answer_space_placeholder) || "Type your answer...",
 
-    model_answer: modelAnswer,
-    marking_points: defaultMarkingPoints({ ...q, model_answer: modelAnswer }, marks),
-    accepted_keywords: defaultAcceptedKeywords(q),
-    rejected_phrases: defaultRejectedPhrases(q),
-    common_mistakes: defaultCommonMistakes({
-      ...q,
-      command_word: commandWord,
-    }),
-    say_this_not_that: defaultSayThisNotThat({
-      ...q,
-      model_answer: modelAnswer,
-      subtopic: args.subtopic,
-    }),
-    answer_checking_rules: defaultCheckingRules(
-      {
-        ...q,
-        command_word: commandWord,
-      },
-      marks,
-    ),
+    model_answer:
+      clean(q.model_answer) ||
+      `A correct answer should answer "${commandWord}" using correct information about ${args.subtopic}.`,
+    marking_points: ensureArray(q.marking_points),
+    accepted_keywords: ensureArray(q.accepted_keywords),
+    rejected_phrases: ensureArray(q.rejected_phrases),
+    common_mistakes: ensureArray(q.common_mistakes),
+    say_this_not_that: ensureArray(q.say_this_not_that),
+    answer_checking_rules: ensureArray(q.answer_checking_rules),
 
     exam_skill_tested: clean(q.exam_skill_tested) || `${commandWord} knowledge of ${args.subtopic}`,
     explanation:
       clean(q.explanation) ||
-      `This question tests ${args.subtopic}. A strong answer uses the correct command word, key terms, and enough detail for the marks available.`,
+      `This question tests ${args.subtopic}. A good answer uses the correct command word, key terms, and enough detail for the marks.`,
 
     formula_required: Boolean(q.formula_required || questionType === "calculation"),
     formula_reference:
@@ -388,142 +515,132 @@ function normalizeQuestion(args: {
     visual_svg: svg,
     visual_image_url: clean(q.visual_image_url),
     visual_labels: ensureArray(visual.labels || q.visual_labels),
-  };
 
-  return normalized;
+    status: "needs_review",
+    generated_by_provider: args.provider,
+    generated_by_model: args.model,
+    created_by: args.userId,
+    updated_at: new Date().toISOString(),
+  };
 }
 
-const QUESTION_SCHEMA = `{
-  "questions": [
-    {
-      "question_title": "Question 1",
-      "question_text": "full original exam-style question",
-      "student_instructions": "short instruction shown above the answer box",
+async function callAI(messages: ChatMsg[], opts: ProviderOptions) {
+  return await callWithFallback(messages, {
+    priority: opts.priority,
+    allowLovable: opts.allowLovable,
+    enabledMap: opts.enabledMap,
+    functionName: "generate-questions",
+    userId: opts.userId,
+    recordStatus: (provider, success, error) => {
+      if (success) {
+        opts.admin.rpc("record_provider_success", { p_provider: provider }).then(() => {});
+      } else {
+        const msg = (error || "").toLowerCase();
 
-      "question_type": "multiple_choice|short_answer|structured|essay|calculation|diagram_labeling|data_response|practical",
-      "difficulty": "easy|medium|hard|challenge",
-      "marks": 2,
-      "time_limit_minutes": 2,
-
-      "assessment_objective": "AO1 knowledge|AO2 application|AO3 analysis/practical",
-      "command_word": "state|define|describe|explain|compare|suggest|calculate|evaluate",
-      "syllabus_content": "the syllabus idea being tested, in original wording",
-      "syllabus_skill": "the skill students must show",
-      "context": "the situation or scenario used in the question",
-
-      "answer_space_type": "short_text|paragraph|lines|working_space|table|diagram",
-      "answer_space_lines": 4,
-      "answer_space_placeholder": "Type your answer...",
-
-      "model_answer": "clear model answer",
-      "marking_points": [
-        { "point": "marking point", "mark": 1, "note": "why this scores" }
-      ],
-      "accepted_keywords": ["keywords or phrases that should earn marks"],
-      "rejected_phrases": ["wrong or weak phrases"],
-      "common_mistakes": ["mistakes students commonly make"],
-      "say_this_not_that": [
-        {
-          "dont_write": "weak answer",
-          "write_this": "better exam wording",
-          "why_it_scores": "reason it earns marks"
-        }
-      ],
-      "answer_checking_rules": [
-        {
-          "rule": "what the answer checker should check",
-          "marks": 1,
-          "required": true
-        }
-      ],
-
-      "exam_skill_tested": "what exam skill this question tests",
-      "explanation": "feedback explanation shown after marking",
-
-      "formula_required": false,
-      "formula_reference": "",
-      "diagram_required": false,
-
-      "visual": {
-        "needed": false,
-        "visual_prompt": "",
-        "visual_type": "none|svg_diagram|graph|table|flowchart|labelled_diagram",
-        "svg_code": "",
-        "labels": []
+        opts.admin
+          .rpc("record_provider_failure", {
+            p_provider: provider,
+            p_error: error || "error",
+            p_rate_limited: msg.includes("429") || msg.includes("rate"),
+            p_balance_issue: msg.includes("402") || msg.includes("balance") || msg.includes("credit"),
+          })
+          .then(() => {});
       }
-    }
-  ]
-}`;
+    },
+  });
+}
 
-function buildMessages(args: {
+async function generateOneQuestion(args: {
   subject: string;
   topic: string;
   subtopic: string;
-  count: number;
+  questionNumber: number;
+  totalQuestions: number;
   difficultyMix: string;
   questionType: string;
   includeVisuals: boolean;
-  startNumber: number;
-}): ChatMsg[] {
-  const system = `You are Z-Scribe Exam Question Engine.
+  providerOpts: ProviderOptions;
+}) {
+  let provider = "fallback";
+  let model = "fallback";
 
-You create ORIGINAL LGCSE-style exam questions for students in Lesotho.
+  try {
+    const first = await callAI(
+      buildOneQuestionMessages({
+        subject: args.subject,
+        topic: args.topic,
+        subtopic: args.subtopic,
+        questionNumber: args.questionNumber,
+        totalQuestions: args.totalQuestions,
+        difficultyMix: args.difficultyMix,
+        questionType: args.questionType,
+        includeVisuals: args.includeVisuals,
+      }),
+      args.providerOpts,
+    );
 
-Never copy ECoL past-paper wording.
-Never invent fake paper references.
-Never say the questions are official ECoL questions.
+    provider = first.provider;
+    model = first.model;
 
-Use examiner logic:
-syllabus content + command word + context + marks + marking scheme = exam-style question.
+    let parsed = safeJSON(first.text);
 
-Every question must support automatic answer checking using:
-model_answer, marking_points, accepted_keywords, rejected_phrases, common_mistakes, answer_checking_rules, and explanation.
+    if (!parsed) {
+      throw new Error("AI returned invalid JSON");
+    }
 
-Reply with VALID JSON ONLY.
-No markdown.
-No text outside JSON.`;
+    if (!isQuestionGoodEnough(parsed)) {
+      const repair = await callAI(
+        buildRepairMessages({
+          question: parsed,
+          subject: args.subject,
+          topic: args.topic,
+          subtopic: args.subtopic,
+          questionNumber: args.questionNumber,
+        }),
+        args.providerOpts,
+      );
 
-  const user = `Create EXACTLY ${args.count} original Z-Scribe exam-style questions.
+      provider = `${provider}, ${repair.provider}`;
+      model = `${model}, ${repair.model}`;
 
-Subject: ${args.subject}
-Topic: ${args.topic}
-Subtopic: ${args.subtopic}
-Difficulty mix: ${args.difficultyMix}
-Question type: ${args.questionType}
-Include visuals where useful: ${args.includeVisuals ? "yes" : "no"}
-Question numbering starts at: Question ${args.startNumber}
+      const repaired = safeJSON(repair.text);
 
-Return JSON with exactly this structure:
-${QUESTION_SCHEMA}
+      if (repaired && isQuestionGoodEnough(repaired)) {
+        parsed = repaired;
+      }
+    }
 
-STRICT RULES:
-- You must return EXACTLY ${args.count} questions.
-- Do not return fewer.
-- Do not return more.
-- Fill EVERY field.
-- Do not leave model_answer empty.
-- Do not leave marking_points empty.
-- Do not leave accepted_keywords empty.
-- Do not leave rejected_phrases empty.
-- Do not leave common_mistakes empty.
-- Do not leave answer_checking_rules empty.
-- Do not leave syllabus_content empty.
-- Do not leave syllabus_skill empty.
-- Do not leave context empty.
-- Do not leave explanation empty.
-- question_title must be "Question ${args.startNumber}", then "Question ${args.startNumber + 1}", and so on.
-- Do not include hints.
-- Every question must include an answer space.
-- Every question must have a command word.
-- Every question must have an assessment objective.
-- Marks must match the marking points.
-- For calculations, set formula_required=true and include formula_reference.
-- If no visual is needed, set visual.needed=false and visual.svg_code="".`;
+    if (!isQuestionGoodEnough(parsed)) {
+      parsed = createEmergencyQuestion({
+        subject: args.subject,
+        topic: args.topic,
+        subtopic: args.subtopic,
+        questionNumber: args.questionNumber,
+        difficulty: args.difficultyMix,
+        questionType: args.questionType,
+      });
 
-  return [
-    { role: "system", content: system },
-    { role: "user", content: user },
-  ];
+      provider = `${provider}, emergency_fill`;
+      model = `${model}, emergency_fill`;
+    }
+
+    return { question: parsed, provider, model };
+  } catch (e) {
+    console.error(`Question ${args.questionNumber} generation failed:`, e);
+
+    return {
+      question: createEmergencyQuestion({
+        subject: args.subject,
+        topic: args.topic,
+        subtopic: args.subtopic,
+        questionNumber: args.questionNumber,
+        difficulty: args.difficultyMix,
+        questionType: args.questionType,
+      }),
+      provider: "emergency_fallback",
+      model: "emergency_fallback",
+    };
+  }
 }
 
 async function getCurrentUser(admin: any, authHeader: string) {
@@ -630,10 +747,25 @@ serve(async (req) => {
       if (existing && existing.length > 0) {
         return json(200, {
           source: "db",
-          questions: existing,
-          count: existing.length,
           requestedCount,
-          message: "Questions already exist for this subtopic. Use force=true to generate more.",
+          count: existing.length,
+          questions: existing,
+          message: "Questions already exist for this subtopic. Use force=true to replace them.",
+        });
+      }
+    }
+
+    if (force) {
+      const { error: deleteError } = await admin
+        .from("zscribe_questions")
+        .delete()
+        .eq("subject", subject)
+        .eq("topic", topic)
+        .eq("subtopic", subtopic);
+
+      if (deleteError) {
+        return json(500, {
+          error: `Could not clear old questions: ${deleteError.message}`,
         });
       }
     }
@@ -661,130 +793,47 @@ serve(async (req) => {
       enabledMap.set(r.provider, r.enabled && (!r.cooldown_until || new Date(r.cooldown_until).getTime() < now));
     });
 
-    const allowLovable = settings?.lovable_ai_fallback_enabled !== false;
+    const providerOpts: ProviderOptions = {
+      priority,
+      allowLovable: settings?.lovable_ai_fallback_enabled !== false,
+      enabledMap,
+      userId: user.id,
+      admin,
+    };
 
-    const generatedRaw: GeneratedQuestion[] = [];
-    const providerUsed: string[] = [];
-    const modelUsed: string[] = [];
+    const rows: any[] = [];
+    const providerList: string[] = [];
+    const modelList: string[] = [];
 
-    let currentNumber = 1;
-
-    while (generatedRaw.length < requestedCount) {
-      const remaining = requestedCount - generatedRaw.length;
-      const chunkCount = Math.min(CHUNK_SIZE, remaining);
-
-      let chosen;
-
-      try {
-        chosen = await callWithFallback(
-          buildMessages({
-            subject,
-            topic,
-            subtopic,
-            count: chunkCount,
-            difficultyMix,
-            questionType,
-            includeVisuals,
-            startNumber: currentNumber,
-          }),
-          {
-            priority,
-            allowLovable,
-            enabledMap,
-            functionName: "generate-questions",
-            userId: user.id,
-            recordStatus: (provider, success, error) => {
-              if (success) {
-                admin.rpc("record_provider_success", { p_provider: provider }).then(() => {});
-              } else {
-                const msg = (error || "").toLowerCase();
-
-                admin
-                  .rpc("record_provider_failure", {
-                    p_provider: provider,
-                    p_error: error || "error",
-                    p_rate_limited: msg.includes("429") || msg.includes("rate"),
-                    p_balance_issue: msg.includes("402") || msg.includes("balance") || msg.includes("credit"),
-                  })
-                  .then(() => {});
-              }
-            },
-          },
-        );
-      } catch (e) {
-        console.error("AI chunk failed:", e);
-
-        while (generatedRaw.length < requestedCount) {
-          generatedRaw.push(
-            buildFallbackQuestion({
-              number: generatedRaw.length + 1,
-              subject,
-              topic,
-              subtopic,
-            }),
-          );
-        }
-
-        break;
-      }
-
-      providerUsed.push(chosen.provider);
-      modelUsed.push(chosen.model);
-
-      const parsed = safeJSON(chosen.text);
-      const chunkQuestions = Array.isArray(parsed?.questions) ? parsed.questions : [];
-
-      const usable = chunkQuestions.filter((q: any) => q && typeof q === "object").slice(0, chunkCount);
-
-      if (usable.length === 0) {
-        for (let i = 0; i < chunkCount; i++) {
-          generatedRaw.push(
-            buildFallbackQuestion({
-              number: generatedRaw.length + 1,
-              subject,
-              topic,
-              subtopic,
-            }),
-          );
-        }
-      } else {
-        generatedRaw.push(...usable);
-      }
-
-      currentNumber = generatedRaw.length + 1;
-    }
-
-    const exactRaw = generatedRaw.slice(0, requestedCount);
-
-    while (exactRaw.length < requestedCount) {
-      exactRaw.push(
-        buildFallbackQuestion({
-          number: exactRaw.length + 1,
-          subject,
-          topic,
-          subtopic,
-        }),
-      );
-    }
-
-    const rows = exactRaw.map((raw, index) => {
-      const normalized = normalizeQuestion({
-        raw,
-        number: index + 1,
+    for (let i = 1; i <= requestedCount; i++) {
+      const result = await generateOneQuestion({
         subject,
         topic,
         subtopic,
+        questionNumber: i,
+        totalQuestions: requestedCount,
+        difficultyMix,
+        questionType,
+        includeVisuals,
+        providerOpts,
       });
 
-      return {
-        ...normalized,
-        status: "needs_review",
-        generated_by_provider: providerUsed.join(", ") || "fallback",
-        generated_by_model: modelUsed.join(", ") || "fallback",
-        created_by: user.id,
-        updated_at: new Date().toISOString(),
-      };
-    });
+      providerList.push(result.provider);
+      modelList.push(result.model);
+
+      const row = normalizeForDatabase({
+        raw: result.question,
+        subject,
+        topic,
+        subtopic,
+        questionNumber: i,
+        provider: result.provider,
+        model: result.model,
+        userId: user.id,
+      });
+
+      rows.push(row);
+    }
 
     const { data: inserted, error: insertErr } = await admin.from("zscribe_questions").insert(rows).select();
 
@@ -799,8 +848,8 @@ serve(async (req) => {
       .insert({
         user_id: user.id,
         task_type: "question_studio",
-        provider: providerUsed.join(", ") || "fallback",
-        model: modelUsed.join(", ") || "fallback",
+        provider: [...new Set(providerList)].join(", "),
+        model: [...new Set(modelList)].join(", "),
         subject,
         topic,
         subtopic,
@@ -810,11 +859,11 @@ serve(async (req) => {
       .then(() => {});
 
     return json(200, {
-      source: providerUsed.length ? "ai" : "fallback",
-      provider: providerUsed.join(", ") || "fallback",
-      model: modelUsed.join(", ") || "fallback",
+      source: "ai",
       requestedCount,
       count: inserted?.length || rows.length,
+      provider: [...new Set(providerList)].join(", "),
+      model: [...new Set(modelList)].join(", "),
       questions: inserted || rows,
     });
   } catch (e) {
