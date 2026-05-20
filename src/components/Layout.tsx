@@ -22,10 +22,10 @@ const navItems = [
 ];
 
 const adminItems = [
-  { path: "/admin/subject-builder", label: "Subject Builder", icon: Layers, perm: "subject_builder.view" },
   { path: "/admin/summary-studio", label: "Summary Studio", icon: FileText, perm: "summary_studio.view" },
   { path: "/admin/questions-studio", label: "Questions Studio", icon: HelpCircle, perm: "questions_studio.view" },
   { path: "/admin/visuals-studio", label: "Visuals Studio", icon: ImageIcon, perm: "visuals_studio.view" },
+  { path: "/admin/videos", label: "Videos Manager", icon: Play, perm: "videos.view" },
   { path: "/admin/users-roles", label: "Users & Roles", icon: Users, perm: "users_roles.view" },
   { path: "/admin/ai", label: "AI Settings", icon: Shield, perm: "ai_settings.view" },
 ];
