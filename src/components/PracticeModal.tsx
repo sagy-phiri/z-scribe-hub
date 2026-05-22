@@ -8,6 +8,7 @@ import FactLoadingScreen from "@/components/FactLoadingScreen";
 import { useAuth } from "@/hooks/useAuth";
 import { useAiMode } from "@/hooks/useAiMode";
 import { markAnswer } from "@/lib/aiClient";
+import { formatQuestionText, getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
 import { toast } from "sonner";
 
 interface Question {
