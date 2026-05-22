@@ -1020,11 +1020,21 @@ const PracticeCardPreview = ({ question }: { question: any }) => {
           />
         )}
 
-        <div className="rounded-2xl bg-[#171b26] border border-white/5 px-4 py-8">
-          <p className="text-center sm:text-left whitespace-pre-wrap text-lg sm:text-xl font-bold leading-relaxed">
-            {question.question_text || "Question text will appear here."}
-          </p>
-        </div>
+        {(() => {
+          const raw = question.question_text || "Question text will appear here.";
+          const formatted = formatQuestionText(raw);
+          const sizeCls = getQuestionTextClass(raw);
+          const long = isLongQuestion(raw);
+          return (
+            <div
+              className={`rounded-2xl bg-[#171b26] border border-white/5 px-3 sm:px-5 py-4 sm:py-6 ${long ? "max-h-72 overflow-y-auto" : ""}`}
+            >
+              <p className={`text-left whitespace-pre-wrap font-semibold ${sizeCls}`}>
+                {formatted}
+              </p>
+            </div>
+          );
+        })()}
 
         {question.student_instructions && <p className="text-xs text-slate-400">{question.student_instructions}</p>}
 
