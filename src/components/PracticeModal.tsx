@@ -8,6 +8,7 @@ import FactLoadingScreen from "@/components/FactLoadingScreen";
 import { useAuth } from "@/hooks/useAuth";
 import { useAiMode } from "@/hooks/useAiMode";
 import { markAnswer } from "@/lib/aiClient";
+import { formatQuestionText, getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
 import { toast } from "sonner";
 
 interface Question {
@@ -281,10 +282,12 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
 
                 {/* Focus tunnel — clean question display */}
                 <motion.div
-                  className="bg-card/80 backdrop-blur-xl rounded-2xl p-6 border border-border/30"
+                  className={`bg-card/80 backdrop-blur-xl rounded-2xl px-4 sm:px-6 py-4 sm:py-6 border border-border/30 ${isLongQuestion(q.question_text) ? "max-h-72 overflow-y-auto" : ""}`}
                   layoutId={`question-${currentIdx}`}
                 >
-                  <p className="text-card-foreground leading-relaxed font-medium">{q.question_text}</p>
+                  <p className={`text-card-foreground font-medium whitespace-pre-wrap ${getQuestionTextClass(q.question_text)}`}>
+                    {formatQuestionText(q.question_text)}
+                  </p>
                 </motion.div>
 
                 <textarea

@@ -525,24 +525,57 @@ export type Database = {
       diagram_images: {
         Row: {
           created_at: string
+          created_by: string | null
+          description: string | null
           id: string
           image_url: string
+          labels: Json | null
           prompt: string
           prompt_hash: string
+          provider: string | null
+          subject: string | null
+          subtopic: string | null
+          svg_code: string | null
+          title: string | null
+          topic: string | null
+          updated_at: string
+          visual_type: string | null
         }
         Insert: {
           created_at?: string
+          created_by?: string | null
+          description?: string | null
           id?: string
           image_url: string
+          labels?: Json | null
           prompt: string
           prompt_hash: string
+          provider?: string | null
+          subject?: string | null
+          subtopic?: string | null
+          svg_code?: string | null
+          title?: string | null
+          topic?: string | null
+          updated_at?: string
+          visual_type?: string | null
         }
         Update: {
           created_at?: string
+          created_by?: string | null
+          description?: string | null
           id?: string
           image_url?: string
+          labels?: Json | null
           prompt?: string
           prompt_hash?: string
+          provider?: string | null
+          subject?: string | null
+          subtopic?: string | null
+          svg_code?: string | null
+          title?: string | null
+          topic?: string | null
+          updated_at?: string
+          visual_type?: string | null
         }
         Relationships: []
       }
