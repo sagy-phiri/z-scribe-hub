@@ -17,20 +17,21 @@ import { Sparkles, RefreshCcw, Save, Eye, CheckCircle2, Shield, Image as ImageIc
 
 type SectionKey =
   | "hook" | "big_idea" | "simple_explanation" | "key_definitions"
-  | "real_life_uses" | "career_connections" | "exam_keywords"
-  | "say_this_not_that" | "common_mistakes" | "memory_tricks"
+  | "formulas" | "pros_cons" | "real_life_uses" | "career_connections"
+  | "exam_keywords" | "say_this_not_that" | "common_mistakes" | "memory_tricks"
   | "active_recall" | "mini_practice" | "quick_recap"
-  | "exam_tips" | "quick_revision_checklist" | "listen_script";
+  | "exam_tips" | "quick_revision_checklist" | "listen_script" | "custom_sections";
 
 const SECTION_LABELS: Record<SectionKey, string> = {
   hook: "Hook", big_idea: "Big Idea", simple_explanation: "Simple Explanation",
-  key_definitions: "Key Definitions", real_life_uses: "Real-Life Uses",
+  key_definitions: "Key Definitions", formulas: "Formulas",
+  pros_cons: "Pros & Cons", real_life_uses: "Real-Life Uses",
   career_connections: "Career Connections", exam_keywords: "Exam Keywords",
   say_this_not_that: "Say This, Not That", common_mistakes: "Common Traps",
   memory_tricks: "Memory Tricks", active_recall: "Active Recall",
   mini_practice: "Mini Practice", quick_recap: "Quick Recap",
   exam_tips: "Exam Tips", quick_revision_checklist: "Revision Checklist",
-  listen_script: "Listen Script",
+  listen_script: "Listen Script", custom_sections: "Custom Sections",
 };
 
 const SummaryStudio = () => {
@@ -258,6 +259,13 @@ const SummaryStudio = () => {
               <FieldRegen label="Key Definitions" sectionKey="key_definitions" busy={regenSection === "key_definitions"} onRegen={() => regenerate("key_definitions")}>
                 <JsonField value={summary.key_definitions} onSave={(v) => saveField({ key_definitions: v })} />
               </FieldRegen>
+              <FieldRegen label="Formulas (textbook-style)" sectionKey="formulas" busy={regenSection === "formulas"} onRegen={() => regenerate("formulas")}>
+                <JsonField value={summary.formulas} onSave={(v) => saveField({ formulas: v })} />
+                <p className="text-[10px] text-muted-foreground mt-1">Array of objects: {`{ formula_name, formula, symbols_explained:[{symbol,meaning,unit}], units, when_to_use, worked_example:{question,steps,answer}, common_mistake, exam_tip }`}. Leave [] when not needed.</p>
+              </FieldRegen>
+              <FieldRegen label="Pros & Cons (toggle on for comparison subtopics)" sectionKey="pros_cons" busy={regenSection === "pros_cons"} onRegen={() => regenerate("pros_cons")}>
+                <ProsConsEditor value={summary.pros_cons} onSave={(v) => saveField({ pros_cons: v })} />
+              </FieldRegen>
               <FieldRegen label="Real-Life Uses" sectionKey="real_life_uses" busy={regenSection === "real_life_uses"} onRegen={() => regenerate("real_life_uses")}>
                 <JsonField value={summary.real_life_uses} onSave={(v) => saveField({ real_life_uses: v })} />
               </FieldRegen>
@@ -285,6 +293,14 @@ const SummaryStudio = () => {
               <FieldRegen label="Quick Recap" sectionKey="quick_recap" busy={regenSection === "quick_recap"} onRegen={() => regenerate("quick_recap")}>
                 <JsonField value={summary.quick_recap} onSave={(v) => saveField({ quick_recap: v })} />
               </FieldRegen>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm">Custom Sections</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <CustomSectionsEditor value={summary.custom_sections} onSave={(v) => saveField({ custom_sections: v })} />
+                </CardContent>
+              </Card>
             </TabsContent>
 
             <TabsContent value="visuals" className="space-y-3 pt-3">
