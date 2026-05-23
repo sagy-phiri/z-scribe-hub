@@ -475,4 +475,68 @@ const JsonField = ({ value, onSave }: { value: any; onSave: (v: any) => void }) 
   );
 };
 
+const ProsConsEditor = ({ value, onSave }: { value: any; onSave: (v: any) => void }) => {
+  const initial = value && typeof value === "object" ? value : { enabled: false, pros: [], cons: [] };
+  const [enabled, setEnabled] = useState<boolean>(!!initial.enabled);
+  const [prosText, setProsText] = useState<string>((initial.pros || []).join("\n"));
+  const [consText, setConsText] = useState<string>((initial.cons || []).join("\n"));
+  useEffect(() => {
+    setEnabled(!!initial.enabled);
+    setProsText((initial.pros || []).join("\n"));
+    setConsText((initial.cons || []).join("\n"));
+  }, [value]);
+  return (
+    <div className="space-y-2">
+      <label className="flex items-center gap-2 text-xs">
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+        Show this section to students
+      </label>
+      <div className="grid sm:grid-cols-2 gap-2">
+        <div>
+          <p className="text-[11px] font-semibold text-stat-green mb-1">Pros (one per line)</p>
+          <Textarea value={prosText} onChange={(e) => setProsText(e.target.value)} className="min-h-[120px] text-xs" />
+        </div>
+        <div>
+          <p className="text-[11px] font-semibold text-destructive mb-1">Cons (one per line)</p>
+          <Textarea value={consText} onChange={(e) => setConsText(e.target.value)} className="min-h-[120px] text-xs" />
+        </div>
+      </div>
+      <Button size="sm" className="h-7 gap-1.5 text-[11px]" onClick={() => onSave({
+        enabled,
+        pros: prosText.split("\n").map((s) => s.trim()).filter(Boolean),
+        cons: consText.split("\n").map((s) => s.trim()).filter(Boolean),
+      })}><Save className="h-3.5 w-3.5" /> Save</Button>
+    </div>
+  );
+};
+
+const CustomSectionsEditor = ({ value, onSave }: { value: any; onSave: (v: any) => void }) => {
+  const [items, setItems] = useState<any[]>(Array.isArray(value) ? value : []);
+  useEffect(() => { setItems(Array.isArray(value) ? value : []); }, [value]);
+  const update = (i: number, patch: any) => setItems(items.map((x, idx) => idx === i ? { ...x, ...patch } : x));
+  return (
+    <div className="space-y-2">
+      {items.map((sec, i) => (
+        <div key={sec.id || i} className="rounded-xl border border-border p-3 space-y-2 bg-card/40">
+          <div className="flex items-center gap-2">
+            <Input value={sec.title || ""} onChange={(e) => update(i, { title: e.target.value })} placeholder="Section title" className="text-sm" />
+            <label className="flex items-center gap-1 text-[11px] whitespace-nowrap">
+              <input type="checkbox" checked={sec.is_empty ? false : sec.enabled !== false} onChange={(e) => update(i, { enabled: e.target.checked })} />
+              Show
+            </label>
+            <Button size="icon" variant="destructive" onClick={() => setItems(items.filter((_, idx) => idx !== i))}><Trash2 className="h-3.5 w-3.5" /></Button>
+          </div>
+          <Textarea value={sec.content || ""} onChange={(e) => update(i, { content: e.target.value, is_empty: !e.target.value.trim() })} placeholder={sec.placeholder || "Write your content..."} className="text-xs min-h-[80px]" />
+        </div>
+      ))}
+      <div className="flex gap-2">
+        <Button size="sm" variant="outline" className="h-7 gap-1 text-[11px]" onClick={() => setItems([...items, {
+          id: `custom_${Date.now()}`, title: "New section", content: "", placeholder: "Write here...", icon: "sparkles", order: items.length + 1, is_empty: true, enabled: true,
+        }])}><Plus className="h-3.5 w-3.5" /> Add</Button>
+        <Button size="sm" className="h-7 gap-1.5 text-[11px]" onClick={() => onSave(items)}><Save className="h-3.5 w-3.5" /> Save all</Button>
+      </div>
+    </div>
+  );
+};
+
 export default SummaryStudio;
