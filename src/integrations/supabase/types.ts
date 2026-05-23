@@ -1479,6 +1479,7 @@ export type Database = {
           memory_tricks: Json
           mini_practice: Json
           must_know_points: Json
+          pros_cons: Json
           quick_recap: Json
           quick_revision_checklist: Json
           read_time_minutes: number | null
@@ -1518,6 +1519,7 @@ export type Database = {
           memory_tricks?: Json
           mini_practice?: Json
           must_know_points?: Json
+          pros_cons?: Json
           quick_recap?: Json
           quick_revision_checklist?: Json
           read_time_minutes?: number | null
@@ -1557,6 +1559,7 @@ export type Database = {
           memory_tricks?: Json
           mini_practice?: Json
           must_know_points?: Json
+          pros_cons?: Json
           quick_recap?: Json
           quick_revision_checklist?: Json
           read_time_minutes?: number | null
