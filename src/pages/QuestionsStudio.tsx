@@ -899,6 +899,31 @@ const QuestionEditor = ({
               disabled={!canEdit}
             />
 
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!canEdit}
+              className="gap-1.5"
+              onClick={async () => {
+                if (!question.visual_prompt) { toast.error("Add a visual prompt first"); return; }
+                const t = toast.loading("Regenerating diagram…");
+                const { data, error } = await supabase.functions.invoke("generate-diagram", {
+                  body: {
+                    prompt: question.visual_prompt,
+                    subject: question.subject, topic: question.topic, subtopic: question.subtopic,
+                    visualType: question.visual_type && question.visual_type !== "none" ? question.visual_type : "auto",
+                    forceRegenerate: true, saveToVisuals: false,
+                  },
+                });
+                toast.dismiss(t);
+                if (error || data?.error) { toast.error(data?.error || error?.message || "Failed"); return; }
+                onSave({ visual_svg: data.svgCode, visual_image_url: data.imageUrl, visual_labels: data.labels || [], visual_type: data.visualType });
+                toast.success(`Generated via ${data.provider}`);
+              }}
+            >
+              <RefreshCcw className="h-3.5 w-3.5" /> Regenerate diagram
+            </Button>
+
             <FieldText
               label="Visual image URL"
               value={question.visual_image_url || ""}

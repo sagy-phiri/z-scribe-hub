@@ -17,20 +17,21 @@ import { Sparkles, RefreshCcw, Save, Eye, CheckCircle2, Shield, Image as ImageIc
 
 type SectionKey =
   | "hook" | "big_idea" | "simple_explanation" | "key_definitions"
-  | "real_life_uses" | "career_connections" | "exam_keywords"
-  | "say_this_not_that" | "common_mistakes" | "memory_tricks"
+  | "formulas" | "pros_cons" | "real_life_uses" | "career_connections"
+  | "exam_keywords" | "say_this_not_that" | "common_mistakes" | "memory_tricks"
   | "active_recall" | "mini_practice" | "quick_recap"
-  | "exam_tips" | "quick_revision_checklist" | "listen_script";
+  | "exam_tips" | "quick_revision_checklist" | "listen_script" | "custom_sections";
 
 const SECTION_LABELS: Record<SectionKey, string> = {
   hook: "Hook", big_idea: "Big Idea", simple_explanation: "Simple Explanation",
-  key_definitions: "Key Definitions", real_life_uses: "Real-Life Uses",
+  key_definitions: "Key Definitions", formulas: "Formulas",
+  pros_cons: "Pros & Cons", real_life_uses: "Real-Life Uses",
   career_connections: "Career Connections", exam_keywords: "Exam Keywords",
   say_this_not_that: "Say This, Not That", common_mistakes: "Common Traps",
   memory_tricks: "Memory Tricks", active_recall: "Active Recall",
   mini_practice: "Mini Practice", quick_recap: "Quick Recap",
   exam_tips: "Exam Tips", quick_revision_checklist: "Revision Checklist",
-  listen_script: "Listen Script",
+  listen_script: "Listen Script", custom_sections: "Custom Sections",
 };
 
 const SummaryStudio = () => {
@@ -258,6 +259,13 @@ const SummaryStudio = () => {
               <FieldRegen label="Key Definitions" sectionKey="key_definitions" busy={regenSection === "key_definitions"} onRegen={() => regenerate("key_definitions")}>
                 <JsonField value={summary.key_definitions} onSave={(v) => saveField({ key_definitions: v })} />
               </FieldRegen>
+              <FieldRegen label="Formulas (textbook-style)" sectionKey="formulas" busy={regenSection === "formulas"} onRegen={() => regenerate("formulas")}>
+                <JsonField value={summary.formulas} onSave={(v) => saveField({ formulas: v })} />
+                <p className="text-[10px] text-muted-foreground mt-1">Array of objects: {`{ formula_name, formula, symbols_explained:[{symbol,meaning,unit}], units, when_to_use, worked_example:{question,steps,answer}, common_mistake, exam_tip }`}. Leave [] when not needed.</p>
+              </FieldRegen>
+              <FieldRegen label="Pros & Cons (toggle on for comparison subtopics)" sectionKey="pros_cons" busy={regenSection === "pros_cons"} onRegen={() => regenerate("pros_cons")}>
+                <ProsConsEditor value={summary.pros_cons} onSave={(v) => saveField({ pros_cons: v })} />
+              </FieldRegen>
               <FieldRegen label="Real-Life Uses" sectionKey="real_life_uses" busy={regenSection === "real_life_uses"} onRegen={() => regenerate("real_life_uses")}>
                 <JsonField value={summary.real_life_uses} onSave={(v) => saveField({ real_life_uses: v })} />
               </FieldRegen>
@@ -285,6 +293,14 @@ const SummaryStudio = () => {
               <FieldRegen label="Quick Recap" sectionKey="quick_recap" busy={regenSection === "quick_recap"} onRegen={() => regenerate("quick_recap")}>
                 <JsonField value={summary.quick_recap} onSave={(v) => saveField({ quick_recap: v })} />
               </FieldRegen>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm">Custom Sections</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <CustomSectionsEditor value={summary.custom_sections} onSave={(v) => saveField({ custom_sections: v })} />
+                </CardContent>
+              </Card>
             </TabsContent>
 
             <TabsContent value="visuals" className="space-y-3 pt-3">
@@ -455,6 +471,70 @@ const JsonField = ({ value, onSave }: { value: any; onSave: (v: any) => void }) 
         try { const parsed = JSON.parse(text); setErr(null); onSave(parsed); }
         catch (e: any) { setErr(e.message); }
       }}><Save className="h-3.5 w-3.5" /> Save</Button>
+    </div>
+  );
+};
+
+const ProsConsEditor = ({ value, onSave }: { value: any; onSave: (v: any) => void }) => {
+  const initial = value && typeof value === "object" ? value : { enabled: false, pros: [], cons: [] };
+  const [enabled, setEnabled] = useState<boolean>(!!initial.enabled);
+  const [prosText, setProsText] = useState<string>((initial.pros || []).join("\n"));
+  const [consText, setConsText] = useState<string>((initial.cons || []).join("\n"));
+  useEffect(() => {
+    setEnabled(!!initial.enabled);
+    setProsText((initial.pros || []).join("\n"));
+    setConsText((initial.cons || []).join("\n"));
+  }, [value]);
+  return (
+    <div className="space-y-2">
+      <label className="flex items-center gap-2 text-xs">
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+        Show this section to students
+      </label>
+      <div className="grid sm:grid-cols-2 gap-2">
+        <div>
+          <p className="text-[11px] font-semibold text-stat-green mb-1">Pros (one per line)</p>
+          <Textarea value={prosText} onChange={(e) => setProsText(e.target.value)} className="min-h-[120px] text-xs" />
+        </div>
+        <div>
+          <p className="text-[11px] font-semibold text-destructive mb-1">Cons (one per line)</p>
+          <Textarea value={consText} onChange={(e) => setConsText(e.target.value)} className="min-h-[120px] text-xs" />
+        </div>
+      </div>
+      <Button size="sm" className="h-7 gap-1.5 text-[11px]" onClick={() => onSave({
+        enabled,
+        pros: prosText.split("\n").map((s) => s.trim()).filter(Boolean),
+        cons: consText.split("\n").map((s) => s.trim()).filter(Boolean),
+      })}><Save className="h-3.5 w-3.5" /> Save</Button>
+    </div>
+  );
+};
+
+const CustomSectionsEditor = ({ value, onSave }: { value: any; onSave: (v: any) => void }) => {
+  const [items, setItems] = useState<any[]>(Array.isArray(value) ? value : []);
+  useEffect(() => { setItems(Array.isArray(value) ? value : []); }, [value]);
+  const update = (i: number, patch: any) => setItems(items.map((x, idx) => idx === i ? { ...x, ...patch } : x));
+  return (
+    <div className="space-y-2">
+      {items.map((sec, i) => (
+        <div key={sec.id || i} className="rounded-xl border border-border p-3 space-y-2 bg-card/40">
+          <div className="flex items-center gap-2">
+            <Input value={sec.title || ""} onChange={(e) => update(i, { title: e.target.value })} placeholder="Section title" className="text-sm" />
+            <label className="flex items-center gap-1 text-[11px] whitespace-nowrap">
+              <input type="checkbox" checked={sec.is_empty ? false : sec.enabled !== false} onChange={(e) => update(i, { enabled: e.target.checked })} />
+              Show
+            </label>
+            <Button size="icon" variant="destructive" onClick={() => setItems(items.filter((_, idx) => idx !== i))}><Trash2 className="h-3.5 w-3.5" /></Button>
+          </div>
+          <Textarea value={sec.content || ""} onChange={(e) => update(i, { content: e.target.value, is_empty: !e.target.value.trim() })} placeholder={sec.placeholder || "Write your content..."} className="text-xs min-h-[80px]" />
+        </div>
+      ))}
+      <div className="flex gap-2">
+        <Button size="sm" variant="outline" className="h-7 gap-1 text-[11px]" onClick={() => setItems([...items, {
+          id: `custom_${Date.now()}`, title: "New section", content: "", placeholder: "Write here...", icon: "sparkles", order: items.length + 1, is_empty: true, enabled: true,
+        }])}><Plus className="h-3.5 w-3.5" /> Add</Button>
+        <Button size="sm" className="h-7 gap-1.5 text-[11px]" onClick={() => onSave(items)}><Save className="h-3.5 w-3.5" /> Save all</Button>
+      </div>
     </div>
   );
 };
