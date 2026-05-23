@@ -85,6 +85,11 @@ const FULL_SCHEMA = `{
       "exam_tip": "string"
     }
   ],
+  "pros_cons": {
+    "enabled": false,
+    "pros": ["short pro statement"],
+    "cons": ["short con statement"]
+  },
   "real_life_uses": [
     { "title": "string", "description": "1-2 sentence real-life scenario" }
   ],
@@ -143,6 +148,7 @@ const SECTION_SCHEMAS: Record<string, string> = {
         }
       ]
     }`,
+  pros_cons: `{ "pros_cons": { "enabled": false, "pros": ["..."], "cons": ["..."] } }`,
   real_life_uses: `{ "real_life_uses": [{ "title":"...", "description":"..." }] }`,
   career_connections: `{ "career_connections": [{ "career":"...", "why":"..." }] }`,
   exam_keywords: `{ "exam_keywords": ["..."] }`,
@@ -256,6 +262,7 @@ Rules:
 - "memory_tricks": at least 2, preferably one mnemonic and one analogy.
 - "listen_script": pure natural narration suitable for text-to-speech.
 - "formulas": include only if useful for this subtopic.
+- "pros_cons": set "enabled": true ONLY when the subtopic genuinely benefits from comparison (e.g. renewable energy, fertilizers, transplants, preservatives, transport methods, asexual vs sexual reproduction). Otherwise return { "enabled": false, "pros": [], "cons": [] }.
 - For Biology, include word equations where useful, for example photosynthesis, respiration, magnification, BMI, transpiration rate, energy flow calculations, or genetics ratios if relevant.
 - For Physics, Chemistry and Mathematics, include formulas wherever relevant.
 - Original wording.
@@ -523,6 +530,13 @@ Deno.serve(async (req) => {
       short_summary: parsed.big_idea || parsed.short_summary || "",
       key_definitions: ensureArray(parsed.key_definitions),
       formulas: ensureArray(parsed.formulas),
+      pros_cons: parsed.pros_cons && typeof parsed.pros_cons === "object"
+        ? {
+            enabled: Boolean(parsed.pros_cons.enabled),
+            pros: ensureArray(parsed.pros_cons.pros),
+            cons: ensureArray(parsed.pros_cons.cons),
+          }
+        : { enabled: false, pros: [], cons: [] },
       real_life_uses: ensureArray(parsed.real_life_uses),
       career_connections: ensureArray(parsed.career_connections),
       exam_keywords: ensureArray(parsed.exam_keywords),
