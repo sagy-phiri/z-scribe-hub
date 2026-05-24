@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Navigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
@@ -15,7 +15,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { toast } from "sonner";
-import MultipartQuestionRenderer from "@/components/MultipartQuestionRenderer";
 
 import {
   HelpCircle,
@@ -32,9 +31,117 @@ import {
   Zap,
   Eye,
   FileText,
+  ChevronLeft,
+  ChevronRight,
+  SkipForward,
 } from "lucide-react";
 
 type QuestionStatus = "draft" | "needs_review" | "approved" | "published";
+
+const superscriptMap: Record<string, string> = {
+  "0": "⁰",
+  "1": "¹",
+  "2": "²",
+  "3": "³",
+  "4": "⁴",
+  "5": "⁵",
+  "6": "⁶",
+  "7": "⁷",
+  "8": "⁸",
+  "9": "⁹",
+  "-": "⁻",
+};
+
+const subscriptMap: Record<string, string> = {
+  "0": "₀",
+  "1": "₁",
+  "2": "₂",
+  "3": "₃",
+  "4": "₄",
+  "5": "₅",
+  "6": "₆",
+  "7": "₇",
+  "8": "₈",
+  "9": "₉",
+};
+
+const toSuperscript = (value: string) =>
+  value
+    .split("")
+    .map((char) => superscriptMap[char] || char)
+    .join("");
+
+const toSubscript = (value: string) =>
+  value
+    .split("")
+    .map((char) => subscriptMap[char] || char)
+    .join("");
+
+const formatDisplayText = (raw: unknown) => {
+  let text = String(raw || "");
+
+  text = text
+    .replace(/\bcm\^2\b/g, "cm²")
+    .replace(/\bcm\^3\b/g, "cm³")
+    .replace(/\bmm\^2\b/g, "mm²")
+    .replace(/\bmm\^3\b/g, "mm³")
+    .replace(/\bm\^2\b/g, "m²")
+    .replace(/\bm\^3\b/g, "m³")
+    .replace(/\bkm\^2\b/g, "km²")
+    .replace(/\bkm\^3\b/g, "km³")
+    .replace(/\bH2O\b/g, "H₂O")
+    .replace(/\bCO2\b/g, "CO₂")
+    .replace(/\bO2\b/g, "O₂")
+    .replace(/\bH2SO4\b/g, "H₂SO₄")
+    .replace(/\bNa2CO3\b/g, "Na₂CO₃")
+    .replace(/\bCaCO3\b/g, "CaCO₃");
+
+  text = text.replace(/([a-zA-Z0-9)])\^(-?\d+)/g, (_, base, power) => {
+    return `${base}${toSuperscript(power)}`;
+  });
+
+  text = text.replace(/([A-Z][a-z]?)(\d+)/g, (_, element, number) => {
+    return `${element}${toSubscript(number)}`;
+  });
+
+  text = text
+    .replace(/\bdiagram below\b/gi, "diagram above")
+    .replace(/\bfigure below\b/gi, "figure above")
+    .replace(/\bimage below\b/gi, "image above")
+    .replace(/\btable below\b/gi, "table above")
+    .replace(/\bdiagram shown below\b/gi, "diagram shown above")
+    .replace(/\bfigure shown below\b/gi, "figure shown above")
+    .replace(/\bimage shown below\b/gi, "image shown above")
+    .replace(/\btable shown below\b/gi, "table shown above");
+
+  text = text
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/data:image\/[a-zA-Z+]+;base64,[A-Za-z0-9+/=\s]+/g, "")
+    .replace(/\[\s*(Visual|Diagram|Image|Figure)\s*[:\-][^\]]*\]/gi, "")
+    .replace(/<svg[\s\S]*?<\/svg>/gi, "")
+    .trim();
+
+  return text;
+};
+
+const getQuestionTextClass = (text: string) => {
+  const length = text.length;
+
+  if (length < 120) return "text-base sm:text-lg leading-relaxed";
+  if (length < 300) return "text-sm sm:text-base leading-relaxed";
+  if (length < 600) return "text-sm leading-relaxed";
+  return "text-sm leading-relaxed max-h-72 overflow-y-auto pr-1";
+};
+
+const normalizeTable = (table: any) => {
+  if (!table || typeof table !== "object") return null;
+
+  if (Array.isArray(table.columns) && Array.isArray(table.rows)) {
+    return table;
+  }
+
+  return null;
+};
 
 const getQuestionNumber = (q: any, fallback: number) => {
   const display = Number(q?.display_order);
@@ -56,6 +163,279 @@ const sortQuestions = (rows: any[]) => {
 
     return new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
   });
+};
+
+const TableRenderer = ({ table }: { table: any }) => {
+  const normal = normalizeTable(table);
+  if (!normal) return null;
+
+  return (
+    <div className="w-full overflow-x-auto rounded-2xl border bg-card">
+      <table className="w-full min-w-[520px] text-xs sm:text-sm">
+        <thead>
+          <tr className="bg-muted">
+            {normal.columns.map((column: string, index: number) => (
+              <th key={index} className="px-3 py-2 text-left font-bold">
+                {formatDisplayText(column)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+
+        <tbody>
+          {normal.rows.map((row: string[], rowIndex: number) => (
+            <tr key={rowIndex} className="border-t">
+              {row.map((cell: string, cellIndex: number) => (
+                <td key={cellIndex} className="px-3 py-2 align-top">
+                  {formatDisplayText(cell)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+const VisualRenderer = ({ question }: { question: any }) => {
+  const svg = String(question?.visual_svg || "").trim();
+  const imageUrl = String(question?.visual_image_url || "").trim();
+
+  if (!svg && !imageUrl) return null;
+
+  return (
+    <div className="rounded-2xl border bg-white p-2 sm:p-3 shadow-sm">
+      {svg ? (
+        <div
+          className="mx-auto w-full max-h-[360px] overflow-auto [&_svg]:w-full [&_svg]:h-auto"
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
+      ) : (
+        <img src={imageUrl} alt="Question visual" className="mx-auto max-h-[360px] w-full object-contain" />
+      )}
+
+      <p className="mt-2 text-center text-[11px] text-muted-foreground">
+        Use the diagram above to answer the question.
+      </p>
+    </div>
+  );
+};
+
+const AnswerBox = ({
+  id,
+  value,
+  placeholder,
+  lines,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  placeholder: string;
+  lines: number;
+  onChange: (id: string, value: string) => void;
+}) => {
+  return (
+    <Textarea
+      value={value || ""}
+      onChange={(e) => onChange(id, e.target.value)}
+      placeholder={placeholder || "Type your answer..."}
+      className="resize-none rounded-2xl text-sm"
+      style={{
+        minHeight: `${Math.max(4, lines || 4) * 28}px`,
+      }}
+    />
+  );
+};
+
+const MultipartQuestionRenderer = ({
+  question,
+  answers,
+  onAnswerChange,
+  onSubmit,
+}: {
+  question: any;
+  answers: Record<string, string>;
+  onAnswerChange: (id: string, value: string) => void;
+  onSubmit?: () => void;
+}) => {
+  const parts = Array.isArray(question?.question_parts) ? question.question_parts : [];
+  const isMultipart = question?.question_format === "stem_parts" && parts.length > 0;
+
+  const steps: any[] = useMemo(() => {
+    if (!isMultipart) return [{ type: "single", id: "single", label: "Question" }];
+
+    return [
+      { type: "stem", id: "stem", label: "Stem" },
+      ...parts.map((part: any, index: number) => ({
+        type: "part",
+        id: part.id || String.fromCharCode(97 + index),
+        label: String(part.label || `(${String.fromCharCode(97 + index)})`)
+          .replace(/[()]/g, "")
+          .toUpperCase(),
+        part,
+      })),
+    ];
+  }, [isMultipart, parts]);
+
+  const [stepIndex, setStepIndex] = useState(0);
+  const step: any = steps[stepIndex];
+
+  const goPrev = () => setStepIndex((current) => Math.max(0, current - 1));
+  const goNext = () => setStepIndex((current) => Math.min(steps.length - 1, current + 1));
+
+  const singleText = formatDisplayText(question?.question_text);
+  const stemText = formatDisplayText(question?.question_stem || question?.context);
+
+  return (
+    <div
+      className="space-y-4"
+      onTouchStart={(e) => {
+        const x = e.touches[0].clientX;
+        (e.currentTarget as any).dataset.startX = String(x);
+      }}
+      onTouchEnd={(e) => {
+        const startX = Number((e.currentTarget as any).dataset.startX || 0);
+        const endX = e.changedTouches[0].clientX;
+        const diff = endX - startX;
+
+        if (Math.abs(diff) < 60) return;
+        if (diff < 0) goNext();
+        if (diff > 0) goPrev();
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        {steps.map((s, index) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => setStepIndex(index)}
+            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+              index === stepIndex
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted text-muted-foreground hover:bg-muted/80"
+            }`}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      {!isMultipart && (
+        <div className="space-y-4">
+          <VisualRenderer question={question} />
+          <TableRenderer table={question?.stem_table} />
+
+          <div className="rounded-2xl border bg-muted/30 p-3 sm:p-4">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <Badge variant="outline">{question?.marks || 1} mark(s)</Badge>
+              <Badge variant="secondary">{question?.command_word || "answer"}</Badge>
+            </div>
+
+            <p className={`whitespace-pre-wrap ${getQuestionTextClass(singleText)}`}>
+              {singleText || "No question text yet."}
+            </p>
+          </div>
+
+          <AnswerBox
+            id="single"
+            value={answers.single || ""}
+            placeholder={question?.answer_space_placeholder || "Type your answer..."}
+            lines={question?.answer_space_lines || 4}
+            onChange={onAnswerChange}
+          />
+
+          <Button
+            type="button"
+            onClick={onSubmit}
+            disabled={!String(answers.single || "").trim()}
+            className="w-full rounded-2xl"
+          >
+            <CheckCircle2 className="mr-2 h-4 w-4" />
+            Submit Answer
+          </Button>
+        </div>
+      )}
+
+      {isMultipart && step.type === "stem" && (
+        <div className="space-y-4">
+          <VisualRenderer question={question} />
+          <TableRenderer table={question?.stem_table} />
+
+          <div className="rounded-2xl border bg-muted/30 p-3 sm:p-4">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <Badge variant="outline">{question?.marks || 1} total mark(s)</Badge>
+              <Badge variant="secondary">Read first</Badge>
+            </div>
+
+            <p className={`whitespace-pre-wrap ${getQuestionTextClass(stemText)}`}>
+              {stemText || "Read the information above before answering the question parts."}
+            </p>
+          </div>
+
+          <Button type="button" onClick={goNext} className="w-full rounded-2xl">
+            Start Question
+            <ChevronRight className="ml-2 h-4 w-4" />
+          </Button>
+        </div>
+      )}
+
+      {isMultipart && step.type === "part" && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border bg-muted/30 p-3 sm:p-4">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <Badge variant="secondary">
+                Question {question?.display_order || ""}
+                {step.part?.label || ""}
+              </Badge>
+              <Badge variant="outline">{step.part?.marks || 1} mark(s)</Badge>
+            </div>
+
+            <p className={`whitespace-pre-wrap ${getQuestionTextClass(formatDisplayText(step.part?.question_text))}`}>
+              {formatDisplayText(step.part?.question_text)}
+            </p>
+          </div>
+
+          <AnswerBox
+            id={step.id}
+            value={answers[step.id] || ""}
+            placeholder={step.part?.placeholder || "Type your answer..."}
+            lines={step.part?.answer_space_lines || 4}
+            onChange={onAnswerChange}
+          />
+
+          <div className="grid grid-cols-3 gap-2">
+            <Button type="button" variant="outline" onClick={goPrev} disabled={stepIndex === 0} className="rounded-2xl">
+              <ChevronLeft className="h-4 w-4" />
+              <span className="hidden sm:inline">Previous</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={goNext}
+              disabled={stepIndex === steps.length - 1}
+              className="rounded-2xl"
+            >
+              <SkipForward className="h-4 w-4" />
+              <span className="hidden sm:inline">Skip</span>
+            </Button>
+
+            {stepIndex === steps.length - 1 ? (
+              <Button type="button" onClick={onSubmit} className="rounded-2xl">
+                Submit
+              </Button>
+            ) : (
+              <Button type="button" onClick={goNext} className="rounded-2xl">
+                Next
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 };
 
 const QuestionsStudio = () => {
@@ -117,10 +497,12 @@ const QuestionsStudio = () => {
     loadQuestions(pendingQuestionId).then(() => {
       if (pendingQuestionId) setPendingQuestionId("");
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subjectName, topicName, subtopic]);
 
   useEffect(() => {
     if (canView) refreshList();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canView, filter]);
 
   const loadQuestions = async (preferredId?: string) => {
@@ -774,7 +1156,6 @@ const QuestionEditor = ({
               textarea
               disabled={!canEdit}
             />
-
             <FieldText
               label="Question text / legacy fallback"
               value={question.question_text || ""}
@@ -842,7 +1223,6 @@ const QuestionEditor = ({
                 onSave={(v) => onSave({ marks: v })}
                 disabled={!canEdit}
               />
-
               <NumberField
                 label="Minutes"
                 value={question.time_limit_minutes || 1}
@@ -887,7 +1267,6 @@ const QuestionEditor = ({
               textarea
               disabled={!canEdit}
             />
-
             <FieldText
               label="Syllabus skill"
               value={question.syllabus_skill || ""}
@@ -895,7 +1274,6 @@ const QuestionEditor = ({
               textarea
               disabled={!canEdit}
             />
-
             <FieldText
               label="Context"
               value={question.context || ""}
@@ -929,7 +1307,6 @@ const QuestionEditor = ({
               onSave={(v) => onSave({ answer_space_placeholder: v })}
               disabled={!canEdit}
             />
-
             <PracticeCardPreview question={question} />
           </TabsContent>
 
@@ -941,49 +1318,42 @@ const QuestionEditor = ({
               textarea
               disabled={!canEdit}
             />
-
             <JsonField
               label="Marking points"
               value={question.marking_points || []}
               onSave={(v) => onSave({ marking_points: v })}
               disabled={!canEdit}
             />
-
             <JsonField
               label="Accepted keywords"
               value={question.accepted_keywords || []}
               onSave={(v) => onSave({ accepted_keywords: v })}
               disabled={!canEdit}
             />
-
             <JsonField
               label="Rejected phrases"
               value={question.rejected_phrases || []}
               onSave={(v) => onSave({ rejected_phrases: v })}
               disabled={!canEdit}
             />
-
             <JsonField
               label="Common mistakes"
               value={question.common_mistakes || []}
               onSave={(v) => onSave({ common_mistakes: v })}
               disabled={!canEdit}
             />
-
             <JsonField
               label="Say this, not that"
               value={question.say_this_not_that || []}
               onSave={(v) => onSave({ say_this_not_that: v })}
               disabled={!canEdit}
             />
-
             <JsonField
               label="Answer checking rules"
               value={question.answer_checking_rules || []}
               onSave={(v) => onSave({ answer_checking_rules: v })}
               disabled={!canEdit}
             />
-
             <FieldText
               label="Explanation after marking"
               value={question.explanation || ""}
@@ -1072,14 +1442,12 @@ const QuestionEditor = ({
               onSave={(v) => onSave({ visual_image_url: v })}
               disabled={!canEdit}
             />
-
             <JsonField
               label="Visual labels"
               value={question.visual_labels || []}
               onSave={(v) => onSave({ visual_labels: v })}
               disabled={!canEdit}
             />
-
             <SvgField value={question.visual_svg || ""} onSave={(v) => onSave({ visual_svg: v })} disabled={!canEdit} />
           </TabsContent>
         </Tabs>
