@@ -595,9 +595,7 @@ const QuestionsStudio = () => {
                           selectedQuestion?.id === q.id ? "border-primary bg-primary/10" : "hover:bg-secondary"
                         }`}
                       >
-                        <div className="font-semibold truncate">
-                          Question {number}
-                        </div>
+                        <div className="font-semibold truncate">Question {number}</div>
 
                         <p className="mt-1 line-clamp-2 text-muted-foreground">
                           {q.question_stem || q.question_text || "No text yet"}
@@ -795,7 +793,12 @@ const QuestionEditor = ({
             <JsonField
               label="Question parts: (a), (b), (c)"
               value={question.question_parts || []}
-              onSave={(v) => onSave({ question_parts: v, question_format: Array.isArray(v) && v.length ? "stem_parts" : question.question_format })}
+              onSave={(v) =>
+                onSave({
+                  question_parts: v,
+                  question_format: Array.isArray(v) && v.length ? "stem_parts" : question.question_format,
+                })
+              }
               disabled={!canEdit}
             />
 
@@ -852,7 +855,18 @@ const QuestionEditor = ({
               <SmallSelect
                 label="Command word"
                 value={question.command_word || "state"}
-                options={["state", "define", "describe", "explain", "compare", "suggest", "calculate", "evaluate", "identify", "label"]}
+                options={[
+                  "state",
+                  "define",
+                  "describe",
+                  "explain",
+                  "compare",
+                  "suggest",
+                  "calculate",
+                  "evaluate",
+                  "identify",
+                  "label",
+                ]}
                 onChange={(v) => onSave({ command_word: v })}
                 disabled={!canEdit}
               />
@@ -1120,9 +1134,7 @@ const PracticeCardPreview = ({ question }: { question: any }) => {
 
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge className="bg-white/10 text-white border-white/10 hover:bg-white/10">
-                Focus Mode
-              </Badge>
+              <Badge className="bg-white/10 text-white border-white/10 hover:bg-white/10">Focus Mode</Badge>
               <Badge className="bg-amber-400/20 text-amber-200 border-amber-300/20 hover:bg-amber-400/20">
                 <Flame className="h-3 w-3 mr-1" /> 7 day streak
               </Badge>
@@ -1148,4 +1160,182 @@ const PracticeCardPreview = ({ question }: { question: any }) => {
             <div className="flex items-center gap-1 text-[11px] text-white/60">
               <Zap className="h-3 w-3" /> Marks
             </div>
-            <div className="font-bold">{question.marks || 1}</div
+            <div className="font-bold">{question.marks || 1}</div>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 border border-white/10 p-3">
+            <div className="flex items-center gap-1 text-[11px] text-white/60">
+              <Target className="h-3 w-3" /> Level
+            </div>
+            <div className="font-bold capitalize truncate">{question.difficulty || "medium"}</div>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 border border-white/10 p-3">
+            <div className="flex items-center gap-1 text-[11px] text-white/60">
+              <FileText className="h-3 w-3" /> Steps
+            </div>
+            <div className="font-bold">{totalSteps}</div>
+          </div>
+        </div>
+
+        <div className="relative space-y-1">
+          <div className="flex justify-between text-[11px] text-white/60">
+            <span>Answer progress</span>
+            <span>{progress}%</span>
+          </div>
+          <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-amber-300 via-primary to-cyan-300"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-background text-foreground rounded-t-[2rem] p-3 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="secondary" className="gap-1">
+            <Eye className="h-3 w-3" /> Practice preview
+          </Badge>
+
+          <Badge variant="outline">{question.question_title || "Question"}</Badge>
+
+          {question.question_format === "stem_parts" && <Badge variant="outline">Stem + parts</Badge>}
+        </div>
+
+        <MultipartQuestionRenderer
+          question={question}
+          answers={answers}
+          onAnswerChange={(id, v) => setAnswers((prev) => ({ ...prev, [id]: v }))}
+          onSubmit={() => toast.info("Preview only — submit is disabled here.")}
+        />
+      </div>
+    </div>
+  );
+};
+
+const FieldText = ({ label, value, onSave, textarea, disabled }: any) => {
+  const [v, setV] = useState(value);
+
+  useEffect(() => setV(value), [value]);
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+      {textarea ? (
+        <Textarea value={v} onChange={(e) => setV(e.target.value)} className="min-h-[100px]" disabled={disabled} />
+      ) : (
+        <Input value={v} onChange={(e) => setV(e.target.value)} disabled={disabled} />
+      )}
+      <Button size="sm" onClick={() => onSave(v)} disabled={disabled} className="h-8 w-full sm:w-auto gap-1.5 text-xs">
+        <Save className="h-3.5 w-3.5" />
+        Save
+      </Button>
+    </div>
+  );
+};
+
+const NumberField = ({ label, value, onSave, disabled }: any) => {
+  const [v, setV] = useState(value);
+
+  useEffect(() => setV(value), [value]);
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+      <Input type="number" value={v} onChange={(e) => setV(Number(e.target.value))} disabled={disabled} />
+      <Button size="sm" onClick={() => onSave(v)} disabled={disabled} className="h-8 w-full sm:w-auto gap-1.5 text-xs">
+        <Save className="h-3.5 w-3.5" />
+        Save
+      </Button>
+    </div>
+  );
+};
+
+const SmallSelect = ({ label, value, options, onChange, disabled }: any) => (
+  <div className="space-y-2">
+    <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+    <Select value={value || options[0]} onValueChange={onChange} disabled={disabled}>
+      <SelectTrigger>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option: string) => (
+          <SelectItem key={option} value={option}>
+            {option}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  </div>
+);
+
+const JsonField = ({ label, value, onSave, disabled }: any) => {
+  const [text, setText] = useState(JSON.stringify(value ?? [], null, 2));
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    setText(JSON.stringify(value ?? [], null, 2));
+    setErr(null);
+  }, [value]);
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+      <Textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        className="font-mono text-[11px] min-h-[130px]"
+        disabled={disabled}
+      />
+      {err && <p className="text-xs text-destructive">{err}</p>}
+      <Button
+        size="sm"
+        disabled={disabled}
+        className="h-8 w-full sm:w-auto gap-1.5 text-xs"
+        onClick={() => {
+          try {
+            const parsed = JSON.parse(text);
+            setErr(null);
+            onSave(parsed);
+          } catch (e: any) {
+            setErr(e.message);
+          }
+        }}
+      >
+        <Save className="h-3.5 w-3.5" />
+        Save JSON
+      </Button>
+    </div>
+  );
+};
+
+const SvgField = ({ value, onSave, disabled }: any) => {
+  const [v, setV] = useState(value);
+
+  useEffect(() => setV(value), [value]);
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-muted-foreground">SVG code</p>
+      <Textarea
+        value={v}
+        onChange={(e) => setV(e.target.value)}
+        className="font-mono text-[11px] min-h-[160px]"
+        disabled={disabled}
+        placeholder="<svg viewBox='0 0 800 500'>...</svg>"
+      />
+      <Button size="sm" disabled={disabled} onClick={() => onSave(v)} className="h-8 w-full sm:w-auto gap-1.5 text-xs">
+        <Save className="h-3.5 w-3.5" />
+        Save SVG
+      </Button>
+      {v && (
+        <div className="rounded-xl border bg-white p-2 overflow-auto">
+          <div dangerouslySetInnerHTML={{ __html: v }} />
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default QuestionsStudio;
