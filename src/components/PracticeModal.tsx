@@ -10,7 +10,7 @@ import { useAiMode } from "@/hooks/useAiMode";
 import { markAnswer } from "@/lib/aiClient";
 import { formatQuestionText, getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
 import MultipartQuestionRenderer from "@/components/MultipartQuestionRenderer";
-import { hasParts, detectInlineParts } from "@/lib/questionParse";
+import { hasParts, detectInlineParts, cleanQuestionText } from "@/lib/questionParse";
 import { toast } from "sonner";
 
 interface Question {
@@ -284,7 +284,6 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
 
                 {/* Focus tunnel — cleaned question display (image markdown / base64 stripped) */}
                 {(() => {
-                  const { cleanQuestionText } = require("@/lib/questionParse");
                   const cleaned = cleanQuestionText(q.question_text || "");
                   return (
                     <motion.div
