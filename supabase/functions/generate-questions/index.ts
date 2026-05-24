@@ -237,7 +237,6 @@ const ONE_QUESTION_SCHEMA = `{
     "visual_type": "none|svg_diagram|graph|table|flowchart|labelled_diagram",
     "svg_code": "",
     "labels": []
-  }
   },
 
   "question_format": "single|stem_parts",
@@ -254,7 +253,6 @@ const ONE_QUESTION_SCHEMA = `{
 //   ]
 // and question_text should hold only the FIRST part (legacy fallback display).
 // stem_table (optional) shape: {"columns":["..."], "rows":[["..."]]}
-const _SCHEMA_HINT = `}`;
 
 function buildOneQuestionMessages(args: {
   subject: string;
