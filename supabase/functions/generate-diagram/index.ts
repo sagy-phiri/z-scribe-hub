@@ -11,6 +11,7 @@ const corsHeaders = {
 
 const SUPER_ADMIN_EMAIL = "saggyphiri@outlook.com";
 const BUCKET_NAME = "diagram-images";
+const AI_FOLDER = "ai-generated";
 
 type ImageResult = {
   base64: string;
@@ -19,8 +20,24 @@ type ImageResult = {
   model: string;
 };
 
+type RequestBody = {
+  prompt?: string;
+  subject?: string;
+  topic?: string;
+  subtopic?: string;
+  visualType?: string;
+  visual_type?: string;
+  questionText?: string;
+  question_text?: string;
+  labelLetters?: string[];
+  visual_labels?: string[];
+  forceRegenerate?: boolean;
+  force?: boolean;
+  saveToVisuals?: boolean;
+};
+
 function clean(value: unknown) {
-  return String(value || "").trim();
+  return String(value ?? "").trim();
 }
 
 function json(status: number, body: unknown) {
@@ -42,6 +59,96 @@ async function sha256(text: string): Promise<string> {
     .join("");
 }
 
+function parseProviderPriority(value: unknown) {
+  if (Array.isArray(value)) {
+    return value.map((x) => clean(x).toLowerCase()).filter(Boolean);
+  }
+
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) {
+        return parsed.map((x) => clean(x).toLowerCase()).filter(Boolean);
+      }
+    } catch {
+      // continue
+    }
+
+    return value
+      .split(",")
+      .map((x) => x.trim().toLowerCase())
+      .filter(Boolean);
+  }
+
+  return [];
+}
+
+function normalizeProviderName(provider: string) {
+  const p = provider.toLowerCase().trim();
+
+  if (["ai", "ai_api", "ai-api", "router", "image_router", "internal"].includes(p)) return "ai_api";
+  if (["openai", "gpt", "chatgpt"].includes(p)) return "openai";
+  if (["gemini", "google", "google_ai", "google-ai"].includes(p)) return "gemini";
+  if (["stability", "stability_ai", "stability-ai"].includes(p)) return "stability";
+  if (["replicate"].includes(p)) return "replicate";
+  if (["together", "together_ai", "together-ai"].includes(p)) return "together";
+
+  return p;
+}
+
+function isImageProvider(provider: string) {
+  return ["ai_api", "openai", "gemini", "stability", "replicate", "together"].includes(normalizeProviderName(provider));
+}
+
+async function getProviderPriority(admin: any) {
+  const { data: settings } = await admin.from("ai_settings").select("*").eq("id", 1).maybeSingle();
+
+  const envPriority = parseProviderPriority(Deno.env.get("IMAGE_PROVIDER_PRIORITY"));
+
+  const dbImagePriority = parseProviderPriority(settings?.image_provider_priority);
+  const dbDefaultPriority = parseProviderPriority(settings?.default_provider_priority);
+
+  const raw =
+    envPriority.length > 0
+      ? envPriority
+      : dbImagePriority.length > 0
+        ? dbImagePriority
+        : dbDefaultPriority.length > 0
+          ? dbDefaultPriority
+          : ["ai_api", "openai", "gemini", "stability", "replicate", "together"];
+
+  const normalized = raw.map(normalizeProviderName);
+
+  const supported = normalized.filter(isImageProvider);
+
+  const finalPriority = supported.length > 0 ? supported : ["ai_api", "openai", "gemini"];
+
+  return [...new Set(finalPriority)];
+}
+
+async function getEnabledProviderMap(admin: any) {
+  const { data: statusRows } = await admin.from("ai_provider_status").select("provider, enabled, cooldown_until");
+
+  const now = Date.now();
+  const enabledMap = new Map<string, boolean>();
+
+  (statusRows ?? []).forEach((r: any) => {
+    const provider = normalizeProviderName(clean(r.provider));
+    const enabled = Boolean(r.enabled) && (!r.cooldown_until || new Date(r.cooldown_until).getTime() < now);
+    enabledMap.set(provider, enabled);
+  });
+
+  return enabledMap;
+}
+
+function providerIsEnabled(provider: string, enabledMap: Map<string, boolean>) {
+  const p = normalizeProviderName(provider);
+
+  if (!enabledMap.has(p)) return true;
+
+  return enabledMap.get(p) === true;
+}
+
 function normalizeReferenceText(text: string) {
   return clean(text)
     .replace(/\bdiagram below\b/gi, "diagram above")
@@ -56,19 +163,80 @@ function normalizeReferenceText(text: string) {
     .replace(/\bdiagram given below\b/gi, "diagram given above")
     .replace(/\bimage given below\b/gi, "image given above")
     .replace(/\bfigure given below\b/gi, "figure given above")
-    .replace(/\btable given below\b/gi, "table given above");
+    .replace(/\btable given below\b/gi, "table given above")
+    .replace(/<svg[\s\S]*?<\/svg>/gi, "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[\s*(Visual|Diagram|Image|Figure)\s*[:\-][^\]]*\]/gi, "")
+    .replace(/data:image\/[a-zA-Z+]+;base64,[A-Za-z0-9+/=\s]+/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
-function extractRequestedLetters(prompt: string) {
-  const text = prompt.toUpperCase();
+function normalizeLetters(value: unknown) {
+  if (!Array.isArray(value)) return [];
 
-  const explicit = text.match(/\b(?:LABEL|LABELLED|LABELED)\s+([A-Z](?:\s*,\s*[A-Z]|\s+AND\s+[A-Z]|\s+[A-Z]){1,8})/);
+  return [...new Set(value.map((x) => clean(x).toUpperCase()).filter((x) => /^[A-H]$/.test(x)))].slice(0, 8);
+}
 
-  if (!explicit) return [];
+function extractRequestedLetters(text: string) {
+  const source = String(text || "").toUpperCase();
 
-  const letters = explicit[1].match(/[A-Z]/g) || [];
+  const rangeMatch = source.match(
+    /\b(?:LABEL|LABELLED|LABELED|PARTS?|LETTERS?|STRUCTURES?)\s+(?:FROM\s+)?([A-H])\s*(?:TO|-|–)\s*([A-H])\b/,
+  );
 
-  return [...new Set(letters)].filter((x) => x.length === 1).slice(0, 10);
+  if (rangeMatch) {
+    const start = rangeMatch[1].charCodeAt(0);
+    const end = rangeMatch[2].charCodeAt(0);
+    const letters: string[] = [];
+
+    for (let code = Math.min(start, end); code <= Math.max(start, end); code++) {
+      letters.push(String.fromCharCode(code));
+    }
+
+    return letters.slice(0, 8);
+  }
+
+  const listMatch = source.match(
+    /\b(?:LABEL|LABELLED|LABELED|PARTS?|LETTERS?|STRUCTURES?)\s+((?:[A-H]\s*(?:,|AND|&)?\s*){2,})/,
+  );
+
+  if (listMatch) {
+    const letters = listMatch[1].match(/\b[A-H]\b/g) || [];
+    return [...new Set(letters)].slice(0, 8);
+  }
+
+  const simpleLetters = source.match(/\b[A-H]\b/g) || [];
+
+  if (
+    /\bLABEL|LABELLED|LABELED|PART|PARTS|LETTER|LETTERS|STRUCTURE|STRUCTURES\b/.test(source) &&
+    simpleLetters.length >= 2
+  ) {
+    return [...new Set(simpleLetters)].slice(0, 8);
+  }
+
+  return [];
+}
+
+function getFinalLabelLetters(args: { explicitLetters: unknown; prompt: string; questionText: string }) {
+  const fromBody = normalizeLetters(args.explicitLetters);
+  if (fromBody.length > 0) return fromBody;
+
+  return extractRequestedLetters(`${args.prompt}\n${args.questionText}`);
+}
+
+function isBadImageUrl(url: string) {
+  const u = clean(url).toLowerCase();
+
+  return (
+    !u ||
+    u.includes("/generated/") ||
+    u.endsWith(".svg") ||
+    u.includes(".svg?") ||
+    u.includes("image/svg") ||
+    u.includes("base64") ||
+    u.includes("placeholder")
+  );
 }
 
 function buildExamImagePrompt(args: {
@@ -77,46 +245,56 @@ function buildExamImagePrompt(args: {
   topic: string | null;
   subtopic: string | null;
   visualType: string;
+  questionText: string;
+  labelLetters: string[];
 }) {
   const basePrompt = normalizeReferenceText(args.prompt);
-  const letters = extractRequestedLetters(basePrompt);
+  const questionText = normalizeReferenceText(args.questionText);
 
   const labelRule =
-    letters.length > 0
-      ? `The question asks for letter labels. Put ONLY these letters on the diagram: ${letters.join(
+    args.labelLetters.length > 0
+      ? `The question asks for letter labels. Put ONLY these letters on the diagram: ${args.labelLetters.join(
           ", ",
-        )}. Do NOT write the actual names of the parts next to those letters.`
-      : `If labels are needed, use clear short labels. If the question asks for letters, use letters only.`;
+        )}. Do NOT write the real names of those labelled parts next to the letters. The real names belong in the mark scheme only.`
+      : "Use labels only if the prompt needs them. Keep labels short and readable.";
 
   return `
-Create a clean LGCSE Biology exam diagram.
+Create ONE clean LGCSE Biology exam diagram as a normal AI-generated image.
 
 Subject: ${args.subject || "Biology"}
 Topic: ${args.topic || "Not specified"}
 Subtopic: ${args.subtopic || "Not specified"}
 Visual type: ${args.visualType || "ai_image"}
 
+Question text, if available:
+${questionText || "No question text provided."}
+
 Diagram request:
 ${basePrompt}
 
 Hard requirements:
-- Make it look like a real school exam diagram, not a colourful poster.
-- Use a white background.
-- Use clean black or dark grey line art.
-- Keep it centred and large. Do not leave huge empty spaces.
-- Make the diagram readable on a phone screen.
-- Use simple exam-style shapes, arrows, label lines, and labels.
-- Do not add paragraphs of explanation inside the image.
-- Do not add watermarks, logos, signatures, borders, or decorations.
-- Do not use cartoon characters.
-- Do not use 3D realistic photos.
-- Do not draw an animal cell unless the prompt specifically asks for an animal cell.
-- Do not draw a plant cell unless the prompt specifically asks for a plant cell.
-- Make the diagram match the exact request, not a generic cell template.
-- Biology facts must be syllabus-safe and scientifically correct.
+- Generate a real AI image only.
+- Do NOT generate SVG.
+- Do NOT generate code.
+- Do NOT make a reusable template.
+- Do NOT draw an animal cell unless the prompt specifically asks for an animal cell.
+- Do NOT draw a plant cell unless the prompt specifically asks for a plant cell.
+- Match the exact requested biology diagram.
+- White background.
+- Black or dark grey exam-paper line art.
+- Large centred diagram.
+- Readable on a phone screen.
+- Simple school-exam style.
+- Use clear arrows or leader lines where useful.
+- No colourful poster design.
+- No 3D realistic photos.
+- No cartoons.
+- No watermark, logo, signature, border, or decoration.
+- No paragraphs of explanation inside the image.
+- Scientifically accurate for LGCSE/IGCSE Biology.
 - ${labelRule}
 
-Output should be one clean educational diagram only.
+Output one clean educational diagram only.
 `.trim();
 }
 
@@ -154,20 +332,32 @@ function base64ToBytes(base64: string) {
   return bytes;
 }
 
+function bytesToBase64(bytes: Uint8Array) {
+  let binary = "";
+
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+
+  return btoa(binary);
+}
+
 async function uploadBase64Image(args: { supabase: any; base64: string; mimeType: string; hash: string }) {
   await ensureBucket(args.supabase, BUCKET_NAME);
 
-  const ext = args.mimeType.includes("webp")
-    ? "webp"
-    : args.mimeType.includes("jpeg") || args.mimeType.includes("jpg")
-      ? "jpg"
-      : "png";
+  const mime = clean(args.mimeType).toLowerCase() || "image/png";
 
-  const filePath = `ai-generated/${args.hash}.${ext}`;
+  if (mime.includes("svg")) {
+    throw new Error("Refused to upload SVG. AI image generation must return PNG, JPEG, or WEBP.");
+  }
+
+  const ext = mime.includes("webp") ? "webp" : mime.includes("jpeg") || mime.includes("jpg") ? "jpg" : "png";
+
+  const filePath = `${AI_FOLDER}/${args.hash}.${ext}`;
   const bytes = base64ToBytes(args.base64);
 
   const { error: uploadError } = await args.supabase.storage.from(BUCKET_NAME).upload(filePath, bytes, {
-    contentType: args.mimeType,
+    contentType: mime,
     upsert: true,
   });
 
@@ -181,7 +371,34 @@ async function uploadBase64Image(args: { supabase: any; base64: string; mimeType
     throw new Error("Could not get public URL for uploaded AI diagram.");
   }
 
+  if (isBadImageUrl(data.publicUrl)) {
+    throw new Error(`Generated image URL is invalid or looks like an old template URL: ${data.publicUrl}`);
+  }
+
   return data.publicUrl;
+}
+
+async function downloadImageToBase64(url: string, provider: string, model: string): Promise<ImageResult> {
+  const res = await fetch(url);
+
+  if (!res.ok) {
+    throw new Error(`Could not download image from ${provider}: ${res.status}`);
+  }
+
+  const mimeType = res.headers.get("content-type") || "image/png";
+
+  if (mimeType.toLowerCase().includes("svg")) {
+    throw new Error(`${provider} returned SVG. Refused.`);
+  }
+
+  const arrayBuffer = await res.arrayBuffer();
+
+  return {
+    base64: bytesToBase64(new Uint8Array(arrayBuffer)),
+    mimeType,
+    provider,
+    model,
+  };
 }
 
 async function getCurrentUser(admin: any, authHeader: string) {
@@ -221,6 +438,77 @@ async function isVisualEditor(admin: any, user: any) {
   };
 }
 
+async function generateWithAiApiRoute(args: {
+  supabaseUrl: string;
+  serviceRoleKey: string;
+  authHeader: string;
+  prompt: string;
+  subject: string | null;
+  topic: string | null;
+  subtopic: string | null;
+  questionText: string;
+  labelLetters: string[];
+}): Promise<ImageResult> {
+  const directUrl = clean(Deno.env.get("AI_IMAGE_API_ROUTE_URL"));
+  const functionName = clean(Deno.env.get("AI_IMAGE_FUNCTION_NAME") || "ai-api");
+
+  const url = directUrl || `${args.supabaseUrl}/functions/v1/${functionName}`;
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: args.authHeader,
+      apikey: args.serviceRoleKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      task: "image_generation",
+      mode: "ai_image",
+      prompt: args.prompt,
+      subject: args.subject,
+      topic: args.topic,
+      subtopic: args.subtopic,
+      questionText: args.questionText,
+      labelLetters: args.labelLetters,
+      noSvg: true,
+      imageOnly: true,
+    }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+
+  if (!res.ok || data?.error) {
+    throw new Error(data?.error || `AI API image route failed with status ${res.status}`);
+  }
+
+  const base64 = clean(data.base64 || data.b64_json || data.imageBase64);
+  const mimeType = clean(data.mimeType || data.mime_type || "image/png");
+  const imageUrl = clean(data.imageUrl || data.image_url || data.url);
+
+  if (base64) {
+    if (mimeType.toLowerCase().includes("svg")) {
+      throw new Error("AI API route returned SVG. Refused.");
+    }
+
+    return {
+      base64,
+      mimeType,
+      provider: clean(data.provider) || "ai_api",
+      model: clean(data.model) || functionName,
+    };
+  }
+
+  if (imageUrl) {
+    if (isBadImageUrl(imageUrl)) {
+      throw new Error("AI API route returned an invalid or SVG/template image URL.");
+    }
+
+    return await downloadImageToBase64(imageUrl, clean(data.provider) || "ai_api", clean(data.model) || functionName);
+  }
+
+  throw new Error("AI API route returned no image data.");
+}
+
 async function generateWithOpenAI(prompt: string): Promise<ImageResult> {
   const apiKey = Deno.env.get("OPENAI_API_KEY");
 
@@ -229,6 +517,7 @@ async function generateWithOpenAI(prompt: string): Promise<ImageResult> {
   }
 
   const model = Deno.env.get("OPENAI_IMAGE_MODEL") || "gpt-image-1";
+  const size = Deno.env.get("OPENAI_IMAGE_SIZE") || "1024x1024";
 
   const res = await fetch("https://api.openai.com/v1/images/generations", {
     method: "POST",
@@ -239,7 +528,7 @@ async function generateWithOpenAI(prompt: string): Promise<ImageResult> {
     body: JSON.stringify({
       model,
       prompt,
-      size: Deno.env.get("OPENAI_IMAGE_SIZE") || "1024x1024",
+      size,
       n: 1,
     }),
   });
@@ -264,19 +553,7 @@ async function generateWithOpenAI(prompt: string): Promise<ImageResult> {
   const imageUrl = data?.data?.[0]?.url;
 
   if (imageUrl) {
-    const imageRes = await fetch(imageUrl);
-    const arrayBuffer = await imageRes.arrayBuffer();
-    const bytes = new Uint8Array(arrayBuffer);
-
-    let binary = "";
-    for (const b of bytes) binary += String.fromCharCode(b);
-
-    return {
-      base64: btoa(binary),
-      mimeType: imageRes.headers.get("content-type") || "image/png",
-      provider: "openai",
-      model,
-    };
+    return await downloadImageToBase64(imageUrl, "openai", model);
   }
 
   throw new Error("OpenAI returned no image data.");
@@ -300,7 +577,6 @@ async function generateWithGemini(prompt: string): Promise<ImageResult> {
     body: JSON.stringify({
       contents: [
         {
-          role: "user",
           parts: [{ text: prompt }],
         },
       ],
@@ -322,9 +598,15 @@ async function generateWithGemini(prompt: string): Promise<ImageResult> {
     const inlineData = part?.inlineData || part?.inline_data;
 
     if (inlineData?.data) {
+      const mimeType = inlineData.mimeType || inlineData.mime_type || "image/png";
+
+      if (String(mimeType).toLowerCase().includes("svg")) {
+        throw new Error("Gemini returned SVG. Refused.");
+      }
+
       return {
         base64: inlineData.data,
-        mimeType: inlineData.mimeType || inlineData.mime_type || "image/png",
+        mimeType,
         provider: "gemini",
         model,
       };
@@ -334,18 +616,212 @@ async function generateWithGemini(prompt: string): Promise<ImageResult> {
   throw new Error("Gemini returned no image data.");
 }
 
-async function generateAiImage(prompt: string): Promise<ImageResult> {
-  const priority = clean(Deno.env.get("IMAGE_PROVIDER_PRIORITY") || "openai,gemini")
-    .split(",")
-    .map((x) => x.trim().toLowerCase())
-    .filter(Boolean);
+async function generateWithStability(prompt: string): Promise<ImageResult> {
+  const apiKey = Deno.env.get("STABILITY_API_KEY");
 
+  if (!apiKey) {
+    throw new Error("STABILITY_API_KEY is not set.");
+  }
+
+  const model = Deno.env.get("STABILITY_IMAGE_MODEL") || "stable-image-core";
+
+  const form = new FormData();
+  form.append("prompt", prompt);
+  form.append("output_format", "png");
+  form.append("aspect_ratio", "1:1");
+
+  const res = await fetch("https://api.stability.ai/v2beta/stable-image/generate/core", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      Accept: "image/*",
+    },
+    body: form,
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Stability image generation failed ${res.status}: ${text}`);
+  }
+
+  const mimeType = res.headers.get("content-type") || "image/png";
+
+  if (mimeType.toLowerCase().includes("svg")) {
+    throw new Error("Stability returned SVG. Refused.");
+  }
+
+  const arrayBuffer = await res.arrayBuffer();
+
+  return {
+    base64: bytesToBase64(new Uint8Array(arrayBuffer)),
+    mimeType,
+    provider: "stability",
+    model,
+  };
+}
+
+async function generateWithReplicate(prompt: string): Promise<ImageResult> {
+  const token = Deno.env.get("REPLICATE_API_TOKEN");
+
+  if (!token) {
+    throw new Error("REPLICATE_API_TOKEN is not set.");
+  }
+
+  const model = Deno.env.get("REPLICATE_IMAGE_MODEL") || "black-forest-labs/flux-schnell";
+
+  const createRes = await fetch(`https://api.replicate.com/v1/models/${model}/predictions`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Prefer: "wait",
+    },
+    body: JSON.stringify({
+      input: {
+        prompt,
+        output_format: "png",
+        aspect_ratio: "1:1",
+      },
+    }),
+  });
+
+  const created = await createRes.json().catch(() => ({}));
+
+  if (!createRes.ok) {
+    throw new Error(`Replicate image generation failed ${createRes.status}: ${JSON.stringify(created)}`);
+  }
+
+  let prediction = created;
+
+  for (let i = 0; i < 18; i++) {
+    if (prediction.status === "succeeded") break;
+    if (prediction.status === "failed" || prediction.status === "canceled") {
+      throw new Error(`Replicate prediction ${prediction.status}: ${prediction.error || "unknown error"}`);
+    }
+
+    const getUrl = prediction?.urls?.get;
+    if (!getUrl) break;
+
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+
+    const pollRes = await fetch(getUrl, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    prediction = await pollRes.json().catch(() => prediction);
+  }
+
+  const output = prediction?.output;
+  const imageUrl = Array.isArray(output) ? output[0] : typeof output === "string" ? output : "";
+
+  if (!imageUrl) {
+    throw new Error("Replicate returned no image URL.");
+  }
+
+  return await downloadImageToBase64(imageUrl, "replicate", model);
+}
+
+async function generateWithTogether(prompt: string): Promise<ImageResult> {
+  const apiKey = Deno.env.get("TOGETHER_API_KEY");
+
+  if (!apiKey) {
+    throw new Error("TOGETHER_API_KEY is not set.");
+  }
+
+  const model = Deno.env.get("TOGETHER_IMAGE_MODEL") || "black-forest-labs/FLUX.1-schnell-Free";
+
+  const res = await fetch("https://api.together.xyz/v1/images/generations", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      prompt,
+      width: 1024,
+      height: 1024,
+      steps: 4,
+      n: 1,
+      response_format: "b64_json",
+    }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+
+  if (!res.ok) {
+    throw new Error(`Together image generation failed ${res.status}: ${JSON.stringify(data)}`);
+  }
+
+  const b64 = data?.data?.[0]?.b64_json;
+
+  if (b64) {
+    return {
+      base64: b64,
+      mimeType: "image/png",
+      provider: "together",
+      model,
+    };
+  }
+
+  const imageUrl = data?.data?.[0]?.url;
+
+  if (imageUrl) {
+    return await downloadImageToBase64(imageUrl, "together", model);
+  }
+
+  throw new Error("Together returned no image data.");
+}
+
+async function generateAiImage(args: {
+  prompt: string;
+  priority: string[];
+  enabledMap: Map<string, boolean>;
+  supabaseUrl: string;
+  serviceRoleKey: string;
+  authHeader: string;
+  subject: string | null;
+  topic: string | null;
+  subtopic: string | null;
+  questionText: string;
+  labelLetters: string[];
+}): Promise<ImageResult> {
   const errors: string[] = [];
 
-  for (const provider of priority) {
+  for (const rawProvider of args.priority) {
+    const provider = normalizeProviderName(rawProvider);
+
+    if (!isImageProvider(provider)) {
+      continue;
+    }
+
+    if (!providerIsEnabled(provider, args.enabledMap)) {
+      errors.push(`${provider}: disabled or cooling down`);
+      continue;
+    }
+
     try {
-      if (provider === "openai") return await generateWithOpenAI(prompt);
-      if (provider === "gemini") return await generateWithGemini(prompt);
+      if (provider === "ai_api") {
+        return await generateWithAiApiRoute({
+          supabaseUrl: args.supabaseUrl,
+          serviceRoleKey: args.serviceRoleKey,
+          authHeader: args.authHeader,
+          prompt: args.prompt,
+          subject: args.subject,
+          topic: args.topic,
+          subtopic: args.subtopic,
+          questionText: args.questionText,
+          labelLetters: args.labelLetters,
+        });
+      }
+
+      if (provider === "openai") return await generateWithOpenAI(args.prompt);
+      if (provider === "gemini") return await generateWithGemini(args.prompt);
+      if (provider === "stability") return await generateWithStability(args.prompt);
+      if (provider === "replicate") return await generateWithReplicate(args.prompt);
+      if (provider === "together") return await generateWithTogether(args.prompt);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error(`${provider} image generation failed:`, msg);
@@ -353,7 +829,15 @@ async function generateAiImage(prompt: string): Promise<ImageResult> {
     }
   }
 
-  throw new Error(`All image providers failed. ${errors.join(" | ")}`);
+  throw new Error(`All image-capable providers failed. ${errors.join(" | ")}`);
+}
+
+async function deleteStaleCachedDiagram(admin: any, promptHash: string) {
+  const { error } = await admin.from("diagram_images").delete().eq("prompt_hash", promptHash);
+
+  if (error) {
+    console.error("Could not delete stale diagram cache:", error.message);
+  }
 }
 
 serve(async (req) => {
@@ -365,7 +849,10 @@ serve(async (req) => {
     const authHeader = req.headers.get("Authorization");
 
     if (!authHeader) {
-      return json(401, { success: false, error: "Unauthorized: missing auth header" });
+      return json(401, {
+        success: false,
+        error: "Unauthorized: missing auth header",
+      });
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -385,7 +872,10 @@ serve(async (req) => {
     const user = await getCurrentUser(admin, authHeader);
 
     if (!user) {
-      return json(401, { success: false, error: "Unauthorized: invalid user" });
+      return json(401, {
+        success: false,
+        error: "Unauthorized: invalid user",
+      });
     }
 
     const permission = await isVisualEditor(admin, user);
@@ -399,23 +889,36 @@ serve(async (req) => {
       });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => ({}))) as RequestBody;
 
     const prompt = clean(body.prompt);
     const subject = clean(body.subject) || null;
     const topic = clean(body.topic) || null;
     const subtopic = clean(body.subtopic) || null;
     const visualType = clean(body.visualType || body.visual_type || "ai_image") || "ai_image";
+    const questionText = clean(body.questionText || body.question_text);
     const forceRegenerate = Boolean(body.forceRegenerate ?? body.force ?? false);
     const saveToVisuals = Boolean(body.saveToVisuals ?? true);
 
     if (!prompt || prompt.length < 3) {
-      return json(400, { success: false, error: "Missing or invalid prompt." });
+      return json(400, {
+        success: false,
+        error: "Missing or invalid prompt.",
+      });
     }
 
     if (prompt.length > 3000) {
-      return json(400, { success: false, error: "Prompt too long. Keep it below 3000 characters." });
+      return json(400, {
+        success: false,
+        error: "Prompt too long. Keep it below 3000 characters.",
+      });
     }
+
+    const labelLetters = getFinalLabelLetters({
+      explicitLetters: body.labelLetters || body.visual_labels,
+      prompt,
+      questionText,
+    });
 
     const finalPrompt = buildExamImagePrompt({
       prompt,
@@ -423,6 +926,8 @@ serve(async (req) => {
       topic,
       subtopic,
       visualType,
+      questionText,
+      labelLetters,
     });
 
     const hash = await sha256(
@@ -432,12 +937,16 @@ serve(async (req) => {
     if (!forceRegenerate) {
       const { data: cached } = await admin
         .from("diagram_images")
-        .select("image_url, provider, title, description, visual_type, labels")
+        .select("image_url, provider, title, description, visual_type, labels, svg_code")
         .eq("prompt_hash", hash)
-        .eq("visual_type", "ai_image")
         .maybeSingle();
 
-      if (cached?.image_url) {
+      if (
+        cached?.image_url &&
+        cached?.visual_type === "ai_image" &&
+        !cached?.svg_code &&
+        !isBadImageUrl(cached.image_url)
+      ) {
         return json(200, {
           success: true,
           cached: true,
@@ -447,12 +956,37 @@ serve(async (req) => {
           visualType: "ai_image",
           title: cached.title || subtopic || topic || "AI diagram",
           description: cached.description || prompt,
-          labels: cached.labels || [],
+          labels: cached.labels || labelLetters,
+          imageOnly: true,
+          aiOnly: true,
         });
+      }
+
+      if (cached) {
+        await deleteStaleCachedDiagram(admin, hash);
       }
     }
 
-    const aiImage = await generateAiImage(finalPrompt);
+    const priority = await getProviderPriority(admin);
+    const enabledMap = await getEnabledProviderMap(admin);
+
+    const aiImage = await generateAiImage({
+      prompt: finalPrompt,
+      priority,
+      enabledMap,
+      supabaseUrl,
+      serviceRoleKey,
+      authHeader,
+      subject,
+      topic,
+      subtopic,
+      questionText,
+      labelLetters,
+    });
+
+    if (!aiImage.base64 || aiImage.mimeType.toLowerCase().includes("svg")) {
+      throw new Error("AI provider returned invalid image data or SVG. Refused.");
+    }
 
     const imageUrl = await uploadBase64Image({
       supabase: admin,
@@ -460,6 +994,10 @@ serve(async (req) => {
       mimeType: aiImage.mimeType,
       hash: forceRegenerate ? `${hash}-${Date.now()}` : hash,
     });
+
+    if (isBadImageUrl(imageUrl)) {
+      throw new Error("Generated image URL failed validation.");
+    }
 
     const title = subtopic || topic || "AI diagram";
     const description = prompt;
@@ -474,7 +1012,7 @@ serve(async (req) => {
         title,
         description,
         visual_type: "ai_image",
-        labels: [],
+        labels: labelLetters,
         subject,
         topic,
         subtopic,
@@ -496,7 +1034,7 @@ serve(async (req) => {
           description,
           svg_code: "",
           image_url: imageUrl,
-          labels: [],
+          labels: labelLetters,
           status: "needs_review",
           generated_by_provider: aiImage.provider,
           created_by: user.id,
@@ -514,10 +1052,13 @@ serve(async (req) => {
       svgCode: "",
       provider: aiImage.provider,
       model: aiImage.model,
+      providerPriorityTried: priority,
       visualType: "ai_image",
       title,
       description,
-      labels: [],
+      labels: labelLetters,
+      imageOnly: true,
+      aiOnly: true,
     });
   } catch (e) {
     console.error("generate-diagram error:", e);
@@ -526,6 +1067,9 @@ serve(async (req) => {
       success: false,
       error: e instanceof Error ? e.message : "Unknown error",
       fallback: false,
+      svgCode: "",
+      imageOnly: true,
+      aiOnly: true,
       message: "AI image generation failed. No SVG/template fallback was used.",
     });
   }
