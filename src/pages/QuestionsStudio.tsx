@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 import { toast } from "sonner";
 import { formatQuestionText, getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
+import MultipartQuestionRenderer from "@/components/MultipartQuestionRenderer";
 import {
   HelpCircle,
   Sparkles,
