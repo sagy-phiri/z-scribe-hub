@@ -15,28 +15,48 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { toast } from "sonner";
-import { formatQuestionText, getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
 import MultipartQuestionRenderer from "@/components/MultipartQuestionRenderer";
+
 import {
   HelpCircle,
   Sparkles,
   RefreshCcw,
   Save,
-  Eye,
   CheckCircle2,
   Trash2,
   Plus,
   Shield,
   Target,
-  X,
-  RotateCcw,
-  Zap,
   Flame,
   Award,
+  Zap,
+  Eye,
   FileText,
 } from "lucide-react";
 
 type QuestionStatus = "draft" | "needs_review" | "approved" | "published";
+
+const getQuestionNumber = (q: any, fallback: number) => {
+  const display = Number(q?.display_order);
+  if (!Number.isNaN(display) && display > 0) return display;
+
+  const title = String(q?.question_title || "");
+  const match = title.match(/question\s+(\d+)/i);
+  if (match) return Number(match[1]);
+
+  return fallback;
+};
+
+const sortQuestions = (rows: any[]) => {
+  return [...rows].sort((a, b) => {
+    const ao = Number(a.display_order || 0);
+    const bo = Number(b.display_order || 0);
+
+    if (ao !== bo) return ao - bo;
+
+    return new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+  });
+};
 
 const QuestionsStudio = () => {
   const { user } = useAuth();
@@ -48,6 +68,7 @@ const QuestionsStudio = () => {
 
   const [questions, setQuestions] = useState<any[]>([]);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string>("");
+  const [pendingQuestionId, setPendingQuestionId] = useState<string>("");
   const [allQuestions, setAllQuestions] = useState<any[]>([]);
 
   const [busy, setBusy] = useState(false);
@@ -58,6 +79,8 @@ const QuestionsStudio = () => {
   const [difficultyMix, setDifficultyMix] = useState("exam-style");
   const [questionType, setQuestionType] = useState("mixed");
   const [includeVisuals, setIncludeVisuals] = useState(true);
+
+  const [lastDebug, setLastDebug] = useState<any>(null);
 
   const canView = isSuperAdmin || hasPermission("questions_studio.view");
   const canEdit =
@@ -78,46 +101,56 @@ const QuestionsStudio = () => {
     setSubtopic("");
     setQuestions([]);
     setSelectedQuestionId("");
+    setPendingQuestionId("");
   }, [subjectKey]);
 
   useEffect(() => {
     setSubtopic("");
     setQuestions([]);
     setSelectedQuestionId("");
+    setPendingQuestionId("");
   }, [topicId]);
 
   useEffect(() => {
     if (!subjectName || !topicName || !subtopic) return;
-    loadQuestions();
+
+    loadQuestions(pendingQuestionId).then(() => {
+      if (pendingQuestionId) setPendingQuestionId("");
+    });
   }, [subjectName, topicName, subtopic]);
 
   useEffect(() => {
     if (canView) refreshList();
   }, [canView, filter]);
 
-  const loadQuestions = async () => {
+  const loadQuestions = async (preferredId?: string) => {
     const { data, error } = await supabase
       .from("zscribe_questions")
       .select("*")
       .eq("subject", subjectName)
       .eq("topic", topicName)
       .eq("subtopic", subtopic)
-      .order("created_at", { ascending: false });
+      .order("display_order", { ascending: true })
+      .order("created_at", { ascending: true });
 
     if (error) {
       toast.error(error.message);
-      return;
+      return [];
     }
 
-    const rows = data || [];
+    const rows = sortQuestions(data || []);
     setQuestions(rows);
-    setSelectedQuestionId(rows[0]?.id || "");
+
+    const preferredStillExists = preferredId && rows.some((q) => q.id === preferredId);
+    setSelectedQuestionId(preferredStillExists ? preferredId : rows[0]?.id || "");
+
+    return rows;
   };
 
   const refreshList = async () => {
     let q = supabase
       .from("zscribe_questions")
-      .select("id,subject,topic,subtopic,question_title,difficulty,marks,status,updated_at")
+      .select("id,subject,topic,subtopic,question_title,display_order,difficulty,marks,status,updated_at")
       .order("updated_at", { ascending: false })
       .limit(300);
 
@@ -133,8 +166,6 @@ const QuestionsStudio = () => {
     setAllQuestions(data || []);
   };
 
-  const [lastDebug, setLastDebug] = useState<any>(null);
-
   const generateQuestions = async () => {
     if (!subjectName || !topicName || !subtopic) {
       toast.error("Pick subject, topic, and subtopic first");
@@ -144,9 +175,7 @@ const QuestionsStudio = () => {
     const safeCount = Math.max(1, Math.min(20, Number(count) || 1));
 
     setBusy(true);
-    // Clear stale questions immediately so old ones do not remain visible
-    setQuestions([]);
-    setSelectedQuestionId("");
+    setLastDebug(null);
 
     const { data, error } = await supabase.functions.invoke("generate-questions", {
       body: {
@@ -157,7 +186,7 @@ const QuestionsStudio = () => {
         difficultyMix,
         questionType,
         includeVisuals,
-        force: true,
+        mode: "append",
       },
     });
 
@@ -168,29 +197,37 @@ const QuestionsStudio = () => {
       return;
     }
 
+    const returnedQuestions = data?.questions || [];
+    const preferredId = returnedQuestions[0]?.id || "";
+
     setLastDebug({
       requestedCount: data?.requestedCount,
       count: data?.count,
+      totalCount: data?.totalCount,
+      startNumber: data?.startNumber,
+      endNumber: data?.endNumber,
       provider: data?.provider,
       model: data?.model,
-      subject: subjectName,
-      topic: topicName,
-      subtopic,
+      subject: data?.subject || subjectName,
+      topic: data?.topic || topicName,
+      subtopic: data?.subtopic || subtopic,
+      loadedInUI: questions.length,
     });
 
-    if (data?.questions?.length) {
-      // Use returned questions immediately, then reload from DB filtered by exact tuple
-      setQuestions(data.questions);
-      setSelectedQuestionId(data.questions[0]?.id || "");
-      toast.success(`Generated ${data.questions.length} question(s)`);
-      // Reload from DB to ensure we only show this subtopic's rows
-      await loadQuestions();
-      refreshList();
-      return;
-    }
+    const freshRows = await loadQuestions(preferredId);
 
-    toast.info("No questions returned");
-    loadQuestions();
+    setLastDebug((prev: any) => ({
+      ...(prev || {}),
+      loadedInUI: freshRows.length,
+    }));
+
+    refreshList();
+
+    if (data?.startNumber && data?.endNumber) {
+      toast.success(`Added Question ${data.startNumber}–${data.endNumber}`);
+    } else {
+      toast.success(`Added ${data?.count || returnedQuestions.length || safeCount} question(s)`);
+    }
   };
 
   const saveQuestion = async (patch: Record<string, any>) => {
@@ -215,7 +252,7 @@ const QuestionsStudio = () => {
       return;
     }
 
-    setQuestions((prev) => prev.map((q) => (q.id === data.id ? data : q)));
+    setQuestions((prev) => sortQuestions(prev.map((q) => (q.id === data.id ? data : q))));
     toast.success("Saved");
     refreshList();
   };
@@ -241,13 +278,14 @@ const QuestionsStudio = () => {
       return;
     }
 
-    const nextNumber = questions.length + 1;
+    const nextNumber = Math.max(0, ...questions.map((q, i) => getQuestionNumber(q, i + 1))) + 1;
 
     const row = {
       subject: subjectName,
       topic: topicName,
       subtopic,
       question_title: `Question ${nextNumber}`,
+      display_order: nextNumber,
       question_text: "",
       student_instructions: "Answer the question in the space provided.",
       question_type: "short_answer",
@@ -279,6 +317,10 @@ const QuestionsStudio = () => {
       visual_svg: "",
       visual_image_url: "",
       visual_labels: [],
+      question_format: "single",
+      question_stem: "",
+      question_parts: [],
+      stem_table: null,
       status: "draft",
       created_by: user?.id || null,
       updated_at: new Date().toISOString(),
@@ -291,9 +333,9 @@ const QuestionsStudio = () => {
       return;
     }
 
-    setQuestions([data, ...questions]);
+    setQuestions((prev) => sortQuestions([...prev, data]));
     setSelectedQuestionId(data.id);
-    toast.success("Manual question added");
+    toast.success(`Manual Question ${nextNumber} added`);
     refreshList();
   };
 
@@ -330,7 +372,7 @@ const QuestionsStudio = () => {
             <div className="min-w-0">
               <h1 className="text-xl sm:text-2xl font-bold">Questions Studio</h1>
               <p className="text-xs text-muted-foreground">
-                Create questions that look and behave like the real practice card.
+                Build exam-style questions with stems, parts, visuals, answer spaces and marking.
               </p>
             </div>
           </div>
@@ -404,10 +446,14 @@ const QuestionsStudio = () => {
         {subtopic && (
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Generate questions</CardTitle>
+              <CardTitle className="text-sm">Add more questions</CardTitle>
             </CardHeader>
 
             <CardContent className="space-y-3">
+              <p className="text-xs text-muted-foreground">
+                Count means new questions to add. Existing 5 + generate 20 = Question 6–25.
+              </p>
+
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                 <Input
                   type="number"
@@ -416,7 +462,6 @@ const QuestionsStudio = () => {
                   value={count}
                   onChange={(e) => setCount(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
                 />
-
 
                 <Select value={includeVisuals ? "yes" : "no"} onValueChange={(v) => setIncludeVisuals(v === "yes")}>
                   <SelectTrigger>
@@ -460,7 +505,7 @@ const QuestionsStudio = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <Button onClick={generateQuestions} disabled={busy || !canEdit} className="gap-1.5">
                   {busy ? <RefreshCcw className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                  Generate
+                  Generate more
                 </Button>
 
                 <Button variant="outline" onClick={addManualQuestion} disabled={!canEdit} className="gap-1.5">
@@ -479,25 +524,39 @@ const QuestionsStudio = () => {
                 <Shield className="h-3.5 w-3.5 text-primary" /> Super-admin debug
               </CardTitle>
             </CardHeader>
+
             <CardContent className="text-[11px] font-mono grid grid-cols-2 md:grid-cols-3 gap-2">
-              <div>requested: <b>{lastDebug.requestedCount}</b></div>
-              <div>returned: <b>{lastDebug.count}</b></div>
-              <div>loaded in UI: <b>{questions.length}</b></div>
-              <div className="col-span-2 truncate">provider: {lastDebug.provider}</div>
+              <div>
+                requested: <b>{lastDebug.requestedCount}</b>
+              </div>
+              <div>
+                returned: <b>{lastDebug.count}</b>
+              </div>
+              <div>
+                total: <b>{lastDebug.totalCount ?? "—"}</b>
+              </div>
+              <div>
+                range: <b>{lastDebug.startNumber ? `${lastDebug.startNumber}–${lastDebug.endNumber}` : "—"}</b>
+              </div>
+              <div>
+                loaded UI: <b>{lastDebug.loadedInUI ?? questions.length}</b>
+              </div>
               <div className="truncate">model: {lastDebug.model}</div>
-              <div className="col-span-3 truncate">{lastDebug.subject} › {lastDebug.topic} › {lastDebug.subtopic}</div>
+              <div className="col-span-2 truncate">provider: {lastDebug.provider}</div>
+              <div className="col-span-3 truncate">
+                {lastDebug.subject} › {lastDebug.topic} › {lastDebug.subtopic}
+              </div>
             </CardContent>
           </Card>
         )}
 
-        {busy && questions.length === 0 && (
+        {busy && (
           <Card>
             <CardContent className="py-8 text-center text-sm text-muted-foreground flex items-center justify-center gap-2">
-              <RefreshCcw className="h-4 w-4 animate-spin" /> Generating fresh questions…
+              <RefreshCcw className="h-4 w-4 animate-spin" /> Generating new questions…
             </CardContent>
           </Card>
         )}
-
 
         {questions.length > 0 && (
           <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-4">
@@ -512,39 +571,54 @@ const QuestionsStudio = () => {
                     <SelectValue placeholder="Choose question" />
                   </SelectTrigger>
                   <SelectContent>
-                    {questions.map((q, index) => (
-                      <SelectItem key={q.id} value={q.id}>
-                        Q{index + 1}: {q.question_title || `Question ${index + 1}`} · {q.marks || 1} marks
-                      </SelectItem>
-                    ))}
+                    {questions.map((q, index) => {
+                      const number = getQuestionNumber(q, index + 1);
+
+                      return (
+                        <SelectItem key={q.id} value={q.id}>
+                          Question {number} · {q.marks || 1} marks
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
 
                 <div className="hidden lg:block space-y-2 max-h-[600px] overflow-y-auto">
-                  {questions.map((q, index) => (
-                    <button
-                      key={q.id}
-                      onClick={() => setSelectedQuestionId(q.id)}
-                      className={`w-full text-left rounded-xl border p-3 text-xs transition ${
-                        selectedQuestion?.id === q.id ? "border-primary bg-primary/10" : "hover:bg-secondary"
-                      }`}
-                    >
-                      <div className="font-semibold truncate">
-                        Q{index + 1}. {q.question_title || `Question ${index + 1}`}
-                      </div>
+                  {questions.map((q, index) => {
+                    const number = getQuestionNumber(q, index + 1);
 
-                      <p className="mt-1 line-clamp-2 text-muted-foreground">{q.question_text || "No text yet"}</p>
+                    return (
+                      <button
+                        key={q.id}
+                        onClick={() => setSelectedQuestionId(q.id)}
+                        className={`w-full text-left rounded-xl border p-3 text-xs transition ${
+                          selectedQuestion?.id === q.id ? "border-primary bg-primary/10" : "hover:bg-secondary"
+                        }`}
+                      >
+                        <div className="font-semibold truncate">
+                          Question {number}
+                        </div>
 
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        <Badge variant="secondary" className="text-[10px]">
-                          {q.marks} marks
-                        </Badge>
-                        <Badge variant="outline" className="text-[10px]">
-                          {q.status}
-                        </Badge>
-                      </div>
-                    </button>
-                  ))}
+                        <p className="mt-1 line-clamp-2 text-muted-foreground">
+                          {q.question_stem || q.question_text || "No text yet"}
+                        </p>
+
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          <Badge variant="secondary" className="text-[10px]">
+                            {q.marks} marks
+                          </Badge>
+                          <Badge variant="outline" className="text-[10px]">
+                            {q.status}
+                          </Badge>
+                          {q.question_format === "stem_parts" && (
+                            <Badge variant="outline" className="text-[10px]">
+                              stem + parts
+                            </Badge>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>
@@ -562,7 +636,7 @@ const QuestionsStudio = () => {
           </div>
         )}
 
-        {subtopic && questions.length === 0 && (
+        {subtopic && questions.length === 0 && !busy && (
           <Card>
             <CardContent className="py-8 text-center space-y-2">
               <HelpCircle className="h-10 w-10 mx-auto text-muted-foreground" />
@@ -602,10 +676,10 @@ const QuestionsStudio = () => {
                     const topicEntry = subjEntry[1].topics.find((t) => t.name === q.topic);
                     if (!topicEntry) return;
 
+                    setPendingQuestionId(q.id);
                     setSubjectKey(subjEntry[0]);
                     setTopicId(topicEntry.id);
                     setSubtopic(q.subtopic);
-                    setSelectedQuestionId(q.id);
                   }}
                   className="w-full rounded-lg px-3 py-2 text-left text-xs hover:bg-secondary"
                 >
@@ -618,7 +692,9 @@ const QuestionsStudio = () => {
                     </Badge>
                   </div>
 
-                  <p className="truncate text-muted-foreground">{q.question_title}</p>
+                  <p className="truncate text-muted-foreground">
+                    {q.question_title || `Question ${q.display_order || ""}`}
+                  </p>
                 </button>
               ))}
             </div>
@@ -685,11 +761,41 @@ const QuestionEditor = ({
               disabled={!canEdit}
             />
 
+            <SmallSelect
+              label="Question format"
+              value={question.question_format || "single"}
+              options={["single", "stem_parts"]}
+              onChange={(v) => onSave({ question_format: v })}
+              disabled={!canEdit}
+            />
+
             <FieldText
-              label="Question text"
+              label="Question stem / shared context"
+              value={question.question_stem || ""}
+              onSave={(v) => onSave({ question_stem: v })}
+              textarea
+              disabled={!canEdit}
+            />
+
+            <FieldText
+              label="Question text / legacy fallback"
               value={question.question_text || ""}
               onSave={(v) => onSave({ question_text: v })}
               textarea
+              disabled={!canEdit}
+            />
+
+            <JsonField
+              label="Stem table"
+              value={question.stem_table || null}
+              onSave={(v) => onSave({ stem_table: v })}
+              disabled={!canEdit}
+            />
+
+            <JsonField
+              label="Question parts: (a), (b), (c)"
+              value={question.question_parts || []}
+              onSave={(v) => onSave({ question_parts: v, question_format: Array.isArray(v) && v.length ? "stem_parts" : question.question_format })}
               disabled={!canEdit}
             />
 
@@ -746,7 +852,7 @@ const QuestionEditor = ({
               <SmallSelect
                 label="Command word"
                 value={question.command_word || "state"}
-                options={["state", "define", "describe", "explain", "compare", "suggest", "calculate", "evaluate"]}
+                options={["state", "define", "describe", "explain", "compare", "suggest", "calculate", "evaluate", "identify", "label"]}
                 onChange={(v) => onSave({ command_word: v })}
                 disabled={!canEdit}
               />
@@ -886,7 +992,7 @@ const QuestionEditor = ({
               <SmallSelect
                 label="Visual type"
                 value={question.visual_type || "none"}
-                options={["none", "svg_diagram", "graph", "table", "flowchart", "labelled_diagram"]}
+                options={["none", "svg_diagram", "graph", "table", "flowchart", "labelled_diagram", "comparison"]}
                 onChange={(v) => onSave({ visual_type: v })}
                 disabled={!canEdit}
               />
@@ -906,19 +1012,40 @@ const QuestionEditor = ({
               disabled={!canEdit}
               className="gap-1.5"
               onClick={async () => {
-                if (!question.visual_prompt) { toast.error("Add a visual prompt first"); return; }
+                if (!question.visual_prompt) {
+                  toast.error("Add a visual prompt first");
+                  return;
+                }
+
                 const t = toast.loading("Regenerating diagram…");
+
                 const { data, error } = await supabase.functions.invoke("generate-diagram", {
                   body: {
                     prompt: question.visual_prompt,
-                    subject: question.subject, topic: question.topic, subtopic: question.subtopic,
+                    subject: question.subject,
+                    topic: question.topic,
+                    subtopic: question.subtopic,
                     visualType: question.visual_type && question.visual_type !== "none" ? question.visual_type : "auto",
-                    forceRegenerate: true, saveToVisuals: false,
+                    forceRegenerate: true,
+                    saveToVisuals: false,
                   },
                 });
+
                 toast.dismiss(t);
-                if (error || data?.error) { toast.error(data?.error || error?.message || "Failed"); return; }
-                onSave({ visual_svg: data.svgCode, visual_image_url: data.imageUrl, visual_labels: data.labels || [], visual_type: data.visualType });
+
+                if (error || data?.error) {
+                  toast.error(data?.error || error?.message || "Failed");
+                  return;
+                }
+
+                onSave({
+                  visual_svg: data.svgCode,
+                  visual_image_url: data.imageUrl,
+                  visual_labels: data.labels || [],
+                  visual_type: data.visualType,
+                  diagram_required: true,
+                });
+
                 toast.success(`Generated via ${data.provider}`);
               }}
             >
@@ -975,152 +1102,50 @@ const QuestionEditor = ({
 const PracticeCardPreview = ({ question }: { question: any }) => {
   const [answers, setAnswers] = useState<Record<string, string>>({});
 
+  const parts = Array.isArray(question.question_parts) ? question.question_parts : [];
+  const totalSteps = question.question_format === "stem_parts" && parts.length ? parts.length + 1 : 1;
+  const answeredCount = Object.values(answers).filter((v) => String(v || "").trim().length > 0).length;
+  const progress = Math.min(100, Math.round((answeredCount / Math.max(1, parts.length || 1)) * 100));
+
   return (
-    <div className="rounded-3xl border border-border/40 bg-card shadow-xl overflow-hidden">
-      <div className="p-3 sm:p-5 space-y-3">
-        <div className="flex items-start gap-3">
-          <div className="h-10 w-10 rounded-2xl bg-primary/20 flex items-center justify-center">
-            <Award className="h-5 w-5 text-primary" />
+    <div className="rounded-[2rem] border border-primary/20 bg-gradient-to-br from-slate-950 via-slate-900 to-primary/30 shadow-2xl overflow-hidden text-white">
+      <div className="relative p-4 sm:p-5 space-y-4">
+        <div className="absolute -top-16 -right-12 h-40 w-40 rounded-full bg-primary/30 blur-3xl" />
+        <div className="absolute -bottom-20 -left-10 h-44 w-44 rounded-full bg-cyan-400/20 blur-3xl" />
+
+        <div className="relative flex items-start gap-3">
+          <div className="h-12 w-12 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center shadow-lg">
+            <Award className="h-6 w-6 text-amber-300" />
           </div>
+
           <div className="flex-1 min-w-0">
-            <h3 className="font-bold text-base sm:text-lg truncate">{question.subtopic || "Subtopic"}</h3>
-            <p className="text-[11px] text-muted-foreground">Focus Mode • Practice preview</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className="bg-white/10 text-white border-white/10 hover:bg-white/10">
+                Focus Mode
+              </Badge>
+              <Badge className="bg-amber-400/20 text-amber-200 border-amber-300/20 hover:bg-amber-400/20">
+                <Flame className="h-3 w-3 mr-1" /> 7 day streak
+              </Badge>
+            </div>
+
+            <h3 className="mt-2 font-black text-lg sm:text-xl leading-tight truncate">
+              {question.subtopic || "Subtopic Practice"}
+            </h3>
+
+            <p className="text-xs text-white/60 truncate">
+              {question.subject} • {question.topic}
+            </p>
           </div>
-          <Badge variant="outline" className="text-[10px] capitalize">{question.difficulty || "medium"}</Badge>
+
+          <div className="text-right shrink-0">
+            <div className="text-[11px] text-white/60">XP</div>
+            <div className="font-black text-amber-300">+125</div>
+          </div>
         </div>
-      </div>
 
-      <div className="border-t border-border/30 p-3 sm:p-5">
-        <MultipartQuestionRenderer
-          question={question}
-          answers={answers}
-          onAnswerChange={(id, v) => setAnswers((prev) => ({ ...prev, [id]: v }))}
-          onSubmit={() => toast.info("Preview only — submit is disabled here.")}
-        />
-      </div>
-    </div>
-  );
-};
-
-const FieldText = ({ label, value, onSave, textarea, disabled }: any) => {
-  const [v, setV] = useState(value);
-  useEffect(() => setV(value), [value]);
-
-  return (
-    <div className="space-y-2">
-      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-      {textarea ? (
-        <Textarea value={v} onChange={(e) => setV(e.target.value)} className="min-h-[100px]" disabled={disabled} />
-      ) : (
-        <Input value={v} onChange={(e) => setV(e.target.value)} disabled={disabled} />
-      )}
-      <Button size="sm" onClick={() => onSave(v)} disabled={disabled} className="h-8 w-full sm:w-auto gap-1.5 text-xs">
-        <Save className="h-3.5 w-3.5" />
-        Save
-      </Button>
-    </div>
-  );
-};
-
-const NumberField = ({ label, value, onSave, disabled }: any) => {
-  const [v, setV] = useState(value);
-  useEffect(() => setV(value), [value]);
-
-  return (
-    <div className="space-y-2">
-      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-      <Input type="number" value={v} onChange={(e) => setV(Number(e.target.value))} disabled={disabled} />
-      <Button size="sm" onClick={() => onSave(v)} disabled={disabled} className="h-8 w-full sm:w-auto gap-1.5 text-xs">
-        <Save className="h-3.5 w-3.5" />
-        Save
-      </Button>
-    </div>
-  );
-};
-
-const SmallSelect = ({ label, value, options, onChange, disabled }: any) => (
-  <div className="space-y-2">
-    <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-    <Select value={value || options[0]} onValueChange={onChange} disabled={disabled}>
-      <SelectTrigger>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option: string) => (
-          <SelectItem key={option} value={option}>
-            {option}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  </div>
-);
-
-const JsonField = ({ label, value, onSave, disabled }: any) => {
-  const [text, setText] = useState(JSON.stringify(value ?? [], null, 2));
-  const [err, setErr] = useState<string | null>(null);
-
-  useEffect(() => {
-    setText(JSON.stringify(value ?? [], null, 2));
-    setErr(null);
-  }, [value]);
-
-  return (
-    <div className="space-y-2">
-      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-      <Textarea
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        className="font-mono text-[11px] min-h-[130px]"
-        disabled={disabled}
-      />
-      {err && <p className="text-xs text-destructive">{err}</p>}
-      <Button
-        size="sm"
-        disabled={disabled}
-        className="h-8 w-full sm:w-auto gap-1.5 text-xs"
-        onClick={() => {
-          try {
-            const parsed = JSON.parse(text);
-            setErr(null);
-            onSave(parsed);
-          } catch (e: any) {
-            setErr(e.message);
-          }
-        }}
-      >
-        <Save className="h-3.5 w-3.5" />
-        Save JSON
-      </Button>
-    </div>
-  );
-};
-
-const SvgField = ({ value, onSave, disabled }: any) => {
-  const [v, setV] = useState(value);
-  useEffect(() => setV(value), [value]);
-
-  return (
-    <div className="space-y-2">
-      <p className="text-xs font-semibold text-muted-foreground">SVG code</p>
-      <Textarea
-        value={v}
-        onChange={(e) => setV(e.target.value)}
-        className="font-mono text-[11px] min-h-[160px]"
-        disabled={disabled}
-        placeholder="<svg viewBox='0 0 800 500'>...</svg>"
-      />
-      <Button size="sm" disabled={disabled} onClick={() => onSave(v)} className="h-8 w-full sm:w-auto gap-1.5 text-xs">
-        <Save className="h-3.5 w-3.5" />
-        Save SVG
-      </Button>
-      {v && (
-        <div className="rounded-xl border bg-white p-2 overflow-auto">
-          <div dangerouslySetInnerHTML={{ __html: v }} />
-        </div>
-      )}
-    </div>
-  );
-};
-
-export default QuestionsStudio;
+        <div className="relative grid grid-cols-3 gap-2">
+          <div className="rounded-2xl bg-white/10 border border-white/10 p-3">
+            <div className="flex items-center gap-1 text-[11px] text-white/60">
+              <Zap className="h-3 w-3" /> Marks
+            </div>
+            <div className="font-bold">{question.marks || 1}</div
