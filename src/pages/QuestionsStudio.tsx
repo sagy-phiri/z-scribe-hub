@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
@@ -31,117 +31,9 @@ import {
   Zap,
   Eye,
   FileText,
-  ChevronLeft,
-  ChevronRight,
-  SkipForward,
 } from "lucide-react";
 
 type QuestionStatus = "draft" | "needs_review" | "approved" | "published";
-
-const superscriptMap: Record<string, string> = {
-  "0": "⁰",
-  "1": "¹",
-  "2": "²",
-  "3": "³",
-  "4": "⁴",
-  "5": "⁵",
-  "6": "⁶",
-  "7": "⁷",
-  "8": "⁸",
-  "9": "⁹",
-  "-": "⁻",
-};
-
-const subscriptMap: Record<string, string> = {
-  "0": "₀",
-  "1": "₁",
-  "2": "₂",
-  "3": "₃",
-  "4": "₄",
-  "5": "₅",
-  "6": "₆",
-  "7": "₇",
-  "8": "₈",
-  "9": "₉",
-};
-
-const toSuperscript = (value: string) =>
-  value
-    .split("")
-    .map((char) => superscriptMap[char] || char)
-    .join("");
-
-const toSubscript = (value: string) =>
-  value
-    .split("")
-    .map((char) => subscriptMap[char] || char)
-    .join("");
-
-const formatDisplayText = (raw: unknown) => {
-  let text = String(raw || "");
-
-  text = text
-    .replace(/\bcm\^2\b/g, "cm²")
-    .replace(/\bcm\^3\b/g, "cm³")
-    .replace(/\bmm\^2\b/g, "mm²")
-    .replace(/\bmm\^3\b/g, "mm³")
-    .replace(/\bm\^2\b/g, "m²")
-    .replace(/\bm\^3\b/g, "m³")
-    .replace(/\bkm\^2\b/g, "km²")
-    .replace(/\bkm\^3\b/g, "km³")
-    .replace(/\bH2O\b/g, "H₂O")
-    .replace(/\bCO2\b/g, "CO₂")
-    .replace(/\bO2\b/g, "O₂")
-    .replace(/\bH2SO4\b/g, "H₂SO₄")
-    .replace(/\bNa2CO3\b/g, "Na₂CO₃")
-    .replace(/\bCaCO3\b/g, "CaCO₃");
-
-  text = text.replace(/([a-zA-Z0-9)])\^(-?\d+)/g, (_, base, power) => {
-    return `${base}${toSuperscript(power)}`;
-  });
-
-  text = text.replace(/([A-Z][a-z]?)(\d+)/g, (_, element, number) => {
-    return `${element}${toSubscript(number)}`;
-  });
-
-  text = text
-    .replace(/\bdiagram below\b/gi, "diagram above")
-    .replace(/\bfigure below\b/gi, "figure above")
-    .replace(/\bimage below\b/gi, "image above")
-    .replace(/\btable below\b/gi, "table above")
-    .replace(/\bdiagram shown below\b/gi, "diagram shown above")
-    .replace(/\bfigure shown below\b/gi, "figure shown above")
-    .replace(/\bimage shown below\b/gi, "image shown above")
-    .replace(/\btable shown below\b/gi, "table shown above");
-
-  text = text
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .replace(/data:image\/[a-zA-Z+]+;base64,[A-Za-z0-9+/=\s]+/g, "")
-    .replace(/\[\s*(Visual|Diagram|Image|Figure)\s*[:\-][^\]]*\]/gi, "")
-    .replace(/<svg[\s\S]*?<\/svg>/gi, "")
-    .trim();
-
-  return text;
-};
-
-const getQuestionTextClass = (text: string) => {
-  const length = text.length;
-
-  if (length < 120) return "text-base sm:text-lg leading-relaxed";
-  if (length < 300) return "text-sm sm:text-base leading-relaxed";
-  if (length < 600) return "text-sm leading-relaxed";
-  return "text-sm leading-relaxed max-h-72 overflow-y-auto pr-1";
-};
-
-const normalizeTable = (table: any) => {
-  if (!table || typeof table !== "object") return null;
-
-  if (Array.isArray(table.columns) && Array.isArray(table.rows)) {
-    return table;
-  }
-
-  return null;
-};
 
 const getQuestionNumber = (q: any, fallback: number) => {
   const display = Number(q?.display_order);
@@ -165,277 +57,44 @@ const sortQuestions = (rows: any[]) => {
   });
 };
 
-const TableRenderer = ({ table }: { table: any }) => {
-  const normal = normalizeTable(table);
-  if (!normal) return null;
+const cleanExamText = (value: any) =>
+  String(value || "")
+    .replace(/\bdiagram below\b/gi, "diagram above")
+    .replace(/\bfigure below\b/gi, "figure above")
+    .replace(/\bimage below\b/gi, "image above")
+    .replace(/\btable below\b/gi, "table above")
+    .replace(/\bdiagram shown below\b/gi, "diagram shown above")
+    .replace(/\bfigure shown below\b/gi, "figure shown above")
+    .replace(/\bimage shown below\b/gi, "image shown above")
+    .replace(/\btable shown below\b/gi, "table shown above")
+    .replace(/\bcm\^2\b/g, "cm²")
+    .replace(/\bcm\^3\b/g, "cm³")
+    .replace(/\bmm\^2\b/g, "mm²")
+    .replace(/\bmm\^3\b/g, "mm³")
+    .replace(/\bm\^2\b/g, "m²")
+    .replace(/\bm\^3\b/g, "m³")
+    .replace(/\bkm\^2\b/g, "km²")
+    .replace(/\bkm\^3\b/g, "km³")
+    .replace(/\bH2O\b/g, "H₂O")
+    .replace(/\bCO2\b/g, "CO₂")
+    .replace(/\bO2\b/g, "O₂")
+    .replace(/\bH2SO4\b/g, "H₂SO₄")
+    .replace(/\bNa2CO3\b/g, "Na₂CO₃")
+    .replace(/\bCaCO3\b/g, "CaCO₃")
+    .replace(/([a-zA-Z0-9)])\^2/g, "$1²")
+    .replace(/([a-zA-Z0-9)])\^3/g, "$1³")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/data:image\/[a-zA-Z+]+;base64,[A-Za-z0-9+/=\s]+/g, "")
+    .replace(/\[\s*(Visual|Diagram|Image|Figure)\s*[:\-][^\]]*\]/gi, "")
+    .replace(/<svg[\s\S]*?<\/svg>/gi, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 
-  return (
-    <div className="w-full overflow-x-auto rounded-2xl border bg-card">
-      <table className="w-full min-w-[520px] text-xs sm:text-sm">
-        <thead>
-          <tr className="bg-muted">
-            {normal.columns.map((column: string, index: number) => (
-              <th key={index} className="px-3 py-2 text-left font-bold">
-                {formatDisplayText(column)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-
-        <tbody>
-          {normal.rows.map((row: string[], rowIndex: number) => (
-            <tr key={rowIndex} className="border-t">
-              {row.map((cell: string, cellIndex: number) => (
-                <td key={cellIndex} className="px-3 py-2 align-top">
-                  {formatDisplayText(cell)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-};
-
-const VisualRenderer = ({ question }: { question: any }) => {
-  const svg = String(question?.visual_svg || "").trim();
-  const imageUrl = String(question?.visual_image_url || "").trim();
-
-  if (!svg && !imageUrl) return null;
-
-  return (
-    <div className="rounded-2xl border bg-white p-2 sm:p-3 shadow-sm">
-      {svg ? (
-        <div
-          className="mx-auto w-full max-h-[360px] overflow-auto [&_svg]:w-full [&_svg]:h-auto"
-          dangerouslySetInnerHTML={{ __html: svg }}
-        />
-      ) : (
-        <img src={imageUrl} alt="Question visual" className="mx-auto max-h-[360px] w-full object-contain" />
-      )}
-
-      <p className="mt-2 text-center text-[11px] text-muted-foreground">
-        Use the diagram above to answer the question.
-      </p>
-    </div>
-  );
-};
-
-const AnswerBox = ({
-  id,
-  value,
-  placeholder,
-  lines,
-  onChange,
-}: {
-  id: string;
-  value: string;
-  placeholder: string;
-  lines: number;
-  onChange: (id: string, value: string) => void;
-}) => {
-  return (
-    <Textarea
-      value={value || ""}
-      onChange={(e) => onChange(id, e.target.value)}
-      placeholder={placeholder || "Type your answer..."}
-      className="resize-none rounded-2xl text-sm"
-      style={{
-        minHeight: `${Math.max(4, lines || 4) * 28}px`,
-      }}
-    />
-  );
-};
-
-const MultipartQuestionRenderer = ({
-  question,
-  answers,
-  onAnswerChange,
-  onSubmit,
-}: {
-  question: any;
-  answers: Record<string, string>;
-  onAnswerChange: (id: string, value: string) => void;
-  onSubmit?: () => void;
-}) => {
-  const parts = Array.isArray(question?.question_parts) ? question.question_parts : [];
-  const isMultipart = question?.question_format === "stem_parts" && parts.length > 0;
-
-  const steps: any[] = useMemo(() => {
-    if (!isMultipart) return [{ type: "single", id: "single", label: "Question" }];
-
-    return [
-      { type: "stem", id: "stem", label: "Stem" },
-      ...parts.map((part: any, index: number) => ({
-        type: "part",
-        id: part.id || String.fromCharCode(97 + index),
-        label: String(part.label || `(${String.fromCharCode(97 + index)})`)
-          .replace(/[()]/g, "")
-          .toUpperCase(),
-        part,
-      })),
-    ];
-  }, [isMultipart, parts]);
-
-  const [stepIndex, setStepIndex] = useState(0);
-  const step: any = steps[stepIndex];
-
-  const goPrev = () => setStepIndex((current) => Math.max(0, current - 1));
-  const goNext = () => setStepIndex((current) => Math.min(steps.length - 1, current + 1));
-
-  const singleText = formatDisplayText(question?.question_text);
-  const stemText = formatDisplayText(question?.question_stem || question?.context);
-
-  return (
-    <div
-      className="space-y-4"
-      onTouchStart={(e) => {
-        const x = e.touches[0].clientX;
-        (e.currentTarget as any).dataset.startX = String(x);
-      }}
-      onTouchEnd={(e) => {
-        const startX = Number((e.currentTarget as any).dataset.startX || 0);
-        const endX = e.changedTouches[0].clientX;
-        const diff = endX - startX;
-
-        if (Math.abs(diff) < 60) return;
-        if (diff < 0) goNext();
-        if (diff > 0) goPrev();
-      }}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        {steps.map((s, index) => (
-          <button
-            key={s.id}
-            type="button"
-            onClick={() => setStepIndex(index)}
-            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
-              index === stepIndex
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted text-muted-foreground hover:bg-muted/80"
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
-
-      {!isMultipart && (
-        <div className="space-y-4">
-          <VisualRenderer question={question} />
-          <TableRenderer table={question?.stem_table} />
-
-          <div className="rounded-2xl border bg-muted/30 p-3 sm:p-4">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <Badge variant="outline">{question?.marks || 1} mark(s)</Badge>
-              <Badge variant="secondary">{question?.command_word || "answer"}</Badge>
-            </div>
-
-            <p className={`whitespace-pre-wrap ${getQuestionTextClass(singleText)}`}>
-              {singleText || "No question text yet."}
-            </p>
-          </div>
-
-          <AnswerBox
-            id="single"
-            value={answers.single || ""}
-            placeholder={question?.answer_space_placeholder || "Type your answer..."}
-            lines={question?.answer_space_lines || 4}
-            onChange={onAnswerChange}
-          />
-
-          <Button
-            type="button"
-            onClick={onSubmit}
-            disabled={!String(answers.single || "").trim()}
-            className="w-full rounded-2xl"
-          >
-            <CheckCircle2 className="mr-2 h-4 w-4" />
-            Submit Answer
-          </Button>
-        </div>
-      )}
-
-      {isMultipart && step.type === "stem" && (
-        <div className="space-y-4">
-          <VisualRenderer question={question} />
-          <TableRenderer table={question?.stem_table} />
-
-          <div className="rounded-2xl border bg-muted/30 p-3 sm:p-4">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <Badge variant="outline">{question?.marks || 1} total mark(s)</Badge>
-              <Badge variant="secondary">Read first</Badge>
-            </div>
-
-            <p className={`whitespace-pre-wrap ${getQuestionTextClass(stemText)}`}>
-              {stemText || "Read the information above before answering the question parts."}
-            </p>
-          </div>
-
-          <Button type="button" onClick={goNext} className="w-full rounded-2xl">
-            Start Question
-            <ChevronRight className="ml-2 h-4 w-4" />
-          </Button>
-        </div>
-      )}
-
-      {isMultipart && step.type === "part" && (
-        <div className="space-y-4">
-          <div className="rounded-2xl border bg-muted/30 p-3 sm:p-4">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">
-                Question {question?.display_order || ""}
-                {step.part?.label || ""}
-              </Badge>
-              <Badge variant="outline">{step.part?.marks || 1} mark(s)</Badge>
-            </div>
-
-            <p className={`whitespace-pre-wrap ${getQuestionTextClass(formatDisplayText(step.part?.question_text))}`}>
-              {formatDisplayText(step.part?.question_text)}
-            </p>
-          </div>
-
-          <AnswerBox
-            id={step.id}
-            value={answers[step.id] || ""}
-            placeholder={step.part?.placeholder || "Type your answer..."}
-            lines={step.part?.answer_space_lines || 4}
-            onChange={onAnswerChange}
-          />
-
-          <div className="grid grid-cols-3 gap-2">
-            <Button type="button" variant="outline" onClick={goPrev} disabled={stepIndex === 0} className="rounded-2xl">
-              <ChevronLeft className="h-4 w-4" />
-              <span className="hidden sm:inline">Previous</span>
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={goNext}
-              disabled={stepIndex === steps.length - 1}
-              className="rounded-2xl"
-            >
-              <SkipForward className="h-4 w-4" />
-              <span className="hidden sm:inline">Skip</span>
-            </Button>
-
-            {stepIndex === steps.length - 1 ? (
-              <Button type="button" onClick={onSubmit} className="rounded-2xl">
-                Submit
-              </Button>
-            ) : (
-              <Button type="button" onClick={goNext} className="rounded-2xl">
-                Next
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
+const textSize = (text: string) => {
+  if (text.length < 120) return "text-[1.35rem] leading-[1.55] sm:text-[1.55rem]";
+  if (text.length < 260) return "text-[1.1rem] leading-[1.55] sm:text-[1.25rem]";
+  if (text.length < 520) return "text-[0.98rem] leading-[1.5] sm:text-[1.05rem]";
+  return "text-[0.9rem] leading-[1.45] max-h-[340px] overflow-y-auto pr-1";
 };
 
 const QuestionsStudio = () => {
@@ -512,8 +171,8 @@ const QuestionsStudio = () => {
       .eq("subject", subjectName)
       .eq("topic", topicName)
       .eq("subtopic", subtopic)
-      .order("display_order", { ascending: true })
-      .order("created_at", { ascending: true });
+      .order("display_order" as any, { ascending: true })
+      .order("created_at" as any, { ascending: true });
 
     if (error) {
       toast.error(error.message);
@@ -533,7 +192,7 @@ const QuestionsStudio = () => {
     let q = supabase
       .from("zscribe_questions")
       .select("id,subject,topic,subtopic,question_title,display_order,difficulty,marks,status,updated_at")
-      .order("updated_at", { ascending: false })
+      .order("updated_at" as any, { ascending: false })
       .limit(300);
 
     if (filter !== "all") q = q.eq("status", filter);
@@ -1156,6 +815,7 @@ const QuestionEditor = ({
               textarea
               disabled={!canEdit}
             />
+
             <FieldText
               label="Question text / legacy fallback"
               value={question.question_text || ""}
@@ -1223,6 +883,7 @@ const QuestionEditor = ({
                 onSave={(v) => onSave({ marks: v })}
                 disabled={!canEdit}
               />
+
               <NumberField
                 label="Minutes"
                 value={question.time_limit_minutes || 1}
@@ -1267,6 +928,7 @@ const QuestionEditor = ({
               textarea
               disabled={!canEdit}
             />
+
             <FieldText
               label="Syllabus skill"
               value={question.syllabus_skill || ""}
@@ -1274,6 +936,7 @@ const QuestionEditor = ({
               textarea
               disabled={!canEdit}
             />
+
             <FieldText
               label="Context"
               value={question.context || ""}
@@ -1307,6 +970,7 @@ const QuestionEditor = ({
               onSave={(v) => onSave({ answer_space_placeholder: v })}
               disabled={!canEdit}
             />
+
             <PracticeCardPreview question={question} />
           </TabsContent>
 
@@ -1318,42 +982,49 @@ const QuestionEditor = ({
               textarea
               disabled={!canEdit}
             />
+
             <JsonField
               label="Marking points"
               value={question.marking_points || []}
               onSave={(v) => onSave({ marking_points: v })}
               disabled={!canEdit}
             />
+
             <JsonField
               label="Accepted keywords"
               value={question.accepted_keywords || []}
               onSave={(v) => onSave({ accepted_keywords: v })}
               disabled={!canEdit}
             />
+
             <JsonField
               label="Rejected phrases"
               value={question.rejected_phrases || []}
               onSave={(v) => onSave({ rejected_phrases: v })}
               disabled={!canEdit}
             />
+
             <JsonField
               label="Common mistakes"
               value={question.common_mistakes || []}
               onSave={(v) => onSave({ common_mistakes: v })}
               disabled={!canEdit}
             />
+
             <JsonField
               label="Say this, not that"
               value={question.say_this_not_that || []}
               onSave={(v) => onSave({ say_this_not_that: v })}
               disabled={!canEdit}
             />
+
             <JsonField
               label="Answer checking rules"
               value={question.answer_checking_rules || []}
               onSave={(v) => onSave({ answer_checking_rules: v })}
               disabled={!canEdit}
             />
+
             <FieldText
               label="Explanation after marking"
               value={question.explanation || ""}
@@ -1442,12 +1113,14 @@ const QuestionEditor = ({
               onSave={(v) => onSave({ visual_image_url: v })}
               disabled={!canEdit}
             />
+
             <JsonField
               label="Visual labels"
               value={question.visual_labels || []}
               onSave={(v) => onSave({ visual_labels: v })}
               disabled={!canEdit}
             />
+
             <SvgField value={question.visual_svg || ""} onSave={(v) => onSave({ visual_svg: v })} disabled={!canEdit} />
           </TabsContent>
         </Tabs>
@@ -1483,100 +1156,260 @@ const QuestionEditor = ({
 
 const PracticeCardPreview = ({ question }: { question: any }) => {
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [step, setStep] = useState(0);
 
-  const parts = Array.isArray(question.question_parts) ? question.question_parts : [];
-  const totalSteps = question.question_format === "stem_parts" && parts.length ? parts.length + 1 : 1;
-  const answeredCount = Object.values(answers).filter((v) => String(v || "").trim().length > 0).length;
-  const progress = Math.min(100, Math.round((answeredCount / Math.max(1, parts.length || 1)) * 100));
+  const parts = Array.isArray(question?.question_parts) ? question.question_parts : [];
+  const isMultipart = question?.question_format === "stem_parts" && parts.length > 0;
+
+  const maxStep = isMultipart ? parts.length : 0;
+  const isStemStep = isMultipart && step === 0;
+  const activePart = isMultipart ? parts[Math.max(0, step - 1)] : null;
+
+  const answeredCount = Object.values(answers).filter((v) => String(v || "").trim()).length;
+  const totalAnswers = isMultipart ? Math.max(1, parts.length) : 1;
+  const progress = Math.min(100, Math.round((answeredCount / totalAnswers) * 100));
+
+  const questionNumber =
+    question?.display_order || String(question?.question_title || "").match(/question\s+(\d+)/i)?.[1] || "";
+
+  const currentQuestionText = isMultipart
+    ? isStemStep
+      ? cleanExamText(question?.question_stem || question?.context)
+      : cleanExamText(activePart?.question_text)
+    : cleanExamText(question?.question_text);
+
+  const currentMarks = isMultipart && !isStemStep ? activePart?.marks || 1 : question?.marks || 1;
+
+  const renderVisual = () => {
+    const svg = String(question?.visual_svg || "").trim();
+    const imageUrl = String(question?.visual_image_url || "").trim();
+
+    if (!svg && !imageUrl) return null;
+
+    return (
+      <div className="rounded-[1.45rem] bg-white p-3 overflow-hidden shadow-sm">
+        {svg ? (
+          <div
+            className="mx-auto flex max-h-[280px] min-h-[170px] w-full items-center justify-center overflow-auto [&_svg]:max-h-[260px] [&_svg]:w-full [&_svg]:h-auto"
+            dangerouslySetInnerHTML={{ __html: svg }}
+          />
+        ) : (
+          <img
+            src={imageUrl}
+            alt="Question visual"
+            className="mx-auto max-h-[260px] min-h-[170px] w-full object-contain"
+          />
+        )}
+      </div>
+    );
+  };
+
+  const renderAnswerBox = (id: string, placeholder?: string, lines?: number) => (
+    <Textarea
+      value={answers[id] || ""}
+      onChange={(e) => setAnswers((prev) => ({ ...prev, [id]: e.target.value }))}
+      placeholder={placeholder || question?.answer_space_placeholder || "Type your answer..."}
+      className="min-h-[140px] resize-none rounded-[1.35rem] border-white/5 bg-[#090d17] text-base text-white placeholder:text-slate-500 focus-visible:ring-primary/60"
+      style={{
+        minHeight: `${Math.max(4, Number(lines || question?.answer_space_lines || 4)) * 32}px`,
+      }}
+    />
+  );
 
   return (
-    <div className="rounded-[2rem] border border-primary/20 bg-gradient-to-br from-slate-950 via-slate-900 to-primary/30 shadow-2xl overflow-hidden text-white">
-      <div className="relative p-4 sm:p-5 space-y-4">
-        <div className="absolute -top-16 -right-12 h-40 w-40 rounded-full bg-primary/30 blur-3xl" />
-        <div className="absolute -bottom-20 -left-10 h-44 w-44 rounded-full bg-cyan-400/20 blur-3xl" />
+    <div className="mx-auto w-full max-w-[430px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#0d111c] text-white shadow-2xl">
+      <div className="relative overflow-hidden">
+        <div className="absolute -right-20 -top-20 h-44 w-44 rounded-full bg-primary/25 blur-3xl" />
+        <div className="absolute -bottom-24 -left-20 h-52 w-52 rounded-full bg-blue-500/10 blur-3xl" />
 
-        <div className="relative flex items-start gap-3">
-          <div className="h-12 w-12 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center shadow-lg">
-            <Award className="h-6 w-6 text-amber-300" />
+        <div className="relative p-5">
+          <div className="flex items-start gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/20 shadow-lg shadow-primary/20">
+              <Award className="h-6 w-6 text-primary" />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <h3 className="truncate text-xl font-black leading-tight">{question?.subtopic || "Practice"}</h3>
+              <p className="text-sm text-slate-400">Focus Mode • Practice</p>
+            </div>
+
+            <div className="flex items-center gap-3 text-sm text-slate-300">
+              <button type="button" className="flex items-center gap-1">
+                <RefreshCcw className="h-4 w-4" />
+                Reset
+              </button>
+              <span className="text-xl leading-none text-slate-500">×</span>
+            </div>
           </div>
 
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className="bg-white/10 text-white border-white/10 hover:bg-white/10">Focus Mode</Badge>
-              <Badge className="bg-amber-400/20 text-amber-200 border-amber-300/20 hover:bg-amber-400/20">
-                <Flame className="h-3 w-3 mr-1" /> 7 day streak
+          <div className="mt-5 flex items-center gap-5 text-base font-bold">
+            <span className="flex items-center gap-1 text-primary">
+              <Zap className="h-5 w-5" /> 0 XP
+            </span>
+            <span className="flex items-center gap-1 text-orange-400">
+              <Flame className="h-5 w-5" /> 0 streak
+            </span>
+            <span className="text-slate-400">0/0 correct</span>
+          </div>
+
+          <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-800">
+            <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
+          </div>
+        </div>
+
+        <div className="border-t border-white/5 px-5 pb-5 pt-6">
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <Badge className="rounded-full bg-primary/20 px-4 py-1 text-sm font-black text-primary hover:bg-primary/20">
+              {isMultipart && !isStemStep
+                ? `Question ${questionNumber}${activePart?.label || ""}`
+                : `Question ${questionNumber || ""}`}
+            </Badge>
+
+            <div className="flex items-center gap-2">
+              <Badge className="rounded-full bg-emerald-500/20 px-4 py-1 text-sm font-black capitalize text-emerald-300 hover:bg-emerald-500/20">
+                {question?.difficulty || "medium"}
+              </Badge>
+              <Badge className="rounded-full bg-primary/20 px-4 py-1 text-sm font-black text-primary hover:bg-primary/20">
+                {currentMarks} marks
               </Badge>
             </div>
-
-            <h3 className="mt-2 font-black text-lg sm:text-xl leading-tight truncate">
-              {question.subtopic || "Subtopic Practice"}
-            </h3>
-
-            <p className="text-xs text-white/60 truncate">
-              {question.subject} • {question.topic}
-            </p>
           </div>
 
-          <div className="text-right shrink-0">
-            <div className="text-[11px] text-white/60">XP</div>
-            <div className="font-black text-amber-300">+125</div>
-          </div>
-        </div>
-
-        <div className="relative grid grid-cols-3 gap-2">
-          <div className="rounded-2xl bg-white/10 border border-white/10 p-3">
-            <div className="flex items-center gap-1 text-[11px] text-white/60">
-              <Zap className="h-3 w-3" /> Marks
+          {question?.syllabus_content && (
+            <div className="mb-5 rounded-[1.35rem] border border-blue-400/20 bg-blue-500/10 p-4 text-blue-200">
+              <p className="whitespace-pre-wrap text-[1rem] font-bold leading-relaxed">
+                {cleanExamText(question.syllabus_content)}
+              </p>
             </div>
-            <div className="font-bold">{question.marks || 1}</div>
-          </div>
+          )}
 
-          <div className="rounded-2xl bg-white/10 border border-white/10 p-3">
-            <div className="flex items-center gap-1 text-[11px] text-white/60">
-              <Target className="h-3 w-3" /> Level
+          <div
+            onTouchStart={(e) => {
+              const x = e.touches[0].clientX;
+              (e.currentTarget as any).dataset.startX = String(x);
+            }}
+            onTouchEnd={(e) => {
+              if (!isMultipart) return;
+
+              const startX = Number((e.currentTarget as any).dataset.startX || 0);
+              const endX = e.changedTouches[0].clientX;
+              const diff = endX - startX;
+
+              if (Math.abs(diff) < 60) return;
+              if (diff < 0) setStep((s) => Math.min(maxStep, s + 1));
+              if (diff > 0) setStep((s) => Math.max(0, s - 1));
+            }}
+            className="space-y-5"
+          >
+            {isMultipart && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(0)}
+                  className={`rounded-full px-3 py-1 text-xs font-bold ${
+                    step === 0 ? "bg-primary text-white" : "bg-slate-800 text-slate-400"
+                  }`}
+                >
+                  Stem
+                </button>
+
+                {parts.map((part: any, index: number) => (
+                  <button
+                    key={part?.id || index}
+                    type="button"
+                    onClick={() => setStep(index + 1)}
+                    className={`rounded-full px-3 py-1 text-xs font-bold ${
+                      step === index + 1 ? "bg-primary text-white" : "bg-slate-800 text-slate-400"
+                    }`}
+                  >
+                    {String(part?.label || `(${String.fromCharCode(97 + index)})`)
+                      .replace(/[()]/g, "")
+                      .toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {(isStemStep || !isMultipart) && renderVisual()}
+
+            <div className="rounded-[1.45rem] border border-white/5 bg-[#111722] p-5">
+              <p className={`whitespace-pre-wrap font-black text-white ${textSize(currentQuestionText)}`}>
+                {currentQuestionText || "No question text yet."}
+              </p>
             </div>
-            <div className="font-bold capitalize truncate">{question.difficulty || "medium"}</div>
-          </div>
 
-          <div className="rounded-2xl bg-white/10 border border-white/10 p-3">
-            <div className="flex items-center gap-1 text-[11px] text-white/60">
-              <FileText className="h-3 w-3" /> Steps
-            </div>
-            <div className="font-bold">{totalSteps}</div>
+            {isStemStep ? (
+              <Button
+                type="button"
+                onClick={() => setStep(1)}
+                className="h-14 w-full rounded-[1.25rem] bg-primary text-base font-black"
+              >
+                Start Question →
+              </Button>
+            ) : (
+              <>
+                <p className="text-base text-slate-400">
+                  {cleanExamText(question?.student_instructions) || "Answer the question in the space provided."}
+                </p>
+
+                {renderAnswerBox(
+                  isMultipart ? activePart?.id || `part-${step}` : "single",
+                  isMultipart ? activePart?.placeholder : question?.answer_space_placeholder,
+                  isMultipart ? activePart?.answer_space_lines : question?.answer_space_lines,
+                )}
+
+                {isMultipart && (
+                  <div className="grid grid-cols-3 gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setStep((s) => Math.max(0, s - 1))}
+                      className="h-11 rounded-xl border-white/10 bg-transparent text-white hover:bg-white/10"
+                    >
+                      ← Back
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={step >= maxStep}
+                      onClick={() => setStep((s) => Math.min(maxStep, s + 1))}
+                      className="h-11 rounded-xl border-white/10 bg-transparent text-white hover:bg-white/10"
+                    >
+                      Skip
+                    </Button>
+
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        if (step >= maxStep) {
+                          toast.info("Preview only — submit is disabled here.");
+                        } else {
+                          setStep((s) => Math.min(maxStep, s + 1));
+                        }
+                      }}
+                      className="h-11 rounded-xl bg-primary font-bold"
+                    >
+                      {step >= maxStep ? "Submit" : "Next"}
+                    </Button>
+                  </div>
+                )}
+
+                {!isMultipart && (
+                  <Button
+                    type="button"
+                    onClick={() => toast.info("Preview only — submit is disabled here.")}
+                    disabled={!String(answers.single || "").trim()}
+                    className="h-14 w-full rounded-[1.25rem] bg-primary text-base font-black"
+                  >
+                    <CheckCircle2 className="mr-2 h-5 w-5" />
+                    Submit Answer
+                  </Button>
+                )}
+              </>
+            )}
           </div>
         </div>
-
-        <div className="relative space-y-1">
-          <div className="flex justify-between text-[11px] text-white/60">
-            <span>Answer progress</span>
-            <span>{progress}%</span>
-          </div>
-          <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-300 via-primary to-cyan-300"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-background text-foreground rounded-t-[2rem] p-3 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary" className="gap-1">
-            <Eye className="h-3 w-3" /> Practice preview
-          </Badge>
-
-          <Badge variant="outline">{question.question_title || "Question"}</Badge>
-
-          {question.question_format === "stem_parts" && <Badge variant="outline">Stem + parts</Badge>}
-        </div>
-
-        <MultipartQuestionRenderer
-          question={question}
-          answers={answers}
-          onAnswerChange={(id, v) => setAnswers((prev) => ({ ...prev, [id]: v }))}
-          onSubmit={() => toast.info("Preview only — submit is disabled here.")}
-        />
       </div>
     </div>
   );
