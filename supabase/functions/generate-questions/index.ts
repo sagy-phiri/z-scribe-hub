@@ -238,7 +238,23 @@ const ONE_QUESTION_SCHEMA = `{
     "svg_code": "",
     "labels": []
   }
+  },
+
+  "question_format": "single|stem_parts",
+  "question_stem": "",
+  "stem_table": null,
+  "question_parts": []
 }`;
+
+// If the question naturally splits into parts (a)(b)(c), the model should
+// instead return question_format = "stem_parts" with:
+//   question_stem: shared context (no part numbers inside)
+//   question_parts: [
+//     { "id":"a","label":"(a)","question_text":"...","marks":1,"answer_space_type":"short_text","model_answer":"...","marking_points":[...] }
+//   ]
+// and question_text should hold only the FIRST part (legacy fallback display).
+// stem_table (optional) shape: {"columns":["..."], "rows":[["..."]]}
+const _SCHEMA_HINT = `}`;
 
 function buildOneQuestionMessages(args: {
   subject: string;
