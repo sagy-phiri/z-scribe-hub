@@ -530,12 +530,41 @@ function normalizeForDatabase(args: {
     visual_image_url: clean(q.visual_image_url),
     visual_labels: ensureArray(visual.labels || q.visual_labels),
 
+    question_format: ["single", "stem_parts"].includes(clean(q.question_format)) ? clean(q.question_format) : (Array.isArray(q.question_parts) && q.question_parts.length > 0 ? "stem_parts" : "single"),
+    question_stem: stripBadText(clean(q.question_stem)),
+    question_parts: Array.isArray(q.question_parts)
+      ? q.question_parts.map((p: any, i: number) => ({
+          id: clean(p?.id) || String.fromCharCode(97 + i),
+          label: clean(p?.label) || `(${String.fromCharCode(97 + i)})`,
+          question_text: stripBadText(clean(p?.question_text)),
+          marks: clamp(Number(p?.marks || 1), 1, 12),
+          answer_space_type: clean(p?.answer_space_type) || "paragraph",
+          answer_space_lines: clamp(Number(p?.answer_space_lines || 3), 1, 20),
+          placeholder: clean(p?.placeholder) || "Type your answer...",
+          model_answer: clean(p?.model_answer),
+          marking_points: ensureArray(p?.marking_points),
+        }))
+      : [],
+    stem_table: q.stem_table && typeof q.stem_table === "object" ? q.stem_table : null,
+
     status: "needs_review",
     generated_by_provider: args.provider,
     generated_by_model: args.model,
     created_by: args.userId,
     updated_at: new Date().toISOString(),
   };
+}
+
+/** Remove markdown images, base64 data URIs and bracketed [Visual:] junk. */
+function stripBadText(s: string): string {
+  if (!s) return "";
+  return String(s)
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/data:image\/[a-zA-Z+]+;base64,[A-Za-z0-9+/=\s]+/g, "")
+    .replace(/\[\s*(Visual|Diagram|Image|Figure)\s*[:\-][^\]]*\]/gi, "")
+    .replace(/<svg[\s\S]*?<\/svg>/gi, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 async function callAI(messages: ChatMsg[], opts: ProviderOptions) {
