@@ -485,7 +485,7 @@ function normalizeForDatabase(args: {
     subtopic: args.subtopic,
 
     question_title: `Question ${args.questionNumber}`,
-    question_text: clean(q.question_text) || `Answer this question about ${args.subtopic}.`,
+    question_text: stripBadText(clean(q.question_text)) || `Answer this question about ${args.subtopic}.`,
     student_instructions: clean(q.student_instructions) || "Answer the question in the space provided.",
 
     question_type: questionType,
