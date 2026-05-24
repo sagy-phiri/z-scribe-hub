@@ -29,8 +29,6 @@ import {
   Flame,
   Award,
   Zap,
-  Eye,
-  FileText,
 } from "lucide-react";
 
 type QuestionStatus = "draft" | "needs_review" | "approved" | "published";
@@ -165,14 +163,14 @@ const QuestionsStudio = () => {
   }, [canView, filter]);
 
   const loadQuestions = async (preferredId?: string) => {
-    const { data, error } = await supabase
+    const { data, error } = await (supabase as any)
       .from("zscribe_questions")
       .select("*")
       .eq("subject", subjectName)
       .eq("topic", topicName)
       .eq("subtopic", subtopic)
-      .order("display_order" as any, { ascending: true })
-      .order("created_at" as any, { ascending: true });
+      .order("display_order", { ascending: true })
+      .order("created_at", { ascending: true });
 
     if (error) {
       toast.error(error.message);
@@ -189,10 +187,10 @@ const QuestionsStudio = () => {
   };
 
   const refreshList = async () => {
-    let q = supabase
+    let q = (supabase as any)
       .from("zscribe_questions")
       .select("id,subject,topic,subtopic,question_title,display_order,difficulty,marks,status,updated_at")
-      .order("updated_at" as any, { ascending: false })
+      .order("updated_at", { ascending: false })
       .limit(300);
 
     if (filter !== "all") q = q.eq("status", filter);
@@ -276,7 +274,7 @@ const QuestionsStudio = () => {
 
     setSaving(true);
 
-    const { data, error } = await supabase
+    const { data, error } = await (supabase as any)
       .from("zscribe_questions")
       .update({
         ...patch,
@@ -367,7 +365,7 @@ const QuestionsStudio = () => {
       updated_at: new Date().toISOString(),
     };
 
-    const { data, error } = await supabase.from("zscribe_questions").insert(row).select().single();
+    const { data, error } = await (supabase as any).from("zscribe_questions").insert(row).select().single();
 
     if (error) {
       toast.error(error.message);
@@ -384,7 +382,7 @@ const QuestionsStudio = () => {
     if (!selectedQuestion?.id) return;
     if (!confirm("Delete this question?")) return;
 
-    const { error } = await supabase.from("zscribe_questions").delete().eq("id", selectedQuestion.id);
+    const { error } = await (supabase as any).from("zscribe_questions").delete().eq("id", selectedQuestion.id);
 
     if (error) {
       toast.error(error.message);
@@ -403,7 +401,7 @@ const QuestionsStudio = () => {
 
   return (
     <LivingLayout>
-      <div className="mx-auto w-full max-w-6xl px-3 sm:px-4 py-4 sm:py-6 space-y-4">
+      <div className="mx-auto w-full max-w-7xl px-3 sm:px-4 py-4 sm:py-6 space-y-4">
         <header className="flex flex-col sm:flex-row sm:items-center gap-3">
           <div className="flex items-center gap-2 flex-1 min-w-0">
             <div className="rounded-xl bg-primary/15 p-2">
@@ -600,7 +598,7 @@ const QuestionsStudio = () => {
         )}
 
         {questions.length > 0 && (
-          <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-4">
+          <div className="grid grid-cols-1 xl:grid-cols-[320px_1fr] gap-4">
             <Card className="h-fit">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm">Questions</CardTitle>
@@ -624,7 +622,7 @@ const QuestionsStudio = () => {
                   </SelectContent>
                 </Select>
 
-                <div className="hidden lg:block space-y-2 max-h-[600px] overflow-y-auto">
+                <div className="hidden xl:block space-y-2 max-h-[600px] overflow-y-auto">
                   {questions.map((q, index) => {
                     const number = getQuestionNumber(q, index + 1);
 
@@ -1190,14 +1188,27 @@ const PracticeCardPreview = ({ question }: { question: any }) => {
       <div className="rounded-[1.45rem] bg-white p-3 overflow-hidden shadow-sm">
         {svg ? (
           <div
-            className="mx-auto flex max-h-[280px] min-h-[170px] w-full items-center justify-center overflow-auto [&_svg]:max-h-[260px] [&_svg]:w-full [&_svg]:h-auto"
+            className="
+              mx-auto flex w-full items-center justify-center overflow-auto
+              min-h-[180px] max-h-[280px]
+              md:min-h-[240px] md:max-h-[420px]
+              lg:min-h-[300px] lg:max-h-[520px]
+              [&_svg]:w-full [&_svg]:h-auto [&_svg]:max-h-[260px]
+              md:[&_svg]:max-h-[400px]
+              lg:[&_svg]:max-h-[500px]
+            "
             dangerouslySetInnerHTML={{ __html: svg }}
           />
         ) : (
           <img
             src={imageUrl}
             alt="Question visual"
-            className="mx-auto max-h-[260px] min-h-[170px] w-full object-contain"
+            className="
+              mx-auto w-full object-contain
+              min-h-[180px] max-h-[260px]
+              md:min-h-[240px] md:max-h-[400px]
+              lg:min-h-[300px] lg:max-h-[500px]
+            "
           />
         )}
       </div>
@@ -1209,7 +1220,11 @@ const PracticeCardPreview = ({ question }: { question: any }) => {
       value={answers[id] || ""}
       onChange={(e) => setAnswers((prev) => ({ ...prev, [id]: e.target.value }))}
       placeholder={placeholder || question?.answer_space_placeholder || "Type your answer..."}
-      className="min-h-[140px] resize-none rounded-[1.35rem] border-white/5 bg-[#090d17] text-base text-white placeholder:text-slate-500 focus-visible:ring-primary/60"
+      className="
+        resize-none rounded-[1.35rem] border-white/5 bg-[#090d17]
+        text-base text-white placeholder:text-slate-500 focus-visible:ring-primary/60
+        min-h-[140px] md:min-h-[170px] lg:min-h-[190px]
+      "
       style={{
         minHeight: `${Math.max(4, Number(lines || question?.answer_space_lines || 4)) * 32}px`,
       }}
@@ -1217,20 +1232,32 @@ const PracticeCardPreview = ({ question }: { question: any }) => {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[430px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#0d111c] text-white shadow-2xl">
+    <div
+      className="
+        mx-auto w-full overflow-hidden rounded-[2rem] border border-white/10
+        bg-[#0d111c] text-white shadow-2xl
+        max-w-[430px]
+        sm:max-w-[560px]
+        md:max-w-[760px]
+        lg:max-w-[980px]
+        xl:max-w-[1080px]
+      "
+    >
       <div className="relative overflow-hidden">
         <div className="absolute -right-20 -top-20 h-44 w-44 rounded-full bg-primary/25 blur-3xl" />
         <div className="absolute -bottom-24 -left-20 h-52 w-52 rounded-full bg-blue-500/10 blur-3xl" />
 
-        <div className="relative p-5">
+        <div className="relative p-5 md:p-6 lg:p-7">
           <div className="flex items-start gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/20 shadow-lg shadow-primary/20">
-              <Award className="h-6 w-6 text-primary" />
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/20 shadow-lg shadow-primary/20 md:h-14 md:w-14">
+              <Award className="h-6 w-6 text-primary md:h-7 md:w-7" />
             </div>
 
             <div className="min-w-0 flex-1">
-              <h3 className="truncate text-xl font-black leading-tight">{question?.subtopic || "Practice"}</h3>
-              <p className="text-sm text-slate-400">Focus Mode • Practice</p>
+              <h3 className="truncate text-xl font-black leading-tight md:text-2xl">
+                {question?.subtopic || "Practice"}
+              </h3>
+              <p className="text-sm text-slate-400 md:text-base">Focus Mode • Practice</p>
             </div>
 
             <div className="flex items-center gap-3 text-sm text-slate-300">
@@ -1242,7 +1269,7 @@ const PracticeCardPreview = ({ question }: { question: any }) => {
             </div>
           </div>
 
-          <div className="mt-5 flex items-center gap-5 text-base font-bold">
+          <div className="mt-5 flex flex-wrap items-center gap-4 text-base font-bold md:gap-6 md:text-lg">
             <span className="flex items-center gap-1 text-primary">
               <Zap className="h-5 w-5" /> 0 XP
             </span>
@@ -1257,8 +1284,8 @@ const PracticeCardPreview = ({ question }: { question: any }) => {
           </div>
         </div>
 
-        <div className="border-t border-white/5 px-5 pb-5 pt-6">
-          <div className="mb-5 flex items-center justify-between gap-3">
+        <div className="border-t border-white/5 px-5 pb-5 pt-6 md:px-6 md:pb-6 lg:px-7 lg:pb-7">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <Badge className="rounded-full bg-primary/20 px-4 py-1 text-sm font-black text-primary hover:bg-primary/20">
               {isMultipart && !isStemStep
                 ? `Question ${questionNumber}${activePart?.label || ""}`
@@ -1276,8 +1303,8 @@ const PracticeCardPreview = ({ question }: { question: any }) => {
           </div>
 
           {question?.syllabus_content && (
-            <div className="mb-5 rounded-[1.35rem] border border-blue-400/20 bg-blue-500/10 p-4 text-blue-200">
-              <p className="whitespace-pre-wrap text-[1rem] font-bold leading-relaxed">
+            <div className="mb-5 rounded-[1.35rem] border border-blue-400/20 bg-blue-500/10 p-4 text-blue-200 md:p-5">
+              <p className="whitespace-pre-wrap text-[1rem] font-bold leading-relaxed md:text-[1.05rem]">
                 {cleanExamText(question.syllabus_content)}
               </p>
             </div>
@@ -1330,25 +1357,37 @@ const PracticeCardPreview = ({ question }: { question: any }) => {
               </div>
             )}
 
-            {(isStemStep || !isMultipart) && renderVisual()}
+            <div
+              className={
+                isStemStep || !isMultipart
+                  ? "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start"
+                  : "space-y-5"
+              }
+            >
+              {(isStemStep || !isMultipart) && renderVisual()}
 
-            <div className="rounded-[1.45rem] border border-white/5 bg-[#111722] p-5">
-              <p className={`whitespace-pre-wrap font-black text-white ${textSize(currentQuestionText)}`}>
-                {currentQuestionText || "No question text yet."}
-              </p>
+              <div className="rounded-[1.45rem] border border-white/5 bg-[#111722] p-5 md:p-6">
+                <p
+                  className={`whitespace-pre-wrap font-black text-white ${textSize(
+                    currentQuestionText,
+                  )} md:text-[1.05rem] lg:text-[1.1rem]`}
+                >
+                  {currentQuestionText || "No question text yet."}
+                </p>
+              </div>
             </div>
 
             {isStemStep ? (
               <Button
                 type="button"
                 onClick={() => setStep(1)}
-                className="h-14 w-full rounded-[1.25rem] bg-primary text-base font-black"
+                className="h-14 w-full rounded-[1.25rem] bg-primary text-base font-black md:text-lg"
               >
                 Start Question →
               </Button>
             ) : (
               <>
-                <p className="text-base text-slate-400">
+                <p className="text-base text-slate-400 md:text-lg">
                   {cleanExamText(question?.student_instructions) || "Answer the question in the space provided."}
                 </p>
 
@@ -1400,7 +1439,7 @@ const PracticeCardPreview = ({ question }: { question: any }) => {
                     type="button"
                     onClick={() => toast.info("Preview only — submit is disabled here.")}
                     disabled={!String(answers.single || "").trim()}
-                    className="h-14 w-full rounded-[1.25rem] bg-primary text-base font-black"
+                    className="h-14 w-full rounded-[1.25rem] bg-primary text-base font-black md:text-lg"
                   >
                     <CheckCircle2 className="mr-2 h-5 w-5" />
                     Submit Answer
