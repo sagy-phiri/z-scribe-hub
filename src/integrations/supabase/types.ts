@@ -1338,12 +1338,19 @@ export type Database = {
           marking_points: Json
           marks: number
           model_answer: string | null
+          question_format: string
+          question_parts: Json
+          question_stem: string | null
           question_text: string
           question_title: string | null
           question_type: string
           rejected_phrases: Json
           say_this_not_that: Json
           status: string
+          stem_table: Json | null
+          stem_visual_image_url: string | null
+          stem_visual_svg: string | null
+          stem_visual_type: string | null
           student_instructions: string | null
           subject: string
           subtopic: string
@@ -1385,12 +1392,19 @@ export type Database = {
           marking_points?: Json
           marks?: number
           model_answer?: string | null
+          question_format?: string
+          question_parts?: Json
+          question_stem?: string | null
           question_text: string
           question_title?: string | null
           question_type?: string
           rejected_phrases?: Json
           say_this_not_that?: Json
           status?: string
+          stem_table?: Json | null
+          stem_visual_image_url?: string | null
+          stem_visual_svg?: string | null
+          stem_visual_type?: string | null
           student_instructions?: string | null
           subject: string
           subtopic: string
@@ -1432,12 +1446,19 @@ export type Database = {
           marking_points?: Json
           marks?: number
           model_answer?: string | null
+          question_format?: string
+          question_parts?: Json
+          question_stem?: string | null
           question_text?: string
           question_title?: string | null
           question_type?: string
           rejected_phrases?: Json
           say_this_not_that?: Json
           status?: string
+          stem_table?: Json | null
+          stem_visual_image_url?: string | null
+          stem_visual_svg?: string | null
+          stem_visual_type?: string | null
           student_instructions?: string | null
           subject?: string
           subtopic?: string

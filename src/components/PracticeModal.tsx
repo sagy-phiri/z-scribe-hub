@@ -9,6 +9,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAiMode } from "@/hooks/useAiMode";
 import { markAnswer } from "@/lib/aiClient";
 import { formatQuestionText, getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
+import MultipartQuestionRenderer from "@/components/MultipartQuestionRenderer";
+import { hasParts, detectInlineParts, cleanQuestionText } from "@/lib/questionParse";
 import { toast } from "sonner";
 
 interface Question {
@@ -280,15 +282,20 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                   </div>
                 )}
 
-                {/* Focus tunnel — clean question display */}
-                <motion.div
-                  className={`bg-card/80 backdrop-blur-xl rounded-2xl px-4 sm:px-6 py-4 sm:py-6 border border-border/30 ${isLongQuestion(q.question_text) ? "max-h-72 overflow-y-auto" : ""}`}
-                  layoutId={`question-${currentIdx}`}
-                >
-                  <p className={`text-card-foreground font-medium whitespace-pre-wrap ${getQuestionTextClass(q.question_text)}`}>
-                    {formatQuestionText(q.question_text)}
-                  </p>
-                </motion.div>
+                {/* Focus tunnel — cleaned question display (image markdown / base64 stripped) */}
+                {(() => {
+                  const cleaned = cleanQuestionText(q.question_text || "");
+                  return (
+                    <motion.div
+                      className={`bg-card/80 backdrop-blur-xl rounded-2xl px-3 sm:px-5 py-3 sm:py-5 border border-border/30 ${isLongQuestion(cleaned.text) ? "max-h-72 overflow-y-auto" : ""}`}
+                      layoutId={`question-${currentIdx}`}
+                    >
+                      <p className={`text-card-foreground font-medium whitespace-pre-wrap ${getQuestionTextClass(cleaned.text)}`}>
+                        {formatQuestionText(cleaned.text)}
+                      </p>
+                    </motion.div>
+                  );
+                })()}
 
                 <textarea
                   value={answer}

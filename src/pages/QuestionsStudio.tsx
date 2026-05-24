@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 import { toast } from "sonner";
 import { formatQuestionText, getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
+import MultipartQuestionRenderer from "@/components/MultipartQuestionRenderer";
 import {
   HelpCircle,
   Sparkles,
@@ -972,164 +973,32 @@ const QuestionEditor = ({
 };
 
 const PracticeCardPreview = ({ question }: { question: any }) => {
-  const [answer, setAnswer] = useState("");
+  const [answers, setAnswers] = useState<Record<string, string>>({});
 
   return (
-    <div className="rounded-3xl border border-white/10 bg-[#151821] shadow-2xl overflow-hidden text-white">
-      <div className="p-4 sm:p-6 space-y-4">
+    <div className="rounded-3xl border border-border/40 bg-card shadow-xl overflow-hidden">
+      <div className="p-3 sm:p-5 space-y-3">
         <div className="flex items-start gap-3">
-          <div className="h-12 w-12 rounded-2xl bg-primary/20 flex items-center justify-center">
-            <Award className="h-6 w-6 text-primary" />
+          <div className="h-10 w-10 rounded-2xl bg-primary/20 flex items-center justify-center">
+            <Award className="h-5 w-5 text-primary" />
           </div>
-
           <div className="flex-1 min-w-0">
-            <h3 className="font-bold text-lg truncate">{question.subtopic || "Subtopic"}</h3>
-            <p className="text-xs text-slate-400">Focus Mode • Practice</p>
+            <h3 className="font-bold text-base sm:text-lg truncate">{question.subtopic || "Subtopic"}</h3>
+            <p className="text-[11px] text-muted-foreground">Focus Mode • Practice preview</p>
           </div>
-
-          <div className="flex items-center gap-3 text-slate-300">
-            <button className="flex items-center gap-1 text-sm">
-              <RotateCcw className="h-4 w-4" />
-              Reset
-            </button>
-            <X className="h-5 w-5" />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-5 text-sm">
-          <span className="flex items-center gap-1 text-primary font-bold">
-            <Zap className="h-4 w-4" /> 0 XP
-          </span>
-          <span className="flex items-center gap-1 text-orange-400 font-bold">
-            <Flame className="h-4 w-4" /> 0 streak
-          </span>
-          <span className="text-slate-400">0/0 correct</span>
-        </div>
-
-        <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
-          <div className="h-full w-0 bg-primary" />
+          <Badge variant="outline" className="text-[10px] capitalize">{question.difficulty || "medium"}</Badge>
         </div>
       </div>
 
-      <div className="border-t border-white/5 p-4 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <Badge className="rounded-full bg-primary/20 text-primary hover:bg-primary/20">
-            {question.question_title || "Question 1"}
-          </Badge>
-
-          <div className="flex gap-2">
-            <Badge className="rounded-full bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/20">
-              {question.difficulty || "Easy"}
-            </Badge>
-            <Badge className="rounded-full bg-primary/20 text-primary hover:bg-primary/20">
-              {question.marks || 1} marks
-            </Badge>
-          </div>
-        </div>
-
-        <div className="rounded-2xl bg-blue-500/10 border border-blue-500/30 px-4 py-3 text-blue-300 text-sm font-semibold flex items-center gap-2">
-          <FileText className="h-4 w-4" />
-          {question.syllabus_content || `${question.subject || "Subject"} • ${question.topic || "Topic"}`}
-        </div>
-
-        {question.visual_svg && (
-          <div className="rounded-2xl border border-white/10 bg-white p-3 overflow-auto">
-            <div dangerouslySetInnerHTML={{ __html: question.visual_svg }} />
-          </div>
-        )}
-
-        {!question.visual_svg && question.visual_image_url && (
-          <img
-            src={question.visual_image_url}
-            alt="Question visual"
-            className="rounded-2xl border border-white/10 bg-white w-full object-contain"
-          />
-        )}
-
-        {(() => {
-          const raw = question.question_text || "Question text will appear here.";
-          const formatted = formatQuestionText(raw);
-          const sizeCls = getQuestionTextClass(raw);
-          const long = isLongQuestion(raw);
-          return (
-            <div
-              className={`rounded-2xl bg-[#171b26] border border-white/5 px-3 sm:px-5 py-4 sm:py-6 ${long ? "max-h-72 overflow-y-auto" : ""}`}
-            >
-              <p className={`text-left whitespace-pre-wrap font-semibold ${sizeCls}`}>
-                {formatted}
-              </p>
-            </div>
-          );
-        })()}
-
-        {question.student_instructions && <p className="text-xs text-slate-400">{question.student_instructions}</p>}
-
-        <AnswerInput question={question} value={answer} onChange={setAnswer} />
-
-        <Button
-          className="w-full h-12 rounded-2xl bg-primary hover:bg-primary/90 text-white font-bold gap-2"
-          disabled={!answer.trim()}
-        >
-          <Zap className="h-5 w-5" />
-          Submit Answer
-        </Button>
+      <div className="border-t border-border/30 p-3 sm:p-5">
+        <MultipartQuestionRenderer
+          question={question}
+          answers={answers}
+          onAnswerChange={(id, v) => setAnswers((prev) => ({ ...prev, [id]: v }))}
+          onSubmit={() => toast.info("Preview only — submit is disabled here.")}
+        />
       </div>
     </div>
-  );
-};
-
-const AnswerInput = ({
-  question,
-  value,
-  onChange,
-}: {
-  question: any;
-  value: string;
-  onChange: (v: string) => void;
-}) => {
-  const type = question.answer_space_type || "paragraph";
-  const lines = Math.max(Number(question.answer_space_lines || 4), 1);
-  const placeholder = question.answer_space_placeholder || "Type your answer...";
-
-  if (type === "short_text") {
-    return (
-      <Input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="h-14 rounded-2xl border-white/5 bg-[#10131c] text-white placeholder:text-slate-400"
-      />
-    );
-  }
-
-  if (type === "working_space") {
-    return (
-      <Textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Show your working..."
-        className="rounded-2xl border-white/5 bg-[#10131c] text-white placeholder:text-slate-400"
-        style={{ minHeight: `${Math.max(lines * 32, 140)}px` }}
-      />
-    );
-  }
-
-  if (type === "diagram") {
-    return (
-      <div className="rounded-2xl border border-dashed border-white/15 bg-[#10131c] p-6 text-center text-slate-400">
-        Student diagram space
-      </div>
-    );
-  }
-
-  return (
-    <Textarea
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-      className="rounded-2xl border-white/5 bg-[#10131c] text-white placeholder:text-slate-400"
-      style={{ minHeight: `${Math.max(lines * 32, 140)}px` }}
-    />
   );
 };
 
