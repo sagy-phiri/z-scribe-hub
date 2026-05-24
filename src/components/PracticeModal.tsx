@@ -9,6 +9,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAiMode } from "@/hooks/useAiMode";
 import { markAnswer } from "@/lib/aiClient";
 import { formatQuestionText, getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
+import MultipartQuestionRenderer from "@/components/MultipartQuestionRenderer";
+import { hasParts, detectInlineParts } from "@/lib/questionParse";
 import { toast } from "sonner";
 
 interface Question {
