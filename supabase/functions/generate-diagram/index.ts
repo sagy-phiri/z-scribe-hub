@@ -1041,6 +1041,7 @@ serve(async (req) => {
       subtopic,
       questionText,
       labelLetters,
+      admin,
     });
 
     if (!aiImage.base64 || aiImage.mimeType.toLowerCase().includes("svg")) {
