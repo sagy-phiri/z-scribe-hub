@@ -92,12 +92,13 @@ function normalizeProviderName(provider: string) {
   if (["stability", "stability_ai", "stability-ai"].includes(p)) return "stability";
   if (["replicate"].includes(p)) return "replicate";
   if (["together", "together_ai", "together-ai"].includes(p)) return "together";
+  if (["huggingface", "hugging_face", "hf"].includes(p)) return "huggingface";
 
   return p;
 }
 
 function isImageProvider(provider: string) {
-  return ["ai_api", "openai", "gemini", "stability", "replicate", "together"].includes(normalizeProviderName(provider));
+  return ["ai_api", "openai", "gemini", "stability", "replicate", "together", "huggingface"].includes(normalizeProviderName(provider));
 }
 
 async function getProviderPriority(admin: any) {
@@ -115,13 +116,13 @@ async function getProviderPriority(admin: any) {
         ? dbImagePriority
         : dbDefaultPriority.length > 0
           ? dbDefaultPriority
-          : ["ai_api", "openai", "gemini", "stability", "replicate", "together"];
+          : ["openai", "gemini", "replicate", "together", "huggingface"];
 
   const normalized = raw.map(normalizeProviderName);
 
   const supported = normalized.filter(isImageProvider);
 
-  const finalPriority = supported.length > 0 ? supported : ["ai_api", "openai", "gemini"];
+  const finalPriority = supported.length > 0 ? supported : ["openai", "gemini", "replicate", "together", "huggingface"];
 
   return [...new Set(finalPriority)];
 }
@@ -775,6 +776,43 @@ async function generateWithTogether(prompt: string): Promise<ImageResult> {
   throw new Error("Together returned no image data.");
 }
 
+async function generateWithHuggingFace(prompt: string): Promise<ImageResult> {
+  const apiKey = Deno.env.get("HUGGINGFACE_API_KEY");
+  if (!apiKey) throw new Error("HUGGINGFACE_API_KEY is not set.");
+
+  const model = Deno.env.get("HUGGINGFACE_IMAGE_MODEL") || "black-forest-labs/FLUX.1-schnell";
+
+  const res = await fetch(`https://api-inference.huggingface.co/models/${model}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      Accept: "image/png",
+    },
+    body: JSON.stringify({ inputs: prompt }),
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`HuggingFace image generation failed ${res.status}: ${text}`);
+  }
+
+  const mimeType = res.headers.get("content-type") || "image/png";
+  if (mimeType.toLowerCase().includes("svg")) throw new Error("HuggingFace returned SVG. Refused.");
+  if (mimeType.toLowerCase().includes("json")) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`HuggingFace returned JSON instead of image: ${text.slice(0, 200)}`);
+  }
+
+  const arrayBuffer = await res.arrayBuffer();
+  return {
+    base64: bytesToBase64(new Uint8Array(arrayBuffer)),
+    mimeType,
+    provider: "huggingface",
+    model,
+  };
+}
+
 async function generateAiImage(args: {
   prompt: string;
   priority: string[];
@@ -787,15 +825,29 @@ async function generateAiImage(args: {
   subtopic: string | null;
   questionText: string;
   labelLetters: string[];
+  admin?: any;
 }): Promise<ImageResult> {
   const errors: string[] = [];
+
+  const recordSuccess = (p: string) => {
+    if (!args.admin) return;
+    args.admin.rpc("record_provider_success", { p_provider: p }).then(() => {}, () => {});
+  };
+  const recordFailure = (p: string, msg: string) => {
+    if (!args.admin) return;
+    const m = (msg || "").toLowerCase();
+    const rateLimited = m.includes("429") || m.includes("rate");
+    const balanceIssue = m.includes("402") || m.includes("balance") || m.includes("credit") || m.includes("insufficient") || m.includes("quota");
+    args.admin.rpc("record_provider_failure", {
+      p_provider: p, p_error: msg.slice(0, 500),
+      p_rate_limited: rateLimited, p_balance_issue: balanceIssue,
+    }).then(() => {}, () => {});
+  };
 
   for (const rawProvider of args.priority) {
     const provider = normalizeProviderName(rawProvider);
 
-    if (!isImageProvider(provider)) {
-      continue;
-    }
+    if (!isImageProvider(provider)) continue;
 
     if (!providerIsEnabled(provider, args.enabledMap)) {
       errors.push(`${provider}: disabled or cooling down`);
@@ -803,8 +855,9 @@ async function generateAiImage(args: {
     }
 
     try {
+      let result: ImageResult | null = null;
       if (provider === "ai_api") {
-        return await generateWithAiApiRoute({
+        result = await generateWithAiApiRoute({
           supabaseUrl: args.supabaseUrl,
           serviceRoleKey: args.serviceRoleKey,
           authHeader: args.authHeader,
@@ -815,19 +868,25 @@ async function generateAiImage(args: {
           questionText: args.questionText,
           labelLetters: args.labelLetters,
         });
-      }
+      } else if (provider === "openai") result = await generateWithOpenAI(args.prompt);
+      else if (provider === "gemini") result = await generateWithGemini(args.prompt);
+      else if (provider === "stability") result = await generateWithStability(args.prompt);
+      else if (provider === "replicate") result = await generateWithReplicate(args.prompt);
+      else if (provider === "together") result = await generateWithTogether(args.prompt);
+      else if (provider === "huggingface") result = await generateWithHuggingFace(args.prompt);
 
-      if (provider === "openai") return await generateWithOpenAI(args.prompt);
-      if (provider === "gemini") return await generateWithGemini(args.prompt);
-      if (provider === "stability") return await generateWithStability(args.prompt);
-      if (provider === "replicate") return await generateWithReplicate(args.prompt);
-      if (provider === "together") return await generateWithTogether(args.prompt);
+      if (result) {
+        recordSuccess(provider);
+        return result;
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error(`${provider} image generation failed:`, msg);
       errors.push(`${provider}: ${msg}`);
+      recordFailure(provider, msg);
     }
   }
+
 
   throw new Error(`All image-capable providers failed. ${errors.join(" | ")}`);
 }
@@ -982,6 +1041,7 @@ serve(async (req) => {
       subtopic,
       questionText,
       labelLetters,
+      admin,
     });
 
     if (!aiImage.base64 || aiImage.mimeType.toLowerCase().includes("svg")) {

@@ -1327,6 +1327,7 @@ export type Database = {
           created_by: string | null
           diagram_required: boolean
           difficulty: string
+          display_order: number | null
           exam_skill_tested: string | null
           explanation: string | null
           formula_reference: string | null
@@ -1381,6 +1382,7 @@ export type Database = {
           created_by?: string | null
           diagram_required?: boolean
           difficulty?: string
+          display_order?: number | null
           exam_skill_tested?: string | null
           explanation?: string | null
           formula_reference?: string | null
@@ -1435,6 +1437,7 @@ export type Database = {
           created_by?: string | null
           diagram_required?: boolean
           difficulty?: string
+          display_order?: number | null
           exam_skill_tested?: string | null
           explanation?: string | null
           formula_reference?: string | null
@@ -1606,6 +1609,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           description: string | null
+          generated_by_provider: string | null
           id: string
           image_url: string | null
           labels: Json
@@ -1626,6 +1630,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string | null
+          generated_by_provider?: string | null
           id?: string
           image_url?: string | null
           labels?: Json
@@ -1646,6 +1651,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string | null
+          generated_by_provider?: string | null
           id?: string
           image_url?: string | null
           labels?: Json

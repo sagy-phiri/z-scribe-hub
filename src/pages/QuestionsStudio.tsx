@@ -908,7 +908,7 @@ const QuestionEditor = ({
               Marking
             </TabsTrigger>
             <TabsTrigger value="visual" className="text-xs">
-              AI Visual
+              AI Image
             </TabsTrigger>
           </TabsList>
 
