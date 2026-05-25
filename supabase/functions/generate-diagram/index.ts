@@ -776,7 +776,44 @@ async function generateWithTogether(prompt: string): Promise<ImageResult> {
   throw new Error("Together returned no image data.");
 }
 
-async function generateAiImage(args: {
+async function generateWithHuggingFace(prompt: string): Promise<ImageResult> {
+  const apiKey = Deno.env.get("HUGGINGFACE_API_KEY");
+  if (!apiKey) throw new Error("HUGGINGFACE_API_KEY is not set.");
+
+  const model = Deno.env.get("HUGGINGFACE_IMAGE_MODEL") || "black-forest-labs/FLUX.1-schnell";
+
+  const res = await fetch(`https://api-inference.huggingface.co/models/${model}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      Accept: "image/png",
+    },
+    body: JSON.stringify({ inputs: prompt }),
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`HuggingFace image generation failed ${res.status}: ${text}`);
+  }
+
+  const mimeType = res.headers.get("content-type") || "image/png";
+  if (mimeType.toLowerCase().includes("svg")) throw new Error("HuggingFace returned SVG. Refused.");
+  if (mimeType.toLowerCase().includes("json")) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`HuggingFace returned JSON instead of image: ${text.slice(0, 200)}`);
+  }
+
+  const arrayBuffer = await res.arrayBuffer();
+  return {
+    base64: bytesToBase64(new Uint8Array(arrayBuffer)),
+    mimeType,
+    provider: "huggingface",
+    model,
+  };
+}
+
+
   prompt: string;
   priority: string[];
   enabledMap: Map<string, boolean>;
