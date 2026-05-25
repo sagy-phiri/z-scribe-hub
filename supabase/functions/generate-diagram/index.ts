@@ -813,7 +813,7 @@ async function generateWithHuggingFace(prompt: string): Promise<ImageResult> {
   };
 }
 
-
+async function generateAiImage(args: {
   prompt: string;
   priority: string[];
   enabledMap: Map<string, boolean>;
