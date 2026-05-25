@@ -116,13 +116,13 @@ async function getProviderPriority(admin: any) {
         ? dbImagePriority
         : dbDefaultPriority.length > 0
           ? dbDefaultPriority
-          : ["ai_api", "openai", "gemini", "stability", "replicate", "together"];
+          : ["openai", "gemini", "replicate", "together", "huggingface"];
 
   const normalized = raw.map(normalizeProviderName);
 
   const supported = normalized.filter(isImageProvider);
 
-  const finalPriority = supported.length > 0 ? supported : ["ai_api", "openai", "gemini"];
+  const finalPriority = supported.length > 0 ? supported : ["openai", "gemini", "replicate", "together", "huggingface"];
 
   return [...new Set(finalPriority)];
 }
