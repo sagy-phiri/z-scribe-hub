@@ -825,15 +825,29 @@ async function generateAiImage(args: {
   subtopic: string | null;
   questionText: string;
   labelLetters: string[];
+  admin?: any;
 }): Promise<ImageResult> {
   const errors: string[] = [];
+
+  const recordSuccess = (p: string) => {
+    if (!args.admin) return;
+    args.admin.rpc("record_provider_success", { p_provider: p }).then(() => {}, () => {});
+  };
+  const recordFailure = (p: string, msg: string) => {
+    if (!args.admin) return;
+    const m = (msg || "").toLowerCase();
+    const rateLimited = m.includes("429") || m.includes("rate");
+    const balanceIssue = m.includes("402") || m.includes("balance") || m.includes("credit") || m.includes("insufficient") || m.includes("quota");
+    args.admin.rpc("record_provider_failure", {
+      p_provider: p, p_error: msg.slice(0, 500),
+      p_rate_limited: rateLimited, p_balance_issue: balanceIssue,
+    }).then(() => {}, () => {});
+  };
 
   for (const rawProvider of args.priority) {
     const provider = normalizeProviderName(rawProvider);
 
-    if (!isImageProvider(provider)) {
-      continue;
-    }
+    if (!isImageProvider(provider)) continue;
 
     if (!providerIsEnabled(provider, args.enabledMap)) {
       errors.push(`${provider}: disabled or cooling down`);
@@ -841,8 +855,9 @@ async function generateAiImage(args: {
     }
 
     try {
+      let result: ImageResult | null = null;
       if (provider === "ai_api") {
-        return await generateWithAiApiRoute({
+        result = await generateWithAiApiRoute({
           supabaseUrl: args.supabaseUrl,
           serviceRoleKey: args.serviceRoleKey,
           authHeader: args.authHeader,
@@ -853,20 +868,25 @@ async function generateAiImage(args: {
           questionText: args.questionText,
           labelLetters: args.labelLetters,
         });
-      }
+      } else if (provider === "openai") result = await generateWithOpenAI(args.prompt);
+      else if (provider === "gemini") result = await generateWithGemini(args.prompt);
+      else if (provider === "stability") result = await generateWithStability(args.prompt);
+      else if (provider === "replicate") result = await generateWithReplicate(args.prompt);
+      else if (provider === "together") result = await generateWithTogether(args.prompt);
+      else if (provider === "huggingface") result = await generateWithHuggingFace(args.prompt);
 
-      if (provider === "openai") return await generateWithOpenAI(args.prompt);
-      if (provider === "gemini") return await generateWithGemini(args.prompt);
-      if (provider === "stability") return await generateWithStability(args.prompt);
-      if (provider === "replicate") return await generateWithReplicate(args.prompt);
-      if (provider === "together") return await generateWithTogether(args.prompt);
-      if (provider === "huggingface") return await generateWithHuggingFace(args.prompt);
+      if (result) {
+        recordSuccess(provider);
+        return result;
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error(`${provider} image generation failed:`, msg);
       errors.push(`${provider}: ${msg}`);
+      recordFailure(provider, msg);
     }
   }
+
 
   throw new Error(`All image-capable providers failed. ${errors.join(" | ")}`);
 }
