@@ -92,12 +92,13 @@ function normalizeProviderName(provider: string) {
   if (["stability", "stability_ai", "stability-ai"].includes(p)) return "stability";
   if (["replicate"].includes(p)) return "replicate";
   if (["together", "together_ai", "together-ai"].includes(p)) return "together";
+  if (["huggingface", "hugging_face", "hf"].includes(p)) return "huggingface";
 
   return p;
 }
 
 function isImageProvider(provider: string) {
-  return ["ai_api", "openai", "gemini", "stability", "replicate", "together"].includes(normalizeProviderName(provider));
+  return ["ai_api", "openai", "gemini", "stability", "replicate", "together", "huggingface"].includes(normalizeProviderName(provider));
 }
 
 async function getProviderPriority(admin: any) {
