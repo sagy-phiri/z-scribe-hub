@@ -860,6 +860,7 @@ async function generateWithHuggingFace(prompt: string): Promise<ImageResult> {
       if (provider === "stability") return await generateWithStability(args.prompt);
       if (provider === "replicate") return await generateWithReplicate(args.prompt);
       if (provider === "together") return await generateWithTogether(args.prompt);
+      if (provider === "huggingface") return await generateWithHuggingFace(args.prompt);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error(`${provider} image generation failed:`, msg);
