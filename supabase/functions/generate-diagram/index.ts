@@ -67,6 +67,7 @@ function parseProviderPriority(value: unknown) {
   if (typeof value === "string") {
     try {
       const parsed = JSON.parse(value);
+
       if (Array.isArray(parsed)) {
         return parsed.map((x) => clean(x).toLowerCase()).filter(Boolean);
       }
@@ -86,19 +87,22 @@ function parseProviderPriority(value: unknown) {
 function normalizeProviderName(provider: string) {
   const p = provider.toLowerCase().trim();
 
-  if (["ai", "ai_api", "ai-api", "router", "image_router", "internal"].includes(p)) return "ai_api";
+  if (["ai", "ai_api", "ai-api", "router", "image_router", "internal", "ai_route"].includes(p)) return "ai_api";
   if (["openai", "gpt", "chatgpt"].includes(p)) return "openai";
   if (["gemini", "google", "google_ai", "google-ai"].includes(p)) return "gemini";
   if (["stability", "stability_ai", "stability-ai"].includes(p)) return "stability";
   if (["replicate"].includes(p)) return "replicate";
   if (["together", "together_ai", "together-ai"].includes(p)) return "together";
   if (["huggingface", "hugging_face", "hf"].includes(p)) return "huggingface";
+  if (["lovable"].includes(p)) return "lovable";
 
   return p;
 }
 
 function isImageProvider(provider: string) {
-  return ["ai_api", "openai", "gemini", "stability", "replicate", "together", "huggingface"].includes(normalizeProviderName(provider));
+  return ["ai_api", "openai", "gemini", "stability", "replicate", "together", "huggingface", "lovable"].includes(
+    normalizeProviderName(provider),
+  );
 }
 
 async function getProviderPriority(admin: any) {
@@ -106,7 +110,10 @@ async function getProviderPriority(admin: any) {
 
   const envPriority = parseProviderPriority(Deno.env.get("IMAGE_PROVIDER_PRIORITY"));
 
-  const dbImagePriority = parseProviderPriority(settings?.image_provider_priority);
+  const dbImagePriority = parseProviderPriority(
+    settings?.default_image_provider_priority || settings?.image_provider_priority,
+  );
+
   const dbDefaultPriority = parseProviderPriority(settings?.default_provider_priority);
 
   const raw =
@@ -115,14 +122,15 @@ async function getProviderPriority(admin: any) {
       : dbImagePriority.length > 0
         ? dbImagePriority
         : dbDefaultPriority.length > 0
-          ? dbDefaultPriority
-          : ["openai", "gemini", "replicate", "together", "huggingface"];
+          ? ["ai_api", ...dbDefaultPriority]
+          : ["ai_api", "openai", "gemini", "replicate", "together", "huggingface", "lovable"];
 
-  const normalized = raw.map(normalizeProviderName);
+  const supported = raw.map(normalizeProviderName).filter(isImageProvider);
 
-  const supported = normalized.filter(isImageProvider);
-
-  const finalPriority = supported.length > 0 ? supported : ["openai", "gemini", "replicate", "together", "huggingface"];
+  const finalPriority =
+    supported.length > 0
+      ? supported
+      : ["ai_api", "openai", "gemini", "replicate", "together", "huggingface", "lovable"];
 
   return [...new Set(finalPriority)];
 }
@@ -439,6 +447,58 @@ async function isVisualEditor(admin: any, user: any) {
   };
 }
 
+function getAiApiRouteUrls(supabaseUrl: string) {
+  const urls: string[] = [];
+
+  const directUrl = clean(Deno.env.get("AI_IMAGE_API_ROUTE_URL"));
+
+  if (directUrl) urls.push(directUrl);
+
+  const envFunctionName = clean(Deno.env.get("AI_IMAGE_FUNCTION_NAME"));
+
+  if (envFunctionName) {
+    urls.push(`${supabaseUrl}/functions/v1/${envFunctionName}`);
+  }
+
+  urls.push(`${supabaseUrl}/functions/v1/ai-api`);
+  urls.push(`${supabaseUrl}/functions/v1/ai-router`);
+  urls.push(`${supabaseUrl}/functions/v1/ai`);
+
+  return [...new Set(urls)];
+}
+
+function extractImageFromAiRouteResponse(data: any) {
+  const base64 =
+    clean(data?.base64) ||
+    clean(data?.b64_json) ||
+    clean(data?.imageBase64) ||
+    clean(data?.image_base64) ||
+    clean(data?.data?.[0]?.b64_json) ||
+    clean(data?.output?.base64) ||
+    clean(data?.result?.base64);
+
+  const imageUrl =
+    clean(data?.imageUrl) ||
+    clean(data?.image_url) ||
+    clean(data?.url) ||
+    clean(data?.data?.[0]?.url) ||
+    clean(Array.isArray(data?.output) ? data.output[0] : data?.output) ||
+    clean(data?.result?.imageUrl) ||
+    clean(data?.result?.image_url);
+
+  const mimeType =
+    clean(data?.mimeType) ||
+    clean(data?.mime_type) ||
+    clean(data?.output?.mimeType) ||
+    clean(data?.result?.mimeType) ||
+    "image/png";
+
+  const provider = clean(data?.provider) || clean(data?.usedProvider) || clean(data?.used_provider) || "ai_api";
+  const model = clean(data?.model) || clean(data?.usedModel) || clean(data?.used_model) || "ai_api";
+
+  return { base64, imageUrl, mimeType, provider, model };
+}
+
 async function generateWithAiApiRoute(args: {
   supabaseUrl: string;
   serviceRoleKey: string;
@@ -450,64 +510,92 @@ async function generateWithAiApiRoute(args: {
   questionText: string;
   labelLetters: string[];
 }): Promise<ImageResult> {
-  const directUrl = clean(Deno.env.get("AI_IMAGE_API_ROUTE_URL"));
-  const functionName = clean(Deno.env.get("AI_IMAGE_FUNCTION_NAME") || "ai-api");
+  const urls = getAiApiRouteUrls(args.supabaseUrl);
+  const errors: string[] = [];
 
-  const url = directUrl || `${args.supabaseUrl}/functions/v1/${functionName}`;
+  const payload = {
+    task: "image_generation",
+    type: "image_generation",
+    mode: "ai_image",
+    imageOnly: true,
+    image_only: true,
+    noSvg: true,
+    no_svg: true,
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      Authorization: args.authHeader,
-      apikey: args.serviceRoleKey,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      task: "image_generation",
-      mode: "ai_image",
-      prompt: args.prompt,
-      subject: args.subject,
-      topic: args.topic,
-      subtopic: args.subtopic,
-      questionText: args.questionText,
-      labelLetters: args.labelLetters,
-      noSvg: true,
-      imageOnly: true,
-    }),
-  });
+    prompt: args.prompt,
+    input: args.prompt,
 
-  const data = await res.json().catch(() => ({}));
+    subject: args.subject,
+    topic: args.topic,
+    subtopic: args.subtopic,
+    questionText: args.questionText,
+    question_text: args.questionText,
+    labelLetters: args.labelLetters,
+    visual_labels: args.labelLetters,
 
-  if (!res.ok || data?.error) {
-    throw new Error(data?.error || `AI API image route failed with status ${res.status}`);
-  }
+    messages: [
+      {
+        role: "system",
+        content:
+          "You generate real image outputs only. Return PNG/JPEG/WEBP image data or an image URL. Never return SVG or code.",
+      },
+      {
+        role: "user",
+        content: args.prompt,
+      },
+    ],
+  };
 
-  const base64 = clean(data.base64 || data.b64_json || data.imageBase64);
-  const mimeType = clean(data.mimeType || data.mime_type || "image/png");
-  const imageUrl = clean(data.imageUrl || data.image_url || data.url);
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: args.authHeader,
+          apikey: args.serviceRoleKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
 
-  if (base64) {
-    if (mimeType.toLowerCase().includes("svg")) {
-      throw new Error("AI API route returned SVG. Refused.");
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || data?.error) {
+        throw new Error(data?.error || `route failed with status ${res.status}`);
+      }
+
+      const extracted = extractImageFromAiRouteResponse(data);
+
+      if (extracted.base64) {
+        if (extracted.mimeType.toLowerCase().includes("svg")) {
+          throw new Error("AI API route returned SVG. Refused.");
+        }
+
+        return {
+          base64: extracted.base64,
+          mimeType: extracted.mimeType,
+          provider: extracted.provider,
+          model: extracted.model,
+        };
+      }
+
+      if (extracted.imageUrl) {
+        if (isBadImageUrl(extracted.imageUrl)) {
+          throw new Error("AI API route returned an invalid SVG/template image URL.");
+        }
+
+        return await downloadImageToBase64(extracted.imageUrl, extracted.provider, extracted.model);
+      }
+
+      throw new Error("AI API route returned no image data.");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      errors.push(`${url}: ${msg}`);
+      console.error("AI API image route failed:", url, msg);
     }
-
-    return {
-      base64,
-      mimeType,
-      provider: clean(data.provider) || "ai_api",
-      model: clean(data.model) || functionName,
-    };
   }
 
-  if (imageUrl) {
-    if (isBadImageUrl(imageUrl)) {
-      throw new Error("AI API route returned an invalid or SVG/template image URL.");
-    }
-
-    return await downloadImageToBase64(imageUrl, clean(data.provider) || "ai_api", clean(data.model) || functionName);
-  }
-
-  throw new Error("AI API route returned no image data.");
+  throw new Error(`AI API route failed. ${errors.join(" | ")}`);
 }
 
 async function generateWithOpenAI(prompt: string): Promise<ImageResult> {
@@ -561,13 +649,17 @@ async function generateWithOpenAI(prompt: string): Promise<ImageResult> {
 }
 
 async function generateWithGemini(prompt: string): Promise<ImageResult> {
-  const apiKey = Deno.env.get("GEMINI_API_KEY") || Deno.env.get("GOOGLE_API_KEY");
+  const apiKey =
+    Deno.env.get("GEMINI_API_KEY") ||
+    Deno.env.get("Gemini_API_Key") ||
+    Deno.env.get("Germini_API_KEY") ||
+    Deno.env.get("GOOGLE_API_KEY");
 
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY or GOOGLE_API_KEY is not set.");
   }
 
-  const model = Deno.env.get("GEMINI_IMAGE_MODEL") || "gemini-3.1-flash-image-preview";
+  const model = Deno.env.get("GEMINI_IMAGE_MODEL") || "gemini-2.0-flash-preview-image-generation";
 
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
@@ -578,6 +670,7 @@ async function generateWithGemini(prompt: string): Promise<ImageResult> {
     body: JSON.stringify({
       contents: [
         {
+          role: "user",
           parts: [{ text: prompt }],
         },
       ],
@@ -696,6 +789,7 @@ async function generateWithReplicate(prompt: string): Promise<ImageResult> {
 
   for (let i = 0; i < 18; i++) {
     if (prediction.status === "succeeded") break;
+
     if (prediction.status === "failed" || prediction.status === "canceled") {
       throw new Error(`Replicate prediction ${prediction.status}: ${prediction.error || "unknown error"}`);
     }
@@ -777,8 +871,11 @@ async function generateWithTogether(prompt: string): Promise<ImageResult> {
 }
 
 async function generateWithHuggingFace(prompt: string): Promise<ImageResult> {
-  const apiKey = Deno.env.get("HUGGINGFACE_API_KEY");
-  if (!apiKey) throw new Error("HUGGINGFACE_API_KEY is not set.");
+  const apiKey = Deno.env.get("HUGGINGFACE_API_KEY") || Deno.env.get("HUGGINGFACE_API_KEYHUGGINGFACE_API_KEY");
+
+  if (!apiKey) {
+    throw new Error("HUGGINGFACE_API_KEY is not set.");
+  }
 
   const model = Deno.env.get("HUGGINGFACE_IMAGE_MODEL") || "black-forest-labs/FLUX.1-schnell";
 
@@ -798,19 +895,73 @@ async function generateWithHuggingFace(prompt: string): Promise<ImageResult> {
   }
 
   const mimeType = res.headers.get("content-type") || "image/png";
-  if (mimeType.toLowerCase().includes("svg")) throw new Error("HuggingFace returned SVG. Refused.");
+
+  if (mimeType.toLowerCase().includes("svg")) {
+    throw new Error("HuggingFace returned SVG. Refused.");
+  }
+
   if (mimeType.toLowerCase().includes("json")) {
     const text = await res.text().catch(() => "");
     throw new Error(`HuggingFace returned JSON instead of image: ${text.slice(0, 200)}`);
   }
 
   const arrayBuffer = await res.arrayBuffer();
+
   return {
     base64: bytesToBase64(new Uint8Array(arrayBuffer)),
     mimeType,
     provider: "huggingface",
     model,
   };
+}
+
+async function generateWithLovable(prompt: string): Promise<ImageResult> {
+  const apiKey = Deno.env.get("LOVABLE_API_KEY");
+
+  if (!apiKey) {
+    throw new Error("LOVABLE_API_KEY is not set.");
+  }
+
+  const url = Deno.env.get("LOVABLE_IMAGE_URL") || "https://ai.gateway.lovable.dev/v1/images/generations";
+  const model = Deno.env.get("LOVABLE_IMAGE_MODEL") || "black-forest-labs/FLUX.1-schnell";
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      prompt,
+      size: "1024x1024",
+      n: 1,
+      response_format: "b64_json",
+    }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+
+  if (!res.ok) {
+    throw new Error(`Lovable image generation failed ${res.status}: ${JSON.stringify(data)}`);
+  }
+
+  const extracted = extractImageFromAiRouteResponse(data);
+
+  if (extracted.base64) {
+    return {
+      base64: extracted.base64,
+      mimeType: extracted.mimeType || "image/png",
+      provider: "lovable",
+      model,
+    };
+  }
+
+  if (extracted.imageUrl) {
+    return await downloadImageToBase64(extracted.imageUrl, "lovable", model);
+  }
+
+  throw new Error("Lovable returned no image data.");
 }
 
 async function generateAiImage(args: {
@@ -831,17 +982,36 @@ async function generateAiImage(args: {
 
   const recordSuccess = (p: string) => {
     if (!args.admin) return;
-    args.admin.rpc("record_provider_success", { p_provider: p }).then(() => {}, () => {});
+    args.admin.rpc("record_provider_success", { p_provider: p }).then(
+      () => {},
+      () => {},
+    );
   };
+
   const recordFailure = (p: string, msg: string) => {
     if (!args.admin) return;
+
     const m = (msg || "").toLowerCase();
+
     const rateLimited = m.includes("429") || m.includes("rate");
-    const balanceIssue = m.includes("402") || m.includes("balance") || m.includes("credit") || m.includes("insufficient") || m.includes("quota");
-    args.admin.rpc("record_provider_failure", {
-      p_provider: p, p_error: msg.slice(0, 500),
-      p_rate_limited: rateLimited, p_balance_issue: balanceIssue,
-    }).then(() => {}, () => {});
+    const balanceIssue =
+      m.includes("402") ||
+      m.includes("balance") ||
+      m.includes("credit") ||
+      m.includes("insufficient") ||
+      m.includes("quota");
+
+    args.admin
+      .rpc("record_provider_failure", {
+        p_provider: p,
+        p_error: msg.slice(0, 500),
+        p_rate_limited: rateLimited,
+        p_balance_issue: balanceIssue,
+      })
+      .then(
+        () => {},
+        () => {},
+      );
   };
 
   for (const rawProvider of args.priority) {
@@ -856,6 +1026,7 @@ async function generateAiImage(args: {
 
     try {
       let result: ImageResult | null = null;
+
       if (provider === "ai_api") {
         result = await generateWithAiApiRoute({
           supabaseUrl: args.supabaseUrl,
@@ -868,25 +1039,44 @@ async function generateAiImage(args: {
           questionText: args.questionText,
           labelLetters: args.labelLetters,
         });
-      } else if (provider === "openai") result = await generateWithOpenAI(args.prompt);
-      else if (provider === "gemini") result = await generateWithGemini(args.prompt);
-      else if (provider === "stability") result = await generateWithStability(args.prompt);
-      else if (provider === "replicate") result = await generateWithReplicate(args.prompt);
-      else if (provider === "together") result = await generateWithTogether(args.prompt);
-      else if (provider === "huggingface") result = await generateWithHuggingFace(args.prompt);
+      } else if (provider === "openai") {
+        result = await generateWithOpenAI(args.prompt);
+      } else if (provider === "gemini") {
+        result = await generateWithGemini(args.prompt);
+      } else if (provider === "stability") {
+        result = await generateWithStability(args.prompt);
+      } else if (provider === "replicate") {
+        result = await generateWithReplicate(args.prompt);
+      } else if (provider === "together") {
+        result = await generateWithTogether(args.prompt);
+      } else if (provider === "huggingface") {
+        result = await generateWithHuggingFace(args.prompt);
+      } else if (provider === "lovable") {
+        result = await generateWithLovable(args.prompt);
+      }
 
       if (result) {
+        if (!result.base64) {
+          throw new Error(`${provider} returned no base64 image data.`);
+        }
+
+        if (result.mimeType.toLowerCase().includes("svg")) {
+          throw new Error(`${provider} returned SVG. Refused.`);
+        }
+
         recordSuccess(provider);
+
         return result;
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
+
       console.error(`${provider} image generation failed:`, msg);
+
       errors.push(`${provider}: ${msg}`);
       recordFailure(provider, msg);
     }
   }
-
 
   throw new Error(`All image-capable providers failed. ${errors.join(" | ")}`);
 }
