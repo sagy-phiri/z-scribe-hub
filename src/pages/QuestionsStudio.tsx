@@ -1,55 +1,183 @@
-/// <reference lib="deno.ns" />
+import { useEffect, useMemo, useState } from "react";
+import { Navigate, Link } from "react-router-dom";
+import {
+  CheckCircle2,
+  Copy,
+  FileQuestion,
+  HelpCircle,
+  Image as ImageIcon,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Save,
+  Send,
+  Shield,
+  Sparkles,
+  Trash2,
+  XCircle,
+} from "lucide-react";
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
-import { callWithFallback, isCreditsExhaustedError } from "../_shared/ai-providers.ts";
+import LivingLayout from "@/components/LivingLayout";
+import { useAdminAccess } from "@/hooks/useAdminAccess";
+import { supabase } from "@/integrations/supabase/client";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useToast } from "@/hooks/use-toast";
+
+type QuestionPart = {
+  label?: string;
+  question_text?: string;
+  marks?: number;
+  command_word?: string;
+  model_answer?: string;
+  marking_points?: any[];
+  answer_checking_rules?: any[];
 };
 
-const SUPER_ADMIN_EMAIL = "saggyphiri@outlook.com";
-const MAX_QUESTIONS = 20;
+type ZscribeQuestion = {
+  id: string;
+  subject: string;
+  topic: string;
+  subtopic: string;
 
-const DEFAULT_PROVIDER_PRIORITY = [
-  "qwen",
-  "dashscope",
-  "groq",
-  "openrouter",
-  "mistral",
-  "gemini",
-  "openai",
-  "cohere",
-  "deepseek",
-  "fireworks",
-  "cerebras",
-  "together",
-  "huggingface",
-  "nvidia",
-  "lovable",
-];
+  question_title?: string;
+  question_stem?: string;
+  question_text?: string;
+  question_parts?: QuestionPart[];
 
-type GeneratedQuestion = Record<string, any>;
+  student_instructions?: string;
+  question_type?: string;
+  difficulty?: string;
+  marks?: number;
+  time_limit_minutes?: number;
 
-function jsonResponse(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      ...corsHeaders,
-      "Content-Type": "application/json",
-    },
-  });
-}
+  assessment_objective?: string;
+  command_word?: string;
+  syllabus_content?: string;
+  syllabus_skill?: string;
+  context?: string;
+
+  answer_space_type?: string;
+  answer_space_lines?: number;
+  answer_space_placeholder?: string;
+
+  model_answer?: string;
+  marking_points?: any[];
+  accepted_keywords?: any[];
+  rejected_phrases?: any[];
+  common_mistakes?: any[];
+  say_this_not_that?: any[];
+  answer_checking_rules?: any[];
+  exam_skill_tested?: string;
+  explanation?: string;
+
+  formula_required?: boolean;
+  formula_reference?: string;
+
+  diagram_required?: boolean;
+  visual_ready?: boolean;
+  visual_type?: string;
+  visual_title?: string;
+  visual_prompt?: string;
+  visual_image_url?: string;
+  visual_svg?: string;
+  visual_labels?: any[];
+
+  status?: string;
+  generated_by_provider?: string;
+  generated_by_model?: string;
+  created_at?: string;
+  updated_at?: string;
+};
+
+type DebugState = {
+  requested?: number | string;
+  returned?: number | string;
+  loadedInUI?: number;
+  provider?: string;
+  model?: string;
+  backendSubject?: string;
+  backendTopic?: string;
+  backendSubtopic?: string;
+  selectedSubject?: string;
+  selectedTopic?: string;
+  selectedSubtopic?: string;
+};
+
+const SUBJECTS: Record<string, Record<string, string[]>> = {
+  Biology: {
+    "Classification & Diversity": [
+      "Characteristics of Living Organisms",
+      "Binomial Naming System",
+      "Vertebrate Classification",
+      "Invertebrate Classification",
+      "Dichotomous Keys",
+    ],
+    "Cell Structure & Organisation": [
+      "Animal & Plant Cells",
+      "Cell Diagrams",
+      "Cell Membrane, Nucleus & Cytoplasm",
+      "Cell Wall, Chloroplasts & Vacuole",
+      "Specialised Cells",
+      "Tissues, Organs & Organ Systems",
+      "Magnification Calculations",
+    ],
+    "Movement In & Out of Cells": ["Diffusion", "Osmosis", "Active Transport", "Water Potential"],
+    Enzymes: [
+      "Catalysts & Biological Catalysts",
+      "Lock & Key Hypothesis",
+      "Effect of Temperature on Enzymes",
+      "Effect of pH on Enzymes",
+      "Uses of Enzymes",
+    ],
+    "Excretion in Humans": ["Excretion", "Kidney Structure", "Kidney Function", "Dialysis", "Kidney Transplants"],
+  },
+  Chemistry: {
+    "Rates of Reaction": [
+      "Effect of Temperature",
+      "Effect of Concentration",
+      "Effect of Surface Area",
+      "Catalysts",
+      "Collision Theory",
+    ],
+    "Atomic Structure": [
+      "Atoms, Elements & Compounds",
+      "Atomic Number & Mass Number",
+      "Isotopes",
+      "Electronic Configuration",
+      "Periodic Table Structure",
+    ],
+  },
+  Physics: {
+    Mechanics: [
+      "Speed, Velocity & Acceleration",
+      "Motion Graphs",
+      "Forces & Newton's Laws",
+      "Mass & Weight",
+      "Density",
+      "Moments",
+    ],
+  },
+  Mathematics: {
+    Algebra: [
+      "Algebraic Expressions",
+      "Equations",
+      "Inequalities",
+      "Sequences",
+      "Simultaneous Equations",
+      "Quadratic Equations",
+    ],
+  },
+};
 
 function clean(value: unknown) {
   return String(value || "").trim();
-}
-
-function clamp(value: number, min: number, max: number) {
-  if (Number.isNaN(value)) return min;
-  return Math.min(Math.max(value, min), max);
 }
 
 function ensureArray(value: unknown): any[] {
@@ -67,1047 +195,1181 @@ function ensureArray(value: unknown): any[] {
   return [];
 }
 
-function normalizePriority(value: unknown): string[] {
-  if (Array.isArray(value) && value.length > 0) {
-    return value.map((v) => clean(v).toLowerCase()).filter(Boolean);
-  }
-
-  if (typeof value === "string" && value.trim()) {
-    try {
-      const parsed = JSON.parse(value);
-
-      if (Array.isArray(parsed)) {
-        return parsed.map((v) => clean(v).toLowerCase()).filter(Boolean);
-      }
-    } catch {
-      return value
-        .split(",")
-        .map((v) => clean(v).toLowerCase())
-        .filter(Boolean);
-    }
-  }
-
-  return DEFAULT_PROVIDER_PRIORITY;
-}
-
-function safeJSON(text: string): any | null {
+function toJsonText(value: unknown) {
   try {
-    return JSON.parse(text);
+    return JSON.stringify(value ?? [], null, 2);
   } catch {
-    // continue
+    return "[]";
+  }
+}
+
+function parseJsonText(value: string, fallback: any[] = []) {
+  try {
+    const parsed = JSON.parse(value);
+    return parsed;
+  } catch {
+    return fallback;
+  }
+}
+
+function formatMathText(input: string) {
+  let text = clean(input);
+
+  const superscriptMap: Record<string, string> = {
+    "0": "⁰",
+    "1": "¹",
+    "2": "²",
+    "3": "³",
+    "4": "⁴",
+    "5": "⁵",
+    "6": "⁶",
+    "7": "⁷",
+    "8": "⁸",
+    "9": "⁹",
+    "-": "⁻",
+    "+": "⁺",
+  };
+
+  const subscriptMap: Record<string, string> = {
+    "0": "₀",
+    "1": "₁",
+    "2": "₂",
+    "3": "₃",
+    "4": "₄",
+    "5": "₅",
+    "6": "₆",
+    "7": "₇",
+    "8": "₈",
+    "9": "₉",
+  };
+
+  text = text.replace(/\^(-?\d+)/g, (_, power: string) =>
+    power
+      .split("")
+      .map((char) => superscriptMap[char] || char)
+      .join(""),
+  );
+
+  const compounds = ["H2O", "CO2", "O2", "H2SO4", "Na2CO3", "CaCO3", "CH4", "NH3", "NO3", "SO4", "HCl"];
+
+  compounds.forEach((compound) => {
+    const pretty = compound.replace(/\d/g, (d) => subscriptMap[d] || d);
+    text = text.replaceAll(compound, pretty);
+  });
+
+  return text;
+}
+
+function getQuestionTextClass(text: string) {
+  const len = clean(text).length;
+
+  if (len < 120) {
+    return "text-lg md:text-xl leading-relaxed";
   }
 
-  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-
-  if (fence) {
-    try {
-      return JSON.parse(fence[1]);
-    } catch {
-      // continue
-    }
+  if (len < 300) {
+    return "text-base md:text-lg leading-relaxed";
   }
 
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-
-  if (start >= 0 && end > start) {
-    try {
-      return JSON.parse(text.slice(start, end + 1));
-    } catch {
-      // continue
-    }
+  if (len < 600) {
+    return "text-sm md:text-base leading-7";
   }
 
-  return null;
+  return "text-sm leading-6 max-h-56 overflow-y-auto pr-2";
 }
 
-function sanitizeSvg(svg: string) {
-  let cleaned = clean(svg);
+function getDisplayQuestionText(q: ZscribeQuestion | null) {
+  if (!q) return "";
 
-  if (!cleaned) return "";
-
-  cleaned = cleaned.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "");
-  cleaned = cleaned.replace(/<foreignObject[\s\S]*?>[\s\S]*?<\/foreignObject>/gi, "");
-  cleaned = cleaned.replace(/\son\w+="[^"]*"/gi, "");
-  cleaned = cleaned.replace(/\son\w+='[^']*'/gi, "");
-  cleaned = cleaned.replace(/\shref="javascript:[^"]*"/gi, "");
-  cleaned = cleaned.replace(/\shref='javascript:[^']*'/gi, "");
-
-  if (!cleaned.includes("<svg")) return "";
-  if (cleaned.includes(">...</")) return "";
-
-  if (!cleaned.includes("xmlns=")) {
-    cleaned = cleaned.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
-  }
-
-  if (!cleaned.includes("viewBox=")) {
-    cleaned = cleaned.replace("<svg", '<svg viewBox="0 0 800 500"');
-  }
-
-  return cleaned;
-}
-
-function normalizeQuestionType(value: string) {
-  const v = value.toLowerCase();
-
-  const allowed = [
-    "multiple_choice",
-    "short_answer",
-    "structured",
-    "essay",
-    "calculation",
-    "diagram_labeling",
-    "data_response",
-    "practical",
-    "stem_parts",
-  ];
-
-  if (allowed.includes(v)) return v;
-
-  if (v.includes("calculation")) return "calculation";
-  if (v.includes("diagram")) return "diagram_labeling";
-  if (v.includes("stem")) return "stem_parts";
-  if (v.includes("structured")) return "structured";
-
-  return "short_answer";
-}
-
-function normalizeDifficulty(value: string) {
-  const v = value.toLowerCase();
-
-  if (["easy", "medium", "hard", "challenge"].includes(v)) return v;
-
-  return "medium";
-}
-
-function normalizeCommandWord(value: string, questionType: string) {
-  const v = value.toLowerCase();
-
-  const allowed = ["state", "define", "describe", "explain", "compare", "suggest", "calculate", "evaluate", "label"];
-
-  if (allowed.includes(v)) return v;
-
-  if (questionType === "calculation") return "calculate";
-  if (questionType === "diagram_labeling") return "label";
-  if (questionType === "essay") return "explain";
-
-  return "state";
-}
-
-function answerSpaceFor(questionType: string, commandWord: string) {
-  if (questionType === "calculation") return "working_space";
-  if (questionType === "diagram_labeling") return "diagram";
-  if (questionType === "stem_parts") return "paragraph";
-  if (questionType === "essay") return "paragraph";
-
-  if (["explain", "describe", "compare", "evaluate", "suggest"].includes(commandWord)) {
-    return "paragraph";
-  }
-
-  return "paragraph";
-}
-
-function answerLinesFor(marks: number, answerSpaceType: string) {
-  if (answerSpaceType === "short_text") return 2;
-  if (answerSpaceType === "working_space") return Math.max(6, marks + 4);
-  if (answerSpaceType === "diagram") return Math.max(6, marks + 4);
-  if (answerSpaceType === "table") return Math.max(5, marks + 3);
-  return Math.max(4, marks + 2);
-}
-
-function hasText(value: unknown) {
-  return typeof value === "string" && value.trim().length > 0;
-}
-
-function hasArray(value: unknown) {
-  return Array.isArray(value) && value.length > 0;
-}
-
-function qualityScore(q: any) {
-  let score = 0;
-
-  if (hasText(q.question_text)) score++;
-  if (hasText(q.syllabus_content)) score++;
-  if (hasText(q.syllabus_skill)) score++;
-  if (hasText(q.context)) score++;
-  if (hasText(q.model_answer)) score++;
-  if (hasArray(q.marking_points)) score++;
-  if (hasArray(q.accepted_keywords)) score++;
-  if (hasArray(q.rejected_phrases)) score++;
-  if (hasArray(q.common_mistakes)) score++;
-  if (hasArray(q.say_this_not_that)) score++;
-  if (hasArray(q.answer_checking_rules)) score++;
-  if (hasText(q.explanation)) score++;
-
-  return score;
-}
-
-function isGoodEnough(q: any) {
-  return qualityScore(q) >= 10;
-}
-
-function buildVisualPrompt(args: {
-  subject: string;
-  topic: string;
-  subtopic: string;
-  visualType: string;
-  visualTitle: string;
-  visualPrompt: string;
-}) {
-  if (clean(args.visualPrompt)) return clean(args.visualPrompt);
-
-  if (!args.visualType || args.visualType === "none") return "";
-
-  return `Create a clean educational ${args.visualType} for LGCSE ${args.subject}. Topic: ${args.topic}. Subtopic: ${args.subtopic}. Title: ${args.visualTitle || args.subtopic}. Use a white background, clear labels, exam-revision style, neat layout, and make it easy for students to understand and answer exam questions.`;
-}
-
-function makePartText(parts: any[]) {
-  if (!parts.length) return "";
-
-  return parts
+  const parts = ensureArray(q.question_parts) as QuestionPart[];
+  const combinedParts = parts
     .map((part, index) => {
       const label = clean(part.label) || String.fromCharCode(65 + index);
-      const text = clean(part.question_text || part.questionText || part.text);
-      const marks = Number(part.marks || part.mark || 1);
+      const text = clean(part.question_text);
+      const marks = Number(part.marks || 1);
+
+      if (!text) return "";
 
       return `${label}. ${text} [${marks}]`;
     })
-    .filter((x) => x.trim().length > 3)
+    .filter(Boolean)
     .join("\n\n");
-}
 
-function normalizeParts(rawParts: any[], fallbackQuestion: string, totalMarks: number) {
-  const parts =
-    rawParts.length > 0
-      ? rawParts
-      : [
-          {
-            label: "A",
-            question_text: fallbackQuestion,
-            marks: totalMarks,
-          },
-        ];
+  const rawText = clean(q.question_text);
 
-  return parts.map((part, index) => {
-    const label = clean(part.label) || String.fromCharCode(65 + index);
-    const marks = Math.max(Number(part.marks || part.mark || 1), 1);
-
-    return {
-      label,
-      question_text:
-        clean(part.question_text || part.questionText || part.text) ||
-        `Answer part ${label} using the information given in the stem.`,
-      marks,
-      command_word: clean(part.command_word || part.commandWord) || "explain",
-      model_answer: clean(part.model_answer || part.modelAnswer) || "",
-      marking_points: ensureArray(part.marking_points || part.markingPoints),
-      answer_checking_rules: ensureArray(part.answer_checking_rules || part.answerCheckingRules),
-    };
-  });
-}
-
-function emergencyQuestion(args: {
-  subject: string;
-  topic: string;
-  subtopic: string;
-  questionNumber: number;
-  difficulty: string;
-  questionType: string;
-}) {
-  const questionType = normalizeQuestionType(args.questionType);
-  const commandWord = questionType === "calculation" ? "calculate" : "explain";
-  const marks = questionType === "calculation" ? 3 : 2;
-  const answerSpaceType = answerSpaceFor(questionType, commandWord);
-
-  const questionText =
-    commandWord === "calculate"
-      ? `A student investigates ${args.subtopic}. Calculate the required value using the correct method and include the correct unit.`
-      : `Explain one important idea about ${args.subtopic}.`;
-
-  return {
-    question_title: `Question ${args.questionNumber}`,
-    question_stem: "",
-    question_text: questionText,
-    question_parts: [],
-    student_instructions: "Answer the question in the space provided.",
-
-    question_type: questionType,
-    difficulty: normalizeDifficulty(args.difficulty),
-    marks,
-    time_limit_minutes: marks,
-
-    assessment_objective: "AO1 knowledge",
-    command_word: commandWord,
-    syllabus_content: `${args.subtopic} under ${args.topic} in ${args.subject}.`,
-    syllabus_skill: `Use correct subject knowledge and exam wording about ${args.subtopic}.`,
-    context: `This question tests understanding of ${args.subtopic}.`,
-
-    answer_space_type: answerSpaceType,
-    answer_space_lines: answerLinesFor(marks, answerSpaceType),
-    answer_space_placeholder: "Type your answer...",
-
-    model_answer: `A correct answer should explain ${args.subtopic} accurately using relevant keywords from ${args.topic}.`,
-    marking_points: [
-      {
-        point: `States or explains a correct idea about ${args.subtopic}.`,
-        mark: 1,
-        note: "The idea must be accurate and relevant.",
-      },
-      {
-        point: "Uses correct subject wording or gives a relevant example.",
-        mark: 1,
-        note: "The answer must be specific enough to earn the mark.",
-      },
-    ],
-    accepted_keywords: [args.subtopic, args.topic, "correct explanation"],
-    rejected_phrases: ["vague answer", "irrelevant answer", "incorrect wording"],
-    common_mistakes: [
-      "Not answering the command word.",
-      "Giving a general answer that is not linked to the subtopic.",
-      "Leaving out key terms.",
-    ],
-    say_this_not_that: [
-      {
-        dont_write: "It changes.",
-        write_this: `Explain exactly how or why ${args.subtopic} changes or works.`,
-        why_it_scores: "It gives a clear idea that can be matched to a mark.",
-      },
-    ],
-    answer_checking_rules: [
-      {
-        rule: `Check for one correct idea about ${args.subtopic}.`,
-        marks: 1,
-        required: true,
-      },
-      {
-        rule: "Check for correct wording or a relevant example.",
-        marks: 1,
-        required: false,
-      },
-    ],
-
-    exam_skill_tested: `Explaining ${args.subtopic}`,
-    explanation: `This question checks whether the student understands ${args.subtopic} and can express the idea clearly using correct exam wording.`,
-
-    formula_required: questionType === "calculation",
-    formula_reference:
-      questionType === "calculation"
-        ? "Use the relevant formula for this subtopic if numerical values are provided."
-        : "",
-    diagram_required: false,
-    visual_ready: false,
-    visual_type: "none",
-    visual_title: "",
-    visual_prompt: "",
-    visual_image_url: "",
-    visual_svg: "",
-    visual_labels: [],
-  };
-}
-
-const ONE_QUESTION_SCHEMA = `{
-  "question_title": "Question 1",
-  "question_stem": "shared stem or scenario text if the question has parts, otherwise empty string",
-  "question_text": "the main question text, or combined A/B/C text if multipart",
-  "question_parts": [
-    {
-      "label": "A",
-      "question_text": "part A question text",
-      "marks": 2,
-      "command_word": "describe",
-      "model_answer": "model answer for this part",
-      "marking_points": [
-        { "point": "marking point", "mark": 1, "note": "why it scores" }
-      ],
-      "answer_checking_rules": [
-        { "rule": "what to check", "marks": 1, "required": true }
-      ]
-    }
-  ],
-  "student_instructions": "Answer all parts in the space provided.",
-
-  "question_type": "short_answer|structured|calculation|diagram_labeling|data_response|practical|stem_parts",
-  "difficulty": "easy|medium|hard|challenge",
-  "marks": 4,
-  "time_limit_minutes": 4,
-
-  "assessment_objective": "AO1 knowledge|AO2 application|AO3 analysis/practical",
-  "command_word": "state|define|describe|explain|compare|suggest|calculate|evaluate|label",
-  "syllabus_content": "the syllabus idea being tested",
-  "syllabus_skill": "the skill students must show",
-  "context": "scenario/context used in the question",
-
-  "answer_space_type": "short_text|paragraph|lines|working_space|table|diagram",
-  "answer_space_lines": 5,
-  "answer_space_placeholder": "Type your answer...",
-
-  "model_answer": "complete model answer",
-  "marking_points": [
-    { "point": "marking point", "mark": 1, "note": "why this earns the mark" }
-  ],
-  "accepted_keywords": ["keyword"],
-  "rejected_phrases": ["wrong or weak phrase"],
-  "common_mistakes": ["mistake students make"],
-  "say_this_not_that": [
-    {
-      "dont_write": "weak answer",
-      "write_this": "better answer",
-      "why_it_scores": "reason"
-    }
-  ],
-  "answer_checking_rules": [
-    {
-      "rule": "what the marker must check",
-      "marks": 1,
-      "required": true
-    }
-  ],
-
-  "exam_skill_tested": "exam skill",
-  "explanation": "feedback explanation after marking",
-
-  "formula_required": false,
-  "formula_reference": "",
-
-  "diagram_required": true,
-  "visual_ready": false,
-  "visual_type": "labelled_diagram|table|comparison|graph|flowchart|process|formula|none",
-  "visual_title": "short visual title",
-  "visual_prompt": "detailed prompt to create the required image/diagram later",
-  "visual_labels": ["label 1", "label 2"],
-  "visual_image_url": "",
-  "visual_svg": ""
-}`;
-
-function buildQuestionMessages(args: {
-  subject: string;
-  topic: string;
-  subtopic: string;
-  questionNumber: number;
-  totalQuestions: number;
-  difficultyMix: string;
-  questionType: string;
-  includeVisuals: boolean;
-}) {
-  return [
-    {
-      role: "system",
-      content: `You are Z-Scribe Exam Question Engine.
-
-You create ORIGINAL LGCSE-style exam questions for students in Lesotho.
-
-Do not copy ECoL past-paper wording.
-Do not invent fake paper references.
-Do not claim questions are official ECoL questions.
-
-Use examiner logic:
-syllabus content + command word + context + marks + marking scheme = exam-style question.
-
-Return VALID JSON ONLY. No markdown. No text outside JSON.`,
-    },
-    {
-      role: "user",
-      content: `Create exactly ONE complete question.
-
-Subject: ${args.subject}
-Topic: ${args.topic}
-Subtopic: ${args.subtopic}
-Question number: ${args.questionNumber} of ${args.totalQuestions}
-Difficulty request: ${args.difficultyMix}
-Question type request: ${args.questionType}
-Include visual prompt if useful: ${args.includeVisuals ? "yes" : "no"}
-
-Return this JSON object only:
-${ONE_QUESTION_SCHEMA}
-
-STRICT RULES:
-- question_title must be "Question ${args.questionNumber}".
-- question_text must NEVER be empty.
-- If the question has A/B/C parts:
-  - fill question_stem
-  - fill question_parts
-  - also fill question_text with the combined part text so the frontend never shows "No question text yet".
-- If question_parts exist, every part must have question_text.
-- Fill model_answer.
-- Fill marking_points.
-- Fill accepted_keywords.
-- Fill rejected_phrases.
-- Fill common_mistakes.
-- Fill say_this_not_that.
-- Fill answer_checking_rules.
-- Fill syllabus_content.
-- Fill syllabus_skill.
-- Fill context.
-- Fill explanation.
-- If a diagram/image is useful, do NOT create the image. Instead fill visual_prompt with a detailed prompt I can copy and paste into an image generator.
-- visual_prompt must be detailed and specific, not vague.
-- If no visual is needed, set diagram_required false, visual_type "none", visual_prompt "", visual_title "".
-- For calculation questions, formula_required must be true and formula_reference must be filled.
-- Do not include hints.`,
-    },
-  ];
-}
-
-function buildRepairMessages(args: {
-  question: any;
-  subject: string;
-  topic: string;
-  subtopic: string;
-  questionNumber: number;
-}) {
-  return [
-    {
-      role: "system",
-      content: "You repair incomplete exam questions. Return valid JSON only. Do not leave important fields empty.",
-    },
-    {
-      role: "user",
-      content: `Repair this Z-Scribe LGCSE question.
-
-Subject: ${args.subject}
-Topic: ${args.topic}
-Subtopic: ${args.subtopic}
-Question number: ${args.questionNumber}
-
-Current question:
-${JSON.stringify(args.question, null, 2)}
-
-Return this JSON object only:
-${ONE_QUESTION_SCHEMA}
-
-Repair rules:
-- question_title must be "Question ${args.questionNumber}".
-- question_text must not be empty.
-- If there are A/B/C parts, each part must have question_text.
-- If there is a stem, create a clear combined question_text from all parts.
-- Fill marking side completely.
-- Fill visual_prompt if a diagram/image is needed.
-- Never return placeholder fields.`,
-    },
-  ];
-}
-
-function normalizeForDb(args: {
-  raw: any;
-  subject: string;
-  topic: string;
-  subtopic: string;
-  questionNumber: number;
-  provider: string;
-  model: string;
-  userId: string;
-}) {
-  const raw = args.raw || {};
-
-  const questionType = normalizeQuestionType(clean(raw.question_type));
-  const commandWord = normalizeCommandWord(clean(raw.command_word), questionType);
-  const marks = clamp(Number(raw.marks || 2), 1, 20);
-  const answerSpaceType = clean(raw.answer_space_type) || answerSpaceFor(questionType, commandWord);
-
-  const rawParts = ensureArray(raw.question_parts);
-  const questionStem = clean(raw.question_stem || raw.stem || raw.stem_text);
-
-  let questionParts = normalizeParts(rawParts, clean(raw.question_text), marks);
-
-  let combinedPartText = makePartText(questionParts);
-  let questionText = clean(raw.question_text);
-
-  if (!questionText && combinedPartText) {
-    questionText = combinedPartText;
+  if (rawText && !rawText.toLowerCase().includes("no question text")) {
+    return rawText;
   }
 
-  if (questionText && questionText.toLowerCase().includes("no question text")) {
-    questionText = combinedPartText || "";
+  if (combinedParts) return combinedParts;
+
+  return "";
+}
+
+function getRequiredMissing(q: ZscribeQuestion | null) {
+  if (!q) return [];
+
+  const missing: string[] = [];
+
+  if (!clean(q.question_text) && ensureArray(q.question_parts).length === 0) {
+    missing.push("question text");
   }
 
-  if (!questionText) {
-    questionText = `Answer this question about ${args.subtopic}.`;
+  if (!clean(q.syllabus_content)) missing.push("syllabus content");
+  if (!clean(q.context)) missing.push("context");
+  if (!clean(q.model_answer)) missing.push("model answer");
+  if (ensureArray(q.marking_points).length === 0) missing.push("marking points");
+  if (ensureArray(q.answer_checking_rules).length === 0) {
+    missing.push("answer checking rules");
   }
+  if (!clean(q.explanation)) missing.push("explanation");
 
-  if (questionType === "stem_parts" && questionParts.length === 0) {
-    questionParts = normalizeParts([], questionText, marks);
-    combinedPartText = makePartText(questionParts);
-  }
+  return missing;
+}
 
-  if (questionParts.length > 0 && combinedPartText) {
-    questionText = combinedPartText;
-  }
+const QuestionsStudio = () => {
+  const { isSuperAdmin, hasPermission, loading } = useAdminAccess();
+  const { toast } = useToast();
 
-  const visualType = clean(raw.visual_type || raw.visualType) || "none";
-  const visualTitle = clean(raw.visual_title || raw.visualTitle);
-  const visualPrompt = buildVisualPrompt({
-    subject: args.subject,
-    topic: args.topic,
-    subtopic: args.subtopic,
-    visualType,
-    visualTitle,
-    visualPrompt: clean(raw.visual_prompt || raw.visualPrompt),
-  });
+  const [subject, setSubject] = useState("Biology");
+  const [topic, setTopic] = useState("Enzymes");
+  const [subtopic, setSubtopic] = useState("Lock & Key Hypothesis");
 
-  const diagramRequired = Boolean(
-    raw.diagram_required || raw.diagramRequired || (visualType && visualType !== "none" && visualPrompt),
+  const [count, setCount] = useState(5);
+  const [includeVisuals, setIncludeVisuals] = useState("yes");
+  const [difficultyMix, setDifficultyMix] = useState("Exam-style mix");
+  const [questionType, setQuestionType] = useState("Mixed");
+
+  const [questions, setQuestions] = useState<ZscribeQuestion[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState("");
+  const [debug, setDebug] = useState<DebugState>({ loadedInUI: 0 });
+
+  const topics = useMemo(() => Object.keys(SUBJECTS[subject] || {}), [subject]);
+  const subtopics = useMemo(() => SUBJECTS[subject]?.[topic] || [], [subject, topic]);
+
+  const selected = useMemo(
+    () => questions.find((q) => q.id === selectedId) || questions[0] || null,
+    [questions, selectedId],
   );
 
-  return {
-    subject: args.subject,
-    topic: args.topic,
-    subtopic: args.subtopic,
+  const displayQuestionText = useMemo(() => getDisplayQuestionText(selected), [selected]);
 
-    question_title: `Question ${args.questionNumber}`,
-    question_stem: questionStem,
-    question_text: questionText,
-    question_parts: questionParts,
+  const missing = useMemo(() => getRequiredMissing(selected), [selected]);
 
-    student_instructions:
-      clean(raw.student_instructions) ||
-      (questionParts.length > 0
-        ? "Answer all parts in the space provided. Write clearly and concisely."
-        : "Answer the question in the space provided."),
+  if (loading) return null;
 
-    question_type: questionType,
-    difficulty: normalizeDifficulty(clean(raw.difficulty)),
-    marks,
-    time_limit_minutes: clamp(Number(raw.time_limit_minutes || marks), 1, 40),
+  if (!isSuperAdmin && !hasPermission("questions_studio.view")) {
+    return <Navigate to="/" replace />;
+  }
 
-    assessment_objective: clean(raw.assessment_objective) || "AO1 knowledge",
-    command_word: commandWord,
-    syllabus_content: clean(raw.syllabus_content) || `${args.subtopic} under ${args.topic} in ${args.subject}.`,
-    syllabus_skill: clean(raw.syllabus_skill) || `Use correct knowledge and exam wording for ${args.subtopic}.`,
-    context: clean(raw.context) || `This question is based on ${args.subtopic}.`,
+  useEffect(() => {
+    if (!topics.includes(topic)) {
+      const nextTopic = topics[0] || "";
+      setTopic(nextTopic);
+      setSubtopic(SUBJECTS[subject]?.[nextTopic]?.[0] || "");
+    }
+  }, [subject, topics, topic]);
 
-    answer_space_type: answerSpaceType,
-    answer_space_lines: clamp(Number(raw.answer_space_lines || answerLinesFor(marks, answerSpaceType)), 1, 20),
-    answer_space_placeholder: clean(raw.answer_space_placeholder) || "Type your answer...",
+  useEffect(() => {
+    if (!subtopics.includes(subtopic)) {
+      setSubtopic(subtopics[0] || "");
+    }
+  }, [topic, subtopics, subtopic]);
 
-    model_answer:
-      clean(raw.model_answer) ||
-      `A correct answer should answer "${commandWord}" using accurate information about ${args.subtopic}.`,
-    marking_points: ensureArray(raw.marking_points),
-    accepted_keywords: ensureArray(raw.accepted_keywords),
-    rejected_phrases: ensureArray(raw.rejected_phrases),
-    common_mistakes: ensureArray(raw.common_mistakes),
-    say_this_not_that: ensureArray(raw.say_this_not_that),
-    answer_checking_rules: ensureArray(raw.answer_checking_rules),
+  useEffect(() => {
+    loadQuestions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subject, topic, subtopic]);
 
-    exam_skill_tested: clean(raw.exam_skill_tested) || `${commandWord} knowledge of ${args.subtopic}`,
-    explanation:
-      clean(raw.explanation) ||
-      `This question tests ${args.subtopic}. A good answer uses the correct command word, key terms, and enough detail for the marks.`,
+  const loadQuestions = async () => {
+    if (!subject || !topic || !subtopic) return;
 
-    formula_required: Boolean(raw.formula_required) || questionType === "calculation",
-    formula_reference:
-      clean(raw.formula_reference) ||
-      (questionType === "calculation" ? "Use the relevant formula for this subtopic." : ""),
+    const { data, error } = await supabase
+      .from("zscribe_questions")
+      .select("*")
+      .eq("subject", subject)
+      .eq("topic", topic)
+      .eq("subtopic", subtopic)
+      .order("created_at", { ascending: true });
 
-    diagram_required: diagramRequired,
-    visual_ready: Boolean(raw.visual_ready || false),
-    visual_type: diagramRequired ? visualType : "none",
-    visual_title: diagramRequired ? visualTitle || `${args.subtopic} visual` : "",
-    visual_prompt: diagramRequired ? visualPrompt : "",
-    visual_image_url: clean(raw.visual_image_url),
-    visual_svg: sanitizeSvg(clean(raw.visual_svg)),
-    visual_labels: ensureArray(raw.visual_labels),
-
-    status: "needs_review",
-    generated_by_provider: args.provider,
-    generated_by_model: args.model,
-    created_by: args.userId,
-    updated_at: new Date().toISOString(),
-  };
-}
-
-async function recordProviderStatus(args: {
-  admin: ReturnType<typeof createClient>;
-  provider: string;
-  success: boolean;
-  error?: string;
-}) {
-  const { admin, provider, success, error } = args;
-
-  if (!provider) return;
-
-  try {
-    if (success) {
-      await admin.rpc("record_provider_success", {
-        p_provider: provider,
+    if (error) {
+      toast({
+        title: "Could not load questions",
+        description: error.message,
+        variant: "destructive",
       });
       return;
     }
 
-    const msg = (error || "").toLowerCase();
+    const rows = (data || []) as ZscribeQuestion[];
 
-    await admin.rpc("record_provider_failure", {
-      p_provider: provider,
-      p_error: error || "error",
-      p_rate_limited: msg.includes("429") || msg.includes("rate") || msg.includes("quota") || msg.includes("limit"),
-      p_balance_issue:
-        msg.includes("402") ||
-        msg.includes("balance") ||
-        msg.includes("credit") ||
-        msg.includes("billing") ||
-        msg.includes("insufficient"),
+    setQuestions(rows);
+    setSelectedId(rows[0]?.id || "");
+    setAnswer("");
+
+    setDebug((prev) => ({
+      ...prev,
+      loadedInUI: rows.length,
+      selectedSubject: subject,
+      selectedTopic: topic,
+      selectedSubtopic: subtopic,
+    }));
+  };
+
+  const generateQuestions = async () => {
+    if (!subject || !topic || !subtopic) return;
+
+    setBusy(true);
+    setQuestions([]);
+    setSelectedId("");
+    setAnswer("");
+
+    setDebug({
+      requested: count,
+      returned: "",
+      loadedInUI: 0,
+      provider: "",
+      model: "",
+      selectedSubject: subject,
+      selectedTopic: topic,
+      selectedSubtopic: subtopic,
     });
-  } catch (rpcError) {
-    console.error("Provider status RPC failed:", rpcError);
-  }
-}
 
-async function isAdminUser(admin: ReturnType<typeof createClient>, user: any) {
-  const email = user.email?.toLowerCase() || "";
-
-  if (email === SUPER_ADMIN_EMAIL) {
-    return true;
-  }
-
-  const { data: profile } = await admin.from("profiles").select("role").eq("user_id", user.id).maybeSingle();
-
-  if (
-    profile?.role === "super_admin" ||
-    profile?.role === "admin" ||
-    profile?.role === "content_editor" ||
-    profile?.role === "question_editor"
-  ) {
-    return true;
-  }
-
-  const { data: roleRow } = await admin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", user.id)
-    .in("role", ["super_admin", "admin", "content_editor", "question_editor"])
-    .maybeSingle();
-
-  return Boolean(roleRow);
-}
-
-async function generateOne(args: {
-  admin: ReturnType<typeof createClient>;
-  userId: string;
-  subject: string;
-  topic: string;
-  subtopic: string;
-  questionNumber: number;
-  totalQuestions: number;
-  difficultyMix: string;
-  questionType: string;
-  includeVisuals: boolean;
-  priority: string[];
-  allowLovable: boolean;
-  enabledMap: Map<string, boolean>;
-}) {
-  let provider = "fallback";
-  let model = "fallback";
-
-  try {
-    const chosen = await callWithFallback(
-      buildQuestionMessages({
-        subject: args.subject,
-        topic: args.topic,
-        subtopic: args.subtopic,
-        questionNumber: args.questionNumber,
-        totalQuestions: args.totalQuestions,
-        difficultyMix: args.difficultyMix,
-        questionType: args.questionType,
-        includeVisuals: args.includeVisuals,
-      }),
-      {
-        functionName: "generate-questions",
-        userId: args.userId,
-        priority: args.priority,
-        allowLovable: args.allowLovable,
-        enabledMap: args.enabledMap,
-        recordStatus: (provider: string, success: boolean, error?: string) => {
-          recordProviderStatus({
-            admin: args.admin,
-            provider,
-            success,
-            error,
-          });
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-questions", {
+        body: {
+          subject,
+          topic,
+          subtopic,
+          count: Math.min(Math.max(Number(count || 1), 1), 20),
+          difficultyMix,
+          questionType,
+          includeVisuals: includeVisuals === "yes",
+          force: true,
         },
-      },
-    );
-
-    provider = chosen.provider || "ai-router";
-    model = chosen.model || "unknown";
-
-    let parsed = safeJSON(chosen.text);
-
-    if (!parsed || typeof parsed !== "object") {
-      throw new Error("AI returned invalid JSON");
-    }
-
-    if (!isGoodEnough(parsed) || !clean(parsed.question_text)) {
-      const repaired = await callWithFallback(
-        buildRepairMessages({
-          question: parsed,
-          subject: args.subject,
-          topic: args.topic,
-          subtopic: args.subtopic,
-          questionNumber: args.questionNumber,
-        }),
-        {
-          functionName: "generate-questions-repair",
-          userId: args.userId,
-          priority: args.priority,
-          allowLovable: args.allowLovable,
-          enabledMap: args.enabledMap,
-          recordStatus: (provider: string, success: boolean, error?: string) => {
-            recordProviderStatus({
-              admin: args.admin,
-              provider,
-              success,
-              error,
-            });
-          },
-        },
-      );
-
-      provider = `${provider},${repaired.provider || "repair"}`;
-      model = `${model},${repaired.model || "repair"}`;
-
-      const repairedJson = safeJSON(repaired.text);
-
-      if (repairedJson && typeof repairedJson === "object") {
-        parsed = repairedJson;
-      }
-    }
-
-    if (!parsed || !clean(parsed.question_text)) {
-      parsed = emergencyQuestion({
-        subject: args.subject,
-        topic: args.topic,
-        subtopic: args.subtopic,
-        questionNumber: args.questionNumber,
-        difficulty: args.difficultyMix,
-        questionType: args.questionType,
       });
 
-      provider = `${provider}, emergency`;
-      model = `${model}, emergency`;
-    }
+      if (error) throw error;
 
-    return { raw: parsed, provider, model };
-  } catch (e) {
-    console.error(`Question ${args.questionNumber} failed:`, e);
+      if (!data?.success) {
+        throw new Error(data?.error || "Generation failed");
+      }
 
-    return {
-      raw: emergencyQuestion({
-        subject: args.subject,
-        topic: args.topic,
-        subtopic: args.subtopic,
-        questionNumber: args.questionNumber,
-        difficulty: args.difficultyMix,
-        questionType: args.questionType,
-      }),
-      provider: isCreditsExhaustedError(e) ? "credits-exhausted-local-fallback" : "local-fallback",
-      model: "local-fallback",
-    };
-  }
-}
+      const returnedQuestions = (data.questions || []) as ZscribeQuestion[];
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+      setDebug({
+        requested: data.requestedCount,
+        returned: data.count,
+        loadedInUI: returnedQuestions.length,
+        provider: data.provider,
+        model: data.model,
+        backendSubject: data.subject,
+        backendTopic: data.topic,
+        backendSubtopic: data.subtopic,
+        selectedSubject: subject,
+        selectedTopic: topic,
+        selectedSubtopic: subtopic,
+      });
 
-  try {
-    const authHeader = req.headers.get("Authorization");
+      setQuestions(returnedQuestions);
+      setSelectedId(returnedQuestions[0]?.id || "");
 
-    if (!authHeader) {
-      return jsonResponse({ success: false, error: "Unauthorized" }, 401);
-    }
+      toast({
+        title: "Questions generated",
+        description: `Generated ${data.count} questions.`,
+      });
 
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-
-    if (!supabaseUrl || !serviceRoleKey) {
-      return jsonResponse(
-        {
-          success: false,
-          error: "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY",
-        },
-        500,
-      );
-    }
-
-    const admin = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false },
-    });
-
-    const {
-      data: { user },
-      error: userError,
-    } = await admin.auth.getUser(authHeader.replace("Bearer ", ""));
-
-    if (userError || !user) {
-      return jsonResponse({ success: false, error: "Unauthorized" }, 401);
-    }
-
-    const allowed = await isAdminUser(admin, user);
-
-    if (!allowed) {
-      return jsonResponse(
-        {
-          success: false,
-          error: "Questions Studio admin access required",
-          email: user.email || null,
-        },
-        403,
-      );
-    }
-
-    const body = await req.json().catch(() => ({}));
-
-    const subject = clean(body.subject);
-    const topic = clean(body.topic);
-    const subtopic = clean(body.subtopic);
-    const requestedCount = clamp(Number(body.count ?? 5), 1, MAX_QUESTIONS);
-    const difficultyMix = clean(body.difficultyMix || body.difficulty_mix || "exam-style");
-    const questionType = clean(body.questionType || body.question_type || "mixed");
-    const includeVisuals = Boolean(body.includeVisuals ?? body.include_visuals ?? true);
-    const force = Boolean(body.force ?? body.forceRegenerate ?? false);
-
-    if (!subject || !topic || !subtopic) {
-      return jsonResponse(
-        {
-          success: false,
-          error: "Missing subject, topic, or subtopic",
-        },
-        400,
-      );
-    }
-
-    if (force) {
-      const { error: deleteError } = await admin
+      const { data: freshRows, error: reloadError } = await supabase
         .from("zscribe_questions")
-        .delete()
+        .select("*")
         .eq("subject", subject)
         .eq("topic", topic)
-        .eq("subtopic", subtopic);
+        .eq("subtopic", subtopic)
+        .order("created_at", { ascending: true });
 
-      if (deleteError) {
-        return jsonResponse(
-          {
-            success: false,
-            error: `Could not replace old questions: ${deleteError.message}`,
-          },
-          500,
-        );
+      if (reloadError) throw reloadError;
+
+      const rows = (freshRows || []) as ZscribeQuestion[];
+
+      setQuestions(rows);
+      setSelectedId(rows[0]?.id || "");
+
+      setDebug((prev) => ({
+        ...prev,
+        loadedInUI: rows.length,
+      }));
+
+      if (returnedQuestions.length > 0 && rows.length === 0) {
+        toast({
+          title: "Database mismatch",
+          description:
+            "Questions were returned by the function but not found in database for this subject/topic/subtopic.",
+          variant: "destructive",
+        });
       }
+    } catch (e) {
+      toast({
+        title: "Generation failed",
+        description: e instanceof Error ? e.message : "Unknown error",
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const patchQuestion = async (patch: Partial<ZscribeQuestion>) => {
+    if (!selected?.id) return;
+
+    const next = {
+      ...selected,
+      ...patch,
+      updated_at: new Date().toISOString(),
+    };
+
+    setQuestions((prev) => prev.map((q) => (q.id === selected.id ? (next as ZscribeQuestion) : q)));
+
+    const { error } = await supabase.from("zscribe_questions").update(patch).eq("id", selected.id);
+
+    if (error) {
+      toast({
+        title: "Save failed",
+        description: error.message,
+        variant: "destructive",
+      });
+      return;
     }
 
-    const { data: settings } = await admin.from("ai_settings").select("*").eq("id", 1).maybeSingle();
+    toast({
+      title: "Saved",
+      description: "Question updated.",
+    });
+  };
 
-    const { data: statusRows } = await admin
-      .from("ai_provider_status")
-      .select("provider, enabled, cooldown_until, billing_required, model_unavailable");
+  const updateStatus = async (status: string) => {
+    await patchQuestion({ status });
+  };
 
-    const now = Date.now();
-    const enabledMap = new Map<string, boolean>();
+  const deleteQuestion = async () => {
+    if (!selected?.id) return;
 
-    (statusRows ?? []).forEach((row: any) => {
-      const cooldownActive = row.cooldown_until && new Date(row.cooldown_until).getTime() > now;
+    const { error } = await supabase.from("zscribe_questions").delete().eq("id", selected.id);
 
-      enabledMap.set(
-        row.provider,
-        Boolean(row.enabled) && !cooldownActive && !Boolean(row.billing_required) && !Boolean(row.model_unavailable),
-      );
+    if (error) {
+      toast({
+        title: "Delete failed",
+        description: error.message,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    toast({
+      title: "Deleted",
+      description: "Question deleted.",
     });
 
-    const priority = normalizePriority(settings?.default_provider_priority);
-    const allowLovable = settings?.lovable_ai_fallback_enabled !== false;
+    await loadQuestions();
+  };
 
-    const rows: any[] = [];
-    const providers: string[] = [];
-    const models: string[] = [];
-
-    for (let i = 1; i <= requestedCount; i++) {
-      const generated = await generateOne({
-        admin,
-        userId: user.id,
-        subject,
-        topic,
-        subtopic,
-        questionNumber: i,
-        totalQuestions: requestedCount,
-        difficultyMix,
-        questionType,
-        includeVisuals,
-        priority,
-        allowLovable,
-        enabledMap,
+  const copyVisualPrompt = async () => {
+    if (!selected?.visual_prompt) {
+      toast({
+        title: "No visual prompt",
+        description: "This question does not have a visual prompt yet.",
       });
-
-      providers.push(generated.provider);
-      models.push(generated.model);
-
-      const row = normalizeForDb({
-        raw: generated.raw,
-        subject,
-        topic,
-        subtopic,
-        questionNumber: i,
-        provider: generated.provider,
-        model: generated.model,
-        userId: user.id,
-      });
-
-      rows.push(row);
+      return;
     }
 
-    const { data: inserted, error: insertError } = await admin.from("zscribe_questions").insert(rows).select();
+    await navigator.clipboard.writeText(selected.visual_prompt);
 
-    if (insertError) {
-      return jsonResponse(
-        {
-          success: false,
-          error: `Could not save questions: ${insertError.message}`,
-        },
-        500,
-      );
-    }
+    toast({
+      title: "Copied",
+      description: "Visual prompt copied. Paste it to ChatGPT to generate the image.",
+    });
+  };
 
-    const uniqueProviders = [...new Set(providers)].join(", ");
-    const uniqueModels = [...new Set(models)].join(", ");
-
-    await admin
-      .from("ai_usage")
+  const addManual = async () => {
+    const { data, error } = await supabase
+      .from("zscribe_questions")
       .insert({
-        user_id: user.id,
-        task_type: "question_studio",
-        provider: uniqueProviders,
-        model: uniqueModels,
         subject,
         topic,
         subtopic,
-        estimated_tokens: null,
-        created_at: new Date().toISOString(),
+        question_title: `Question ${questions.length + 1}`,
+        question_text: "Write your question text here.",
+        student_instructions: "Answer the question in the space provided.",
+        question_type: "short_answer",
+        difficulty: "medium",
+        marks: 1,
+        time_limit_minutes: 1,
+        assessment_objective: "AO1 knowledge",
+        command_word: "state",
+        syllabus_content: `${subtopic} under ${topic}.`,
+        syllabus_skill: `Use correct knowledge about ${subtopic}.`,
+        context: `This question is based on ${subtopic}.`,
+        answer_space_type: "paragraph",
+        answer_space_lines: 4,
+        answer_space_placeholder: "Type your answer...",
+        model_answer: "Add model answer here.",
+        marking_points: [],
+        accepted_keywords: [],
+        rejected_phrases: [],
+        common_mistakes: [],
+        say_this_not_that: [],
+        answer_checking_rules: [],
+        explanation: "Add explanation after marking here.",
+        status: "needs_review",
       })
-      .then(({ error }) => {
-        if (error) console.error("ai_usage insert error:", error.message);
+      .select()
+      .single();
+
+    if (error) {
+      toast({
+        title: "Could not add question",
+        description: error.message,
+        variant: "destructive",
       });
+      return;
+    }
 
-    return jsonResponse({
-      success: true,
-      source: uniqueProviders.includes("local-fallback") ? "fallback" : "ai",
-      requestedCount,
-      count: inserted?.length || rows.length,
-      provider: uniqueProviders,
-      model: uniqueModels,
-      subject,
-      topic,
-      subtopic,
-      questions: inserted || rows,
-    });
-  } catch (e) {
-    console.error("generate-questions error:", e);
+    setQuestions((prev) => [...prev, data as ZscribeQuestion]);
+    setSelectedId(data.id);
+  };
 
-    return jsonResponse(
-      {
-        success: false,
-        error: e instanceof Error ? e.message : "Unknown error",
-      },
-      500,
-    );
-  }
-});
+  return (
+    <LivingLayout>
+      <div className="mx-auto max-w-6xl space-y-6 px-3 pb-20 md:px-6">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h1 className="flex items-center gap-2 text-2xl font-bold md:text-3xl">
+              <HelpCircle className="h-6 w-6 text-primary" />
+              Questions Studio
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Create exam-style questions, visual prompts, marking schemes, and practice-card previews.
+            </p>
+          </div>
+
+          <Button variant="outline" asChild>
+            <Link to="/admin/summary-studio">Summary Studio</Link>
+          </Button>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Select content</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-3">
+            <Select value={subject} onValueChange={setSubject}>
+              <SelectTrigger>
+                <SelectValue placeholder="Subject" />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.keys(SUBJECTS).map((name) => (
+                  <SelectItem key={name} value={name}>
+                    {name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={topic} onValueChange={setTopic}>
+              <SelectTrigger>
+                <SelectValue placeholder="Topic" />
+              </SelectTrigger>
+              <SelectContent>
+                {topics.map((name) => (
+                  <SelectItem key={name} value={name}>
+                    {name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={subtopic} onValueChange={setSubtopic}>
+              <SelectTrigger>
+                <SelectValue placeholder="Subtopic" />
+              </SelectTrigger>
+              <SelectContent>
+                {subtopics.map((name) => (
+                  <SelectItem key={name} value={name}>
+                    {name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Generate questions</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-4">
+            <Input type="number" min={1} max={20} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+
+            <Select value={includeVisuals} onValueChange={setIncludeVisuals}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="yes">Visuals if useful</SelectItem>
+                <SelectItem value="no">No visuals</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={difficultyMix} onValueChange={setDifficultyMix}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Exam-style mix">Exam-style mix</SelectItem>
+                <SelectItem value="Easy">Easy</SelectItem>
+                <SelectItem value="Medium">Medium</SelectItem>
+                <SelectItem value="Hard">Hard</SelectItem>
+                <SelectItem value="Challenge">Challenge</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={questionType} onValueChange={setQuestionType}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Mixed">Mixed</SelectItem>
+                <SelectItem value="Short answer">Short answer</SelectItem>
+                <SelectItem value="Structured">Structured</SelectItem>
+                <SelectItem value="Calculation">Calculation</SelectItem>
+                <SelectItem value="Stem with parts">Stem with parts</SelectItem>
+                <SelectItem value="Data response">Data response</SelectItem>
+                <SelectItem value="Diagram labeling">Diagram labeling</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Button className="md:col-span-2" onClick={generateQuestions} disabled={busy}>
+              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+              Generate
+            </Button>
+
+            <Button variant="outline" className="md:col-span-2" onClick={addManual}>
+              <Plus className="mr-2 h-4 w-4" />
+              Add manually
+            </Button>
+          </CardContent>
+        </Card>
+
+        {isSuperAdmin && (
+          <Card className="border-primary/30 bg-primary/5">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Shield className="h-4 w-4 text-primary" />
+                Super-admin debug
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-2 text-sm md:grid-cols-3">
+              <p>requested: {debug.requested ?? ""}</p>
+              <p>returned: {debug.returned ?? ""}</p>
+              <p>loaded in UI: {debug.loadedInUI ?? 0}</p>
+              <p>provider: {debug.provider ?? ""}</p>
+              <p>model: {debug.model ?? ""}</p>
+              <p>
+                selected: {subject} › {topic} › {subtopic}
+              </p>
+              <p className="md:col-span-3">
+                backend: {debug.backendSubject ?? ""} › {debug.backendTopic ?? ""} › {debug.backendSubtopic ?? ""}
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
+        {busy ? (
+          <Card>
+            <CardContent className="flex min-h-52 flex-col items-center justify-center gap-3 text-center">
+              <Loader2 className="h-10 w-10 animate-spin text-primary" />
+              <h2 className="text-xl font-bold">Generating questions...</h2>
+              <p className="max-w-md text-sm text-muted-foreground">
+                Z-Scribe is creating questions, marking data, and visual prompts.
+              </p>
+            </CardContent>
+          </Card>
+        ) : questions.length === 0 ? (
+          <Card>
+            <CardContent className="flex min-h-52 flex-col items-center justify-center gap-3 text-center">
+              <FileQuestion className="h-12 w-12 text-muted-foreground" />
+              <h2 className="text-xl font-bold">No questions yet</h2>
+              <p className="text-muted-foreground">Generate questions or add one manually.</p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
+            <Card className="h-fit">
+              <CardHeader>
+                <CardTitle className="text-base">Questions</CardTitle>
+              </CardHeader>
+              <CardContent className="max-h-[580px] space-y-3 overflow-y-auto">
+                {questions.map((q, index) => {
+                  const active = q.id === selected?.id;
+                  const text = getDisplayQuestionText(q);
+
+                  return (
+                    <button
+                      key={q.id}
+                      onClick={() => {
+                        setSelectedId(q.id);
+                        setAnswer("");
+                      }}
+                      className={`w-full rounded-2xl border p-3 text-left transition ${
+                        active ? "border-primary bg-primary/10" : "border-border hover:bg-muted"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-bold">
+                          Q{index + 1}. {q.question_title || `Question ${index + 1}`}
+                        </p>
+                        {q.diagram_required && (
+                          <Badge variant="secondary" className="gap-1">
+                            <ImageIcon className="h-3 w-3" />
+                            image
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                        {text || "No question text yet"}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Badge variant="outline">{q.marks || 1} marks</Badge>
+                        <Badge variant="outline">{q.status || "needs_review"}</Badge>
+                        {ensureArray(q.question_parts).length > 0 && <Badge variant="outline">stem + parts</Badge>}
+                      </div>
+                    </button>
+                  );
+                })}
+              </CardContent>
+            </Card>
+
+            {selected && (
+              <Card>
+                <CardHeader>
+                  <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                    <CardTitle className="text-base">{selected.question_title || "Question"}</CardTitle>
+
+                    {missing.length > 0 && (
+                      <Badge variant="destructive">
+                        Missing: {missing.slice(0, 3).join(", ")}
+                        {missing.length > 3 ? "..." : ""}
+                      </Badge>
+                    )}
+                  </div>
+                </CardHeader>
+
+                <CardContent>
+                  <Tabs defaultValue="preview" className="space-y-4">
+                    <TabsList className="grid w-full grid-cols-5">
+                      <TabsTrigger value="preview">Preview</TabsTrigger>
+                      <TabsTrigger value="question">Question</TabsTrigger>
+                      <TabsTrigger value="answer">Answer</TabsTrigger>
+                      <TabsTrigger value="marking">Marking</TabsTrigger>
+                      <TabsTrigger value="visual">Visual</TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="preview">
+                      <PracticePreview
+                        question={selected}
+                        displayText={displayQuestionText}
+                        answer={answer}
+                        setAnswer={setAnswer}
+                      />
+                    </TabsContent>
+
+                    <TabsContent value="question">
+                      <div className="space-y-4">
+                        <Field
+                          label="Question title"
+                          value={selected.question_title || ""}
+                          onSave={(value) => patchQuestion({ question_title: value })}
+                        />
+
+                        <Area
+                          label="Question stem"
+                          value={selected.question_stem || ""}
+                          onSave={(value) => patchQuestion({ question_stem: value })}
+                          placeholder="Shared stem/scenario, if this question has parts..."
+                        />
+
+                        <Area
+                          label="Question text"
+                          value={selected.question_text || ""}
+                          onSave={(value) => patchQuestion({ question_text: value })}
+                          placeholder="Main question text or combined A/B parts..."
+                        />
+
+                        <Area
+                          label="Question parts JSON"
+                          value={toJsonText(selected.question_parts || [])}
+                          onSave={(value) =>
+                            patchQuestion({
+                              question_parts: parseJsonText(value, []),
+                            })
+                          }
+                          placeholder='[{"label":"A","question_text":"...","marks":2}]'
+                        />
+
+                        <Area
+                          label="Student instructions"
+                          value={selected.student_instructions || ""}
+                          onSave={(value) => patchQuestion({ student_instructions: value })}
+                        />
+
+                        <div className="grid gap-3 md:grid-cols-4">
+                          <Field
+                            label="Type"
+                            value={selected.question_type || ""}
+                            onSave={(value) => patchQuestion({ question_type: value })}
+                          />
+                          <Field
+                            label="Difficulty"
+                            value={selected.difficulty || ""}
+                            onSave={(value) => patchQuestion({ difficulty: value })}
+                          />
+                          <Field
+                            label="Marks"
+                            value={String(selected.marks || 1)}
+                            onSave={(value) => patchQuestion({ marks: Number(value || 1) })}
+                          />
+                          <Field
+                            label="Minutes"
+                            value={String(selected.time_limit_minutes || 1)}
+                            onSave={(value) =>
+                              patchQuestion({
+                                time_limit_minutes: Number(value || 1),
+                              })
+                            }
+                          />
+                        </div>
+
+                        <div className="grid gap-3 md:grid-cols-2">
+                          <Field
+                            label="Command word"
+                            value={selected.command_word || ""}
+                            onSave={(value) => patchQuestion({ command_word: value })}
+                          />
+                          <Field
+                            label="Assessment objective"
+                            value={selected.assessment_objective || ""}
+                            onSave={(value) => patchQuestion({ assessment_objective: value })}
+                          />
+                        </div>
+
+                        <Area
+                          label="Syllabus content"
+                          value={selected.syllabus_content || ""}
+                          onSave={(value) => patchQuestion({ syllabus_content: value })}
+                        />
+
+                        <Area
+                          label="Syllabus skill"
+                          value={selected.syllabus_skill || ""}
+                          onSave={(value) => patchQuestion({ syllabus_skill: value })}
+                        />
+
+                        <Area
+                          label="Context"
+                          value={selected.context || ""}
+                          onSave={(value) => patchQuestion({ context: value })}
+                        />
+                      </div>
+                    </TabsContent>
+
+                    <TabsContent value="answer">
+                      <div className="space-y-4">
+                        <div className="grid gap-3 md:grid-cols-2">
+                          <Field
+                            label="Answer space type"
+                            value={selected.answer_space_type || ""}
+                            onSave={(value) => patchQuestion({ answer_space_type: value })}
+                          />
+                          <Field
+                            label="Answer lines"
+                            value={String(selected.answer_space_lines || 4)}
+                            onSave={(value) =>
+                              patchQuestion({
+                                answer_space_lines: Number(value || 4),
+                              })
+                            }
+                          />
+                        </div>
+
+                        <Field
+                          label="Placeholder"
+                          value={selected.answer_space_placeholder || ""}
+                          onSave={(value) => patchQuestion({ answer_space_placeholder: value })}
+                        />
+
+                        <PracticePreview
+                          question={selected}
+                          displayText={displayQuestionText}
+                          answer={answer}
+                          setAnswer={setAnswer}
+                        />
+                      </div>
+                    </TabsContent>
+
+                    <TabsContent value="marking">
+                      <div className="space-y-4">
+                        <Area
+                          label="Model answer"
+                          value={selected.model_answer || ""}
+                          onSave={(value) => patchQuestion({ model_answer: value })}
+                        />
+
+                        <Area
+                          label="Marking points JSON"
+                          value={toJsonText(selected.marking_points || [])}
+                          onSave={(value) =>
+                            patchQuestion({
+                              marking_points: parseJsonText(value, []),
+                            })
+                          }
+                        />
+
+                        <Area
+                          label="Accepted keywords JSON"
+                          value={toJsonText(selected.accepted_keywords || [])}
+                          onSave={(value) =>
+                            patchQuestion({
+                              accepted_keywords: parseJsonText(value, []),
+                            })
+                          }
+                        />
+
+                        <Area
+                          label="Rejected phrases JSON"
+                          value={toJsonText(selected.rejected_phrases || [])}
+                          onSave={(value) =>
+                            patchQuestion({
+                              rejected_phrases: parseJsonText(value, []),
+                            })
+                          }
+                        />
+
+                        <Area
+                          label="Common mistakes JSON"
+                          value={toJsonText(selected.common_mistakes || [])}
+                          onSave={(value) =>
+                            patchQuestion({
+                              common_mistakes: parseJsonText(value, []),
+                            })
+                          }
+                        />
+
+                        <Area
+                          label="Say this, not that JSON"
+                          value={toJsonText(selected.say_this_not_that || [])}
+                          onSave={(value) =>
+                            patchQuestion({
+                              say_this_not_that: parseJsonText(value, []),
+                            })
+                          }
+                        />
+
+                        <Area
+                          label="Answer checking rules JSON"
+                          value={toJsonText(selected.answer_checking_rules || [])}
+                          onSave={(value) =>
+                            patchQuestion({
+                              answer_checking_rules: parseJsonText(value, []),
+                            })
+                          }
+                        />
+
+                        <Area
+                          label="Explanation after marking"
+                          value={selected.explanation || ""}
+                          onSave={(value) => patchQuestion({ explanation: value })}
+                        />
+                      </div>
+                    </TabsContent>
+
+                    <TabsContent value="visual">
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap gap-2">
+                          <Badge variant={selected.diagram_required ? "default" : "outline"}>
+                            diagram required: {selected.diagram_required ? "yes" : "no"}
+                          </Badge>
+                          <Badge variant={selected.visual_ready ? "default" : "outline"}>
+                            visual ready: {selected.visual_ready ? "yes" : "no"}
+                          </Badge>
+                          <Badge variant="outline">type: {selected.visual_type || "none"}</Badge>
+                        </div>
+
+                        <div className="grid gap-3 md:grid-cols-2">
+                          <Field
+                            label="Visual type"
+                            value={selected.visual_type || ""}
+                            onSave={(value) => patchQuestion({ visual_type: value })}
+                          />
+                          <Field
+                            label="Visual title"
+                            value={selected.visual_title || ""}
+                            onSave={(value) => patchQuestion({ visual_title: value })}
+                          />
+                        </div>
+
+                        <Area
+                          label="Visual prompt"
+                          value={selected.visual_prompt || ""}
+                          onSave={(value) => patchQuestion({ visual_prompt: value })}
+                          placeholder="Prompt to paste into ChatGPT for image generation..."
+                        />
+
+                        <Button variant="outline" onClick={copyVisualPrompt}>
+                          <Copy className="mr-2 h-4 w-4" />
+                          Copy visual prompt
+                        </Button>
+
+                        <Field
+                          label="Visual image URL"
+                          value={selected.visual_image_url || ""}
+                          onSave={(value) =>
+                            patchQuestion({
+                              visual_image_url: value,
+                              visual_ready: Boolean(value),
+                            })
+                          }
+                        />
+
+                        <Area
+                          label="Visual labels JSON"
+                          value={toJsonText(selected.visual_labels || [])}
+                          onSave={(value) =>
+                            patchQuestion({
+                              visual_labels: parseJsonText(value, []),
+                            })
+                          }
+                        />
+
+                        <Area
+                          label="SVG code"
+                          value={selected.visual_svg || ""}
+                          onSave={(value) => patchQuestion({ visual_svg: value })}
+                        />
+
+                        {selected.visual_image_url && (
+                          <div className="rounded-2xl border bg-muted/30 p-3">
+                            <img
+                              src={selected.visual_image_url}
+                              alt={selected.visual_title || "Question visual"}
+                              className="max-h-[420px] w-full rounded-xl object-contain"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </TabsContent>
+                  </Tabs>
+
+                  <div className="mt-6 grid gap-3 md:grid-cols-4">
+                    <Button variant="outline" onClick={() => updateStatus("approved")}>
+                      <CheckCircle2 className="mr-2 h-4 w-4" />
+                      Approve
+                    </Button>
+                    <Button onClick={() => updateStatus("published")}>
+                      <Send className="mr-2 h-4 w-4" />
+                      Publish
+                    </Button>
+                    <Button variant="outline" onClick={() => updateStatus("draft")}>
+                      <XCircle className="mr-2 h-4 w-4" />
+                      Draft
+                    </Button>
+                    <Button variant="destructive" onClick={deleteQuestion}>
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      Delete
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        )}
+      </div>
+    </LivingLayout>
+  );
+};
+
+function PracticePreview({
+  question,
+  displayText,
+  answer,
+  setAnswer,
+}: {
+  question: ZscribeQuestion;
+  displayText: string;
+  answer: string;
+  setAnswer: (value: string) => void;
+}) {
+  const prettyText = formatMathText(displayText);
+  const prettyStem = formatMathText(question.question_stem || "");
+
+  return (
+    <div className="overflow-hidden rounded-3xl border bg-[#090f1d] text-white shadow-2xl">
+      <div className="border-b border-white/10 p-4 md:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300">
+              <FileQuestion className="h-6 w-6" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold md:text-2xl">{question.subtopic}</h2>
+              <p className="text-sm text-slate-400">Focus Mode • Practice</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs text-slate-300">
+            <RefreshCw className="h-4 w-4" />
+            Reset
+          </div>
+        </div>
+
+        <div className="mt-5 flex flex-wrap gap-5 font-bold">
+          <span className="text-emerald-400">⚡ 0 XP</span>
+          <span className="text-orange-400">🔥 0 streak</span>
+          <span className="text-slate-400">0/0 correct</span>
+        </div>
+
+        <div className="mt-4 h-2 rounded-full bg-slate-800">
+          <div className="h-2 w-0 rounded-full bg-emerald-400" />
+        </div>
+      </div>
+
+      <div className="space-y-4 p-4 md:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Badge className="bg-emerald-500/20 text-emerald-300">{question.question_title || "Question"}</Badge>
+          <div className="flex gap-2">
+            <Badge className="bg-emerald-500/20 text-emerald-300">{question.difficulty || "medium"}</Badge>
+            <Badge className="bg-violet-500/20 text-violet-300">{question.marks || 1} marks</Badge>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-blue-400/20 bg-blue-500/10 px-4 py-3 text-sm font-semibold text-blue-200">
+          📄 {question.syllabus_content || `${question.subject} • ${question.topic}`}
+        </div>
+
+        {question.question_stem && (
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-300">
+            {prettyStem}
+          </div>
+        )}
+
+        {question.visual_image_url && (
+          <div className="rounded-2xl border border-white/10 bg-white p-2">
+            <img
+              src={question.visual_image_url}
+              alt={question.visual_title || "Question visual"}
+              className="max-h-[420px] w-full rounded-xl object-contain"
+            />
+          </div>
+        )}
+
+        {!question.visual_image_url && question.diagram_required && (
+          <div className="rounded-2xl border border-dashed border-amber-400/40 bg-amber-500/10 p-4 text-sm text-amber-200">
+            Visual needed: {question.visual_title || question.visual_type || "diagram"}
+          </div>
+        )}
+
+        <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-5">
+          {prettyText ? (
+            <p className={`whitespace-pre-wrap font-bold ${getQuestionTextClass(prettyText)}`}>{prettyText}</p>
+          ) : (
+            <p className="font-bold text-slate-300">No question text yet.</p>
+          )}
+        </div>
+
+        {question.student_instructions && <p className="text-sm text-slate-400">{question.student_instructions}</p>}
+
+        <Textarea
+          value={answer}
+          onChange={(e) => setAnswer(e.target.value)}
+          placeholder={question.answer_space_placeholder || "Type your answer..."}
+          className="min-h-36 border-white/10 bg-black/30 text-white placeholder:text-slate-500"
+          style={{
+            minHeight: `${Math.max(Number(question.answer_space_lines || 4), 4) * 28}px`,
+          }}
+        />
+
+        <Button className="w-full bg-emerald-500 hover:bg-emerald-600" disabled={!answer.trim()}>
+          <Sparkles className="mr-2 h-4 w-4" />
+          Submit Answer
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onSave,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onSave: (value: string) => void;
+  placeholder?: string;
+}) {
+  const [local, setLocal] = useState(value || "");
+
+  useEffect(() => {
+    setLocal(value || "");
+  }, [value]);
+
+  return (
+    <div className="space-y-2">
+      <label className="text-xs font-semibold text-muted-foreground">{label}</label>
+      <div className="flex gap-2">
+        <Input value={local} onChange={(e) => setLocal(e.target.value)} placeholder={placeholder} />
+        <Button size="sm" onClick={() => onSave(local)}>
+          <Save className="mr-1 h-4 w-4" />
+          Save
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Area({
+  label,
+  value,
+  onSave,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onSave: (value: string) => void;
+  placeholder?: string;
+}) {
+  const [local, setLocal] = useState(value || "");
+
+  useEffect(() => {
+    setLocal(value || "");
+  }, [value]);
+
+  return (
+    <div className="space-y-2">
+      <label className="text-xs font-semibold text-muted-foreground">{label}</label>
+      <Textarea
+        value={local}
+        onChange={(e) => setLocal(e.target.value)}
+        placeholder={placeholder}
+        className="min-h-28 font-mono text-sm"
+      />
+      <Button size="sm" onClick={() => onSave(local)}>
+        <Save className="mr-1 h-4 w-4" />
+        Save
+      </Button>
+    </div>
+  );
+}
+
+export default QuestionsStudio;
