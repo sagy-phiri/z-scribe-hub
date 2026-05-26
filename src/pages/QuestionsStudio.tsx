@@ -195,6 +195,20 @@ function ensureArray(value: unknown): any[] {
   return [];
 }
 
+function replaceBelowWithAbove(text: string) {
+  return clean(text)
+    .replaceAll("diagram below", "diagram above")
+    .replaceAll("Diagram below", "Diagram above")
+    .replaceAll("figure below", "figure above")
+    .replaceAll("Figure below", "Figure above")
+    .replaceAll("image below", "image above")
+    .replaceAll("Image below", "Image above")
+    .replaceAll("table below", "table above")
+    .replaceAll("Table below", "Table above")
+    .replaceAll("graph below", "graph above")
+    .replaceAll("Graph below", "Graph above");
+}
+
 function toJsonText(value: unknown) {
   try {
     return JSON.stringify(value ?? [], null, 2);
@@ -212,7 +226,7 @@ function parseJsonText(value: string, fallback: any[] = []) {
 }
 
 function formatMathText(input: string) {
-  let text = clean(input);
+  let text = replaceBelowWithAbove(input);
 
   const superscriptMap: Record<string, string> = {
     "0": "⁰",
@@ -274,26 +288,26 @@ function getDisplayQuestionText(q: ZscribeQuestion | null) {
 
   const parts = ensureArray(q.question_parts) as QuestionPart[];
 
-  const combinedParts = parts
-    .map((part, index) => {
-      const label = clean(part.label) || String.fromCharCode(65 + index);
-      const text = clean(part.question_text);
-      const marks = Number(part.marks || 1);
+  if (parts.length > 0) {
+    return parts
+      .map((part, index) => {
+        const label = clean(part.label) || String.fromCharCode(65 + index);
+        const text = replaceBelowWithAbove(clean(part.question_text));
+        const marks = Number(part.marks || 1);
 
-      if (!text) return "";
+        if (!text) return "";
 
-      return `${label}. ${text} [${marks}]`;
-    })
-    .filter(Boolean)
-    .join("\n\n");
+        return `(${label.toLowerCase()}) ${text} [${marks}]`;
+      })
+      .filter(Boolean)
+      .join("\n\n");
+  }
 
-  const rawText = clean(q.question_text);
+  const rawText = replaceBelowWithAbove(clean(q.question_text));
 
   if (rawText && !rawText.toLowerCase().includes("no question text")) {
     return rawText;
   }
-
-  if (combinedParts) return combinedParts;
 
   return "";
 }
@@ -540,6 +554,18 @@ const QuestionsStudio = () => {
     });
   };
 
+  const updatePart = (index: number, patch: Partial<QuestionPart>) => {
+    if (!selected) return;
+
+    const parts = [...(ensureArray(selected.question_parts) as QuestionPart[])];
+    parts[index] = {
+      ...parts[index],
+      ...patch,
+    };
+
+    patchQuestion({ question_parts: parts });
+  };
+
   const updateStatus = async (status: string) => {
     await patchQuestion({ status });
   };
@@ -591,7 +617,9 @@ const QuestionsStudio = () => {
         topic,
         subtopic,
         question_title: `Question ${questions.length + 1}`,
+        question_stem: "",
         question_text: "Write your question text here.",
+        question_parts: [],
         student_instructions: "Answer the question in the space provided.",
         question_type: "short_answer",
         difficulty: "medium",
@@ -613,6 +641,12 @@ const QuestionsStudio = () => {
         say_this_not_that: [],
         answer_checking_rules: [],
         explanation: "Add explanation after marking here.",
+        diagram_required: false,
+        visual_type: "none",
+        visual_ready: false,
+        visual_prompt: "",
+        visual_image_url: "",
+        visual_labels: [],
         status: "needs_review",
       })
       .select()
@@ -647,7 +681,7 @@ const QuestionsStudio = () => {
               Questions Studio
             </h1>
             <p className="text-sm text-muted-foreground">
-              Create exam-style questions, visual prompts, marking schemes, and practice-card previews.
+              Create exam-style questions, stem parts, visual prompts, marking schemes, and previews.
             </p>
           </div>
 
@@ -742,8 +776,8 @@ const QuestionsStudio = () => {
                 <SelectItem value="Mixed">Mixed</SelectItem>
                 <SelectItem value="Short answer">Short answer</SelectItem>
                 <SelectItem value="Structured">Structured</SelectItem>
-                <SelectItem value="Calculation">Calculation</SelectItem>
                 <SelectItem value="Stem with parts">Stem with parts</SelectItem>
+                <SelectItem value="Calculation">Calculation</SelectItem>
                 <SelectItem value="Data response">Data response</SelectItem>
                 <SelectItem value="Diagram labeling">Diagram labeling</SelectItem>
               </SelectContent>
@@ -792,7 +826,7 @@ const QuestionsStudio = () => {
               <Loader2 className="h-10 w-10 animate-spin text-primary" />
               <h2 className="text-xl font-bold">Generating questions...</h2>
               <p className="max-w-md text-sm text-muted-foreground">
-                Z-Scribe is creating questions, marking data, and visual prompts.
+                Z-Scribe is creating questions, marking data, stem parts, and visual prompts.
               </p>
             </CardContent>
           </Card>
@@ -899,18 +933,25 @@ const QuestionsStudio = () => {
                         />
 
                         <Area
-                          label="Question stem"
+                          label="Stem / scenario"
                           value={selected.question_stem || ""}
-                          onSave={(value) => patchQuestion({ question_stem: value })}
-                          placeholder="Shared stem/scenario, if this question has parts..."
+                          onSave={(value) => patchQuestion({ question_stem: replaceBelowWithAbove(value) })}
+                          placeholder="Example: The diagram above shows..."
                         />
 
                         <Area
-                          label="Question text"
+                          label="Fallback combined question text"
                           value={selected.question_text || ""}
-                          onSave={(value) => patchQuestion({ question_text: value })}
-                          placeholder="Main question text or combined A/B parts..."
+                          onSave={(value) => patchQuestion({ question_text: replaceBelowWithAbove(value) })}
+                          placeholder="This can contain combined stem + parts for fallback..."
                         />
+
+                        {ensureArray(selected.question_parts).length > 0 && (
+                          <StemPartsEditor
+                            parts={ensureArray(selected.question_parts) as QuestionPart[]}
+                            onUpdate={updatePart}
+                          />
+                        )}
 
                         <Area
                           label="Question parts JSON"
@@ -988,44 +1029,18 @@ const QuestionsStudio = () => {
                         <Area
                           label="Context"
                           value={selected.context || ""}
-                          onSave={(value) => patchQuestion({ context: value })}
+                          onSave={(value) => patchQuestion({ context: replaceBelowWithAbove(value) })}
                         />
                       </div>
                     </TabsContent>
 
                     <TabsContent value="answer">
-                      <div className="space-y-4">
-                        <div className="grid gap-3 md:grid-cols-2">
-                          <Field
-                            label="Answer space type"
-                            value={selected.answer_space_type || ""}
-                            onSave={(value) => patchQuestion({ answer_space_type: value })}
-                          />
-
-                          <Field
-                            label="Answer lines"
-                            value={String(selected.answer_space_lines || 4)}
-                            onSave={(value) =>
-                              patchQuestion({
-                                answer_space_lines: Number(value || 4),
-                              })
-                            }
-                          />
-                        </div>
-
-                        <Field
-                          label="Placeholder"
-                          value={selected.answer_space_placeholder || ""}
-                          onSave={(value) => patchQuestion({ answer_space_placeholder: value })}
-                        />
-
-                        <PracticePreview
-                          question={selected}
-                          displayText={displayQuestionText}
-                          answer={answer}
-                          setAnswer={setAnswer}
-                        />
-                      </div>
+                      <PracticePreview
+                        question={selected}
+                        displayText={displayQuestionText}
+                        answer={answer}
+                        setAnswer={setAnswer}
+                      />
                     </TabsContent>
 
                     <TabsContent value="marking">
@@ -1135,7 +1150,7 @@ const QuestionsStudio = () => {
                         <Area
                           label="Visual prompt"
                           value={selected.visual_prompt || ""}
-                          onSave={(value) => patchQuestion({ visual_prompt: value })}
+                          onSave={(value) => patchQuestion({ visual_prompt: replaceBelowWithAbove(value) })}
                           placeholder="Prompt to paste into ChatGPT for image generation..."
                         />
 
@@ -1215,6 +1230,72 @@ const QuestionsStudio = () => {
   );
 };
 
+function StemPartsEditor({
+  parts,
+  onUpdate,
+}: {
+  parts: QuestionPart[];
+  onUpdate: (index: number, patch: Partial<QuestionPart>) => void;
+}) {
+  return (
+    <div className="space-y-4 rounded-2xl border bg-muted/30 p-4">
+      <h3 className="font-bold">Stem question parts</h3>
+
+      {parts.map((part, index) => (
+        <div key={index} className="space-y-3 rounded-xl border bg-background p-3">
+          <div className="grid gap-3 md:grid-cols-3">
+            <Field
+              label="Part label"
+              value={part.label || String.fromCharCode(65 + index)}
+              onSave={(value) => onUpdate(index, { label: value })}
+            />
+
+            <Field
+              label="Part marks"
+              value={String(part.marks || 1)}
+              onSave={(value) => onUpdate(index, { marks: Number(value || 1) })}
+            />
+
+            <Field
+              label="Command word"
+              value={part.command_word || ""}
+              onSave={(value) => onUpdate(index, { command_word: value })}
+            />
+          </div>
+
+          <Area
+            label={`Part ${part.label || String.fromCharCode(65 + index)} question text`}
+            value={part.question_text || ""}
+            onSave={(value) => onUpdate(index, { question_text: replaceBelowWithAbove(value) })}
+          />
+
+          <Area
+            label={`Part ${part.label || String.fromCharCode(65 + index)} model answer`}
+            value={part.model_answer || ""}
+            onSave={(value) => onUpdate(index, { model_answer: value })}
+          />
+
+          <Area
+            label={`Part ${part.label || String.fromCharCode(65 + index)} marking points JSON`}
+            value={toJsonText(part.marking_points || [])}
+            onSave={(value) => onUpdate(index, { marking_points: parseJsonText(value, []) })}
+          />
+
+          <Area
+            label={`Part ${part.label || String.fromCharCode(65 + index)} answer checking rules JSON`}
+            value={toJsonText(part.answer_checking_rules || [])}
+            onSave={(value) =>
+              onUpdate(index, {
+                answer_checking_rules: parseJsonText(value, []),
+              })
+            }
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function PracticePreview({
   question,
   displayText,
@@ -1226,11 +1307,57 @@ function PracticePreview({
   answer: string;
   setAnswer: (value: string) => void;
 }) {
+  const [partAnswers, setPartAnswers] = useState<Record<string, string>>({});
+  const [currentPartIndex, setCurrentPartIndex] = useState(0);
+
+  const parts = ensureArray(question.question_parts) as QuestionPart[];
+  const hasParts = parts.length > 0;
+  const totalSteps = hasParts ? parts.length : 1;
+  const activePart = hasParts ? parts[currentPartIndex] : null;
+
   const prettyText = formatMathText(displayText);
   const prettyStem = formatMathText(question.question_stem || "");
 
+  const goPrev = () => {
+    setCurrentPartIndex((prev) => Math.max(prev - 1, 0));
+  };
+
+  const goNext = () => {
+    setCurrentPartIndex((prev) => Math.min(prev + 1, totalSteps - 1));
+  };
+
+  const skip = () => {
+    goNext();
+  };
+
+  const setPartAnswer = (label: string, value: string) => {
+    setPartAnswers((prev) => ({
+      ...prev,
+      [label]: value,
+    }));
+  };
+
   return (
-    <div className="overflow-hidden rounded-3xl border bg-[#090f1d] text-white shadow-2xl">
+    <div
+      className="overflow-hidden rounded-3xl border bg-[#090f1d] text-white shadow-2xl touch-pan-y"
+      onTouchStart={(e) => {
+        const startX = e.touches[0].clientX;
+
+        const onEnd = (endEvent: TouchEvent) => {
+          const endX = endEvent.changedTouches[0].clientX;
+          const diff = startX - endX;
+
+          if (Math.abs(diff) > 60) {
+            if (diff > 0) goNext();
+            else goPrev();
+          }
+
+          window.removeEventListener("touchend", onEnd);
+        };
+
+        window.addEventListener("touchend", onEnd);
+      }}
+    >
       <div className="border-b border-white/10 p-4 md:p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="flex gap-3">
@@ -1253,11 +1380,18 @@ function PracticePreview({
         <div className="mt-5 flex flex-wrap gap-5 font-bold">
           <span className="text-emerald-400">⚡ 0 XP</span>
           <span className="text-orange-400">🔥 0 streak</span>
-          <span className="text-slate-400">0/0 correct</span>
+          <span className="text-slate-400">
+            {hasParts ? `${currentPartIndex + 1}/${parts.length} parts` : "0/0 correct"}
+          </span>
         </div>
 
         <div className="mt-4 h-2 rounded-full bg-slate-800">
-          <div className="h-2 w-0 rounded-full bg-emerald-400" />
+          <div
+            className="h-2 rounded-full bg-emerald-400 transition-all"
+            style={{
+              width: hasParts ? `${((currentPartIndex + 1) / parts.length) * 100}%` : "0%",
+            }}
+          />
         </div>
       </div>
 
@@ -1276,12 +1410,6 @@ function PracticePreview({
           📄 {question.syllabus_content || `${question.subject} • ${question.topic}`}
         </div>
 
-        {question.question_stem && (
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-300">
-            {prettyStem}
-          </div>
-        )}
-
         {question.visual_image_url && (
           <div className="rounded-2xl border border-white/10 bg-white p-2">
             <img
@@ -1298,30 +1426,104 @@ function PracticePreview({
           </div>
         )}
 
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-5">
-          {prettyText ? (
-            <p className={`whitespace-pre-wrap font-bold ${getQuestionTextClass(prettyText)}`}>{prettyText}</p>
-          ) : (
-            <p className="font-bold text-slate-300">No question text yet.</p>
-          )}
-        </div>
+        {prettyStem && (
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-300">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Stem</p>
+            <p className="whitespace-pre-wrap">{prettyStem}</p>
+          </div>
+        )}
 
-        {question.student_instructions && <p className="text-sm text-slate-400">{question.student_instructions}</p>}
+        {hasParts ? (
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-5">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <Badge className="bg-emerald-500/20 text-emerald-300">
+                  Part {activePart?.label || String.fromCharCode(65 + currentPartIndex)}
+                </Badge>
 
-        <Textarea
-          value={answer}
-          onChange={(e) => setAnswer(e.target.value)}
-          placeholder={question.answer_space_placeholder || "Type your answer..."}
-          className="min-h-36 border-white/10 bg-black/30 text-white placeholder:text-slate-500"
-          style={{
-            minHeight: `${Math.max(Number(question.answer_space_lines || 4), 4) * 28}px`,
-          }}
-        />
+                <Badge className="bg-violet-500/20 text-violet-300">{activePart?.marks || 1} marks</Badge>
+              </div>
 
-        <Button className="w-full bg-emerald-500 hover:bg-emerald-600" disabled={!answer.trim()}>
-          <Sparkles className="mr-2 h-4 w-4" />
-          Submit Answer
-        </Button>
+              <p className={`whitespace-pre-wrap font-bold ${getQuestionTextClass(activePart?.question_text || "")}`}>
+                {formatMathText(activePart?.question_text || "No part question text yet.")}
+              </p>
+            </div>
+
+            <Textarea
+              value={partAnswers[activePart?.label || String(currentPartIndex)] || ""}
+              onChange={(e) => setPartAnswer(activePart?.label || String(currentPartIndex), e.target.value)}
+              placeholder={`Type your answer for part ${activePart?.label || ""}...`}
+              className="min-h-36 border-white/10 bg-black/30 text-white placeholder:text-slate-500"
+              style={{
+                minHeight: `${Math.max(Number(activePart?.marks || 2) + 3, 4) * 28}px`,
+              }}
+            />
+
+            <div className="grid grid-cols-3 gap-2">
+              <Button
+                variant="outline"
+                onClick={goPrev}
+                disabled={currentPartIndex === 0}
+                className="border-white/10 bg-white/5 text-white hover:bg-white/10"
+              >
+                ← Prev
+              </Button>
+
+              <Button
+                variant="outline"
+                onClick={skip}
+                disabled={currentPartIndex === totalSteps - 1}
+                className="border-white/10 bg-white/5 text-white hover:bg-white/10"
+              >
+                Skip
+              </Button>
+
+              <Button
+                onClick={goNext}
+                disabled={currentPartIndex === totalSteps - 1}
+                className="bg-emerald-500 hover:bg-emerald-600"
+              >
+                Next →
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-5">
+              {prettyText ? (
+                <p className={`whitespace-pre-wrap font-bold ${getQuestionTextClass(prettyText)}`}>{prettyText}</p>
+              ) : (
+                <p className="font-bold text-slate-300">No question text yet.</p>
+              )}
+            </div>
+
+            {question.student_instructions && <p className="text-sm text-slate-400">{question.student_instructions}</p>}
+
+            <Textarea
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              placeholder={question.answer_space_placeholder || "Type your answer..."}
+              className="min-h-36 border-white/10 bg-black/30 text-white placeholder:text-slate-500"
+              style={{
+                minHeight: `${Math.max(Number(question.answer_space_lines || 4), 4) * 28}px`,
+              }}
+            />
+
+            <div className="grid grid-cols-3 gap-2">
+              <Button variant="outline" disabled className="border-white/10 bg-white/5 text-white">
+                ← Prev
+              </Button>
+
+              <Button variant="outline" className="border-white/10 bg-white/5 text-white hover:bg-white/10">
+                Skip
+              </Button>
+
+              <Button className="bg-emerald-500 hover:bg-emerald-600" disabled={!answer.trim()}>
+                Next →
+              </Button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
