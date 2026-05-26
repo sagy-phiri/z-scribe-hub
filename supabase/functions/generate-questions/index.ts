@@ -31,8 +31,6 @@ const DEFAULT_PROVIDER_PRIORITY = [
   "lovable",
 ];
 
-type GeneratedQuestion = Record<string, any>;
-
 function jsonResponse(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -121,6 +119,20 @@ function safeJSON(text: string): any | null {
   return null;
 }
 
+function replaceBelowWithAbove(text: string) {
+  return clean(text)
+    .replaceAll("diagram below", "diagram above")
+    .replaceAll("Diagram below", "Diagram above")
+    .replaceAll("figure below", "figure above")
+    .replaceAll("Figure below", "Figure above")
+    .replaceAll("image below", "image above")
+    .replaceAll("Image below", "Image above")
+    .replaceAll("table below", "table above")
+    .replaceAll("Table below", "Table above")
+    .replaceAll("graph below", "graph above")
+    .replaceAll("Graph below", "Graph above");
+}
+
 function sanitizeSvg(svg: string) {
   let cleaned = clean(svg);
 
@@ -148,7 +160,7 @@ function sanitizeSvg(svg: string) {
 }
 
 function normalizeQuestionType(value: string) {
-  const v = value.toLowerCase();
+  const v = clean(value).toLowerCase();
 
   const allowed = [
     "multiple_choice",
@@ -164,16 +176,19 @@ function normalizeQuestionType(value: string) {
 
   if (allowed.includes(v)) return v;
 
+  if (v.includes("stem")) return "stem_parts";
+  if (v.includes("part")) return "stem_parts";
   if (v.includes("calculation")) return "calculation";
   if (v.includes("diagram")) return "diagram_labeling";
-  if (v.includes("stem")) return "stem_parts";
+  if (v.includes("data")) return "data_response";
+  if (v.includes("practical")) return "practical";
   if (v.includes("structured")) return "structured";
 
   return "short_answer";
 }
 
 function normalizeDifficulty(value: string) {
-  const v = value.toLowerCase();
+  const v = clean(value).toLowerCase();
 
   if (["easy", "medium", "hard", "challenge"].includes(v)) return v;
 
@@ -181,7 +196,7 @@ function normalizeDifficulty(value: string) {
 }
 
 function normalizeCommandWord(value: string, questionType: string) {
-  const v = value.toLowerCase();
+  const v = clean(value).toLowerCase();
 
   const allowed = ["state", "define", "describe", "explain", "compare", "suggest", "calculate", "evaluate", "label"];
 
@@ -189,15 +204,37 @@ function normalizeCommandWord(value: string, questionType: string) {
 
   if (questionType === "calculation") return "calculate";
   if (questionType === "diagram_labeling") return "label";
-  if (questionType === "essay") return "explain";
+  if (questionType === "stem_parts") return "explain";
 
   return "state";
+}
+
+function normalizeVisualType(value: string) {
+  const v = clean(value).toLowerCase();
+
+  if (["ai_image", "image", "diagram", "visual"].includes(v)) {
+    return "labelled_diagram";
+  }
+
+  const allowed = [
+    "labelled_diagram",
+    "table",
+    "comparison",
+    "graph",
+    "flowchart",
+    "process",
+    "formula",
+    "data_chart",
+    "none",
+  ];
+
+  return allowed.includes(v) ? v : "labelled_diagram";
 }
 
 function answerSpaceFor(questionType: string, commandWord: string) {
   if (questionType === "calculation") return "working_space";
   if (questionType === "diagram_labeling") return "diagram";
-  if (questionType === "stem_parts") return "paragraph";
+  if (questionType === "stem_parts") return "multipart";
   if (questionType === "essay") return "paragraph";
 
   if (["explain", "describe", "compare", "evaluate", "suggest"].includes(commandWord)) {
@@ -212,6 +249,8 @@ function answerLinesFor(marks: number, answerSpaceType: string) {
   if (answerSpaceType === "working_space") return Math.max(6, marks + 4);
   if (answerSpaceType === "diagram") return Math.max(6, marks + 4);
   if (answerSpaceType === "table") return Math.max(5, marks + 3);
+  if (answerSpaceType === "multipart") return Math.max(4, marks + 2);
+
   return Math.max(4, marks + 2);
 }
 
@@ -226,7 +265,7 @@ function hasArray(value: unknown) {
 function qualityScore(q: any) {
   let score = 0;
 
-  if (hasText(q.question_text)) score++;
+  if (hasText(q.question_text) || hasArray(q.question_parts)) score++;
   if (hasText(q.syllabus_content)) score++;
   if (hasText(q.syllabus_skill)) score++;
   if (hasText(q.context)) score++;
@@ -246,33 +285,18 @@ function isGoodEnough(q: any) {
   return qualityScore(q) >= 10;
 }
 
-function buildVisualPrompt(args: {
-  subject: string;
-  topic: string;
-  subtopic: string;
-  visualType: string;
-  visualTitle: string;
-  visualPrompt: string;
-}) {
-  if (clean(args.visualPrompt)) return clean(args.visualPrompt);
-
-  if (!args.visualType || args.visualType === "none") return "";
-
-  return `Create a clean educational ${args.visualType} for LGCSE ${args.subject}. Topic: ${args.topic}. Subtopic: ${args.subtopic}. Title: ${args.visualTitle || args.subtopic}. Use a white background, clear labels, exam-revision style, neat layout, and make it easy for students to understand and answer exam questions.`;
-}
-
 function makePartText(parts: any[]) {
   if (!parts.length) return "";
 
   return parts
     .map((part, index) => {
       const label = clean(part.label) || String.fromCharCode(65 + index);
-      const text = clean(part.question_text || part.questionText || part.text);
+      const text = replaceBelowWithAbove(clean(part.question_text || part.questionText || part.text));
       const marks = Number(part.marks || part.mark || 1);
 
-      return `${label}. ${text} [${marks}]`;
+      return `(${label.toLowerCase()}) ${text} [${marks}]`;
     })
-    .filter((x) => x.trim().length > 3)
+    .filter((x) => x.trim().length > 5)
     .join("\n\n");
 }
 
@@ -280,13 +304,15 @@ function normalizeParts(rawParts: any[], fallbackQuestion: string, totalMarks: n
   const parts =
     rawParts.length > 0
       ? rawParts
-      : [
-          {
-            label: "A",
-            question_text: fallbackQuestion,
-            marks: totalMarks,
-          },
-        ];
+      : fallbackQuestion
+        ? [
+            {
+              label: "A",
+              question_text: fallbackQuestion,
+              marks: totalMarks,
+            },
+          ]
+        : [];
 
   return parts.map((part, index) => {
     const label = clean(part.label) || String.fromCharCode(65 + index);
@@ -295,15 +321,72 @@ function normalizeParts(rawParts: any[], fallbackQuestion: string, totalMarks: n
     return {
       label,
       question_text:
-        clean(part.question_text || part.questionText || part.text) ||
+        replaceBelowWithAbove(clean(part.question_text || part.questionText || part.text)) ||
         `Answer part ${label} using the information given in the stem.`,
       marks,
-      command_word: clean(part.command_word || part.commandWord) || "explain",
+      command_word: clean(part.command_word || part.commandWord) || (marks > 1 ? "explain" : "state"),
       model_answer: clean(part.model_answer || part.modelAnswer) || "",
       marking_points: ensureArray(part.marking_points || part.markingPoints),
       answer_checking_rules: ensureArray(part.answer_checking_rules || part.answerCheckingRules),
     };
   });
+}
+
+function buildVisualPrompt(args: {
+  subject: string;
+  topic: string;
+  subtopic: string;
+  visualType: string;
+  visualTitle: string;
+  visualPrompt: string;
+  questionStem?: string;
+  questionText?: string;
+}) {
+  const visualType = normalizeVisualType(args.visualType);
+
+  if (!visualType || visualType === "none") return "";
+
+  const existing = replaceBelowWithAbove(args.visualPrompt);
+
+  if (existing.length > 120) {
+    return existing;
+  }
+
+  const stem = replaceBelowWithAbove(args.questionStem || args.questionText || "");
+
+  return `Create a clean, accurate educational ${visualType} for LGCSE ${args.subject}.
+
+Topic: ${args.topic}
+Subtopic: ${args.subtopic}
+Visual title: ${args.visualTitle || `${args.subtopic} visual`}
+
+The visual must match this question stem:
+"${stem || `A question about ${args.subtopic}.`}"
+
+Required layout:
+- Put the visual on a white or very light background.
+- Make it suitable for a student answering an exam-style question.
+- Use clear labels and arrows where useful.
+- Make the diagram neat, simple, and scientifically accurate.
+- Use readable text, not tiny labels.
+- Do not add unnecessary decoration.
+- Do not include answers to the question.
+- Do not include hints.
+- Do not use copyrighted logos or official exam-board branding.
+
+If this is a comparison or model question:
+- Show the two models side-by-side.
+- Label them clearly as left model and right model if needed.
+- Make the differences visually obvious.
+- Do not write the answer directly on the diagram.
+
+If this is about enzymes:
+- Show enzyme active site and substrate clearly.
+- If comparing Lock and Key with Induced Fit, show Lock and Key on the left and Induced Fit on the right.
+- Show shape match, active site, substrate, and enzyme-substrate complex where useful.
+
+Final image style:
+Premium clean study-app diagram, LGCSE revision style, white background, clear labels, high contrast, mobile-readable.`;
 }
 
 function emergencyQuestion(args: {
@@ -407,15 +490,28 @@ function emergencyQuestion(args: {
 
 const ONE_QUESTION_SCHEMA = `{
   "question_title": "Question 1",
-  "question_stem": "shared stem or scenario text if the question has parts, otherwise empty string",
-  "question_text": "the main question text, or combined A/B/C text if multipart",
+  "question_stem": "shared stem/scenario text only, not the parts",
+  "question_text": "fallback combined version of stem and parts, never empty",
   "question_parts": [
     {
       "label": "A",
-      "question_text": "part A question text",
+      "question_text": "part A question text only",
+      "marks": 1,
+      "command_word": "state",
+      "model_answer": "model answer for part A",
+      "marking_points": [
+        { "point": "marking point", "mark": 1, "note": "why it scores" }
+      ],
+      "answer_checking_rules": [
+        { "rule": "what to check", "marks": 1, "required": true }
+      ]
+    },
+    {
+      "label": "B",
+      "question_text": "part B question text only",
       "marks": 2,
-      "command_word": "describe",
-      "model_answer": "model answer for this part",
+      "command_word": "explain",
+      "model_answer": "model answer for part B",
       "marking_points": [
         { "point": "marking point", "mark": 1, "note": "why it scores" }
       ],
@@ -424,7 +520,7 @@ const ONE_QUESTION_SCHEMA = `{
       ]
     }
   ],
-  "student_instructions": "Answer all parts in the space provided.",
+  "student_instructions": "Answer all parts in the spaces provided.",
 
   "question_type": "short_answer|structured|calculation|diagram_labeling|data_response|practical|stem_parts",
   "difficulty": "easy|medium|hard|challenge",
@@ -437,11 +533,11 @@ const ONE_QUESTION_SCHEMA = `{
   "syllabus_skill": "the skill students must show",
   "context": "scenario/context used in the question",
 
-  "answer_space_type": "short_text|paragraph|lines|working_space|table|diagram",
+  "answer_space_type": "short_text|paragraph|lines|working_space|table|diagram|multipart",
   "answer_space_lines": 5,
   "answer_space_placeholder": "Type your answer...",
 
-  "model_answer": "complete model answer",
+  "model_answer": "complete combined model answer",
   "marking_points": [
     { "point": "marking point", "mark": 1, "note": "why this earns the mark" }
   ],
@@ -524,10 +620,16 @@ STRICT RULES:
 - question_title must be "Question ${args.questionNumber}".
 - question_text must NEVER be empty.
 - If the question has A/B/C parts:
-  - fill question_stem
-  - fill question_parts
-  - also fill question_text with the combined part text so the frontend never shows "No question text yet".
-- If question_parts exist, every part must have question_text.
+  - question_type must be "stem_parts".
+  - fill question_stem with the shared scenario/stem only.
+  - fill question_parts with each separate part.
+  - each part must have label, question_text, marks, command_word, model_answer, marking_points, and answer_checking_rules.
+  - question_text must be a readable fallback version combining the stem and all parts, but the frontend will display the parts separately.
+- If there is a diagram/image/graph/table needed, the stem must say "diagram above", "graph above", "table above", or "image above" because the visual appears before the stem in the app.
+- NEVER write "diagram below".
+- NEVER write "figure below".
+- NEVER write "table below".
+- Replace those with "diagram above", "figure above", or "table above".
 - Fill model_answer.
 - Fill marking_points.
 - Fill accepted_keywords.
@@ -540,7 +642,9 @@ STRICT RULES:
 - Fill context.
 - Fill explanation.
 - If a diagram/image is useful, do NOT create the image. Instead fill visual_prompt with a detailed prompt I can copy and paste into an image generator.
-- visual_prompt must be detailed and specific, not vague.
+- visual_prompt must be detailed enough to generate the exact required image.
+- visual_prompt must mention subject, topic, subtopic, what must be shown, labels needed, layout, style, LGCSE revision, white background, clear labels, and exam-style educational diagram.
+- If the visual is for a stem question, visual_prompt must match the stem exactly.
 - If no visual is needed, set diagram_required false, visual_type "none", visual_prompt "", visual_title "".
 - For calculation questions, formula_required must be true and formula_reference must be filled.
 - Do not include hints.`,
@@ -578,8 +682,9 @@ ${ONE_QUESTION_SCHEMA}
 Repair rules:
 - question_title must be "Question ${args.questionNumber}".
 - question_text must not be empty.
+- If there are A/B/C parts, question_stem must contain only the shared scenario/stem.
 - If there are A/B/C parts, each part must have question_text.
-- If there is a stem, create a clear combined question_text from all parts.
+- If a visual is needed, the stem must say diagram/image/graph/table above, not below.
 - Fill marking side completely.
 - Fill visual_prompt if a diagram/image is needed.
 - Never return placeholder fields.`,
@@ -599,18 +704,29 @@ function normalizeForDb(args: {
 }) {
   const raw = args.raw || {};
 
-  const questionType = normalizeQuestionType(clean(raw.question_type));
+  const requestedType = normalizeQuestionType(clean(raw.question_type));
+  const rawParts = ensureArray(raw.question_parts);
+  const hasParts = rawParts.length > 0;
+  const questionType = hasParts ? "stem_parts" : requestedType;
+
   const commandWord = normalizeCommandWord(clean(raw.command_word), questionType);
   const marks = clamp(Number(raw.marks || 2), 1, 20);
   const answerSpaceType = clean(raw.answer_space_type) || answerSpaceFor(questionType, commandWord);
 
-  const rawParts = ensureArray(raw.question_parts);
-  const questionStem = clean(raw.question_stem || raw.stem || raw.stem_text);
+  let questionStem = replaceBelowWithAbove(clean(raw.question_stem || raw.stem || raw.stem_text));
 
-  let questionParts = normalizeParts(rawParts, clean(raw.question_text), marks);
+  let questionText = replaceBelowWithAbove(clean(raw.question_text));
 
-  let combinedPartText = makePartText(questionParts);
-  let questionText = clean(raw.question_text);
+  const questionParts = normalizeParts(rawParts, "", marks);
+  const combinedPartText = makePartText(questionParts);
+
+  if (hasParts) {
+    if (!questionStem) {
+      questionStem = clean(raw.context) || `Use the diagram above to answer the questions about ${args.subtopic}.`;
+    }
+
+    questionText = `${questionStem}\n\n${combinedPartText}`.trim();
+  }
 
   if (!questionText && combinedPartText) {
     questionText = combinedPartText;
@@ -624,17 +740,10 @@ function normalizeForDb(args: {
     questionText = `Answer this question about ${args.subtopic}.`;
   }
 
-  if (questionType === "stem_parts" && questionParts.length === 0) {
-    questionParts = normalizeParts([], questionText, marks);
-    combinedPartText = makePartText(questionParts);
-  }
+  const visualType = normalizeVisualType(clean(raw.visual_type || raw.visualType) || "none");
 
-  if (questionParts.length > 0 && combinedPartText) {
-    questionText = combinedPartText;
-  }
-
-  const visualType = clean(raw.visual_type || raw.visualType) || "none";
   const visualTitle = clean(raw.visual_title || raw.visualTitle);
+
   const visualPrompt = buildVisualPrompt({
     subject: args.subject,
     topic: args.topic,
@@ -642,11 +751,15 @@ function normalizeForDb(args: {
     visualType,
     visualTitle,
     visualPrompt: clean(raw.visual_prompt || raw.visualPrompt),
+    questionStem,
+    questionText,
   });
 
   const diagramRequired = Boolean(
     raw.diagram_required || raw.diagramRequired || (visualType && visualType !== "none" && visualPrompt),
   );
+
+  const finalVisualType = diagramRequired ? visualType : "none";
 
   return {
     subject: args.subject,
@@ -661,7 +774,7 @@ function normalizeForDb(args: {
     student_instructions:
       clean(raw.student_instructions) ||
       (questionParts.length > 0
-        ? "Answer all parts in the space provided. Write clearly and concisely."
+        ? "Answer each part in its own answer space. Write clearly and concisely."
         : "Answer the question in the space provided."),
 
     question_type: questionType,
@@ -673,7 +786,7 @@ function normalizeForDb(args: {
     command_word: commandWord,
     syllabus_content: clean(raw.syllabus_content) || `${args.subtopic} under ${args.topic} in ${args.subject}.`,
     syllabus_skill: clean(raw.syllabus_skill) || `Use correct knowledge and exam wording for ${args.subtopic}.`,
-    context: clean(raw.context) || `This question is based on ${args.subtopic}.`,
+    context: replaceBelowWithAbove(clean(raw.context)) || `This question is based on ${args.subtopic}.`,
 
     answer_space_type: answerSpaceType,
     answer_space_lines: clamp(Number(raw.answer_space_lines || answerLinesFor(marks, answerSpaceType)), 1, 20),
@@ -701,7 +814,7 @@ function normalizeForDb(args: {
 
     diagram_required: diagramRequired,
     visual_ready: Boolean(raw.visual_ready || false),
-    visual_type: diagramRequired ? visualType : "none",
+    visual_type: finalVisualType,
     visual_title: diagramRequired ? visualTitle || `${args.subtopic} visual` : "",
     visual_prompt: diagramRequired ? visualPrompt : "",
     visual_image_url: clean(raw.visual_image_url),
@@ -755,9 +868,7 @@ async function recordProviderStatus(args: {
 async function isAdminUser(admin: ReturnType<typeof createClient>, user: any) {
   const email = user.email?.toLowerCase() || "";
 
-  if (email === SUPER_ADMIN_EMAIL) {
-    return true;
-  }
+  if (email === SUPER_ADMIN_EMAIL) return true;
 
   const { data: profile } = await admin.from("profiles").select("role").eq("user_id", user.id).maybeSingle();
 
@@ -836,7 +947,7 @@ async function generateOne(args: {
       throw new Error("AI returned invalid JSON");
     }
 
-    if (!isGoodEnough(parsed) || !clean(parsed.question_text)) {
+    if (!isGoodEnough(parsed)) {
       const repaired = await callWithFallback(
         buildRepairMessages({
           question: parsed,
@@ -872,7 +983,7 @@ async function generateOne(args: {
       }
     }
 
-    if (!parsed || !clean(parsed.question_text)) {
+    if (!parsed) {
       parsed = emergencyQuestion({
         subject: args.subject,
         topic: args.topic,
