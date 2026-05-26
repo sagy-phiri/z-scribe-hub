@@ -205,8 +205,7 @@ function toJsonText(value: unknown) {
 
 function parseJsonText(value: string, fallback: any[] = []) {
   try {
-    const parsed = JSON.parse(value);
-    return parsed;
+    return JSON.parse(value);
   } catch {
     return fallback;
   }
@@ -250,7 +249,7 @@ function formatMathText(input: string) {
       .join(""),
   );
 
-  const compounds = ["H2O", "CO2", "O2", "H2SO4", "Na2CO3", "CaCO3", "CH4", "NH3", "NO3", "SO4", "HCl"];
+  const compounds = ["H2O", "CO2", "O2", "H2SO4", "Na2CO3", "CaCO3", "CH4", "NH3", "NO3", "SO4"];
 
   compounds.forEach((compound) => {
     const pretty = compound.replace(/\d/g, (d) => subscriptMap[d] || d);
@@ -263,17 +262,9 @@ function formatMathText(input: string) {
 function getQuestionTextClass(text: string) {
   const len = clean(text).length;
 
-  if (len < 120) {
-    return "text-lg md:text-xl leading-relaxed";
-  }
-
-  if (len < 300) {
-    return "text-base md:text-lg leading-relaxed";
-  }
-
-  if (len < 600) {
-    return "text-sm md:text-base leading-7";
-  }
+  if (len < 120) return "text-lg md:text-xl leading-relaxed";
+  if (len < 300) return "text-base md:text-lg leading-relaxed";
+  if (len < 600) return "text-sm md:text-base leading-7";
 
   return "text-sm leading-6 max-h-56 overflow-y-auto pr-2";
 }
@@ -282,6 +273,7 @@ function getDisplayQuestionText(q: ZscribeQuestion | null) {
   if (!q) return "";
 
   const parts = ensureArray(q.question_parts) as QuestionPart[];
+
   const combinedParts = parts
     .map((part, index) => {
       const label = clean(part.label) || String.fromCharCode(65 + index);
@@ -319,9 +311,11 @@ function getRequiredMissing(q: ZscribeQuestion | null) {
   if (!clean(q.context)) missing.push("context");
   if (!clean(q.model_answer)) missing.push("model answer");
   if (ensureArray(q.marking_points).length === 0) missing.push("marking points");
+
   if (ensureArray(q.answer_checking_rules).length === 0) {
     missing.push("answer checking rules");
   }
+
   if (!clean(q.explanation)) missing.push("explanation");
 
   return missing;
@@ -347,6 +341,7 @@ const QuestionsStudio = () => {
   const [debug, setDebug] = useState<DebugState>({ loadedInUI: 0 });
 
   const topics = useMemo(() => Object.keys(SUBJECTS[subject] || {}), [subject]);
+
   const subtopics = useMemo(() => SUBJECTS[subject]?.[topic] || [], [subject, topic]);
 
   const selected = useMemo(
@@ -357,31 +352,6 @@ const QuestionsStudio = () => {
   const displayQuestionText = useMemo(() => getDisplayQuestionText(selected), [selected]);
 
   const missing = useMemo(() => getRequiredMissing(selected), [selected]);
-
-  if (loading) return null;
-
-  if (!isSuperAdmin && !hasPermission("questions_studio.view")) {
-    return <Navigate to="/" replace />;
-  }
-
-  useEffect(() => {
-    if (!topics.includes(topic)) {
-      const nextTopic = topics[0] || "";
-      setTopic(nextTopic);
-      setSubtopic(SUBJECTS[subject]?.[nextTopic]?.[0] || "");
-    }
-  }, [subject, topics, topic]);
-
-  useEffect(() => {
-    if (!subtopics.includes(subtopic)) {
-      setSubtopic(subtopics[0] || "");
-    }
-  }, [topic, subtopics, subtopic]);
-
-  useEffect(() => {
-    loadQuestions();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subject, topic, subtopic]);
 
   const loadQuestions = async () => {
     if (!subject || !topic || !subtopic) return;
@@ -417,6 +387,28 @@ const QuestionsStudio = () => {
       selectedSubtopic: subtopic,
     }));
   };
+
+  useEffect(() => {
+    if (!topics.includes(topic)) {
+      const nextTopic = topics[0] || "";
+      setTopic(nextTopic);
+      setSubtopic(SUBJECTS[subject]?.[nextTopic]?.[0] || "");
+    }
+  }, [subject, topics, topic]);
+
+  useEffect(() => {
+    if (!subtopics.includes(subtopic)) {
+      setSubtopic(subtopics[0] || "");
+    }
+  }, [topic, subtopics, subtopic]);
+
+  useEffect(() => {
+    if (!loading && (isSuperAdmin || hasPermission("questions_studio.view"))) {
+      loadQuestions();
+    }
+
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subject, topic, subtopic, loading, isSuperAdmin]);
 
   const generateQuestions = async () => {
     if (!subject || !topic || !subtopic) return;
@@ -639,6 +631,12 @@ const QuestionsStudio = () => {
     setSelectedId(data.id);
   };
 
+  if (loading) return null;
+
+  if (!isSuperAdmin && !hasPermission("questions_studio.view")) {
+    return <Navigate to="/" replace />;
+  }
+
   return (
     <LivingLayout>
       <div className="mx-auto max-w-6xl space-y-6 px-3 pb-20 md:px-6">
@@ -662,6 +660,7 @@ const QuestionsStudio = () => {
           <CardHeader>
             <CardTitle className="text-base">Select content</CardTitle>
           </CardHeader>
+
           <CardContent className="grid gap-3 md:grid-cols-3">
             <Select value={subject} onValueChange={setSubject}>
               <SelectTrigger>
@@ -708,6 +707,7 @@ const QuestionsStudio = () => {
           <CardHeader>
             <CardTitle className="text-base">Generate questions</CardTitle>
           </CardHeader>
+
           <CardContent className="grid gap-3 md:grid-cols-4">
             <Input type="number" min={1} max={20} value={count} onChange={(e) => setCount(Number(e.target.value))} />
 
@@ -769,6 +769,7 @@ const QuestionsStudio = () => {
                 Super-admin debug
               </CardTitle>
             </CardHeader>
+
             <CardContent className="grid gap-2 text-sm md:grid-cols-3">
               <p>requested: {debug.requested ?? ""}</p>
               <p>returned: {debug.returned ?? ""}</p>
@@ -809,6 +810,7 @@ const QuestionsStudio = () => {
               <CardHeader>
                 <CardTitle className="text-base">Questions</CardTitle>
               </CardHeader>
+
               <CardContent className="max-h-[580px] space-y-3 overflow-y-auto">
                 {questions.map((q, index) => {
                   const active = q.id === selected?.id;
@@ -829,6 +831,7 @@ const QuestionsStudio = () => {
                         <p className="font-bold">
                           Q{index + 1}. {q.question_title || `Question ${index + 1}`}
                         </p>
+
                         {q.diagram_required && (
                           <Badge variant="secondary" className="gap-1">
                             <ImageIcon className="h-3 w-3" />
@@ -836,12 +839,15 @@ const QuestionsStudio = () => {
                           </Badge>
                         )}
                       </div>
+
                       <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                         {text || "No question text yet"}
                       </p>
+
                       <div className="mt-2 flex flex-wrap gap-2">
                         <Badge variant="outline">{q.marks || 1} marks</Badge>
                         <Badge variant="outline">{q.status || "needs_review"}</Badge>
+
                         {ensureArray(q.question_parts).length > 0 && <Badge variant="outline">stem + parts</Badge>}
                       </div>
                     </button>
@@ -929,16 +935,19 @@ const QuestionsStudio = () => {
                             value={selected.question_type || ""}
                             onSave={(value) => patchQuestion({ question_type: value })}
                           />
+
                           <Field
                             label="Difficulty"
                             value={selected.difficulty || ""}
                             onSave={(value) => patchQuestion({ difficulty: value })}
                           />
+
                           <Field
                             label="Marks"
                             value={String(selected.marks || 1)}
                             onSave={(value) => patchQuestion({ marks: Number(value || 1) })}
                           />
+
                           <Field
                             label="Minutes"
                             value={String(selected.time_limit_minutes || 1)}
@@ -956,6 +965,7 @@ const QuestionsStudio = () => {
                             value={selected.command_word || ""}
                             onSave={(value) => patchQuestion({ command_word: value })}
                           />
+
                           <Field
                             label="Assessment objective"
                             value={selected.assessment_objective || ""}
@@ -991,6 +1001,7 @@ const QuestionsStudio = () => {
                             value={selected.answer_space_type || ""}
                             onSave={(value) => patchQuestion({ answer_space_type: value })}
                           />
+
                           <Field
                             label="Answer lines"
                             value={String(selected.answer_space_lines || 4)}
@@ -1099,9 +1110,11 @@ const QuestionsStudio = () => {
                           <Badge variant={selected.diagram_required ? "default" : "outline"}>
                             diagram required: {selected.diagram_required ? "yes" : "no"}
                           </Badge>
+
                           <Badge variant={selected.visual_ready ? "default" : "outline"}>
                             visual ready: {selected.visual_ready ? "yes" : "no"}
                           </Badge>
+
                           <Badge variant="outline">type: {selected.visual_type || "none"}</Badge>
                         </div>
 
@@ -1111,6 +1124,7 @@ const QuestionsStudio = () => {
                             value={selected.visual_type || ""}
                             onSave={(value) => patchQuestion({ visual_type: value })}
                           />
+
                           <Field
                             label="Visual title"
                             value={selected.visual_title || ""}
@@ -1175,14 +1189,17 @@ const QuestionsStudio = () => {
                       <CheckCircle2 className="mr-2 h-4 w-4" />
                       Approve
                     </Button>
+
                     <Button onClick={() => updateStatus("published")}>
                       <Send className="mr-2 h-4 w-4" />
                       Publish
                     </Button>
+
                     <Button variant="outline" onClick={() => updateStatus("draft")}>
                       <XCircle className="mr-2 h-4 w-4" />
                       Draft
                     </Button>
+
                     <Button variant="destructive" onClick={deleteQuestion}>
                       <Trash2 className="mr-2 h-4 w-4" />
                       Delete
@@ -1220,6 +1237,7 @@ function PracticePreview({
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300">
               <FileQuestion className="h-6 w-6" />
             </div>
+
             <div>
               <h2 className="text-xl font-bold md:text-2xl">{question.subtopic}</h2>
               <p className="text-sm text-slate-400">Focus Mode • Practice</p>
@@ -1246,8 +1264,10 @@ function PracticePreview({
       <div className="space-y-4 p-4 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Badge className="bg-emerald-500/20 text-emerald-300">{question.question_title || "Question"}</Badge>
+
           <div className="flex gap-2">
             <Badge className="bg-emerald-500/20 text-emerald-300">{question.difficulty || "medium"}</Badge>
+
             <Badge className="bg-violet-500/20 text-violet-300">{question.marks || 1} marks</Badge>
           </div>
         </div>
@@ -1327,8 +1347,10 @@ function Field({
   return (
     <div className="space-y-2">
       <label className="text-xs font-semibold text-muted-foreground">{label}</label>
+
       <div className="flex gap-2">
         <Input value={local} onChange={(e) => setLocal(e.target.value)} placeholder={placeholder} />
+
         <Button size="sm" onClick={() => onSave(local)}>
           <Save className="mr-1 h-4 w-4" />
           Save
@@ -1358,12 +1380,14 @@ function Area({
   return (
     <div className="space-y-2">
       <label className="text-xs font-semibold text-muted-foreground">{label}</label>
+
       <Textarea
         value={local}
         onChange={(e) => setLocal(e.target.value)}
         placeholder={placeholder}
         className="min-h-28 font-mono text-sm"
       />
+
       <Button size="sm" onClick={() => onSave(local)}>
         <Save className="mr-1 h-4 w-4" />
         Save
