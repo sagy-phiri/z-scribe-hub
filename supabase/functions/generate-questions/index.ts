@@ -31,6 +31,415 @@ const DEFAULT_PROVIDER_PRIORITY = [
   "lovable",
 ];
 
+type BiologySyllabusPoint = {
+  id: string;
+  topic: string;
+  subtopic: string;
+  contentPoint: string;
+  skill: string;
+  keywords: string[];
+  commandWords: string[];
+  commonMistakes: string[];
+  questionAngles: string[];
+};
+
+type QuestionBlueprint = {
+  number: number;
+  title: string;
+  questionType: string;
+  commandWord: string;
+  assessmentObjective: string;
+  marks: number;
+  difficulty: string;
+  contextStyle: string;
+  skillFocus: string;
+  requiresVisual: boolean;
+  visualType: string;
+  visualPurpose: string;
+
+  syllabusPointId: string;
+  syllabusContentPoint: string;
+  syllabusSkill: string;
+  syllabusKeywords: string[];
+  syllabusCommonMistakes: string[];
+  questionAngle: string;
+};
+
+const BIOLOGY_SYLLABUS_POINTS: BiologySyllabusPoint[] = [
+  {
+    id: "enzymes-active-site-specificity",
+    topic: "Enzymes",
+    subtopic: "Lock & Key Hypothesis",
+    contentPoint: "Enzymes have an active site with a specific shape that is complementary to the substrate.",
+    skill: "Describe enzyme-substrate specificity using the active site and substrate shape.",
+    keywords: ["enzyme", "active site", "substrate", "specific", "complementary", "shape"],
+    commandWords: ["state", "describe", "explain"],
+    commonMistakes: [
+      "Saying any substrate can fit any enzyme.",
+      "Forgetting to mention the active site.",
+      "Saying enzymes are used up in reactions.",
+    ],
+    questionAngles: [
+      "identify why only one substrate fits",
+      "explain the shape relationship between active site and substrate",
+      "describe enzyme specificity using lock and key",
+    ],
+  },
+  {
+    id: "enzymes-enzyme-substrate-complex",
+    topic: "Enzymes",
+    subtopic: "Lock & Key Hypothesis",
+    contentPoint: "The substrate fits into the enzyme active site to form an enzyme-substrate complex.",
+    skill: "Explain formation of an enzyme-substrate complex.",
+    keywords: ["enzyme-substrate complex", "active site", "substrate", "fits", "binds", "products"],
+    commandWords: ["describe", "explain"],
+    commonMistakes: [
+      "Calling the active site the substrate.",
+      "Not explaining that binding happens at the active site.",
+      "Forgetting that the enzyme is unchanged after the reaction.",
+    ],
+    questionAngles: [
+      "describe how the complex forms",
+      "explain why the substrate binds to the active site",
+      "explain what happens before products are released",
+    ],
+  },
+  {
+    id: "enzymes-induced-fit-comparison",
+    topic: "Enzymes",
+    subtopic: "Lock & Key Hypothesis",
+    contentPoint: "The induced fit model suggests the active site changes shape slightly as the substrate binds.",
+    skill: "Compare lock and key with induced fit as models of enzyme action.",
+    keywords: ["induced fit", "lock and key", "active site", "changes shape", "substrate", "flexible"],
+    commandWords: ["compare", "explain", "suggest"],
+    commonMistakes: [
+      "Saying the enzyme changes permanently.",
+      "Saying lock and key and induced fit are exactly the same.",
+      "Forgetting to compare both models.",
+    ],
+    questionAngles: [
+      "compare fixed and flexible active sites",
+      "explain why induced fit is more realistic",
+      "use a diagram to identify both models",
+    ],
+  },
+  {
+    id: "enzymes-temp-rate-increase",
+    topic: "Enzymes",
+    subtopic: "Effect of Temperature on Enzymes",
+    contentPoint:
+      "Increasing temperature increases enzyme activity up to the optimum temperature because particles have more kinetic energy and collide more often.",
+    skill: "Explain why enzyme activity increases as temperature rises before the optimum.",
+    keywords: [
+      "temperature",
+      "kinetic energy",
+      "collision",
+      "active site",
+      "substrate",
+      "rate",
+      "optimum",
+      "enzyme-substrate complexes",
+    ],
+    commandWords: ["describe", "explain"],
+    commonMistakes: [
+      "Saying heat gives enzymes energy without explaining collisions.",
+      "Forgetting that the increase only happens up to the optimum.",
+      "Not linking collisions to enzyme-substrate complexes.",
+    ],
+    questionAngles: [
+      "explain increase in reaction rate before optimum",
+      "interpret a temperature-rate graph",
+      "describe particle movement and collision frequency",
+    ],
+  },
+  {
+    id: "enzymes-optimum-temperature",
+    topic: "Enzymes",
+    subtopic: "Effect of Temperature on Enzymes",
+    contentPoint: "The optimum temperature is the temperature at which an enzyme works fastest.",
+    skill: "Define optimum temperature and identify it from a graph.",
+    keywords: ["optimum temperature", "fastest rate", "maximum activity", "enzyme activity"],
+    commandWords: ["define", "state", "identify"],
+    commonMistakes: [
+      "Saying optimum means the enzyme starts working.",
+      "Confusing optimum with denaturation temperature.",
+      "Not using the idea of fastest rate or maximum activity.",
+    ],
+    questionAngles: [
+      "define optimum temperature",
+      "identify optimum temperature from a graph",
+      "state what happens at optimum temperature",
+    ],
+  },
+  {
+    id: "enzymes-denaturation",
+    topic: "Enzymes",
+    subtopic: "Effect of Temperature on Enzymes",
+    contentPoint:
+      "At high temperatures enzymes denature because the active site changes shape so the substrate no longer fits.",
+    skill: "Explain denaturation using active site shape and substrate fit.",
+    keywords: ["denature", "active site", "shape changes", "substrate", "no longer fits", "rate decreases"],
+    commandWords: ["describe", "explain"],
+    commonMistakes: [
+      "Saying enzymes die.",
+      "Forgetting to mention the active site.",
+      "Saying denaturation is always reversible.",
+    ],
+    questionAngles: [
+      "explain why rate falls after optimum",
+      "explain denaturation using active site shape",
+      "interpret graph after optimum temperature",
+    ],
+  },
+  {
+    id: "enzymes-ph-effect",
+    topic: "Enzymes",
+    subtopic: "Effect of pH on Enzymes",
+    contentPoint:
+      "Enzymes have an optimum pH and extreme pH can denature enzymes by changing the shape of the active site.",
+    skill: "Explain how pH affects enzyme activity using active site shape.",
+    keywords: ["pH", "optimum pH", "denature", "active site", "shape", "substrate"],
+    commandWords: ["describe", "explain"],
+    commonMistakes: [
+      "Saying all enzymes work best at pH 7.",
+      "Not linking pH to active site shape.",
+      "Saying pH kills enzymes.",
+    ],
+    questionAngles: [
+      "explain effect of extreme pH",
+      "identify optimum pH from a graph",
+      "compare enzyme activity at different pH values",
+    ],
+  },
+  {
+    id: "diffusion-definition",
+    topic: "Movement In & Out of Cells",
+    subtopic: "Diffusion",
+    contentPoint:
+      "Diffusion is the net movement of particles from a region of higher concentration to a region of lower concentration down a concentration gradient.",
+    skill: "Define diffusion accurately using concentration gradient.",
+    keywords: ["net movement", "particles", "higher concentration", "lower concentration", "concentration gradient"],
+    commandWords: ["define", "state"],
+    commonMistakes: [
+      "Saying particles move from low to high concentration.",
+      "Forgetting the word net.",
+      "Saying only water moves by diffusion.",
+    ],
+    questionAngles: [
+      "write a definition",
+      "identify direction of particle movement",
+      "correct a wrong student definition",
+    ],
+  },
+  {
+    id: "diffusion-passive-process",
+    topic: "Movement In & Out of Cells",
+    subtopic: "Diffusion",
+    contentPoint: "Diffusion is a passive process and does not require energy from respiration.",
+    skill: "Explain why diffusion does not require energy.",
+    keywords: ["passive", "no energy", "respiration", "concentration gradient", "down gradient"],
+    commandWords: ["explain", "describe"],
+    commonMistakes: [
+      "Saying diffusion needs energy.",
+      "Confusing diffusion with active transport.",
+      "Not mentioning the concentration gradient.",
+    ],
+    questionAngles: [
+      "compare diffusion with active transport",
+      "explain why no energy is needed",
+      "apply diffusion to movement across cell membranes",
+    ],
+  },
+  {
+    id: "diffusion-examples-cells",
+    topic: "Movement In & Out of Cells",
+    subtopic: "Diffusion",
+    contentPoint: "Examples of diffusion include oxygen moving into cells and carbon dioxide moving out of cells.",
+    skill: "Apply diffusion to gas exchange and cells.",
+    keywords: ["oxygen", "carbon dioxide", "cells", "gas exchange", "concentration gradient"],
+    commandWords: ["state", "describe", "suggest"],
+    commonMistakes: [
+      "Not linking the example to concentration differences.",
+      "Using osmosis examples for diffusion.",
+      "Forgetting direction of movement.",
+    ],
+    questionAngles: [
+      "describe oxygen diffusion into cells",
+      "describe carbon dioxide diffusion out of cells",
+      "suggest why diffusion is important in gas exchange",
+    ],
+  },
+  {
+    id: "osmosis-definition",
+    topic: "Movement In & Out of Cells",
+    subtopic: "Osmosis",
+    contentPoint:
+      "Osmosis is the net movement of water molecules through a partially permeable membrane from a dilute solution to a concentrated solution.",
+    skill: "Define osmosis accurately using water, membrane and concentration.",
+    keywords: [
+      "water molecules",
+      "partially permeable membrane",
+      "dilute solution",
+      "concentrated solution",
+      "net movement",
+    ],
+    commandWords: ["define", "state"],
+    commonMistakes: [
+      "Saying osmosis is movement of any particles.",
+      "Forgetting the partially permeable membrane.",
+      "Reversing the direction of water movement.",
+    ],
+    questionAngles: [
+      "write a definition",
+      "identify direction of water movement",
+      "correct an incorrect osmosis definition",
+    ],
+  },
+  {
+    id: "osmosis-plant-cells",
+    topic: "Movement In & Out of Cells",
+    subtopic: "Osmosis",
+    contentPoint:
+      "Water entering plant cells by osmosis makes them turgid, while water leaving plant cells makes them flaccid or plasmolysed.",
+    skill: "Explain effects of osmosis on plant cells.",
+    keywords: ["turgid", "flaccid", "plasmolysed", "water", "vacuole", "cell wall", "osmosis"],
+    commandWords: ["describe", "explain"],
+    commonMistakes: [
+      "Using animal cell terms for plant cells.",
+      "Forgetting the cell wall prevents bursting.",
+      "Confusing turgid and flaccid.",
+    ],
+    questionAngles: [
+      "explain why a plant cell becomes turgid",
+      "describe plasmolysis",
+      "interpret plant cells placed in different solutions",
+    ],
+  },
+  {
+    id: "active-transport-definition",
+    topic: "Movement In & Out of Cells",
+    subtopic: "Active Transport",
+    contentPoint: "Active transport moves particles against a concentration gradient using energy from respiration.",
+    skill: "Explain active transport using energy and concentration gradient.",
+    keywords: [
+      "active transport",
+      "against concentration gradient",
+      "energy",
+      "respiration",
+      "low to high concentration",
+    ],
+    commandWords: ["describe", "explain"],
+    commonMistakes: [
+      "Saying active transport does not need energy.",
+      "Confusing it with diffusion.",
+      "Forgetting movement is against the gradient.",
+    ],
+    questionAngles: [
+      "define active transport",
+      "compare active transport with diffusion",
+      "explain why root hair cells need energy",
+    ],
+  },
+  {
+    id: "cell-plant-animal-structures",
+    topic: "Cell Structure & Organisation",
+    subtopic: "Animal & Plant Cells",
+    contentPoint:
+      "Plant and animal cells share structures such as nucleus, cytoplasm, cell membrane and mitochondria, but plant cells also have a cell wall, chloroplasts and a large permanent vacuole.",
+    skill: "Compare plant and animal cell structures.",
+    keywords: ["nucleus", "cytoplasm", "cell membrane", "mitochondria", "cell wall", "chloroplasts", "vacuole"],
+    commandWords: ["state", "describe", "compare"],
+    commonMistakes: [
+      "Saying animal cells have a cell wall.",
+      "Forgetting mitochondria are found in both plant and animal cells.",
+      "Confusing cell membrane and cell wall.",
+    ],
+    questionAngles: [
+      "compare plant and animal cells",
+      "identify structures from a diagram",
+      "state functions of cell structures",
+    ],
+  },
+  {
+    id: "cell-specialised-cells",
+    topic: "Cell Structure & Organisation",
+    subtopic: "Specialised Cells",
+    contentPoint: "Specialised cells are adapted to carry out particular functions.",
+    skill: "Link cell adaptations to their functions.",
+    keywords: ["specialised cell", "adaptation", "function", "surface area", "mitochondria", "cilia"],
+    commandWords: ["describe", "explain", "suggest"],
+    commonMistakes: [
+      "Only naming the cell without describing adaptation.",
+      "Not linking adaptation to function.",
+      "Giving adaptations that do not match the cell.",
+    ],
+    questionAngles: [
+      "explain an adaptation of a root hair cell",
+      "suggest how a cell is adapted",
+      "link structure to function",
+    ],
+  },
+  {
+    id: "kidney-transplant-purpose",
+    topic: "Excretion in Humans",
+    subtopic: "Kidney Transplants",
+    contentPoint: "A kidney transplant replaces a failed kidney with a healthy donor kidney.",
+    skill: "Describe the purpose of a kidney transplant.",
+    keywords: ["kidney transplant", "failed kidney", "donor kidney", "replace", "healthy kidney"],
+    commandWords: ["state", "describe"],
+    commonMistakes: [
+      "Confusing transplant with dialysis.",
+      "Saying both kidneys must always be removed.",
+      "Not mentioning a donor kidney.",
+    ],
+    questionAngles: [
+      "state why a transplant is needed",
+      "describe what is transplanted",
+      "compare transplant with dialysis",
+    ],
+  },
+  {
+    id: "kidney-rejection",
+    topic: "Excretion in Humans",
+    subtopic: "Kidney Transplants",
+    contentPoint:
+      "A transplanted kidney may be rejected by the immune system because it recognises the kidney as foreign tissue.",
+    skill: "Explain kidney rejection using the immune system.",
+    keywords: ["rejection", "immune system", "foreign tissue", "antigens", "donor"],
+    commandWords: ["explain", "suggest"],
+    commonMistakes: [
+      "Saying the kidney rejects the body.",
+      "Not mentioning the immune system.",
+      "Not explaining why matching matters.",
+    ],
+    questionAngles: [
+      "explain why rejection happens",
+      "suggest why tissue matching is important",
+      "explain immune response to donor tissue",
+    ],
+  },
+  {
+    id: "kidney-immunosuppressants",
+    topic: "Excretion in Humans",
+    subtopic: "Kidney Transplants",
+    contentPoint:
+      "Immunosuppressant drugs reduce the chance of rejection but make the patient more vulnerable to infections.",
+    skill: "Explain the benefit and risk of immunosuppressants.",
+    keywords: ["immunosuppressants", "rejection", "immune response", "infection", "risk"],
+    commandWords: ["describe", "explain", "evaluate"],
+    commonMistakes: [
+      "Saying immunosuppressants cure kidney failure.",
+      "Forgetting the infection risk.",
+      "Only giving the benefit and not the risk.",
+    ],
+    questionAngles: [
+      "explain why drugs are needed after transplant",
+      "evaluate advantages and disadvantages",
+      "explain why infection risk increases",
+    ],
+  },
+];
+
 function jsonResponse(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -198,7 +607,18 @@ function normalizeDifficulty(value: string) {
 function normalizeCommandWord(value: string, questionType: string) {
   const v = clean(value).toLowerCase();
 
-  const allowed = ["state", "define", "describe", "explain", "compare", "suggest", "calculate", "evaluate", "label"];
+  const allowed = [
+    "state",
+    "define",
+    "describe",
+    "explain",
+    "compare",
+    "suggest",
+    "calculate",
+    "evaluate",
+    "label",
+    "identify",
+  ];
 
   if (allowed.includes(v)) return v;
 
@@ -285,6 +705,37 @@ function isGoodEnough(q: any) {
   return qualityScore(q) >= 10;
 }
 
+function normalizeTextForCompare(value: string) {
+  return clean(value)
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function wordSet(value: string) {
+  return new Set(
+    normalizeTextForCompare(value)
+      .split(" ")
+      .filter((w) => w.length > 3),
+  );
+}
+
+function similarity(a: string, b: string) {
+  const A = wordSet(a);
+  const B = wordSet(b);
+
+  if (A.size === 0 || B.size === 0) return 0;
+
+  let common = 0;
+
+  A.forEach((word) => {
+    if (B.has(word)) common++;
+  });
+
+  return common / Math.min(A.size, B.size);
+}
+
 function makePartText(parts: any[]) {
   if (!parts.length) return "";
 
@@ -298,6 +749,24 @@ function makePartText(parts: any[]) {
     })
     .filter((x) => x.trim().length > 5)
     .join("\n\n");
+}
+
+function isDuplicateQuestion(candidate: any, previousTexts: string[]) {
+  const text = normalizeTextForCompare(
+    `${candidate.question_stem || ""} ${candidate.question_text || ""} ${makePartText(
+      ensureArray(candidate.question_parts),
+    )}`,
+  );
+
+  if (!text) return true;
+
+  return previousTexts.some((prev) => similarity(text, prev) > 0.55);
+}
+
+function questionFingerprint(q: any) {
+  return normalizeTextForCompare(
+    `${q.question_stem || ""} ${q.question_text || ""} ${makePartText(ensureArray(q.question_parts))}`,
+  ).slice(0, 500);
 }
 
 function normalizeParts(rawParts: any[], fallbackQuestion: string, totalMarks: number) {
@@ -332,8 +801,204 @@ function normalizeParts(rawParts: any[], fallbackQuestion: string, totalMarks: n
   });
 }
 
+function getBiologySyllabusPoints(topic: string, subtopic: string) {
+  return BIOLOGY_SYLLABUS_POINTS.filter(
+    (p) => p.topic.toLowerCase() === topic.toLowerCase() && p.subtopic.toLowerCase() === subtopic.toLowerCase(),
+  );
+}
+
+function fallbackBiologySyllabusPoint(topic: string, subtopic: string) {
+  return {
+    id: `${topic}-${subtopic}`.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    topic,
+    subtopic,
+    contentPoint: `${subtopic} is a Biology syllabus area under ${topic}.`,
+    skill: `Use accurate Biology knowledge and correct exam wording about ${subtopic}.`,
+    keywords: [subtopic, topic, "biology"],
+    commandWords: ["state", "describe", "explain"],
+    commonMistakes: ["Giving a vague answer.", "Not using Biology keywords.", "Not answering the command word."],
+    questionAngles: ["basic recall", "application to a biological situation", "explanation using correct keywords"],
+  };
+}
+
+function getDifficultyForIndex(index: number, requested: string) {
+  const v = requested.toLowerCase();
+
+  if (v.includes("easy")) return "easy";
+  if (v.includes("medium")) return "medium";
+  if (v.includes("hard")) return "hard";
+  if (v.includes("challenge")) return "challenge";
+
+  const cycle = ["easy", "medium", "medium", "hard", "hard", "challenge"];
+
+  return cycle[index % cycle.length];
+}
+
+function getQuestionTypeForIndex(index: number, requested: string) {
+  const v = requested.toLowerCase();
+
+  if (v.includes("stem")) return "stem_parts";
+  if (v.includes("calculation")) return "calculation";
+  if (v.includes("diagram")) return "diagram_labeling";
+  if (v.includes("data")) return "data_response";
+  if (v.includes("structured")) return "structured";
+  if (v.includes("short")) return "short_answer";
+
+  const cycle = [
+    "short_answer",
+    "structured",
+    "stem_parts",
+    "data_response",
+    "calculation",
+    "diagram_labeling",
+    "structured",
+    "stem_parts",
+  ];
+
+  return cycle[index % cycle.length];
+}
+
+function getBlueprintMarks(questionType: string, index: number) {
+  if (questionType === "short_answer") return [1, 2, 2][index % 3];
+  if (questionType === "structured") return [3, 4, 5][index % 3];
+  if (questionType === "stem_parts") return [4, 5, 6][index % 3];
+  if (questionType === "data_response") return [4, 6, 8][index % 3];
+  if (questionType === "calculation") return [3, 4, 5][index % 3];
+  if (questionType === "diagram_labeling") return [4, 5, 6][index % 3];
+
+  return 2;
+}
+
+function getCommandWord(questionType: string, marks: number, index: number) {
+  if (questionType === "calculation") return "calculate";
+  if (questionType === "diagram_labeling") return "label";
+
+  if (marks <= 1) return ["state", "define"][index % 2];
+  if (marks === 2) return ["describe", "explain"][index % 2];
+
+  return ["explain", "suggest", "compare", "evaluate"][index % 4];
+}
+
+function getAssessmentObjective(questionType: string, index: number) {
+  if (questionType === "data_response") return "AO3 analysis/practical";
+  if (questionType === "calculation") return "AO2 application";
+  if (questionType === "diagram_labeling") return "AO2 application";
+
+  const cycle = ["AO1 knowledge", "AO2 application", "AO3 analysis/practical"];
+
+  return cycle[index % cycle.length];
+}
+
+function getContextStyle(questionType: string, subtopic: string, index: number) {
+  const contexts = [
+    `a learner investigating ${subtopic} in a school laboratory`,
+    `a real-life Biology example involving ${subtopic}`,
+    `a diagram-based Biology exam scenario`,
+    `a practical investigation with observations`,
+    `a comparison between two biological models or processes`,
+    `a data table or graph from a Biology experiment`,
+  ];
+
+  if (questionType === "data_response") {
+    return `a data table or graph from a Biology experiment about ${subtopic}`;
+  }
+
+  if (questionType === "stem_parts") {
+    return `a shared Biology scenario with two or more linked parts about ${subtopic}`;
+  }
+
+  if (questionType === "diagram_labeling") {
+    return `a labelled or unlabelled Biology diagram about ${subtopic}`;
+  }
+
+  return contexts[index % contexts.length];
+}
+
+function shouldRequireVisual(questionType: string, includeVisuals: boolean, index: number) {
+  if (!includeVisuals) return false;
+
+  if (questionType === "diagram_labeling") return true;
+  if (questionType === "data_response") return true;
+  if (questionType === "stem_parts") return index % 2 === 0;
+  if (questionType === "calculation") return index % 3 === 0;
+
+  return false;
+}
+
+function getVisualType(questionType: string, subtopic: string) {
+  const s = subtopic.toLowerCase();
+
+  if (questionType === "data_response") return "data_chart";
+  if (questionType === "calculation") return "graph";
+  if (questionType === "diagram_labeling") return "labelled_diagram";
+
+  if (s.includes("enzyme")) return "comparison";
+  if (s.includes("cell")) return "labelled_diagram";
+  if (s.includes("transport") || s.includes("osmosis") || s.includes("diffusion")) return "process";
+  if (s.includes("rate")) return "graph";
+  if (s.includes("kidney") || s.includes("nephron")) return "labelled_diagram";
+
+  return "labelled_diagram";
+}
+
+function makeQuestionBlueprints(args: {
+  topic: string;
+  subtopic: string;
+  count: number;
+  difficultyMix: string;
+  questionType: string;
+  includeVisuals: boolean;
+}): QuestionBlueprint[] {
+  const points = getBiologySyllabusPoints(args.topic, args.subtopic);
+
+  const syllabusPoints = points.length > 0 ? points : [fallbackBiologySyllabusPoint(args.topic, args.subtopic)];
+
+  return Array.from({ length: args.count }, (_, index) => {
+    const point = syllabusPoints[index % syllabusPoints.length];
+
+    const questionType = getQuestionTypeForIndex(index, args.questionType);
+    const difficulty = getDifficultyForIndex(index, args.difficultyMix);
+    const marks = getBlueprintMarks(questionType, index);
+
+    const preferredCommand =
+      point.commandWords[index % point.commandWords.length] || getCommandWord(questionType, marks, index);
+
+    const commandWord = normalizeCommandWord(preferredCommand, questionType);
+    const assessmentObjective = getAssessmentObjective(questionType, index);
+
+    const requiresVisual = shouldRequireVisual(questionType, args.includeVisuals, index);
+
+    const visualType = requiresVisual ? getVisualType(questionType, args.subtopic) : "none";
+
+    const questionAngle = point.questionAngles[index % point.questionAngles.length] || point.skill;
+
+    return {
+      number: index + 1,
+      title: `Question ${index + 1}`,
+      questionType,
+      commandWord,
+      assessmentObjective,
+      marks,
+      difficulty,
+      contextStyle: getContextStyle(questionType, args.subtopic, index),
+      skillFocus: point.skill,
+      requiresVisual,
+      visualType,
+      visualPurpose: requiresVisual
+        ? `The visual must help test this Biology syllabus point: ${point.contentPoint}`
+        : "",
+
+      syllabusPointId: point.id,
+      syllabusContentPoint: point.contentPoint,
+      syllabusSkill: point.skill,
+      syllabusKeywords: point.keywords,
+      syllabusCommonMistakes: point.commonMistakes,
+      questionAngle,
+    };
+  });
+}
+
 function buildVisualPrompt(args: {
-  subject: string;
   topic: string;
   subtopic: string;
   visualType: string;
@@ -341,6 +1006,7 @@ function buildVisualPrompt(args: {
   visualPrompt: string;
   questionStem?: string;
   questionText?: string;
+  blueprint?: QuestionBlueprint;
 }) {
   const visualType = normalizeVisualType(args.visualType);
 
@@ -348,24 +1014,27 @@ function buildVisualPrompt(args: {
 
   const existing = replaceBelowWithAbove(args.visualPrompt);
 
-  if (existing.length > 120) {
+  if (existing.length > 160) {
     return existing;
   }
 
   const stem = replaceBelowWithAbove(args.questionStem || args.questionText || "");
 
-  return `Create a clean, accurate educational ${visualType} for LGCSE ${args.subject}.
+  return `Create a clean, accurate educational ${visualType} for LGCSE Biology.
 
 Topic: ${args.topic}
 Subtopic: ${args.subtopic}
 Visual title: ${args.visualTitle || `${args.subtopic} visual`}
 
+Biology syllabus point being tested:
+${args.blueprint?.syllabusContentPoint || args.subtopic}
+
 The visual must match this question stem:
-"${stem || `A question about ${args.subtopic}.`}"
+"${stem || `A Biology question about ${args.subtopic}.`}"
 
 Required layout:
 - Put the visual on a white or very light background.
-- Make it suitable for a student answering an exam-style question.
+- Make it suitable for a student answering an exam-style Biology question.
 - Use clear labels and arrows where useful.
 - Make the diagram neat, simple, and scientifically accurate.
 - Use readable text, not tiny labels.
@@ -373,6 +1042,9 @@ Required layout:
 - Do not include answers to the question.
 - Do not include hints.
 - Do not use copyrighted logos or official exam-board branding.
+
+Required Biology keywords to guide the labels:
+${args.blueprint?.syllabusKeywords?.join(", ") || args.subtopic}
 
 If this is a comparison or model question:
 - Show the two models side-by-side.
@@ -386,26 +1058,34 @@ If this is about enzymes:
 - Show shape match, active site, substrate, and enzyme-substrate complex where useful.
 
 Final image style:
-Premium clean study-app diagram, LGCSE revision style, white background, clear labels, high contrast, mobile-readable.`;
+Premium clean study-app diagram, LGCSE Biology revision style, white background, clear labels, high contrast, mobile-readable.`;
 }
 
 function emergencyQuestion(args: {
-  subject: string;
   topic: string;
   subtopic: string;
   questionNumber: number;
-  difficulty: string;
-  questionType: string;
+  blueprint?: QuestionBlueprint;
 }) {
-  const questionType = normalizeQuestionType(args.questionType);
-  const commandWord = questionType === "calculation" ? "calculate" : "explain";
-  const marks = questionType === "calculation" ? 3 : 2;
+  const blueprint =
+    args.blueprint ||
+    makeQuestionBlueprints({
+      topic: args.topic,
+      subtopic: args.subtopic,
+      count: 1,
+      difficultyMix: "medium",
+      questionType: "short_answer",
+      includeVisuals: false,
+    })[0];
+
+  const questionType = blueprint.questionType;
+  const commandWord = blueprint.commandWord;
+  const marks = blueprint.marks;
   const answerSpaceType = answerSpaceFor(questionType, commandWord);
 
-  const questionText =
-    commandWord === "calculate"
-      ? `A student investigates ${args.subtopic}. Calculate the required value using the correct method and include the correct unit.`
-      : `Explain one important idea about ${args.subtopic}.`;
+  const questionText = `${commandWord.charAt(0).toUpperCase()}${commandWord.slice(
+    1,
+  )} ${blueprint.questionAngle} in ${args.subtopic}.`;
 
   return {
     question_title: `Question ${args.questionNumber}`,
@@ -415,67 +1095,51 @@ function emergencyQuestion(args: {
     student_instructions: "Answer the question in the space provided.",
 
     question_type: questionType,
-    difficulty: normalizeDifficulty(args.difficulty),
+    difficulty: blueprint.difficulty,
     marks,
     time_limit_minutes: marks,
 
-    assessment_objective: "AO1 knowledge",
+    assessment_objective: blueprint.assessmentObjective,
     command_word: commandWord,
-    syllabus_content: `${args.subtopic} under ${args.topic} in ${args.subject}.`,
-    syllabus_skill: `Use correct subject knowledge and exam wording about ${args.subtopic}.`,
-    context: `This question tests understanding of ${args.subtopic}.`,
+    syllabus_content: blueprint.syllabusContentPoint,
+    syllabus_skill: blueprint.syllabusSkill,
+    context: blueprint.contextStyle,
 
     answer_space_type: answerSpaceType,
     answer_space_lines: answerLinesFor(marks, answerSpaceType),
     answer_space_placeholder: "Type your answer...",
 
-    model_answer: `A correct answer should explain ${args.subtopic} accurately using relevant keywords from ${args.topic}.`,
-    marking_points: [
-      {
-        point: `States or explains a correct idea about ${args.subtopic}.`,
-        mark: 1,
-        note: "The idea must be accurate and relevant.",
-      },
-      {
-        point: "Uses correct subject wording or gives a relevant example.",
-        mark: 1,
-        note: "The answer must be specific enough to earn the mark.",
-      },
-    ],
-    accepted_keywords: [args.subtopic, args.topic, "correct explanation"],
-    rejected_phrases: ["vague answer", "irrelevant answer", "incorrect wording"],
-    common_mistakes: [
-      "Not answering the command word.",
-      "Giving a general answer that is not linked to the subtopic.",
-      "Leaving out key terms.",
-    ],
+    model_answer: `A correct answer should include: ${blueprint.syllabusKeywords.join(
+      ", ",
+    )}. It should answer the command word and link clearly to ${blueprint.syllabusContentPoint}`,
+    marking_points: blueprint.syllabusKeywords.slice(0, marks).map((word) => ({
+      point: `Uses or explains the idea of ${word} correctly.`,
+      mark: 1,
+      note: "Award if the biological meaning is correct, even if wording differs.",
+    })),
+    accepted_keywords: blueprint.syllabusKeywords,
+    rejected_phrases: blueprint.syllabusCommonMistakes,
+    common_mistakes: blueprint.syllabusCommonMistakes,
     say_this_not_that: [
       {
-        dont_write: "It changes.",
-        write_this: `Explain exactly how or why ${args.subtopic} changes or works.`,
-        why_it_scores: "It gives a clear idea that can be matched to a mark.",
+        dont_write: "It works because it fits.",
+        write_this: `Use Biology terms such as ${blueprint.syllabusKeywords.slice(0, 3).join(", ")}.`,
+        why_it_scores: "Specific Biology terms match the marking criteria.",
       },
     ],
-    answer_checking_rules: [
-      {
-        rule: `Check for one correct idea about ${args.subtopic}.`,
-        marks: 1,
-        required: true,
-      },
-      {
-        rule: "Check for correct wording or a relevant example.",
-        marks: 1,
-        required: false,
-      },
-    ],
+    answer_checking_rules: blueprint.syllabusKeywords.slice(0, marks).map((word) => ({
+      rule: `Check whether the answer correctly uses the idea of ${word}.`,
+      marks: 1,
+      required: false,
+    })),
 
-    exam_skill_tested: `Explaining ${args.subtopic}`,
-    explanation: `This question checks whether the student understands ${args.subtopic} and can express the idea clearly using correct exam wording.`,
+    exam_skill_tested: blueprint.syllabusSkill,
+    explanation: `This question checks: ${blueprint.syllabusContentPoint}`,
 
     formula_required: questionType === "calculation",
     formula_reference:
       questionType === "calculation"
-        ? "Use the relevant formula for this subtopic if numerical values are provided."
+        ? "Use the relevant Biology formula or calculation method if values are provided."
         : "",
     diagram_required: false,
     visual_ready: false,
@@ -528,9 +1192,9 @@ const ONE_QUESTION_SCHEMA = `{
   "time_limit_minutes": 4,
 
   "assessment_objective": "AO1 knowledge|AO2 application|AO3 analysis/practical",
-  "command_word": "state|define|describe|explain|compare|suggest|calculate|evaluate|label",
-  "syllabus_content": "the syllabus idea being tested",
-  "syllabus_skill": "the skill students must show",
+  "command_word": "state|define|describe|explain|compare|suggest|calculate|evaluate|label|identify",
+  "syllabus_content": "the exact Biology syllabus content point being tested",
+  "syllabus_skill": "the exact Biology skill students must show",
   "context": "scenario/context used in the question",
 
   "answer_space_type": "short_text|paragraph|lines|working_space|table|diagram|multipart",
@@ -539,15 +1203,15 @@ const ONE_QUESTION_SCHEMA = `{
 
   "model_answer": "complete combined model answer",
   "marking_points": [
-    { "point": "marking point", "mark": 1, "note": "why this earns the mark" }
+    { "point": "specific Biology marking point", "mark": 1, "note": "accepted wording or reason this earns the mark" }
   ],
-  "accepted_keywords": ["keyword"],
+  "accepted_keywords": ["specific Biology keyword"],
   "rejected_phrases": ["wrong or weak phrase"],
   "common_mistakes": ["mistake students make"],
   "say_this_not_that": [
     {
       "dont_write": "weak answer",
-      "write_this": "better answer",
+      "write_this": "better Biology answer",
       "why_it_scores": "reason"
     }
   ],
@@ -576,102 +1240,148 @@ const ONE_QUESTION_SCHEMA = `{
 }`;
 
 function buildQuestionMessages(args: {
-  subject: string;
   topic: string;
   subtopic: string;
-  questionNumber: number;
+  blueprint: QuestionBlueprint;
   totalQuestions: number;
-  difficultyMix: string;
-  questionType: string;
-  includeVisuals: boolean;
+  previousQuestions: string[];
 }) {
   return [
     {
       role: "system",
-      content: `You are Z-Scribe Exam Question Engine.
+      content: `You are Z-Scribe Biology Exam Question Engine.
 
-You create ORIGINAL LGCSE-style exam questions for students in Lesotho.
+You create ORIGINAL LGCSE-style Biology questions for students in Lesotho.
+
+You must think like a Biology examiner and marking-scheme writer.
+
+Your process:
+1. Start from the exact Biology syllabus content point.
+2. Decide what skill the student must show.
+3. Use the command word correctly.
+4. Create a realistic Biology context.
+5. Set marks fairly.
+6. Write a marking scheme where each mark is clear and awardable.
+7. Include accepted alternatives and reject vague answers.
+
+Return VALID JSON ONLY. No markdown. No text outside JSON.
 
 Do not copy ECoL past-paper wording.
 Do not invent fake paper references.
 Do not claim questions are official ECoL questions.
-
-Use examiner logic:
-syllabus content + command word + context + marks + marking scheme = exam-style question.
-
-Return VALID JSON ONLY. No markdown. No text outside JSON.`,
+Do not make generic questions.
+Do not repeat previous question ideas.`,
     },
     {
       role: "user",
-      content: `Create exactly ONE complete question.
+      content: `Create exactly ONE high-quality LGCSE-style Biology question.
 
-Subject: ${args.subject}
+Subject: Biology
 Topic: ${args.topic}
 Subtopic: ${args.subtopic}
-Question number: ${args.questionNumber} of ${args.totalQuestions}
-Difficulty request: ${args.difficultyMix}
-Question type request: ${args.questionType}
-Include visual prompt if useful: ${args.includeVisuals ? "yes" : "no"}
+Question number: ${args.blueprint.number} of ${args.totalQuestions}
+
+EXACT BIOLOGY SYLLABUS CONTENT POINT:
+${args.blueprint.syllabusContentPoint}
+
+BIOLOGY SKILL TO TEST:
+${args.blueprint.syllabusSkill}
+
+QUESTION ANGLE:
+${args.blueprint.questionAngle}
+
+BIOLOGY KEYWORDS THAT SHOULD APPEAR IN THE MARKING SCHEME:
+${args.blueprint.syllabusKeywords.join(", ")}
+
+COMMON WRONG IDEAS TO TARGET:
+${args.blueprint.syllabusCommonMistakes.join("; ")}
+
+QUESTION BLUEPRINT:
+${JSON.stringify(args.blueprint, null, 2)}
+
+Previous question ideas to avoid:
+${args.previousQuestions.length ? args.previousQuestions.join("\n---\n") : "None yet"}
 
 Return this JSON object only:
 ${ONE_QUESTION_SCHEMA}
 
-STRICT RULES:
-- question_title must be "Question ${args.questionNumber}".
-- question_text must NEVER be empty.
-- If the question has A/B/C parts:
-  - question_type must be "stem_parts".
-  - fill question_stem with the shared scenario/stem only.
-  - fill question_parts with each separate part.
-  - each part must have label, question_text, marks, command_word, model_answer, marking_points, and answer_checking_rules.
-  - question_text must be a readable fallback version combining the stem and all parts, but the frontend will display the parts separately.
-- If there is a diagram/image/graph/table needed, the stem must say "diagram above", "graph above", "table above", or "image above" because the visual appears before the stem in the app.
-- NEVER write "diagram below".
-- NEVER write "figure below".
-- NEVER write "table below".
-- Replace those with "diagram above", "figure above", or "table above".
-- Fill model_answer.
-- Fill marking_points.
-- Fill accepted_keywords.
-- Fill rejected_phrases.
-- Fill common_mistakes.
-- Fill say_this_not_that.
-- Fill answer_checking_rules.
-- Fill syllabus_content.
-- Fill syllabus_skill.
-- Fill context.
-- Fill explanation.
-- If a diagram/image is useful, do NOT create the image. Instead fill visual_prompt with a detailed prompt I can copy and paste into an image generator.
-- visual_prompt must be detailed enough to generate the exact required image.
-- visual_prompt must mention subject, topic, subtopic, what must be shown, labels needed, layout, style, LGCSE revision, white background, clear labels, and exam-style educational diagram.
-- If the visual is for a stem question, visual_prompt must match the stem exactly.
-- If no visual is needed, set diagram_required false, visual_type "none", visual_prompt "", visual_title "".
-- For calculation questions, formula_required must be true and formula_reference must be filled.
-- Do not include hints.`,
+QUALITY RULES:
+- The question must test the exact Biology syllabus point above.
+- Do not test the whole topic vaguely.
+- Do not write generic questions like "Explain one important idea about ${args.subtopic}".
+- Do not repeat previous questions.
+- Use the blueprint exactly.
+- Marks must equal ${args.blueprint.marks}.
+- Difficulty must be "${args.blueprint.difficulty}".
+- question_type must be "${args.blueprint.questionType}".
+- command_word must be "${args.blueprint.commandWord}".
+- assessment_objective must be "${args.blueprint.assessmentObjective}".
+- syllabus_content must clearly state the exact Biology content point.
+- syllabus_skill must clearly state the exact Biology skill.
+- context must use this style: ${args.blueprint.contextStyle}.
+- The question must be realistic for LGCSE Biology.
+- The question must be answerable without needing university-level Biology.
+- Do not ask vague opinion questions.
+
+MARKING SCHEME RULES:
+- model_answer must be a full correct answer.
+- marking_points must work like a real marking scheme.
+- Each marking point must be specific and awardable.
+- Number of marking points must be at least equal to the marks.
+- Each marking point must show its mark value.
+- Award marks for Biology meaning, not only exact wording.
+- accepted_keywords must include real Biology terms from the syllabus point.
+- rejected_phrases must include vague or wrong answers.
+- common_mistakes must be specific to this Biology subtopic.
+- answer_checking_rules must tell the answer checker exactly what earns each mark.
+- Do not create marking points like "uses correct wording" only. That is too vague.
+- Do not award marks for repeating the question.
+
+STEM / PARTS RULES:
+- If question_type is "stem_parts":
+  - question_stem must contain the shared Biology scenario only.
+  - question_parts must contain each separate part.
+  - Each part must have its own marks, model_answer, marking_points, and answer_checking_rules.
+  - question_text must be a fallback combined text, but parts must still be separate.
+- If there is a visual, say "diagram above", "graph above", "table above", or "image above".
+- Never say "diagram below", "figure below", "table below", or "graph below".
+
+VISUAL RULES:
+- requiresVisual: ${args.blueprint.requiresVisual}
+- visual_type must be "${args.blueprint.visualType}" if a visual is required.
+- If a visual is required, visual_prompt must be detailed enough for me to paste into ChatGPT and generate the exact image.
+- visual_prompt must describe exactly what to draw, labels, layout, style, what to avoid, and how it supports the question.
+- The prompt must not be a short sentence.
+- If no visual is required, set diagram_required false, visual_type "none", and visual_prompt "".
+
+Return JSON only.`,
     },
   ];
 }
 
 function buildRepairMessages(args: {
   question: any;
-  subject: string;
   topic: string;
   subtopic: string;
   questionNumber: number;
+  blueprint: QuestionBlueprint;
 }) {
   return [
     {
       role: "system",
-      content: "You repair incomplete exam questions. Return valid JSON only. Do not leave important fields empty.",
+      content:
+        "You repair incomplete Biology exam questions. Return valid JSON only. Do not leave important fields empty.",
     },
     {
       role: "user",
-      content: `Repair this Z-Scribe LGCSE question.
+      content: `Repair this Z-Scribe LGCSE Biology question.
 
-Subject: ${args.subject}
 Topic: ${args.topic}
 Subtopic: ${args.subtopic}
 Question number: ${args.questionNumber}
+
+Blueprint:
+${JSON.stringify(args.blueprint, null, 2)}
 
 Current question:
 ${JSON.stringify(args.question, null, 2)}
@@ -682,25 +1392,74 @@ ${ONE_QUESTION_SCHEMA}
 Repair rules:
 - question_title must be "Question ${args.questionNumber}".
 - question_text must not be empty.
+- It must test the exact Biology syllabus point in the blueprint.
 - If there are A/B/C parts, question_stem must contain only the shared scenario/stem.
 - If there are A/B/C parts, each part must have question_text.
 - If a visual is needed, the stem must say diagram/image/graph/table above, not below.
 - Fill marking side completely.
+- Marking points must be specific Biology marking points.
 - Fill visual_prompt if a diagram/image is needed.
 - Never return placeholder fields.`,
     },
   ];
 }
 
+function buildDuplicateRepairMessages(args: {
+  question: any;
+  topic: string;
+  subtopic: string;
+  blueprint: QuestionBlueprint;
+  previousQuestions: string[];
+}) {
+  return [
+    {
+      role: "system",
+      content:
+        "You rewrite repeated Biology exam questions into new, different, higher-quality questions. Return valid JSON only.",
+    },
+    {
+      role: "user",
+      content: `This Biology question is too similar to previous generated questions. Rewrite it completely.
+
+Topic: ${args.topic}
+Subtopic: ${args.subtopic}
+
+Blueprint to follow:
+${JSON.stringify(args.blueprint, null, 2)}
+
+Bad/repeated question:
+${JSON.stringify(args.question, null, 2)}
+
+Previous questions to avoid:
+${args.previousQuestions.join("\n---\n")}
+
+Return this JSON object only:
+${ONE_QUESTION_SCHEMA}
+
+Rewrite rules:
+- Keep the same Biology subtopic.
+- Keep the same exact syllabus point from the blueprint.
+- Keep the same marks and command word from the blueprint.
+- Use a different scenario.
+- Test a different angle if possible.
+- Make the question more exam-style.
+- Do not use the same wording.
+- Do not make it generic.
+- If it uses a diagram, say diagram above, not below.
+- Fill all marking fields.`,
+    },
+  ];
+}
+
 function normalizeForDb(args: {
   raw: any;
-  subject: string;
   topic: string;
   subtopic: string;
   questionNumber: number;
   provider: string;
   model: string;
   userId: string;
+  blueprint: QuestionBlueprint;
 }) {
   const raw = args.raw || {};
 
@@ -710,7 +1469,7 @@ function normalizeForDb(args: {
   const questionType = hasParts ? "stem_parts" : requestedType;
 
   const commandWord = normalizeCommandWord(clean(raw.command_word), questionType);
-  const marks = clamp(Number(raw.marks || 2), 1, 20);
+  const marks = clamp(Number(raw.marks || args.blueprint.marks || 2), 1, 20);
   const answerSpaceType = clean(raw.answer_space_type) || answerSpaceFor(questionType, commandWord);
 
   let questionStem = replaceBelowWithAbove(clean(raw.question_stem || raw.stem || raw.stem_text));
@@ -737,7 +1496,7 @@ function normalizeForDb(args: {
   }
 
   if (!questionText) {
-    questionText = `Answer this question about ${args.subtopic}.`;
+    questionText = `Answer this Biology question about ${args.subtopic}.`;
   }
 
   const visualType = normalizeVisualType(clean(raw.visual_type || raw.visualType) || "none");
@@ -745,7 +1504,6 @@ function normalizeForDb(args: {
   const visualTitle = clean(raw.visual_title || raw.visualTitle);
 
   const visualPrompt = buildVisualPrompt({
-    subject: args.subject,
     topic: args.topic,
     subtopic: args.subtopic,
     visualType,
@@ -753,6 +1511,7 @@ function normalizeForDb(args: {
     visualPrompt: clean(raw.visual_prompt || raw.visualPrompt),
     questionStem,
     questionText,
+    blueprint: args.blueprint,
   });
 
   const diagramRequired = Boolean(
@@ -761,8 +1520,18 @@ function normalizeForDb(args: {
 
   const finalVisualType = diagramRequired ? visualType : "none";
 
+  const acceptedKeywords =
+    ensureArray(raw.accepted_keywords).length > 0
+      ? ensureArray(raw.accepted_keywords)
+      : args.blueprint.syllabusKeywords;
+
+  const commonMistakes =
+    ensureArray(raw.common_mistakes).length > 0
+      ? ensureArray(raw.common_mistakes)
+      : args.blueprint.syllabusCommonMistakes;
+
   return {
-    subject: args.subject,
+    subject: "Biology",
     topic: args.topic,
     subtopic: args.subtopic,
 
@@ -778,15 +1547,15 @@ function normalizeForDb(args: {
         : "Answer the question in the space provided."),
 
     question_type: questionType,
-    difficulty: normalizeDifficulty(clean(raw.difficulty)),
+    difficulty: normalizeDifficulty(clean(raw.difficulty || args.blueprint.difficulty)),
     marks,
     time_limit_minutes: clamp(Number(raw.time_limit_minutes || marks), 1, 40),
 
-    assessment_objective: clean(raw.assessment_objective) || "AO1 knowledge",
+    assessment_objective: clean(raw.assessment_objective) || args.blueprint.assessmentObjective,
     command_word: commandWord,
-    syllabus_content: clean(raw.syllabus_content) || `${args.subtopic} under ${args.topic} in ${args.subject}.`,
-    syllabus_skill: clean(raw.syllabus_skill) || `Use correct knowledge and exam wording for ${args.subtopic}.`,
-    context: replaceBelowWithAbove(clean(raw.context)) || `This question is based on ${args.subtopic}.`,
+    syllabus_content: clean(raw.syllabus_content) || args.blueprint.syllabusContentPoint,
+    syllabus_skill: clean(raw.syllabus_skill) || args.blueprint.syllabusSkill,
+    context: replaceBelowWithAbove(clean(raw.context)) || args.blueprint.contextStyle,
 
     answer_space_type: answerSpaceType,
     answer_space_lines: clamp(Number(raw.answer_space_lines || answerLinesFor(marks, answerSpaceType)), 1, 20),
@@ -794,23 +1563,25 @@ function normalizeForDb(args: {
 
     model_answer:
       clean(raw.model_answer) ||
-      `A correct answer should answer "${commandWord}" using accurate information about ${args.subtopic}.`,
+      `A correct answer should use these Biology ideas: ${args.blueprint.syllabusKeywords.join(", ")}.`,
     marking_points: ensureArray(raw.marking_points),
-    accepted_keywords: ensureArray(raw.accepted_keywords),
+    accepted_keywords: acceptedKeywords,
     rejected_phrases: ensureArray(raw.rejected_phrases),
-    common_mistakes: ensureArray(raw.common_mistakes),
+    common_mistakes: commonMistakes,
     say_this_not_that: ensureArray(raw.say_this_not_that),
     answer_checking_rules: ensureArray(raw.answer_checking_rules),
 
-    exam_skill_tested: clean(raw.exam_skill_tested) || `${commandWord} knowledge of ${args.subtopic}`,
+    exam_skill_tested: clean(raw.exam_skill_tested) || args.blueprint.syllabusSkill,
     explanation:
       clean(raw.explanation) ||
-      `This question tests ${args.subtopic}. A good answer uses the correct command word, key terms, and enough detail for the marks.`,
+      `This question tests the Biology syllabus point: ${args.blueprint.syllabusContentPoint}`,
 
     formula_required: Boolean(raw.formula_required) || questionType === "calculation",
     formula_reference:
       clean(raw.formula_reference) ||
-      (questionType === "calculation" ? "Use the relevant formula for this subtopic." : ""),
+      (questionType === "calculation"
+        ? "Use the relevant Biology formula or calculation method if values are provided."
+        : ""),
 
     diagram_required: diagramRequired,
     visual_ready: Boolean(raw.visual_ready || false),
@@ -821,6 +1592,8 @@ function normalizeForDb(args: {
     visual_svg: sanitizeSvg(clean(raw.visual_svg)),
     visual_labels: ensureArray(raw.visual_labels),
 
+    sort_order: args.questionNumber,
+    generation_fingerprint: "",
     status: "needs_review",
     generated_by_provider: args.provider,
     generated_by_model: args.model,
@@ -894,14 +1667,11 @@ async function isAdminUser(admin: ReturnType<typeof createClient>, user: any) {
 async function generateOne(args: {
   admin: ReturnType<typeof createClient>;
   userId: string;
-  subject: string;
   topic: string;
   subtopic: string;
-  questionNumber: number;
+  blueprint: QuestionBlueprint;
   totalQuestions: number;
-  difficultyMix: string;
-  questionType: string;
-  includeVisuals: boolean;
+  previousQuestions: string[];
   priority: string[];
   allowLovable: boolean;
   enabledMap: Map<string, boolean>;
@@ -912,14 +1682,11 @@ async function generateOne(args: {
   try {
     const chosen = await callWithFallback(
       buildQuestionMessages({
-        subject: args.subject,
         topic: args.topic,
         subtopic: args.subtopic,
-        questionNumber: args.questionNumber,
+        blueprint: args.blueprint,
         totalQuestions: args.totalQuestions,
-        difficultyMix: args.difficultyMix,
-        questionType: args.questionType,
-        includeVisuals: args.includeVisuals,
+        previousQuestions: args.previousQuestions,
       }),
       {
         functionName: "generate-questions",
@@ -951,10 +1718,10 @@ async function generateOne(args: {
       const repaired = await callWithFallback(
         buildRepairMessages({
           question: parsed,
-          subject: args.subject,
           topic: args.topic,
           subtopic: args.subtopic,
-          questionNumber: args.questionNumber,
+          questionNumber: args.blueprint.number,
+          blueprint: args.blueprint,
         }),
         {
           functionName: "generate-questions-repair",
@@ -983,14 +1750,48 @@ async function generateOne(args: {
       }
     }
 
-    if (!parsed) {
+    if (isDuplicateQuestion(parsed, args.previousQuestions)) {
+      const rewritten = await callWithFallback(
+        buildDuplicateRepairMessages({
+          question: parsed,
+          topic: args.topic,
+          subtopic: args.subtopic,
+          blueprint: args.blueprint,
+          previousQuestions: args.previousQuestions,
+        }),
+        {
+          functionName: "generate-questions-deduplicate",
+          userId: args.userId,
+          priority: args.priority,
+          allowLovable: args.allowLovable,
+          enabledMap: args.enabledMap,
+          recordStatus: (provider: string, success: boolean, error?: string) => {
+            recordProviderStatus({
+              admin: args.admin,
+              provider,
+              success,
+              error,
+            });
+          },
+        },
+      );
+
+      provider = `${provider},${rewritten.provider || "dedupe"}`;
+      model = `${model},${rewritten.model || "dedupe"}`;
+
+      const rewrittenJson = safeJSON(rewritten.text);
+
+      if (rewrittenJson && typeof rewrittenJson === "object") {
+        parsed = rewrittenJson;
+      }
+    }
+
+    if (!parsed || isDuplicateQuestion(parsed, args.previousQuestions)) {
       parsed = emergencyQuestion({
-        subject: args.subject,
         topic: args.topic,
         subtopic: args.subtopic,
-        questionNumber: args.questionNumber,
-        difficulty: args.difficultyMix,
-        questionType: args.questionType,
+        questionNumber: args.blueprint.number,
+        blueprint: args.blueprint,
       });
 
       provider = `${provider}, emergency`;
@@ -999,16 +1800,14 @@ async function generateOne(args: {
 
     return { raw: parsed, provider, model };
   } catch (e) {
-    console.error(`Question ${args.questionNumber} failed:`, e);
+    console.error(`Question ${args.blueprint.number} failed:`, e);
 
     return {
       raw: emergencyQuestion({
-        subject: args.subject,
         topic: args.topic,
         subtopic: args.subtopic,
-        questionNumber: args.questionNumber,
-        difficulty: args.difficultyMix,
-        questionType: args.questionType,
+        questionNumber: args.blueprint.number,
+        blueprint: args.blueprint,
       }),
       provider: isCreditsExhaustedError(e) ? "credits-exhausted-local-fallback" : "local-fallback",
       model: "local-fallback",
@@ -1069,7 +1868,7 @@ serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
 
-    const subject = clean(body.subject);
+    const subject = "Biology";
     const topic = clean(body.topic);
     const subtopic = clean(body.subtopic);
     const requestedCount = clamp(Number(body.count ?? 5), 1, MAX_QUESTIONS);
@@ -1078,11 +1877,11 @@ serve(async (req) => {
     const includeVisuals = Boolean(body.includeVisuals ?? body.include_visuals ?? true);
     const force = Boolean(body.force ?? body.forceRegenerate ?? false);
 
-    if (!subject || !topic || !subtopic) {
+    if (!topic || !subtopic) {
       return jsonResponse(
         {
           success: false,
-          error: "Missing subject, topic, or subtopic",
+          error: "Missing topic or subtopic",
         },
         400,
       );
@@ -1131,19 +1930,26 @@ serve(async (req) => {
     const rows: any[] = [];
     const providers: string[] = [];
     const models: string[] = [];
+    const previousQuestions: string[] = [];
 
-    for (let i = 1; i <= requestedCount; i++) {
+    const blueprints = makeQuestionBlueprints({
+      topic,
+      subtopic,
+      count: requestedCount,
+      difficultyMix,
+      questionType,
+      includeVisuals,
+    });
+
+    for (const blueprint of blueprints) {
       const generated = await generateOne({
         admin,
         userId: user.id,
-        subject,
         topic,
         subtopic,
-        questionNumber: i,
+        blueprint,
         totalQuestions: requestedCount,
-        difficultyMix,
-        questionType,
-        includeVisuals,
+        previousQuestions,
         priority,
         allowLovable,
         enabledMap,
@@ -1154,15 +1960,18 @@ serve(async (req) => {
 
       const row = normalizeForDb({
         raw: generated.raw,
-        subject,
         topic,
         subtopic,
-        questionNumber: i,
+        questionNumber: blueprint.number,
         provider: generated.provider,
         model: generated.model,
         userId: user.id,
+        blueprint,
       });
 
+      row.generation_fingerprint = questionFingerprint(row);
+
+      previousQuestions.push(row.generation_fingerprint);
       rows.push(row);
     }
 
@@ -1185,7 +1994,7 @@ serve(async (req) => {
       .from("ai_usage")
       .insert({
         user_id: user.id,
-        task_type: "question_studio",
+        task_type: "biology_question_studio",
         provider: uniqueProviders,
         model: uniqueModels,
         subject,
@@ -1209,6 +2018,7 @@ serve(async (req) => {
       topic,
       subtopic,
       questions: inserted || rows,
+      blueprints,
     });
   } catch (e) {
     console.error("generate-questions error:", e);
