@@ -1899,7 +1899,7 @@ serve(async (req) => {
 
     const { data: statusRows } = await admin
       .from("ai_provider_status")
-      .select("provider, enabled, cooldown_until, billing_required, model_unavailable");
+      .select("provider, enabled, cooldown_until, rate_limited, balance_issue");
 
     const now = Date.now();
     const enabledMap = new Map<string, boolean>();
@@ -1909,7 +1909,7 @@ serve(async (req) => {
 
       enabledMap.set(
         row.provider,
-        Boolean(row.enabled) && !cooldownActive && !Boolean(row.billing_required) && !Boolean(row.model_unavailable),
+        Boolean(row.enabled) && !cooldownActive && !Boolean(row.balance_issue),
       );
     });
 
