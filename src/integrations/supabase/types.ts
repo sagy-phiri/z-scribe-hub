@@ -1334,6 +1334,7 @@ export type Database = {
           formula_required: boolean
           generated_by_model: string | null
           generated_by_provider: string | null
+          generation_fingerprint: string | null
           hint: string | null
           id: string
           marking_points: Json
@@ -1347,6 +1348,7 @@ export type Database = {
           question_type: string
           rejected_phrases: Json
           say_this_not_that: Json
+          sort_order: number | null
           status: string
           stem_table: Json | null
           stem_visual_image_url: string | null
@@ -1364,7 +1366,9 @@ export type Database = {
           visual_image_url: string | null
           visual_labels: Json | null
           visual_prompt: string | null
+          visual_ready: boolean | null
           visual_svg: string | null
+          visual_title: string | null
           visual_type: string | null
         }
         Insert: {
@@ -1389,6 +1393,7 @@ export type Database = {
           formula_required?: boolean
           generated_by_model?: string | null
           generated_by_provider?: string | null
+          generation_fingerprint?: string | null
           hint?: string | null
           id?: string
           marking_points?: Json
@@ -1402,6 +1407,7 @@ export type Database = {
           question_type?: string
           rejected_phrases?: Json
           say_this_not_that?: Json
+          sort_order?: number | null
           status?: string
           stem_table?: Json | null
           stem_visual_image_url?: string | null
@@ -1419,7 +1425,9 @@ export type Database = {
           visual_image_url?: string | null
           visual_labels?: Json | null
           visual_prompt?: string | null
+          visual_ready?: boolean | null
           visual_svg?: string | null
+          visual_title?: string | null
           visual_type?: string | null
         }
         Update: {
@@ -1444,6 +1452,7 @@ export type Database = {
           formula_required?: boolean
           generated_by_model?: string | null
           generated_by_provider?: string | null
+          generation_fingerprint?: string | null
           hint?: string | null
           id?: string
           marking_points?: Json
@@ -1457,6 +1466,7 @@ export type Database = {
           question_type?: string
           rejected_phrases?: Json
           say_this_not_that?: Json
+          sort_order?: number | null
           status?: string
           stem_table?: Json | null
           stem_visual_image_url?: string | null
@@ -1474,7 +1484,9 @@ export type Database = {
           visual_image_url?: string | null
           visual_labels?: Json | null
           visual_prompt?: string | null
+          visual_ready?: boolean | null
           visual_svg?: string | null
+          visual_title?: string | null
           visual_type?: string | null
         }
         Relationships: []

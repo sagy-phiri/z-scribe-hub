@@ -264,14 +264,11 @@ const AdminAI = () => {
     if (!user) return;
 
     (async () => {
-      const [{ data: roleRows }, { data: profile }] = await Promise.all([
-        supabase
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", user.id)
-          .in("role", ["admin", "super_admin", "content_editor"]),
-        supabase.from("profiles").select("role").eq("user_id", user.id).maybeSingle(),
-      ]);
+      const { data: roleRows } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user.id)
+        .in("role", ["admin", "super_admin", "content_editor"]);
 
       const roleSet = new Set((roleRows || []).map((r: any) => r.role));
 
@@ -279,10 +276,7 @@ const AdminAI = () => {
         user.email?.toLowerCase() === "saggyphiri@outlook.com" ||
         roleSet.has("admin") ||
         roleSet.has("super_admin") ||
-        roleSet.has("content_editor") ||
-        profile?.role === "admin" ||
-        profile?.role === "super_admin" ||
-        profile?.role === "content_editor";
+        roleSet.has("content_editor");
 
       setIsAdmin(allowed);
 

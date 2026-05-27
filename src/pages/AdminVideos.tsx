@@ -92,7 +92,7 @@ const AdminVideos = () => {
         .from("user_roles")
         .select("role")
         .eq("user_id", user.id)
-        .in("role", ["admin", "super_admin", "content_editor", "videos_editor"])
+        .in("role", ["admin", "super_admin", "content_editor", "visuals_editor"])
         .maybeSingle();
 
       setIsAdmin(!!data);

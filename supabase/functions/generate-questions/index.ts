@@ -1643,17 +1643,6 @@ async function isAdminUser(admin: ReturnType<typeof createClient>, user: any) {
 
   if (email === SUPER_ADMIN_EMAIL) return true;
 
-  const { data: profile } = await admin.from("profiles").select("role").eq("user_id", user.id).maybeSingle();
-
-  if (
-    profile?.role === "super_admin" ||
-    profile?.role === "admin" ||
-    profile?.role === "content_editor" ||
-    profile?.role === "question_editor"
-  ) {
-    return true;
-  }
-
   const { data: roleRow } = await admin
     .from("user_roles")
     .select("role")

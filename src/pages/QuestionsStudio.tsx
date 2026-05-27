@@ -196,17 +196,10 @@ function ensureArray(value: unknown): any[] {
 }
 
 function replaceBelowWithAbove(text: string) {
-  return clean(text)
-    .replaceAll("diagram below", "diagram above")
-    .replaceAll("Diagram below", "Diagram above")
-    .replaceAll("figure below", "figure above")
-    .replaceAll("Figure below", "Figure above")
-    .replaceAll("image below", "image above")
-    .replaceAll("Image below", "Image above")
-    .replaceAll("table below", "table above")
-    .replaceAll("Table below", "Table above")
-    .replaceAll("graph below", "graph above")
-    .replaceAll("Graph below", "Graph above");
+  return clean(text).replace(
+    /(diagram|figure|image|table|graph) below/gi,
+    (_m, w) => `${w} above`,
+  );
 }
 
 function toJsonText(value: unknown) {
@@ -267,7 +260,7 @@ function formatMathText(input: string) {
 
   compounds.forEach((compound) => {
     const pretty = compound.replace(/\d/g, (d) => subscriptMap[d] || d);
-    text = text.replaceAll(compound, pretty);
+    text = text.split(compound).join(pretty);
   });
 
   return text;
