@@ -260,7 +260,7 @@ function formatMathText(input: string) {
 
   compounds.forEach((compound) => {
     const pretty = compound.replace(/\d/g, (d) => subscriptMap[d] || d);
-    text = text.replaceAll(compound, pretty);
+    text = text.split(compound).join(pretty);
   });
 
   return text;
