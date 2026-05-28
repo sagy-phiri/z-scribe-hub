@@ -829,15 +829,25 @@ const QuestionsStudio = () => {
             <CardContent className="grid gap-2 text-sm md:grid-cols-3">
               <p>requested: {debug.requested ?? ""}</p>
               <p>returned: {debug.returned ?? ""}</p>
+              <p>generated: {debug.generated ?? ""}</p>
+              <p>rejected: {debug.rejected ?? ""}</p>
               <p>loaded in UI: {debug.loadedInUI ?? 0}</p>
               <p>provider: {debug.provider ?? ""}</p>
               <p>model: {debug.model ?? ""}</p>
+              <p>fallback used: {debug.fallbackUsed ? "yes" : "no"}</p>
+              <p>bad rows blocked: {debug.badRowsBlocked ? "yes" : "no"}</p>
               <p>
                 selected: {subject} › {topic} › {subtopic}
               </p>
               <p className="md:col-span-3">
                 backend: {debug.backendSubject ?? ""} › {debug.backendTopic ?? ""} › {debug.backendSubtopic ?? ""}
               </p>
+              {ensureArray(debug.failedQualityReasons).length > 0 && (
+                <div className="md:col-span-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                  <p className="mb-1 font-bold">Failed quality reasons</p>
+                  <pre className="whitespace-pre-wrap">{JSON.stringify(debug.failedQualityReasons, null, 2)}</pre>
+                </div>
+              )}
             </CardContent>
           </Card>
         )}
