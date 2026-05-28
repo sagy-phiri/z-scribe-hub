@@ -286,7 +286,7 @@ function getDisplayQuestionText(q: ZscribeQuestion | null) {
 
   const parts = ensureArray(q.question_parts) as QuestionPart[];
 
-  if (parts.length >= 2) {
+  if (parts.length >= 2 && parts.every((part) => clean(part.question_text))) {
     return parts
       .map((part, index) => {
         const label = clean(part.label) || String.fromCharCode(65 + index);
