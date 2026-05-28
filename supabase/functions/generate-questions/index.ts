@@ -2355,11 +2355,16 @@ serve(async (req) => {
 
     return jsonResponse({
       success: true,
-      source: uniqueProviders.includes("local-fallback") ? "fallback" : "ai",
+      source: fallbackUsed ? "fallback-blocked" : "ai",
       requestedCount,
       count: inserted?.length || rows.length,
+      generatedCount: inserted?.length || rows.length,
+      rejectedCount: 0,
       provider: uniqueProviders,
       model: uniqueModels,
+      failedQualityReasons: [],
+      fallbackUsed,
+      badRowsBlocked,
       subject,
       topic,
       subtopic,
