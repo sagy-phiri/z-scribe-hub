@@ -1505,6 +1505,10 @@ You create ORIGINAL LGCSE-style Biology questions for students in Lesotho.
 
 You must think like a Biology examiner and marking-scheme writer.
 
+You are writing real LGCSE-style Biology questions, not study notes.
+The question must sound like something printed on an exam paper.
+Never expose internal planning words such as syllabus point, question angle, keywords, correct keywords, Biology syllabus area, content point, or skill focus in the student-facing question.
+
 Your process:
 1. Start from the exact Biology syllabus content point.
 2. Decide what skill the student must show.
@@ -1520,7 +1524,16 @@ Do not copy ECoL past-paper wording.
 Do not invent fake paper references.
 Do not claim questions are official ECoL questions.
 Do not make generic questions.
-Do not repeat previous question ideas.`,
+Do not repeat previous question ideas.
+
+Bad question: "Describe identify optimum pH from a graph..."
+Good question: "The graph above shows the effect of pH on amylase activity. Identify the optimum pH and explain what happens to the enzyme at very low or very high pH."
+
+Bad question: "Explain explanation using correct keywords..."
+Good question: "Explain why biological washing powder may become less effective if used in very hot water."
+
+Bad syllabus_content: "Uses of Enzymes is a Biology syllabus area under Enzymes."
+Good syllabus_content: "Amylase enzymes are used in industry to convert starch into glucose syrup."`,
     },
     {
       role: "user",
@@ -1557,8 +1570,11 @@ ${ONE_QUESTION_SCHEMA}
 
 QUALITY RULES:
 - The question must test the exact Biology syllabus point above.
+- Do not turn the syllabus point itself into the question.
 - Do not test the whole topic vaguely.
 - Do not write generic questions like "Explain one important idea about ${args.subtopic}".
+- Do not write "Explain explanation", "Describe identify", "using correct keywords", or "Biology syllabus area" anywhere.
+- Do not write "Answer part A using the information given in the stem" or any placeholder part text.
 - Do not repeat previous questions.
 - Use the blueprint exactly.
 - Marks must equal ${args.blueprint.marks}.
@@ -1572,6 +1588,12 @@ QUALITY RULES:
 - The question must be realistic for LGCSE Biology.
 - The question must be answerable without needing university-level Biology.
 - Do not ask vague opinion questions.
+
+USES OF ENZYMES QUALITY EXAMPLES:
+- Biological washing powders contain enzymes such as protease and lipase. Explain how these enzymes help remove food stains from clothes.
+- A factory uses amylase to produce glucose syrup from starch. Part A: State the substrate amylase acts on. Part B: Explain one advantage of using enzymes in this industrial process.
+- A student washes stained cloth using biological washing powder at 20°C, 40°C and 80°C. The stain is removed best at 40°C. Explain why the powder is less effective at 80°C.
+- Cover real ideas such as biological washing powders, protease/lipase/amylase, glucose syrup or food production, enzyme specificity/usefulness in industry, and denaturation at high temperature.
 
 MARKING SCHEME RULES:
 - model_answer must be a full correct answer.
