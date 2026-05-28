@@ -212,6 +212,161 @@ const BIOLOGY_SYLLABUS_POINTS: BiologySyllabusPoint[] = [
     ],
   },
   {
+    id: "enzymes-uses-biological-washing-powders",
+    topic: "Enzymes",
+    subtopic: "Uses of Enzymes",
+    contentPoint:
+      "Enzymes are used in biological washing powders to break down stains such as proteins, fats and carbohydrates.",
+    skill: "Explain how enzymes in biological washing powders remove different food stains.",
+    keywords: ["biological washing powder", "enzymes", "protease", "lipase", "amylase", "stains", "soluble"],
+    commandWords: ["explain", "describe", "suggest"],
+    commonMistakes: [
+      "Saying enzymes clean stains without naming what they digest.",
+      "Forgetting that large insoluble stain molecules are broken into smaller soluble molecules.",
+      "Saying enzymes are used up during washing.",
+    ],
+    questionAngles: [
+      "explain how biological washing powder removes food stains",
+      "link named enzymes to named stain types on clothes",
+      "suggest why enzyme detergents are useful for washing stained fabric",
+    ],
+  },
+  {
+    id: "enzymes-uses-protease-protein-stains",
+    topic: "Enzymes",
+    subtopic: "Uses of Enzymes",
+    contentPoint: "Protease enzymes break down proteins into amino acids.",
+    skill: "Apply protease action to removal of protein-based stains.",
+    keywords: ["protease", "protein", "amino acids", "active site", "substrate", "food stains"],
+    commandWords: ["state", "explain", "suggest"],
+    commonMistakes: [
+      "Saying protease breaks down fats or starch.",
+      "Naming protein but not the product amino acids.",
+      "Confusing protease with amylase or lipase.",
+    ],
+    questionAngles: [
+      "state the substrate for protease in a washing powder",
+      "explain why protease helps remove egg or blood stains",
+      "identify the products formed when protease digests protein",
+    ],
+  },
+  {
+    id: "enzymes-uses-lipase-fat-stains",
+    topic: "Enzymes",
+    subtopic: "Uses of Enzymes",
+    contentPoint: "Lipase enzymes break down fats/lipids into fatty acids and glycerol.",
+    skill: "Apply lipase action to removal of fat or oil stains.",
+    keywords: ["lipase", "fats", "lipids", "fatty acids", "glycerol", "stains"],
+    commandWords: ["state", "describe", "explain"],
+    commonMistakes: [
+      "Saying lipase breaks down proteins.",
+      "Forgetting one product, fatty acids or glycerol.",
+      "Using the word lipid without linking it to fat stains.",
+    ],
+    questionAngles: [
+      "state what lipase digests in a greasy stain",
+      "describe the products formed by lipase",
+      "explain why lipase helps remove oil or butter stains from clothing",
+    ],
+  },
+  {
+    id: "enzymes-uses-amylase-starch-stains",
+    topic: "Enzymes",
+    subtopic: "Uses of Enzymes",
+    contentPoint: "Amylase enzymes break down starch into sugars.",
+    skill: "Apply amylase action to starch digestion in washing or food production contexts.",
+    keywords: ["amylase", "starch", "sugars", "substrate", "enzyme", "food stain"],
+    commandWords: ["state", "describe", "explain"],
+    commonMistakes: [
+      "Saying amylase breaks down proteins.",
+      "Saying starch is broken down into amino acids.",
+      "Not naming starch as the substrate.",
+    ],
+    questionAngles: [
+      "state the substrate amylase acts on",
+      "describe what amylase produces from starch",
+      "explain how amylase helps remove starchy food stains",
+    ],
+  },
+  {
+    id: "enzymes-uses-glucose-syrup",
+    topic: "Enzymes",
+    subtopic: "Uses of Enzymes",
+    contentPoint: "Enzymes are used in food production, for example amylase is used to convert starch into glucose syrup.",
+    skill: "Explain the use of amylase in industrial food production.",
+    keywords: ["amylase", "starch", "glucose syrup", "food production", "substrate", "product"],
+    commandWords: ["state", "describe", "explain"],
+    commonMistakes: [
+      "Saying glucose syrup is converted into starch.",
+      "Not naming amylase as the enzyme.",
+      "Not naming starch as the substrate.",
+    ],
+    questionAngles: [
+      "explain how amylase is used to produce glucose syrup",
+      "state the substrate and product in glucose syrup production",
+      "apply enzyme specificity to an industrial food process",
+    ],
+  },
+  {
+    id: "enzymes-uses-industry-advantages",
+    topic: "Enzymes",
+    subtopic: "Uses of Enzymes",
+    contentPoint:
+      "Enzymes are useful in industry because they work at lower temperatures, reduce energy costs, and are specific.",
+    skill: "Explain advantages of using enzymes in industrial processes.",
+    keywords: ["industry", "lower temperatures", "energy costs", "specific", "catalyst", "unwanted products"],
+    commandWords: ["explain", "suggest", "evaluate"],
+    commonMistakes: [
+      "Only saying enzymes are fast without explaining the advantage.",
+      "Forgetting lower temperature and energy saving.",
+      "Not linking specificity to fewer unwanted products.",
+    ],
+    questionAngles: [
+      "explain one advantage of using enzymes in a factory",
+      "link lower operating temperature to reduced energy costs",
+      "explain why enzyme specificity is useful in manufacturing",
+    ],
+  },
+  {
+    id: "enzymes-uses-high-temperature-denaturation",
+    topic: "Enzymes",
+    subtopic: "Uses of Enzymes",
+    contentPoint:
+      "Biological washing powders may not work well at very high temperatures because enzymes denature.",
+    skill: "Explain reduced effectiveness of biological washing powders at high temperature using denaturation.",
+    keywords: ["high temperature", "denature", "active site", "shape changes", "substrate", "enzyme-substrate complex"],
+    commandWords: ["explain", "describe", "suggest"],
+    commonMistakes: [
+      "Saying enzymes die at high temperature.",
+      "Not mentioning the active site changes shape.",
+      "Not linking denaturation to fewer enzyme-substrate complexes.",
+    ],
+    questionAngles: [
+      "explain why washing at 80°C is less effective",
+      "link denaturation to a changed active site and reduced stain digestion",
+      "interpret washing results at different temperatures",
+    ],
+  },
+  {
+    id: "enzymes-uses-allergy-sensitivity",
+    topic: "Enzymes",
+    subtopic: "Uses of Enzymes",
+    contentPoint: "Some people may be allergic or sensitive to enzymes in biological washing powders.",
+    skill: "Describe a disadvantage or risk of using biological washing powders.",
+    keywords: ["allergic", "sensitive", "enzymes", "skin irritation", "biological washing powder", "disadvantage"],
+    commandWords: ["state", "describe", "suggest"],
+    commonMistakes: [
+      "Only giving advantages of biological washing powders.",
+      "Saying everyone is allergic to enzymes.",
+      "Confusing allergy risk with enzyme denaturation.",
+    ],
+    questionAngles: [
+      "state one disadvantage of biological washing powders",
+      "suggest why some people avoid enzyme detergents",
+      "balance an advantage with a possible allergy or sensitivity risk",
+    ],
+  },
+  {
     id: "diffusion-definition",
     topic: "Movement In & Out of Cells",
     subtopic: "Diffusion",
@@ -682,6 +837,113 @@ function hasArray(value: unknown) {
   return Array.isArray(value) && value.length > 0;
 }
 
+const BAD_QUESTION_PHRASES = [
+  "is a biology syllabus area",
+  "explain explanation",
+  "describe identify",
+  "using correct keywords",
+  "answer part a using the information given in the stem",
+  "answer part b using the information given in the stem",
+  "no part question text yet",
+  "a correct answer should include",
+  "basic recall",
+  "application to a biological situation",
+  "explanation using correct keywords",
+  "answer this biology question about",
+  "this question tests the biology syllabus point",
+];
+
+const GENERIC_MODEL_ANSWER_PHRASES = [
+  "a correct answer should use these biology ideas",
+  "it should answer the command word",
+  "uses or explains the idea of",
+  "check whether the answer correctly uses the idea of",
+];
+
+function flattenQualityText(value: unknown): string {
+  if (value == null) return "";
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value)) return value.map(flattenQualityText).join(" \n ");
+  if (typeof value === "object") return Object.values(value as Record<string, unknown>).map(flattenQualityText).join(" \n ");
+  return "";
+}
+
+function includesBadPhrase(value: unknown, phrases = BAD_QUESTION_PHRASES) {
+  const haystack = normalizeTextForCompare(flattenQualityText(value));
+  return phrases.find((phrase) => haystack.includes(normalizeTextForCompare(phrase))) || "";
+}
+
+function biologyKeywordOverlap(keywords: unknown[], blueprint: QuestionBlueprint) {
+  const candidate = new Set(keywords.map((k) => normalizeTextForCompare(String(k))).filter(Boolean));
+  return blueprint.syllabusKeywords.some((keyword) => candidate.has(normalizeTextForCompare(keyword)));
+}
+
+function collectBadQuestionReasons(row: any, blueprint: QuestionBlueprint) {
+  const reasons: string[] = [];
+  const parts = ensureArray(row.question_parts);
+  const questionText = clean(row.question_text);
+  const questionStem = clean(row.question_stem);
+  const searchable = {
+    question_text: row.question_text,
+    question_stem: row.question_stem,
+    question_parts: parts.map((part: any) => part?.question_text ?? part?.questionText ?? part?.text ?? ""),
+    model_answer: row.model_answer,
+    marking_points: row.marking_points,
+    syllabus_content: row.syllabus_content,
+  };
+  const badPhrase = includesBadPhrase(searchable);
+
+  if (badPhrase) reasons.push(`blocked placeholder phrase: ${badPhrase}`);
+  if (!questionText && parts.length === 0) reasons.push("missing question_text or question_parts");
+  if (parts.length === 1) reasons.push("single question_part must be converted to normal question");
+
+  if (parts.length >= 2) {
+    if (!questionStem) reasons.push("multipart question missing question_stem");
+    const stemNorm = normalizeTextForCompare(questionStem);
+
+    parts.forEach((part: any, index: number) => {
+      const label = clean(part?.label) || String.fromCharCode(65 + index);
+      const partText = clean(part?.question_text || part?.questionText || part?.text);
+      const partMarks = clamp(Number(part?.marks || part?.mark || 1), 1, 20);
+      const partMarkingPoints = ensureArray(part?.marking_points || part?.markingPoints);
+      const partRules = ensureArray(part?.answer_checking_rules || part?.answerCheckingRules);
+
+      if (!partText) reasons.push(`Question ${blueprint.number} part ${label} missing question_text`);
+      if (includesBadPhrase(partText)) reasons.push(`Question ${blueprint.number} part ${label} contains placeholder text`);
+      if (!clean(part?.command_word || part?.commandWord)) reasons.push(`Question ${blueprint.number} part ${label} missing command_word`);
+      if (!clean(part?.model_answer || part?.modelAnswer)) reasons.push(`Question ${blueprint.number} part ${label} missing model_answer`);
+      if (partMarkingPoints.length < Math.max(partMarks, 1)) reasons.push(`Question ${blueprint.number} part ${label} has too few marking points`);
+      if (partRules.length === 0) reasons.push(`Question ${blueprint.number} part ${label} missing answer_checking_rules`);
+      if (partText && stemNorm.includes(normalizeTextForCompare(partText).slice(0, 80))) {
+        reasons.push(`Question ${blueprint.number} stem appears to contain part ${label}`);
+      }
+    });
+  }
+
+  const marks = clamp(Number(row.marks || blueprint.marks || 1), 1, 20);
+  const markingPoints = ensureArray(row.marking_points);
+  const acceptedKeywords = ensureArray(row.accepted_keywords);
+  const checkingRules = ensureArray(row.answer_checking_rules);
+  const modelAnswer = clean(row.model_answer);
+  const syllabusContent = clean(row.syllabus_content);
+
+  if (markingPoints.length < Math.max(marks, 1)) reasons.push("marking_points length is lower than marks");
+  if (!modelAnswer || modelAnswer.length < 20) reasons.push("model_answer missing or too short");
+  if (includesBadPhrase(modelAnswer, GENERIC_MODEL_ANSWER_PHRASES)) reasons.push("model_answer is generic/template text");
+  if (!syllabusContent || syllabusContent !== blueprint.syllabusContentPoint) reasons.push("syllabus_content is not the selected Biology content point");
+  if (!biologyKeywordOverlap(acceptedKeywords, blueprint)) reasons.push("accepted_keywords do not include Biology terms from the content point");
+  if (checkingRules.length === 0) reasons.push("answer_checking_rules empty");
+  if (clean(row.question_title) !== `Question ${blueprint.number}`) reasons.push("question_title does not match question number");
+  if (Number(row.sort_order) !== blueprint.number) reasons.push("sort_order does not match question number");
+  if (!clean(row.generation_fingerprint)) reasons.push("generation_fingerprint missing");
+
+  return reasons;
+}
+
+function isBadQuestion(row: any, blueprint: QuestionBlueprint) {
+  return collectBadQuestionReasons(row, blueprint).length > 0;
+}
+
 function qualityScore(q: any) {
   let score = 0;
 
@@ -789,9 +1051,7 @@ function normalizeParts(rawParts: any[], fallbackQuestion: string, totalMarks: n
 
     return {
       label,
-      question_text:
-        replaceBelowWithAbove(clean(part.question_text || part.questionText || part.text)) ||
-        `Answer part ${label} using the information given in the stem.`,
+      question_text: replaceBelowWithAbove(clean(part.question_text || part.questionText || part.text)),
       marks,
       command_word: clean(part.command_word || part.commandWord) || (marks > 1 ? "explain" : "state"),
       model_answer: clean(part.model_answer || part.modelAnswer) || "",
@@ -808,17 +1068,7 @@ function getBiologySyllabusPoints(topic: string, subtopic: string) {
 }
 
 function fallbackBiologySyllabusPoint(topic: string, subtopic: string) {
-  return {
-    id: `${topic}-${subtopic}`.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-    topic,
-    subtopic,
-    contentPoint: `${subtopic} is a Biology syllabus area under ${topic}.`,
-    skill: `Use accurate Biology knowledge and correct exam wording about ${subtopic}.`,
-    keywords: [subtopic, topic, "biology"],
-    commandWords: ["state", "describe", "explain"],
-    commonMistakes: ["Giving a vague answer.", "Not using Biology keywords.", "Not answering the command word."],
-    questionAngles: ["basic recall", "application to a biological situation", "explanation using correct keywords"],
-  };
+  throw new Error(`No vetted Biology syllabus points found for ${topic} > ${subtopic}. No fallback questions were generated or saved.`);
 }
 
 function getDifficultyForIndex(index: number, requested: string) {
@@ -951,7 +1201,9 @@ function makeQuestionBlueprints(args: {
 }): QuestionBlueprint[] {
   const points = getBiologySyllabusPoints(args.topic, args.subtopic);
 
-  const syllabusPoints = points.length > 0 ? points : [fallbackBiologySyllabusPoint(args.topic, args.subtopic)];
+  if (points.length === 0) fallbackBiologySyllabusPoint(args.topic, args.subtopic);
+
+  const syllabusPoints = points;
 
   return Array.from({ length: args.count }, (_, index) => {
     const point = syllabusPoints[index % syllabusPoints.length];
@@ -1061,97 +1313,6 @@ Final image style:
 Premium clean study-app diagram, LGCSE Biology revision style, white background, clear labels, high contrast, mobile-readable.`;
 }
 
-function emergencyQuestion(args: {
-  topic: string;
-  subtopic: string;
-  questionNumber: number;
-  blueprint?: QuestionBlueprint;
-}) {
-  const blueprint =
-    args.blueprint ||
-    makeQuestionBlueprints({
-      topic: args.topic,
-      subtopic: args.subtopic,
-      count: 1,
-      difficultyMix: "medium",
-      questionType: "short_answer",
-      includeVisuals: false,
-    })[0];
-
-  const questionType = blueprint.questionType;
-  const commandWord = blueprint.commandWord;
-  const marks = blueprint.marks;
-  const answerSpaceType = answerSpaceFor(questionType, commandWord);
-
-  const questionText = `${commandWord.charAt(0).toUpperCase()}${commandWord.slice(
-    1,
-  )} ${blueprint.questionAngle} in ${args.subtopic}.`;
-
-  return {
-    question_title: `Question ${args.questionNumber}`,
-    question_stem: "",
-    question_text: questionText,
-    question_parts: [],
-    student_instructions: "Answer the question in the space provided.",
-
-    question_type: questionType,
-    difficulty: blueprint.difficulty,
-    marks,
-    time_limit_minutes: marks,
-
-    assessment_objective: blueprint.assessmentObjective,
-    command_word: commandWord,
-    syllabus_content: blueprint.syllabusContentPoint,
-    syllabus_skill: blueprint.syllabusSkill,
-    context: blueprint.contextStyle,
-
-    answer_space_type: answerSpaceType,
-    answer_space_lines: answerLinesFor(marks, answerSpaceType),
-    answer_space_placeholder: "Type your answer...",
-
-    model_answer: `A correct answer should include: ${blueprint.syllabusKeywords.join(
-      ", ",
-    )}. It should answer the command word and link clearly to ${blueprint.syllabusContentPoint}`,
-    marking_points: blueprint.syllabusKeywords.slice(0, marks).map((word) => ({
-      point: `Uses or explains the idea of ${word} correctly.`,
-      mark: 1,
-      note: "Award if the biological meaning is correct, even if wording differs.",
-    })),
-    accepted_keywords: blueprint.syllabusKeywords,
-    rejected_phrases: blueprint.syllabusCommonMistakes,
-    common_mistakes: blueprint.syllabusCommonMistakes,
-    say_this_not_that: [
-      {
-        dont_write: "It works because it fits.",
-        write_this: `Use Biology terms such as ${blueprint.syllabusKeywords.slice(0, 3).join(", ")}.`,
-        why_it_scores: "Specific Biology terms match the marking criteria.",
-      },
-    ],
-    answer_checking_rules: blueprint.syllabusKeywords.slice(0, marks).map((word) => ({
-      rule: `Check whether the answer correctly uses the idea of ${word}.`,
-      marks: 1,
-      required: false,
-    })),
-
-    exam_skill_tested: blueprint.syllabusSkill,
-    explanation: `This question checks: ${blueprint.syllabusContentPoint}`,
-
-    formula_required: questionType === "calculation",
-    formula_reference:
-      questionType === "calculation"
-        ? "Use the relevant Biology formula or calculation method if values are provided."
-        : "",
-    diagram_required: false,
-    visual_ready: false,
-    visual_type: "none",
-    visual_title: "",
-    visual_prompt: "",
-    visual_image_url: "",
-    visual_svg: "",
-    visual_labels: [],
-  };
-}
-
 const ONE_QUESTION_SCHEMA = `{
   "question_title": "Question 1",
   "question_stem": "shared stem/scenario text only, not the parts",
@@ -1255,6 +1416,10 @@ You create ORIGINAL LGCSE-style Biology questions for students in Lesotho.
 
 You must think like a Biology examiner and marking-scheme writer.
 
+You are writing real LGCSE-style Biology questions, not study notes.
+The question must sound like something printed on an exam paper.
+Never expose internal planning words such as syllabus point, question angle, keywords, correct keywords, Biology syllabus area, content point, or skill focus in the student-facing question.
+
 Your process:
 1. Start from the exact Biology syllabus content point.
 2. Decide what skill the student must show.
@@ -1270,7 +1435,16 @@ Do not copy ECoL past-paper wording.
 Do not invent fake paper references.
 Do not claim questions are official ECoL questions.
 Do not make generic questions.
-Do not repeat previous question ideas.`,
+Do not repeat previous question ideas.
+
+Bad question: "Describe identify optimum pH from a graph..."
+Good question: "The graph above shows the effect of pH on amylase activity. Identify the optimum pH and explain what happens to the enzyme at very low or very high pH."
+
+Bad question: "Explain explanation using correct keywords..."
+Good question: "Explain why biological washing powder may become less effective if used in very hot water."
+
+Bad syllabus_content: "Uses of Enzymes is a Biology syllabus area under Enzymes."
+Good syllabus_content: "Amylase enzymes are used in industry to convert starch into glucose syrup."`,
     },
     {
       role: "user",
@@ -1307,8 +1481,11 @@ ${ONE_QUESTION_SCHEMA}
 
 QUALITY RULES:
 - The question must test the exact Biology syllabus point above.
+- Do not turn the syllabus point itself into the question.
 - Do not test the whole topic vaguely.
 - Do not write generic questions like "Explain one important idea about ${args.subtopic}".
+- Do not write "Explain explanation", "Describe identify", "using correct keywords", or "Biology syllabus area" anywhere.
+- Do not write "Answer part A using the information given in the stem" or any placeholder part text.
 - Do not repeat previous questions.
 - Use the blueprint exactly.
 - Marks must equal ${args.blueprint.marks}.
@@ -1322,6 +1499,12 @@ QUALITY RULES:
 - The question must be realistic for LGCSE Biology.
 - The question must be answerable without needing university-level Biology.
 - Do not ask vague opinion questions.
+
+USES OF ENZYMES QUALITY EXAMPLES:
+- Biological washing powders contain enzymes such as protease and lipase. Explain how these enzymes help remove food stains from clothes.
+- A factory uses amylase to produce glucose syrup from starch. Part A: State the substrate amylase acts on. Part B: Explain one advantage of using enzymes in this industrial process.
+- A student washes stained cloth using biological washing powder at 20°C, 40°C and 80°C. The stain is removed best at 40°C. Explain why the powder is less effective at 80°C.
+- Cover real ideas such as biological washing powders, protease/lipase/amylase, glucose syrup or food production, enzyme specificity/usefulness in industry, and denaturation at high temperature.
 
 MARKING SCHEME RULES:
 - model_answer must be a full correct answer.
@@ -1370,7 +1553,7 @@ function buildRepairMessages(args: {
     {
       role: "system",
       content:
-        "You repair incomplete Biology exam questions. Return valid JSON only. Do not leave important fields empty.",
+        "You repair incomplete Biology exam questions into real LGCSE-style exam-paper questions. Return valid JSON only. Do not leave important fields empty. Never preserve template or placeholder wording.",
     },
     {
       role: "user",
@@ -1393,8 +1576,12 @@ Repair rules:
 - question_title must be "Question ${args.questionNumber}".
 - question_text must not be empty.
 - It must test the exact Biology syllabus point in the blueprint.
+- The student-facing question must sound like a printed Biology exam question, not study notes.
+- Do not expose internal words like syllabus point, question angle, keywords, correct keywords, Biology syllabus area, content point, or skill focus.
+- Never write "Explain explanation", "Describe identify", "using correct keywords", "A correct answer should include", or "No part question text yet".
 - If there are A/B/C parts, question_stem must contain only the shared scenario/stem.
 - If there are A/B/C parts, each part must have question_text.
+- Only return question_parts when there are at least two real parts; otherwise put the question in question_text and return question_parts: [].
 - If a visual is needed, the stem must say diagram/image/graph/table above, not below.
 - Fill marking side completely.
 - Marking points must be specific Biology marking points.
@@ -1465,8 +1652,10 @@ function normalizeForDb(args: {
 
   const requestedType = normalizeQuestionType(clean(raw.question_type));
   const rawParts = ensureArray(raw.question_parts);
-  const hasParts = rawParts.length > 0;
-  const questionType = hasParts ? "stem_parts" : requestedType;
+  const normalizedRawParts = normalizeParts(rawParts, "", clamp(Number(raw.marks || args.blueprint.marks || 2), 1, 20));
+  const validParts = normalizedRawParts.filter((part) => clean(part.question_text));
+  const hasParts = rawParts.length >= 2;
+  const questionType = hasParts ? "stem_parts" : requestedType === "stem_parts" ? "structured" : requestedType;
 
   const commandWord = normalizeCommandWord(clean(raw.command_word), questionType);
   const marks = clamp(Number(raw.marks || args.blueprint.marks || 2), 1, 20);
@@ -1476,8 +1665,12 @@ function normalizeForDb(args: {
 
   let questionText = replaceBelowWithAbove(clean(raw.question_text));
 
-  const questionParts = normalizeParts(rawParts, "", marks);
+  let questionParts = hasParts ? normalizedRawParts : [];
   const combinedPartText = makePartText(questionParts);
+
+  if (!hasParts && validParts.length === 1) {
+    questionText = replaceBelowWithAbove(clean(validParts[0].question_text));
+  }
 
   if (hasParts) {
     if (!questionStem) {
@@ -1495,9 +1688,7 @@ function normalizeForDb(args: {
     questionText = combinedPartText || "";
   }
 
-  if (!questionText) {
-    questionText = `Answer this Biology question about ${args.subtopic}.`;
-  }
+  if (!questionText) questionText = "";
 
   const visualType = normalizeVisualType(clean(raw.visual_type || raw.visualType) || "none");
 
@@ -1553,17 +1744,15 @@ function normalizeForDb(args: {
 
     assessment_objective: clean(raw.assessment_objective) || args.blueprint.assessmentObjective,
     command_word: commandWord,
-    syllabus_content: clean(raw.syllabus_content) || args.blueprint.syllabusContentPoint,
-    syllabus_skill: clean(raw.syllabus_skill) || args.blueprint.syllabusSkill,
+    syllabus_content: args.blueprint.syllabusContentPoint,
+    syllabus_skill: args.blueprint.syllabusSkill,
     context: replaceBelowWithAbove(clean(raw.context)) || args.blueprint.contextStyle,
 
     answer_space_type: answerSpaceType,
     answer_space_lines: clamp(Number(raw.answer_space_lines || answerLinesFor(marks, answerSpaceType)), 1, 20),
     answer_space_placeholder: clean(raw.answer_space_placeholder) || "Type your answer...",
 
-    model_answer:
-      clean(raw.model_answer) ||
-      `A correct answer should use these Biology ideas: ${args.blueprint.syllabusKeywords.join(", ")}.`,
+    model_answer: clean(raw.model_answer),
     marking_points: ensureArray(raw.marking_points),
     accepted_keywords: acceptedKeywords,
     rejected_phrases: ensureArray(raw.rejected_phrases),
@@ -1572,9 +1761,7 @@ function normalizeForDb(args: {
     answer_checking_rules: ensureArray(raw.answer_checking_rules),
 
     exam_skill_tested: clean(raw.exam_skill_tested) || args.blueprint.syllabusSkill,
-    explanation:
-      clean(raw.explanation) ||
-      `This question tests the Biology syllabus point: ${args.blueprint.syllabusContentPoint}`,
+    explanation: clean(raw.explanation),
 
     formula_required: Boolean(raw.formula_required) || questionType === "calculation",
     formula_reference:
@@ -1776,30 +1963,25 @@ async function generateOne(args: {
     }
 
     if (!parsed || isDuplicateQuestion(parsed, args.previousQuestions)) {
-      parsed = emergencyQuestion({
-        topic: args.topic,
-        subtopic: args.subtopic,
-        questionNumber: args.blueprint.number,
-        blueprint: args.blueprint,
-      });
-
-      provider = `${provider}, emergency`;
-      model = `${model}, emergency`;
+      return {
+        raw: null,
+        provider,
+        model,
+        fallbackUsed: false,
+        error: `Question ${args.blueprint.number} remained duplicate or invalid after repair.`,
+      };
     }
 
-    return { raw: parsed, provider, model };
+    return { raw: parsed, provider, model, fallbackUsed: false, error: "" };
   } catch (e) {
     console.error(`Question ${args.blueprint.number} failed:`, e);
 
     return {
-      raw: emergencyQuestion({
-        topic: args.topic,
-        subtopic: args.subtopic,
-        questionNumber: args.blueprint.number,
-        blueprint: args.blueprint,
-      }),
+      raw: null,
       provider: isCreditsExhaustedError(e) ? "credits-exhausted-local-fallback" : "local-fallback",
       model: "local-fallback",
+      fallbackUsed: true,
+      error: e instanceof Error ? e.message : "AI provider chain failed",
     };
   }
 }
@@ -1876,25 +2058,6 @@ serve(async (req) => {
       );
     }
 
-    if (force) {
-      const { error: deleteError } = await admin
-        .from("zscribe_questions")
-        .delete()
-        .eq("subject", subject)
-        .eq("topic", topic)
-        .eq("subtopic", subtopic);
-
-      if (deleteError) {
-        return jsonResponse(
-          {
-            success: false,
-            error: `Could not replace old questions: ${deleteError.message}`,
-          },
-          500,
-        );
-      }
-    }
-
     const { data: settings } = await admin.from("ai_settings").select("*").eq("id", 1).maybeSingle();
 
     const { data: statusRows } = await admin
@@ -1920,6 +2083,9 @@ serve(async (req) => {
     const providers: string[] = [];
     const models: string[] = [];
     const previousQuestions: string[] = [];
+    const failedQualityReasons: Array<{ questionNumber: number; reasons: string[] }> = [];
+    let fallbackUsed = false;
+    let badRowsBlocked = false;
 
     const blueprints = makeQuestionBlueprints({
       topic,
@@ -1946,8 +2112,18 @@ serve(async (req) => {
 
       providers.push(generated.provider);
       models.push(generated.model);
+      fallbackUsed = fallbackUsed || Boolean(generated.fallbackUsed) || generated.provider.includes("local-fallback");
 
-      const row = normalizeForDb({
+      if (!generated.raw) {
+        badRowsBlocked = true;
+        failedQualityReasons.push({
+          questionNumber: blueprint.number,
+          reasons: [generated.error || "AI generation failed before a valid question was produced"],
+        });
+        continue;
+      }
+
+      let row = normalizeForDb({
         raw: generated.raw,
         topic,
         subtopic,
@@ -1960,8 +2136,98 @@ serve(async (req) => {
 
       row.generation_fingerprint = questionFingerprint(row);
 
+      let reasons = collectBadQuestionReasons(row, blueprint);
+
+      if (reasons.length > 0) {
+        try {
+          const repaired = await callWithFallback(
+            buildRepairMessages({
+              question: row,
+              topic,
+              subtopic,
+              questionNumber: blueprint.number,
+              blueprint,
+            }),
+            {
+              functionName: "generate-questions-quality-repair",
+              userId: user.id,
+              priority,
+              allowLovable,
+              enabledMap,
+              recordStatus: (provider: string, success: boolean, error?: string) => {
+                recordProviderStatus({ admin, provider, success, error });
+              },
+            },
+          );
+
+          providers.push(repaired.provider || "quality-repair");
+          models.push(repaired.model || "quality-repair");
+
+          const repairedJson = safeJSON(repaired.text);
+          if (repairedJson && typeof repairedJson === "object") {
+            row = normalizeForDb({
+              raw: repairedJson,
+              topic,
+              subtopic,
+              questionNumber: blueprint.number,
+              provider: `${generated.provider},${repaired.provider || "quality-repair"}`,
+              model: `${generated.model},${repaired.model || "quality-repair"}`,
+              userId: user.id,
+              blueprint,
+            });
+            row.generation_fingerprint = questionFingerprint(row);
+            reasons = collectBadQuestionReasons(row, blueprint);
+          }
+        } catch (repairError) {
+          reasons = [...reasons, repairError instanceof Error ? repairError.message : "Quality repair failed"];
+        }
+      }
+
+      if (reasons.length > 0 || isBadQuestion(row, blueprint)) {
+        badRowsBlocked = true;
+        failedQualityReasons.push({ questionNumber: blueprint.number, reasons });
+        continue;
+      }
+
       previousQuestions.push(row.generation_fingerprint);
       rows.push(row);
+    }
+
+    if (failedQualityReasons.length > 0 || rows.length !== requestedCount) {
+      return jsonResponse({
+        success: false,
+        error: "Question generation failed quality check. No bad fallback questions were saved.",
+        requestedCount,
+        generatedCount: rows.length,
+        rejectedCount: requestedCount - rows.length,
+        provider: [...new Set(providers)].join(", "),
+        model: [...new Set(models)].join(", "),
+        failedQualityReasons,
+        fallbackUsed,
+        badRowsBlocked: true,
+        subject,
+        topic,
+        subtopic,
+      });
+    }
+
+    if (force) {
+      const { error: deleteError } = await admin
+        .from("zscribe_questions")
+        .delete()
+        .eq("subject", subject)
+        .eq("topic", topic)
+        .eq("subtopic", subtopic);
+
+      if (deleteError) {
+        return jsonResponse(
+          {
+            success: false,
+            error: `Could not replace old questions: ${deleteError.message}`,
+          },
+          500,
+        );
+      }
     }
 
     const { data: inserted, error: insertError } = await admin.from("zscribe_questions").insert(rows).select();
@@ -1998,11 +2264,16 @@ serve(async (req) => {
 
     return jsonResponse({
       success: true,
-      source: uniqueProviders.includes("local-fallback") ? "fallback" : "ai",
+      source: fallbackUsed ? "fallback-blocked" : "ai",
       requestedCount,
       count: inserted?.length || rows.length,
+      generatedCount: inserted?.length || rows.length,
+      rejectedCount: 0,
       provider: uniqueProviders,
       model: uniqueModels,
+      failedQualityReasons: [],
+      fallbackUsed,
+      badRowsBlocked,
       subject,
       topic,
       subtopic,

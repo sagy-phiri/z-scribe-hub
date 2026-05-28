@@ -99,9 +99,14 @@ type ZscribeQuestion = {
 type DebugState = {
   requested?: number | string;
   returned?: number | string;
+  generated?: number | string;
+  rejected?: number | string;
   loadedInUI?: number;
   provider?: string;
   model?: string;
+  failedQualityReasons?: any[];
+  fallbackUsed?: boolean;
+  badRowsBlocked?: boolean;
   backendSubject?: string;
   backendTopic?: string;
   backendSubtopic?: string;
@@ -195,6 +200,36 @@ function ensureArray(value: unknown): any[] {
   return [];
 }
 
+const BLOCKED_GENERATED_PHRASES = [
+  "is a Biology syllabus area",
+  "Explain explanation",
+  "Describe identify",
+  "using correct keywords",
+  "Answer part A using the information given in the stem",
+  "Answer part B using the information given in the stem",
+  "No part question text yet",
+  "A correct answer should include",
+  "basic recall",
+  "application to a biological situation",
+  "explanation using correct keywords",
+];
+
+function hasBlockedGeneratedPhrase(value: unknown): boolean {
+  const text = JSON.stringify(value ?? "").toLowerCase();
+  return BLOCKED_GENERATED_PHRASES.some((phrase) => text.includes(phrase.toLowerCase()));
+}
+
+function isBlockedGeneratedQuestion(q: ZscribeQuestion) {
+  return hasBlockedGeneratedPhrase({
+    question_text: q.question_text,
+    question_stem: q.question_stem,
+    question_parts: q.question_parts,
+    model_answer: q.model_answer,
+    marking_points: q.marking_points,
+    syllabus_content: q.syllabus_content,
+  });
+}
+
 function replaceBelowWithAbove(text: string) {
   return clean(text).replace(
     /(diagram|figure|image|table|graph) below/gi,
@@ -281,7 +316,7 @@ function getDisplayQuestionText(q: ZscribeQuestion | null) {
 
   const parts = ensureArray(q.question_parts) as QuestionPart[];
 
-  if (parts.length > 0) {
+  if (parts.length >= 2 && parts.every((part) => clean(part.question_text))) {
     return parts
       .map((part, index) => {
         const label = clean(part.label) || String.fromCharCode(65 + index);
@@ -294,6 +329,10 @@ function getDisplayQuestionText(q: ZscribeQuestion | null) {
       })
       .filter(Boolean)
       .join("\n\n");
+  }
+
+  if (parts.length === 1 && clean(parts[0].question_text)) {
+    return replaceBelowWithAbove(clean(parts[0].question_text));
   }
 
   const rawText = replaceBelowWithAbove(clean(q.question_text));
@@ -453,6 +492,21 @@ const QuestionsStudio = () => {
       if (error) throw error;
 
       if (!data?.success) {
+        setDebug((prev) => ({
+          ...prev,
+          requested: data?.requestedCount ?? prev.requested,
+          returned: data?.generatedCount ?? data?.count ?? 0,
+          generated: data?.generatedCount ?? 0,
+          rejected: data?.rejectedCount ?? "",
+          provider: data?.provider ?? "",
+          model: data?.model ?? "",
+          failedQualityReasons: data?.failedQualityReasons ?? [],
+          fallbackUsed: Boolean(data?.fallbackUsed),
+          badRowsBlocked: Boolean(data?.badRowsBlocked),
+          backendSubject: data?.subject,
+          backendTopic: data?.topic,
+          backendSubtopic: data?.subtopic,
+        }));
         throw new Error(data?.error || "Generation failed");
       }
 
@@ -461,9 +515,14 @@ const QuestionsStudio = () => {
       setDebug({
         requested: data.requestedCount,
         returned: data.count,
+        generated: data.generatedCount ?? data.count,
+        rejected: data.rejectedCount ?? 0,
         loadedInUI: returnedQuestions.length,
         provider: data.provider,
         model: data.model,
+        failedQualityReasons: data.failedQualityReasons ?? [],
+        fallbackUsed: Boolean(data.fallbackUsed),
+        badRowsBlocked: Boolean(data.badRowsBlocked),
         backendSubject: data.subject,
         backendTopic: data.topic,
         backendSubtopic: data.subtopic,
@@ -800,15 +859,25 @@ const QuestionsStudio = () => {
             <CardContent className="grid gap-2 text-sm md:grid-cols-3">
               <p>requested: {debug.requested ?? ""}</p>
               <p>returned: {debug.returned ?? ""}</p>
+              <p>generated: {debug.generated ?? ""}</p>
+              <p>rejected: {debug.rejected ?? ""}</p>
               <p>loaded in UI: {debug.loadedInUI ?? 0}</p>
               <p>provider: {debug.provider ?? ""}</p>
               <p>model: {debug.model ?? ""}</p>
+              <p>fallback used: {debug.fallbackUsed ? "yes" : "no"}</p>
+              <p>bad rows blocked: {debug.badRowsBlocked ? "yes" : "no"}</p>
               <p>
                 selected: {subject} › {topic} › {subtopic}
               </p>
               <p className="md:col-span-3">
                 backend: {debug.backendSubject ?? ""} › {debug.backendTopic ?? ""} › {debug.backendSubtopic ?? ""}
               </p>
+              {ensureArray(debug.failedQualityReasons).length > 0 && (
+                <div className="md:col-span-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                  <p className="mb-1 font-bold">Failed quality reasons</p>
+                  <pre className="whitespace-pre-wrap">{JSON.stringify(debug.failedQualityReasons, null, 2)}</pre>
+                </div>
+              )}
             </CardContent>
           </Card>
         )}
@@ -1303,13 +1372,16 @@ function PracticePreview({
   const [partAnswers, setPartAnswers] = useState<Record<string, string>>({});
   const [currentPartIndex, setCurrentPartIndex] = useState(0);
 
-  const parts = ensureArray(question.question_parts) as QuestionPart[];
-  const hasParts = parts.length > 0;
+  const rawParts = ensureArray(question.question_parts) as QuestionPart[];
+  const invalidGeneratedPart = rawParts.some((part) => !clean(part.question_text));
+  const parts = rawParts.filter((part) => clean(part.question_text));
+  const hasParts = parts.length >= 2;
   const totalSteps = hasParts ? parts.length : 1;
   const activePart = hasParts ? parts[currentPartIndex] : null;
 
   const prettyText = formatMathText(displayText);
   const prettyStem = formatMathText(question.question_stem || "");
+  const blockedGeneratedQuestion = isBlockedGeneratedQuestion(question);
 
   const goPrev = () => {
     setCurrentPartIndex((prev) => Math.max(prev - 1, 0));
@@ -1426,7 +1498,19 @@ function PracticePreview({
           </div>
         )}
 
-        {hasParts ? (
+        {invalidGeneratedPart && (
+          <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm font-semibold text-destructive">
+            Invalid generated part — edit or regenerate.
+          </div>
+        )}
+
+        {blockedGeneratedQuestion && (
+          <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm font-semibold text-destructive">
+            Invalid generated question — edit or regenerate.
+          </div>
+        )}
+
+        {blockedGeneratedQuestion ? null : hasParts ? (
           <div className="space-y-4">
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-5">
               <div className="mb-3 flex items-center justify-between gap-2">
@@ -1438,7 +1522,7 @@ function PracticePreview({
               </div>
 
               <p className={`whitespace-pre-wrap font-bold ${getQuestionTextClass(activePart?.question_text || "")}`}>
-                {formatMathText(activePart?.question_text || "No part question text yet.")}
+                {formatMathText(activePart?.question_text || "Invalid generated part — edit or regenerate.")}
               </p>
             </div>
 
