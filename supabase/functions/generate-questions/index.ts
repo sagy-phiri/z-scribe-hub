@@ -2054,30 +2054,25 @@ async function generateOne(args: {
     }
 
     if (!parsed || isDuplicateQuestion(parsed, args.previousQuestions)) {
-      parsed = emergencyQuestion({
-        topic: args.topic,
-        subtopic: args.subtopic,
-        questionNumber: args.blueprint.number,
-        blueprint: args.blueprint,
-      });
-
-      provider = `${provider}, emergency`;
-      model = `${model}, emergency`;
+      return {
+        raw: null,
+        provider,
+        model,
+        fallbackUsed: false,
+        error: `Question ${args.blueprint.number} remained duplicate or invalid after repair.`,
+      };
     }
 
-    return { raw: parsed, provider, model };
+    return { raw: parsed, provider, model, fallbackUsed: false, error: "" };
   } catch (e) {
     console.error(`Question ${args.blueprint.number} failed:`, e);
 
     return {
-      raw: emergencyQuestion({
-        topic: args.topic,
-        subtopic: args.subtopic,
-        questionNumber: args.blueprint.number,
-        blueprint: args.blueprint,
-      }),
+      raw: null,
       provider: isCreditsExhaustedError(e) ? "credits-exhausted-local-fallback" : "local-fallback",
       model: "local-fallback",
+      fallbackUsed: true,
+      error: e instanceof Error ? e.message : "AI provider chain failed",
     };
   }
 }
