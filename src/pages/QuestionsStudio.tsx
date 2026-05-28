@@ -99,9 +99,14 @@ type ZscribeQuestion = {
 type DebugState = {
   requested?: number | string;
   returned?: number | string;
+  generated?: number | string;
+  rejected?: number | string;
   loadedInUI?: number;
   provider?: string;
   model?: string;
+  failedQualityReasons?: any[];
+  fallbackUsed?: boolean;
+  badRowsBlocked?: boolean;
   backendSubject?: string;
   backendTopic?: string;
   backendSubtopic?: string;
@@ -281,7 +286,7 @@ function getDisplayQuestionText(q: ZscribeQuestion | null) {
 
   const parts = ensureArray(q.question_parts) as QuestionPart[];
 
-  if (parts.length > 0) {
+  if (parts.length >= 2) {
     return parts
       .map((part, index) => {
         const label = clean(part.label) || String.fromCharCode(65 + index);
@@ -294,6 +299,10 @@ function getDisplayQuestionText(q: ZscribeQuestion | null) {
       })
       .filter(Boolean)
       .join("\n\n");
+  }
+
+  if (parts.length === 1 && clean(parts[0].question_text)) {
+    return replaceBelowWithAbove(clean(parts[0].question_text));
   }
 
   const rawText = replaceBelowWithAbove(clean(q.question_text));
