@@ -462,6 +462,21 @@ const QuestionsStudio = () => {
       if (error) throw error;
 
       if (!data?.success) {
+        setDebug((prev) => ({
+          ...prev,
+          requested: data?.requestedCount ?? prev.requested,
+          returned: data?.generatedCount ?? data?.count ?? 0,
+          generated: data?.generatedCount ?? 0,
+          rejected: data?.rejectedCount ?? "",
+          provider: data?.provider ?? "",
+          model: data?.model ?? "",
+          failedQualityReasons: data?.failedQualityReasons ?? [],
+          fallbackUsed: Boolean(data?.fallbackUsed),
+          badRowsBlocked: Boolean(data?.badRowsBlocked),
+          backendSubject: data?.subject,
+          backendTopic: data?.topic,
+          backendSubtopic: data?.subtopic,
+        }));
         throw new Error(data?.error || "Generation failed");
       }
 
@@ -470,9 +485,14 @@ const QuestionsStudio = () => {
       setDebug({
         requested: data.requestedCount,
         returned: data.count,
+        generated: data.generatedCount ?? data.count,
+        rejected: data.rejectedCount ?? 0,
         loadedInUI: returnedQuestions.length,
         provider: data.provider,
         model: data.model,
+        failedQualityReasons: data.failedQualityReasons ?? [],
+        fallbackUsed: Boolean(data.fallbackUsed),
+        badRowsBlocked: Boolean(data.badRowsBlocked),
         backendSubject: data.subject,
         backendTopic: data.topic,
         backendSubtopic: data.subtopic,
