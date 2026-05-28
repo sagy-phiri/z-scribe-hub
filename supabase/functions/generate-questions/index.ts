@@ -837,6 +837,113 @@ function hasArray(value: unknown) {
   return Array.isArray(value) && value.length > 0;
 }
 
+const BAD_QUESTION_PHRASES = [
+  "is a biology syllabus area",
+  "explain explanation",
+  "describe identify",
+  "using correct keywords",
+  "answer part a using the information given in the stem",
+  "answer part b using the information given in the stem",
+  "no part question text yet",
+  "a correct answer should include",
+  "basic recall",
+  "application to a biological situation",
+  "explanation using correct keywords",
+  "answer this biology question about",
+  "this question tests the biology syllabus point",
+];
+
+const GENERIC_MODEL_ANSWER_PHRASES = [
+  "a correct answer should use these biology ideas",
+  "it should answer the command word",
+  "uses or explains the idea of",
+  "check whether the answer correctly uses the idea of",
+];
+
+function flattenQualityText(value: unknown): string {
+  if (value == null) return "";
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value)) return value.map(flattenQualityText).join(" \n ");
+  if (typeof value === "object") return Object.values(value as Record<string, unknown>).map(flattenQualityText).join(" \n ");
+  return "";
+}
+
+function includesBadPhrase(value: unknown, phrases = BAD_QUESTION_PHRASES) {
+  const haystack = normalizeTextForCompare(flattenQualityText(value));
+  return phrases.find((phrase) => haystack.includes(normalizeTextForCompare(phrase))) || "";
+}
+
+function biologyKeywordOverlap(keywords: unknown[], blueprint: QuestionBlueprint) {
+  const candidate = new Set(keywords.map((k) => normalizeTextForCompare(String(k))).filter(Boolean));
+  return blueprint.syllabusKeywords.some((keyword) => candidate.has(normalizeTextForCompare(keyword)));
+}
+
+function collectBadQuestionReasons(row: any, blueprint: QuestionBlueprint) {
+  const reasons: string[] = [];
+  const parts = ensureArray(row.question_parts);
+  const questionText = clean(row.question_text);
+  const questionStem = clean(row.question_stem);
+  const searchable = {
+    question_text: row.question_text,
+    question_stem: row.question_stem,
+    question_parts: parts.map((part: any) => part?.question_text ?? part?.questionText ?? part?.text ?? ""),
+    model_answer: row.model_answer,
+    marking_points: row.marking_points,
+    syllabus_content: row.syllabus_content,
+  };
+  const badPhrase = includesBadPhrase(searchable);
+
+  if (badPhrase) reasons.push(`blocked placeholder phrase: ${badPhrase}`);
+  if (!questionText && parts.length === 0) reasons.push("missing question_text or question_parts");
+  if (parts.length === 1) reasons.push("single question_part must be converted to normal question");
+
+  if (parts.length >= 2) {
+    if (!questionStem) reasons.push("multipart question missing question_stem");
+    const stemNorm = normalizeTextForCompare(questionStem);
+
+    parts.forEach((part: any, index: number) => {
+      const label = clean(part?.label) || String.fromCharCode(65 + index);
+      const partText = clean(part?.question_text || part?.questionText || part?.text);
+      const partMarks = clamp(Number(part?.marks || part?.mark || 1), 1, 20);
+      const partMarkingPoints = ensureArray(part?.marking_points || part?.markingPoints);
+      const partRules = ensureArray(part?.answer_checking_rules || part?.answerCheckingRules);
+
+      if (!partText) reasons.push(`Question ${blueprint.number} part ${label} missing question_text`);
+      if (includesBadPhrase(partText)) reasons.push(`Question ${blueprint.number} part ${label} contains placeholder text`);
+      if (!clean(part?.command_word || part?.commandWord)) reasons.push(`Question ${blueprint.number} part ${label} missing command_word`);
+      if (!clean(part?.model_answer || part?.modelAnswer)) reasons.push(`Question ${blueprint.number} part ${label} missing model_answer`);
+      if (partMarkingPoints.length < Math.max(partMarks, 1)) reasons.push(`Question ${blueprint.number} part ${label} has too few marking points`);
+      if (partRules.length === 0) reasons.push(`Question ${blueprint.number} part ${label} missing answer_checking_rules`);
+      if (partText && stemNorm.includes(normalizeTextForCompare(partText).slice(0, 80))) {
+        reasons.push(`Question ${blueprint.number} stem appears to contain part ${label}`);
+      }
+    });
+  }
+
+  const marks = clamp(Number(row.marks || blueprint.marks || 1), 1, 20);
+  const markingPoints = ensureArray(row.marking_points);
+  const acceptedKeywords = ensureArray(row.accepted_keywords);
+  const checkingRules = ensureArray(row.answer_checking_rules);
+  const modelAnswer = clean(row.model_answer);
+  const syllabusContent = clean(row.syllabus_content);
+
+  if (markingPoints.length < Math.max(marks, 1)) reasons.push("marking_points length is lower than marks");
+  if (!modelAnswer || modelAnswer.length < 20) reasons.push("model_answer missing or too short");
+  if (includesBadPhrase(modelAnswer, GENERIC_MODEL_ANSWER_PHRASES)) reasons.push("model_answer is generic/template text");
+  if (!syllabusContent || syllabusContent !== blueprint.syllabusContentPoint) reasons.push("syllabus_content is not the selected Biology content point");
+  if (!biologyKeywordOverlap(acceptedKeywords, blueprint)) reasons.push("accepted_keywords do not include Biology terms from the content point");
+  if (checkingRules.length === 0) reasons.push("answer_checking_rules empty");
+  if (clean(row.question_title) !== `Question ${blueprint.number}`) reasons.push("question_title does not match question number");
+  if (Number(row.sort_order) !== blueprint.number) reasons.push("sort_order does not match question number");
+  if (!clean(row.generation_fingerprint)) reasons.push("generation_fingerprint missing");
+
+  return reasons;
+}
+
+function isBadQuestion(row: any, blueprint: QuestionBlueprint) {
+  return collectBadQuestionReasons(row, blueprint).length > 0;
+}
+
 function qualityScore(q: any) {
   let score = 0;
 
