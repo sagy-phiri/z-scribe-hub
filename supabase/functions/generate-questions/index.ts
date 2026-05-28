@@ -1642,7 +1642,7 @@ function buildRepairMessages(args: {
     {
       role: "system",
       content:
-        "You repair incomplete Biology exam questions. Return valid JSON only. Do not leave important fields empty.",
+        "You repair incomplete Biology exam questions into real LGCSE-style exam-paper questions. Return valid JSON only. Do not leave important fields empty. Never preserve template or placeholder wording.",
     },
     {
       role: "user",
@@ -1665,8 +1665,12 @@ Repair rules:
 - question_title must be "Question ${args.questionNumber}".
 - question_text must not be empty.
 - It must test the exact Biology syllabus point in the blueprint.
+- The student-facing question must sound like a printed Biology exam question, not study notes.
+- Do not expose internal words like syllabus point, question angle, keywords, correct keywords, Biology syllabus area, content point, or skill focus.
+- Never write "Explain explanation", "Describe identify", "using correct keywords", "A correct answer should include", or "No part question text yet".
 - If there are A/B/C parts, question_stem must contain only the shared scenario/stem.
 - If there are A/B/C parts, each part must have question_text.
+- Only return question_parts when there are at least two real parts; otherwise put the question in question_text and return question_parts: [].
 - If a visual is needed, the stem must say diagram/image/graph/table above, not below.
 - Fill marking side completely.
 - Marking points must be specific Biology marking points.
