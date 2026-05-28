@@ -1833,8 +1833,8 @@ function normalizeForDb(args: {
 
     assessment_objective: clean(raw.assessment_objective) || args.blueprint.assessmentObjective,
     command_word: commandWord,
-    syllabus_content: clean(raw.syllabus_content) || args.blueprint.syllabusContentPoint,
-    syllabus_skill: clean(raw.syllabus_skill) || args.blueprint.syllabusSkill,
+    syllabus_content: args.blueprint.syllabusContentPoint,
+    syllabus_skill: args.blueprint.syllabusSkill,
     context: replaceBelowWithAbove(clean(raw.context)) || args.blueprint.contextStyle,
 
     answer_space_type: answerSpaceType,
