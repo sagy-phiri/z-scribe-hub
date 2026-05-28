@@ -1342,8 +1342,10 @@ function PracticePreview({
   const [partAnswers, setPartAnswers] = useState<Record<string, string>>({});
   const [currentPartIndex, setCurrentPartIndex] = useState(0);
 
-  const parts = ensureArray(question.question_parts) as QuestionPart[];
-  const hasParts = parts.length > 0;
+  const rawParts = ensureArray(question.question_parts) as QuestionPart[];
+  const invalidGeneratedPart = rawParts.some((part) => !clean(part.question_text));
+  const parts = rawParts.filter((part) => clean(part.question_text));
+  const hasParts = parts.length >= 2;
   const totalSteps = hasParts ? parts.length : 1;
   const activePart = hasParts ? parts[currentPartIndex] : null;
 
@@ -1462,6 +1464,12 @@ function PracticePreview({
           <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-300">
             <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Stem</p>
             <p className="whitespace-pre-wrap">{prettyStem}</p>
+          </div>
+        )}
+
+        {invalidGeneratedPart && (
+          <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm font-semibold text-destructive">
+            Invalid generated part — edit or regenerate.
           </div>
         )}
 
