@@ -1485,7 +1485,7 @@ function PracticePreview({
               </div>
 
               <p className={`whitespace-pre-wrap font-bold ${getQuestionTextClass(activePart?.question_text || "")}`}>
-                {formatMathText(activePart?.question_text || "No part question text yet.")}
+                {formatMathText(activePart?.question_text || "Invalid generated part — edit or regenerate.")}
               </p>
             </div>
 
