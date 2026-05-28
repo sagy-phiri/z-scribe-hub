@@ -1715,8 +1715,10 @@ function normalizeForDb(args: {
 
   const requestedType = normalizeQuestionType(clean(raw.question_type));
   const rawParts = ensureArray(raw.question_parts);
-  const hasParts = rawParts.length > 0;
-  const questionType = hasParts ? "stem_parts" : requestedType;
+  const normalizedRawParts = normalizeParts(rawParts, "", clamp(Number(raw.marks || args.blueprint.marks || 2), 1, 20));
+  const validParts = normalizedRawParts.filter((part) => clean(part.question_text));
+  const hasParts = validParts.length >= 2;
+  const questionType = hasParts ? "stem_parts" : requestedType === "stem_parts" ? "structured" : requestedType;
 
   const commandWord = normalizeCommandWord(clean(raw.command_word), questionType);
   const marks = clamp(Number(raw.marks || args.blueprint.marks || 2), 1, 20);
@@ -1726,8 +1728,12 @@ function normalizeForDb(args: {
 
   let questionText = replaceBelowWithAbove(clean(raw.question_text));
 
-  const questionParts = normalizeParts(rawParts, "", marks);
+  let questionParts = hasParts ? validParts : [];
   const combinedPartText = makePartText(questionParts);
+
+  if (!hasParts && validParts.length === 1) {
+    questionText = replaceBelowWithAbove(clean(validParts[0].question_text));
+  }
 
   if (hasParts) {
     if (!questionStem) {
@@ -1745,9 +1751,7 @@ function normalizeForDb(args: {
     questionText = combinedPartText || "";
   }
 
-  if (!questionText) {
-    questionText = `Answer this Biology question about ${args.subtopic}.`;
-  }
+  if (!questionText) questionText = "";
 
   const visualType = normalizeVisualType(clean(raw.visual_type || raw.visualType) || "none");
 
@@ -1811,9 +1815,7 @@ function normalizeForDb(args: {
     answer_space_lines: clamp(Number(raw.answer_space_lines || answerLinesFor(marks, answerSpaceType)), 1, 20),
     answer_space_placeholder: clean(raw.answer_space_placeholder) || "Type your answer...",
 
-    model_answer:
-      clean(raw.model_answer) ||
-      `A correct answer should use these Biology ideas: ${args.blueprint.syllabusKeywords.join(", ")}.`,
+    model_answer: clean(raw.model_answer),
     marking_points: ensureArray(raw.marking_points),
     accepted_keywords: acceptedKeywords,
     rejected_phrases: ensureArray(raw.rejected_phrases),
