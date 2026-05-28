@@ -2149,25 +2149,6 @@ serve(async (req) => {
       );
     }
 
-    if (force) {
-      const { error: deleteError } = await admin
-        .from("zscribe_questions")
-        .delete()
-        .eq("subject", subject)
-        .eq("topic", topic)
-        .eq("subtopic", subtopic);
-
-      if (deleteError) {
-        return jsonResponse(
-          {
-            success: false,
-            error: `Could not replace old questions: ${deleteError.message}`,
-          },
-          500,
-        );
-      }
-    }
-
     const { data: settings } = await admin.from("ai_settings").select("*").eq("id", 1).maybeSingle();
 
     const { data: statusRows } = await admin
@@ -2193,6 +2174,9 @@ serve(async (req) => {
     const providers: string[] = [];
     const models: string[] = [];
     const previousQuestions: string[] = [];
+    const failedQualityReasons: Array<{ questionNumber: number; reasons: string[] }> = [];
+    let fallbackUsed = false;
+    let badRowsBlocked = false;
 
     const blueprints = makeQuestionBlueprints({
       topic,
@@ -2219,8 +2203,18 @@ serve(async (req) => {
 
       providers.push(generated.provider);
       models.push(generated.model);
+      fallbackUsed = fallbackUsed || Boolean(generated.fallbackUsed) || generated.provider.includes("local-fallback");
 
-      const row = normalizeForDb({
+      if (!generated.raw) {
+        badRowsBlocked = true;
+        failedQualityReasons.push({
+          questionNumber: blueprint.number,
+          reasons: [generated.error || "AI generation failed before a valid question was produced"],
+        });
+        continue;
+      }
+
+      let row = normalizeForDb({
         raw: generated.raw,
         topic,
         subtopic,
@@ -2233,8 +2227,98 @@ serve(async (req) => {
 
       row.generation_fingerprint = questionFingerprint(row);
 
+      let reasons = collectBadQuestionReasons(row, blueprint);
+
+      if (reasons.length > 0) {
+        try {
+          const repaired = await callWithFallback(
+            buildRepairMessages({
+              question: row,
+              topic,
+              subtopic,
+              questionNumber: blueprint.number,
+              blueprint,
+            }),
+            {
+              functionName: "generate-questions-quality-repair",
+              userId: user.id,
+              priority,
+              allowLovable,
+              enabledMap,
+              recordStatus: (provider: string, success: boolean, error?: string) => {
+                recordProviderStatus({ admin, provider, success, error });
+              },
+            },
+          );
+
+          providers.push(repaired.provider || "quality-repair");
+          models.push(repaired.model || "quality-repair");
+
+          const repairedJson = safeJSON(repaired.text);
+          if (repairedJson && typeof repairedJson === "object") {
+            row = normalizeForDb({
+              raw: repairedJson,
+              topic,
+              subtopic,
+              questionNumber: blueprint.number,
+              provider: `${generated.provider},${repaired.provider || "quality-repair"}`,
+              model: `${generated.model},${repaired.model || "quality-repair"}`,
+              userId: user.id,
+              blueprint,
+            });
+            row.generation_fingerprint = questionFingerprint(row);
+            reasons = collectBadQuestionReasons(row, blueprint);
+          }
+        } catch (repairError) {
+          reasons = [...reasons, repairError instanceof Error ? repairError.message : "Quality repair failed"];
+        }
+      }
+
+      if (reasons.length > 0 || isBadQuestion(row, blueprint)) {
+        badRowsBlocked = true;
+        failedQualityReasons.push({ questionNumber: blueprint.number, reasons });
+        continue;
+      }
+
       previousQuestions.push(row.generation_fingerprint);
       rows.push(row);
+    }
+
+    if (failedQualityReasons.length > 0 || rows.length !== requestedCount) {
+      return jsonResponse({
+        success: false,
+        error: "Question generation failed quality check. No bad fallback questions were saved.",
+        requestedCount,
+        generatedCount: rows.length,
+        rejectedCount: requestedCount - rows.length,
+        provider: [...new Set(providers)].join(", "),
+        model: [...new Set(models)].join(", "),
+        failedQualityReasons,
+        fallbackUsed,
+        badRowsBlocked: true,
+        subject,
+        topic,
+        subtopic,
+      });
+    }
+
+    if (force) {
+      const { error: deleteError } = await admin
+        .from("zscribe_questions")
+        .delete()
+        .eq("subject", subject)
+        .eq("topic", topic)
+        .eq("subtopic", subtopic);
+
+      if (deleteError) {
+        return jsonResponse(
+          {
+            success: false,
+            error: `Could not replace old questions: ${deleteError.message}`,
+          },
+          500,
+        );
+      }
     }
 
     const { data: inserted, error: insertError } = await admin.from("zscribe_questions").insert(rows).select();
