@@ -200,6 +200,36 @@ function ensureArray(value: unknown): any[] {
   return [];
 }
 
+const BLOCKED_GENERATED_PHRASES = [
+  "is a Biology syllabus area",
+  "Explain explanation",
+  "Describe identify",
+  "using correct keywords",
+  "Answer part A using the information given in the stem",
+  "Answer part B using the information given in the stem",
+  "No part question text yet",
+  "A correct answer should include",
+  "basic recall",
+  "application to a biological situation",
+  "explanation using correct keywords",
+];
+
+function hasBlockedGeneratedPhrase(value: unknown): boolean {
+  const text = JSON.stringify(value ?? "").toLowerCase();
+  return BLOCKED_GENERATED_PHRASES.some((phrase) => text.includes(phrase.toLowerCase()));
+}
+
+function isBlockedGeneratedQuestion(q: ZscribeQuestion) {
+  return hasBlockedGeneratedPhrase({
+    question_text: q.question_text,
+    question_stem: q.question_stem,
+    question_parts: q.question_parts,
+    model_answer: q.model_answer,
+    marking_points: q.marking_points,
+    syllabus_content: q.syllabus_content,
+  });
+}
+
 function replaceBelowWithAbove(text: string) {
   return clean(text).replace(
     /(diagram|figure|image|table|graph) below/gi,
