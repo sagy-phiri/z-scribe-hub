@@ -1201,7 +1201,9 @@ function makeQuestionBlueprints(args: {
 }): QuestionBlueprint[] {
   const points = getBiologySyllabusPoints(args.topic, args.subtopic);
 
-  const syllabusPoints = points.length > 0 ? points : [fallbackBiologySyllabusPoint(args.topic, args.subtopic)];
+  if (points.length === 0) fallbackBiologySyllabusPoint(args.topic, args.subtopic);
+
+  const syllabusPoints = points;
 
   return Array.from({ length: args.count }, (_, index) => {
     const point = syllabusPoints[index % syllabusPoints.length];
