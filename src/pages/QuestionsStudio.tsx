@@ -1381,6 +1381,7 @@ function PracticePreview({
 
   const prettyText = formatMathText(displayText);
   const prettyStem = formatMathText(question.question_stem || "");
+  const blockedGeneratedQuestion = isBlockedGeneratedQuestion(question);
 
   const goPrev = () => {
     setCurrentPartIndex((prev) => Math.max(prev - 1, 0));
@@ -1503,7 +1504,13 @@ function PracticePreview({
           </div>
         )}
 
-        {hasParts ? (
+        {blockedGeneratedQuestion && (
+          <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm font-semibold text-destructive">
+            Invalid generated question — edit or regenerate.
+          </div>
+        )}
+
+        {blockedGeneratedQuestion ? null : hasParts ? (
           <div className="space-y-4">
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-5">
               <div className="mb-3 flex items-center justify-between gap-2">
