@@ -1051,9 +1051,7 @@ function normalizeParts(rawParts: any[], fallbackQuestion: string, totalMarks: n
 
     return {
       label,
-      question_text:
-        replaceBelowWithAbove(clean(part.question_text || part.questionText || part.text)) ||
-        `Answer part ${label} using the information given in the stem.`,
+      question_text: replaceBelowWithAbove(clean(part.question_text || part.questionText || part.text)),
       marks,
       command_word: clean(part.command_word || part.commandWord) || (marks > 1 ? "explain" : "state"),
       model_answer: clean(part.model_answer || part.modelAnswer) || "",
@@ -1070,17 +1068,7 @@ function getBiologySyllabusPoints(topic: string, subtopic: string) {
 }
 
 function fallbackBiologySyllabusPoint(topic: string, subtopic: string) {
-  return {
-    id: `${topic}-${subtopic}`.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-    topic,
-    subtopic,
-    contentPoint: `${subtopic} is a Biology syllabus area under ${topic}.`,
-    skill: `Use accurate Biology knowledge and correct exam wording about ${subtopic}.`,
-    keywords: [subtopic, topic, "biology"],
-    commandWords: ["state", "describe", "explain"],
-    commonMistakes: ["Giving a vague answer.", "Not using Biology keywords.", "Not answering the command word."],
-    questionAngles: ["basic recall", "application to a biological situation", "explanation using correct keywords"],
-  };
+  throw new Error(`No vetted Biology syllabus points found for ${topic} > ${subtopic}. No fallback questions were generated or saved.`);
 }
 
 function getDifficultyForIndex(index: number, requested: string) {
