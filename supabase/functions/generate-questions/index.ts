@@ -1759,9 +1759,7 @@ function normalizeForDb(args: {
     answer_checking_rules: ensureArray(raw.answer_checking_rules),
 
     exam_skill_tested: clean(raw.exam_skill_tested) || args.blueprint.syllabusSkill,
-    explanation:
-      clean(raw.explanation) ||
-      `This question tests the Biology syllabus point: ${args.blueprint.syllabusContentPoint}`,
+    explanation: clean(raw.explanation),
 
     formula_required: Boolean(raw.formula_required) || questionType === "calculation",
     formula_reference:
