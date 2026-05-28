@@ -1743,7 +1743,7 @@ function normalizeForDb(args: {
   const rawParts = ensureArray(raw.question_parts);
   const normalizedRawParts = normalizeParts(rawParts, "", clamp(Number(raw.marks || args.blueprint.marks || 2), 1, 20));
   const validParts = normalizedRawParts.filter((part) => clean(part.question_text));
-  const hasParts = validParts.length >= 2;
+  const hasParts = rawParts.length >= 2;
   const questionType = hasParts ? "stem_parts" : requestedType === "stem_parts" ? "structured" : requestedType;
 
   const commandWord = normalizeCommandWord(clean(raw.command_word), questionType);
@@ -1754,7 +1754,7 @@ function normalizeForDb(args: {
 
   let questionText = replaceBelowWithAbove(clean(raw.question_text));
 
-  let questionParts = hasParts ? validParts : [];
+  let questionParts = hasParts ? normalizedRawParts : [];
   const combinedPartText = makePartText(questionParts);
 
   if (!hasParts && validParts.length === 1) {
