@@ -447,6 +447,129 @@ export type Database = {
         }
         Relationships: []
       }
+      biology_question_templates: {
+        Row: {
+          assessment_objective: string
+          command_word: string
+          created_at: string
+          id: string
+          is_active: boolean
+          marking_pattern: Json
+          max_marks: number
+          min_marks: number
+          parts_required: boolean
+          question_pattern: string | null
+          question_type: string
+          sort_order: number
+          stem_required: boolean
+          template_description: string | null
+          template_key: string
+          title: string
+          updated_at: string
+          validation_rules: Json
+          visual_required: boolean
+        }
+        Insert: {
+          assessment_objective: string
+          command_word: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          marking_pattern?: Json
+          max_marks?: number
+          min_marks?: number
+          parts_required?: boolean
+          question_pattern?: string | null
+          question_type: string
+          sort_order?: number
+          stem_required?: boolean
+          template_description?: string | null
+          template_key: string
+          title: string
+          updated_at?: string
+          validation_rules?: Json
+          visual_required?: boolean
+        }
+        Update: {
+          assessment_objective?: string
+          command_word?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          marking_pattern?: Json
+          max_marks?: number
+          min_marks?: number
+          parts_required?: boolean
+          question_pattern?: string | null
+          question_type?: string
+          sort_order?: number
+          stem_required?: boolean
+          template_description?: string | null
+          template_key?: string
+          title?: string
+          updated_at?: string
+          validation_rules?: Json
+          visual_required?: boolean
+        }
+        Relationships: []
+      }
+      biology_syllabus_points: {
+        Row: {
+          command_words: Json
+          common_mistakes: Json
+          content_point: string
+          created_at: string
+          difficulty_level: string
+          exam_notes: string | null
+          id: string
+          is_active: boolean
+          keywords: Json
+          learning_objective: string
+          question_angles: Json
+          required_visuals: Json
+          sort_order: number
+          subtopic: string
+          topic: string
+          updated_at: string
+        }
+        Insert: {
+          command_words?: Json
+          common_mistakes?: Json
+          content_point: string
+          created_at?: string
+          difficulty_level?: string
+          exam_notes?: string | null
+          id?: string
+          is_active?: boolean
+          keywords?: Json
+          learning_objective: string
+          question_angles?: Json
+          required_visuals?: Json
+          sort_order?: number
+          subtopic: string
+          topic: string
+          updated_at?: string
+        }
+        Update: {
+          command_words?: Json
+          common_mistakes?: Json
+          content_point?: string
+          created_at?: string
+          difficulty_level?: string
+          exam_notes?: string | null
+          id?: string
+          is_active?: boolean
+          keywords?: Json
+          learning_objective?: string
+          question_angles?: Json
+          required_visuals?: Json
+          sort_order?: number
+          subtopic?: string
+          topic?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       buddies: {
         Row: {
           created_at: string
@@ -944,6 +1067,92 @@ export type Database = {
         }
         Relationships: []
       }
+      question_generation_rejections: {
+        Row: {
+          created_at: string
+          id: string
+          question_number: number | null
+          raw_question: Json | null
+          reason: string
+          run_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          question_number?: number | null
+          raw_question?: Json | null
+          reason: string
+          run_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          question_number?: number | null
+          raw_question?: Json | null
+          reason?: string
+          run_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_generation_rejections_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "question_generation_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      question_generation_runs: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          debug: Json
+          error_message: string | null
+          generated_count: number
+          id: string
+          model: string | null
+          provider: string | null
+          rejected_count: number
+          requested_count: number
+          status: string
+          subject: string
+          subtopic: string
+          topic: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          debug?: Json
+          error_message?: string | null
+          generated_count?: number
+          id?: string
+          model?: string | null
+          provider?: string | null
+          rejected_count?: number
+          requested_count: number
+          status?: string
+          subject?: string
+          subtopic: string
+          topic: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          debug?: Json
+          error_message?: string | null
+          generated_count?: number
+          id?: string
+          model?: string | null
+          provider?: string | null
+          rejected_count?: number
+          requested_count?: number
+          status?: string
+          subject?: string
+          subtopic?: string
+          topic?: string
+        }
+        Relationships: []
+      }
       student_notes: {
         Row: {
           ai_feedback: Json | null
@@ -1335,6 +1544,7 @@ export type Database = {
           generated_by_model: string | null
           generated_by_provider: string | null
           generation_fingerprint: string | null
+          generation_run_id: string | null
           hint: string | null
           id: string
           marking_points: Json
@@ -1358,10 +1568,14 @@ export type Database = {
           subject: string
           subtopic: string
           syllabus_content: string | null
+          syllabus_point_id: string | null
           syllabus_skill: string | null
+          template_key: string | null
           time_limit_minutes: number | null
           topic: string
           updated_at: string
+          validation_errors: Json | null
+          validation_status: string | null
           visual_id: string | null
           visual_image_url: string | null
           visual_labels: Json | null
@@ -1394,6 +1608,7 @@ export type Database = {
           generated_by_model?: string | null
           generated_by_provider?: string | null
           generation_fingerprint?: string | null
+          generation_run_id?: string | null
           hint?: string | null
           id?: string
           marking_points?: Json
@@ -1417,10 +1632,14 @@ export type Database = {
           subject: string
           subtopic: string
           syllabus_content?: string | null
+          syllabus_point_id?: string | null
           syllabus_skill?: string | null
+          template_key?: string | null
           time_limit_minutes?: number | null
           topic: string
           updated_at?: string
+          validation_errors?: Json | null
+          validation_status?: string | null
           visual_id?: string | null
           visual_image_url?: string | null
           visual_labels?: Json | null
@@ -1453,6 +1672,7 @@ export type Database = {
           generated_by_model?: string | null
           generated_by_provider?: string | null
           generation_fingerprint?: string | null
+          generation_run_id?: string | null
           hint?: string | null
           id?: string
           marking_points?: Json
@@ -1476,10 +1696,14 @@ export type Database = {
           subject?: string
           subtopic?: string
           syllabus_content?: string | null
+          syllabus_point_id?: string | null
           syllabus_skill?: string | null
+          template_key?: string | null
           time_limit_minutes?: number | null
           topic?: string
           updated_at?: string
+          validation_errors?: Json | null
+          validation_status?: string | null
           visual_id?: string | null
           visual_image_url?: string | null
           visual_labels?: Json | null

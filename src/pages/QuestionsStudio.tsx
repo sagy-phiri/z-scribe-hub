@@ -476,7 +476,7 @@ const QuestionsStudio = () => {
     });
 
     try {
-      const { data, error } = await supabase.functions.invoke("generate-questions", {
+      const { data, error } = await supabase.functions.invoke("generate-questions-v2", {
         body: {
           subject,
           topic,
@@ -545,6 +545,7 @@ const QuestionsStudio = () => {
         .eq("subject", subject)
         .eq("topic", topic)
         .eq("subtopic", subtopic)
+        .order("sort_order", { ascending: true })
         .order("created_at", { ascending: true });
 
       if (reloadError) throw reloadError;
