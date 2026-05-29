@@ -476,7 +476,7 @@ const QuestionsStudio = () => {
     });
 
     try {
-      const { data, error } = await supabase.functions.invoke("generate-questions", {
+      const { data, error } = await supabase.functions.invoke("generate-questions-v2", {
         body: {
           subject,
           topic,
