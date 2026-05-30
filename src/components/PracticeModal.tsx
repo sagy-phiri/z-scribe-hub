@@ -67,20 +67,46 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
       answeredIds = (history || []).map(h => h.question_id);
     }
 
-    const { data, error } = await supabase
-      .from("practice_questions").select("*")
-      .eq("subject_key", subjectKey).eq("topic_id", topicId).eq("subtopic", subtopic)
-      .order("difficulty");
+    // Pull from BOTH the legacy practice_questions bank AND the new zscribe_questions
+    // (only published rows from zscribe). This fixes the bug where freshly published
+    // Question Studio questions never appeared under their subtopic.
+    const [legacyRes, zsRes] = await Promise.all([
+      supabase
+        .from("practice_questions").select("*")
+        .eq("subject_key", subjectKey).eq("topic_id", topicId).eq("subtopic", subtopic)
+        .order("difficulty"),
+      supabase
+        .from("zscribe_questions")
+        .select("id, question_text, question_stem, marks, marking_points, explanation, difficulty, image_url, visual_image_url, image_alt_text, visual_title")
+        .eq("topic", topicId).eq("subtopic", subtopic).eq("status", "published")
+        .order("published_at", { ascending: false }),
+    ]);
 
-    if (error) { toast.error("Failed to load questions"); setLoading(false); return; }
+    if (legacyRes.error && zsRes.error) {
+      toast.error("Failed to load questions");
+      setLoading(false);
+      return;
+    }
 
-    let available = (data || []).filter(q => !answeredIds.includes(q.id));
-    if (available.length === 0 && (!data || data.length === 0)) {
-      // Don't auto-trigger AI generation from student devices — admins prepare questions.
-      // Banner + empty state communicate this clearly.
+    const legacy: Question[] = (legacyRes.data || []) as any;
+    const zs: Question[] = (zsRes.data || []).map((r: any) => ({
+      id: r.id,
+      question_text: [r.question_stem, r.question_text].filter(Boolean).join("\n\n") || r.question_text || "",
+      marks: r.marks ?? 1,
+      marking_scheme: Array.isArray(r.marking_points)
+        ? r.marking_points.map((m: any) => (typeof m === "string" ? m : (m?.point || m?.text || JSON.stringify(m))))
+        : [],
+      examiner_notes: r.explanation || null,
+      paper_reference: r.image_url || r.visual_image_url || null, // reused to carry image url for renderer if needed
+      difficulty: r.difficulty || "medium",
+    }));
+
+    const combined = [...zs, ...legacy];
+    let available = combined.filter(q => !answeredIds.includes(q.id));
+    if (available.length === 0 && combined.length === 0) {
       available = [];
     } else if (available.length === 0) {
-      available = data || [];
+      available = combined;
       toast.info("You've answered all questions! Showing them again.");
     }
 
