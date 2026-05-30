@@ -1534,7 +1534,9 @@ export type Database = {
           context: string | null
           created_at: string
           created_by: string | null
+          diagram_prompt: string | null
           diagram_required: boolean
+          diagram_type: string | null
           difficulty: string
           display_order: number | null
           exam_skill_tested: string | null
@@ -1547,9 +1549,12 @@ export type Database = {
           generation_run_id: string | null
           hint: string | null
           id: string
+          image_alt_text: string | null
+          image_url: string | null
           marking_points: Json
           marks: number
           model_answer: string | null
+          published_at: string | null
           question_format: string
           question_parts: Json
           question_stem: string | null
@@ -1598,7 +1603,9 @@ export type Database = {
           context?: string | null
           created_at?: string
           created_by?: string | null
+          diagram_prompt?: string | null
           diagram_required?: boolean
+          diagram_type?: string | null
           difficulty?: string
           display_order?: number | null
           exam_skill_tested?: string | null
@@ -1611,9 +1618,12 @@ export type Database = {
           generation_run_id?: string | null
           hint?: string | null
           id?: string
+          image_alt_text?: string | null
+          image_url?: string | null
           marking_points?: Json
           marks?: number
           model_answer?: string | null
+          published_at?: string | null
           question_format?: string
           question_parts?: Json
           question_stem?: string | null
@@ -1662,7 +1672,9 @@ export type Database = {
           context?: string | null
           created_at?: string
           created_by?: string | null
+          diagram_prompt?: string | null
           diagram_required?: boolean
+          diagram_type?: string | null
           difficulty?: string
           display_order?: number | null
           exam_skill_tested?: string | null
@@ -1675,9 +1687,12 @@ export type Database = {
           generation_run_id?: string | null
           hint?: string | null
           id?: string
+          image_alt_text?: string | null
+          image_url?: string | null
           marking_points?: Json
           marks?: number
           model_answer?: string | null
+          published_at?: string | null
           question_format?: string
           question_parts?: Json
           question_stem?: string | null
