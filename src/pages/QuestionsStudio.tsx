@@ -89,12 +89,77 @@ type ZscribeQuestion = {
   visual_svg?: string;
   visual_labels?: any[];
 
+  // Biology Studio v3 — image upload + diagram fields
+  diagram_type?: string;
+  diagram_prompt?: string;
+  image_url?: string;
+  image_alt_text?: string;
+  published_at?: string;
+
   status?: string;
   generated_by_provider?: string;
   generated_by_model?: string;
   created_at?: string;
   updated_at?: string;
 };
+
+// Curated Biology diagram catalogue for the Visuals tab
+const BIOLOGY_DIAGRAM_TYPES: { value: string; label: string; structures: string }[] = [
+  { value: "none", label: "No diagram", structures: "" },
+  { value: "plant_cell", label: "Plant cell", structures: "cell wall, cell membrane, nucleus, cytoplasm, chloroplasts, large vacuole, mitochondria" },
+  { value: "animal_cell", label: "Animal cell", structures: "cell membrane, nucleus, cytoplasm, mitochondria, small vacuoles" },
+  { value: "specialised_cell", label: "Specialised cell (red blood / root hair / nerve / sperm / palisade)", structures: "key adaptation features for the chosen specialised cell" },
+  { value: "microscope_specimen", label: "Microscope specimen", structures: "outlined cells as seen under a light microscope, with scale bar" },
+  { value: "osmosis_setup", label: "Osmosis setup (potato / visking tubing)", structures: "potato cylinders or visking tubing in different sucrose concentrations, labels for solutions" },
+  { value: "enzyme_setup", label: "Enzyme experiment setup", structures: "water bath, test tubes, substrate, enzyme, thermometer, timing apparatus" },
+  { value: "enzyme_graph", label: "Enzyme activity graph", structures: "axes (rate of reaction vs temperature OR pH), curve showing optimum and denaturation, blank label points" },
+  { value: "food_test", label: "Food test setup", structures: "test tubes, reagent, water bath if needed, sample, colour-change indicator (unlabelled)" },
+  { value: "alimentary_canal", label: "Alimentary canal", structures: "mouth, oesophagus, stomach, small intestine, large intestine, rectum, anus, liver, pancreas" },
+  { value: "tooth", label: "Tooth structure", structures: "enamel, dentine, pulp cavity, gum, root, cement, nerve, blood vessel" },
+  { value: "villus", label: "Villus", structures: "epithelial cells, microvilli, capillary network, lacteal, goblet cells" },
+  { value: "leaf_cross_section", label: "Leaf cross-section", structures: "upper epidermis, palisade mesophyll, spongy mesophyll, xylem, phloem, stomata, guard cells, cuticle" },
+  { value: "stomata", label: "Stomata", structures: "guard cells, stomatal pore, epidermal cells (open and closed states)" },
+  { value: "photosynthesis_experiment", label: "Photosynthesis experiment", structures: "aquatic plant, beaker, light source, gas collection apparatus or destarching setup" },
+  { value: "potometer", label: "Transpiration / potometer setup", structures: "leafy shoot, capillary tube, reservoir, scale, air bubble, water" },
+  { value: "vascular_tissue", label: "Root / stem / leaf vascular tissue", structures: "xylem, phloem, cambium, cortex, epidermis arrangement" },
+  { value: "heart", label: "Heart structure", structures: "right atrium, right ventricle, left atrium, left ventricle, aorta, pulmonary artery, pulmonary vein, vena cava, valves (tricuspid, bicuspid, semilunar)" },
+  { value: "blood_vessels", label: "Blood vessels", structures: "artery, vein, capillary cross-sections showing lumen, muscle/elastic walls, valves in vein" },
+  { value: "blood_cells", label: "Blood cells", structures: "red blood cells, white blood cells (phagocyte, lymphocyte), platelets" },
+  { value: "respiratory_system", label: "Respiratory system", structures: "nasal cavity, larynx, trachea, bronchi, bronchioles, alveoli, diaphragm, ribs, intercostal muscles" },
+  { value: "alveolus", label: "Alveolus", structures: "alveolus, capillary, red blood cell, thin moist wall, diffusion of O2 and CO2 (no answers labelled)" },
+  { value: "kidney", label: "Kidney", structures: "cortex, medulla, pelvis, ureter, renal artery, renal vein" },
+  { value: "nephron", label: "Nephron (kidney tubule)", structures: "Bowman's capsule, glomerulus, proximal tubule, loop of Henle, distal tubule, collecting duct" },
+  { value: "skin", label: "Skin structure", structures: "epidermis, dermis, sweat gland, hair, hair erector muscle, blood vessels, sensory receptor, fatty layer" },
+  { value: "eye", label: "Eye structure", structures: "cornea, iris, pupil, lens, ciliary muscle, suspensory ligament, retina, optic nerve, sclera, choroid" },
+  { value: "reflex_arc", label: "Reflex arc", structures: "stimulus, receptor, sensory neurone, relay neurone in spinal cord, motor neurone, effector, response (label lines blank)" },
+  { value: "flower", label: "Flower structure", structures: "petal, sepal, stamen (anther + filament), carpel (stigma, style, ovary), ovule, receptacle" },
+  { value: "male_reproductive", label: "Male reproductive system", structures: "testis, scrotum, sperm duct, prostate gland, urethra, penis" },
+  { value: "female_reproductive", label: "Female reproductive system", structures: "ovary, oviduct (fallopian tube), uterus, cervix, vagina" },
+  { value: "placenta", label: "Placenta / foetus", structures: "placenta, umbilical cord, amniotic sac, amniotic fluid, uterus wall, foetus" },
+  { value: "mitosis_meiosis", label: "Mitosis / meiosis concept diagram", structures: "parent cell, chromosome behaviour, daughter cells (count and chromosome number)" },
+  { value: "genetic_cross", label: "Genetic cross / Punnett square", structures: "parental phenotypes, gametes, Punnett grid, offspring genotypes/phenotypes (blank for learners)" },
+  { value: "food_web", label: "Food chain / food web", structures: "producers, primary/secondary/tertiary consumers, arrows showing energy flow" },
+  { value: "pyramid", label: "Pyramid of numbers / biomass", structures: "horizontal bars for trophic levels, correct proportions" },
+  { value: "carbon_cycle", label: "Carbon cycle", structures: "photosynthesis, respiration, combustion, decomposition, fossil fuels, CO2 in atmosphere (arrows)" },
+  { value: "nitrogen_cycle", label: "Nitrogen cycle", structures: "nitrogen-fixing bacteria, nitrifying bacteria, denitrifying bacteria, decomposers, plants, animals, ammonia, nitrates" },
+  { value: "population_graph", label: "Population growth graph", structures: "lag, log/exponential, stationary, death phases with axes labelled (time vs population)" },
+  { value: "custom", label: "Custom diagram", structures: "" },
+];
+
+function buildDiagramPrompt(diagramType: string, subtopic: string, topic: string): string {
+  const meta = BIOLOGY_DIAGRAM_TYPES.find((d) => d.value === diagramType);
+  if (!meta || diagramType === "none") return "";
+  if (diagramType === "custom") {
+    return `Create a clean black-and-white LGCSE Biology exam diagram for the subtopic "${subtopic}" (${topic}). Describe exactly which structures must be visible. Leave label lines blank for learners to complete. Do not include answers on the image. Use simple clear lines, no shading unless needed, no decorative background.`;
+  }
+  return `Create a clean black-and-white LGCSE Biology exam diagram of ${meta.label.toLowerCase()} for the subtopic "${subtopic}" (${topic}). The diagram must clearly show: ${meta.structures}. Draw label lines pointing to each structure but leave them blank for learners to complete. Do not include answers, callouts, or watermarks on the image. Use simple clear lines, minimal shading, white background, no decorative elements.`;
+}
+
+function suggestAltText(diagramType: string, subtopic: string): string {
+  const meta = BIOLOGY_DIAGRAM_TYPES.find((d) => d.value === diagramType);
+  if (!meta || diagramType === "none") return "";
+  return `Unlabelled LGCSE Biology diagram of ${meta.label.toLowerCase()} for ${subtopic}`;
+}
 
 type DebugState = {
   requested?: number | string;
@@ -620,6 +685,18 @@ const QuestionsStudio = () => {
   };
 
   const updateStatus = async (status: string) => {
+    if (status === "published" && selected) {
+      const hasImg = Boolean(selected.image_url || selected.visual_image_url);
+      if (selected.diagram_required && !hasImg) {
+        const ok = window.confirm(
+          "This question needs a diagram but no image is attached. Publish without an image anyway?"
+        );
+        if (!ok) return;
+      }
+      await patchQuestion({ status, published_at: new Date().toISOString() } as any);
+      toast({ title: "Published", description: "Question is now visible to students under this subtopic." });
+      return;
+    }
     await patchQuestion({ status });
   };
 
@@ -1188,76 +1265,138 @@ const QuestionsStudio = () => {
                           <Badge variant={selected.diagram_required ? "default" : "outline"}>
                             diagram required: {selected.diagram_required ? "yes" : "no"}
                           </Badge>
-
-                          <Badge variant={selected.visual_ready ? "default" : "outline"}>
-                            visual ready: {selected.visual_ready ? "yes" : "no"}
+                          <Badge variant={(selected.image_url || selected.visual_image_url) ? "default" : "outline"}>
+                            image attached: {(selected.image_url || selected.visual_image_url) ? "yes" : "no"}
                           </Badge>
-
-                          <Badge variant="outline">type: {selected.visual_type || "none"}</Badge>
+                          <Badge variant="outline">type: {selected.diagram_type || selected.visual_type || "none"}</Badge>
                         </div>
 
-                        <div className="grid gap-3 md:grid-cols-2">
-                          <Field
-                            label="Visual type"
-                            value={selected.visual_type || ""}
-                            onSave={(value) => patchQuestion({ visual_type: value })}
-                          />
-
-                          <Field
-                            label="Visual title"
-                            value={selected.visual_title || ""}
-                            onSave={(value) => patchQuestion({ visual_title: value })}
-                          />
+                        {/* Diagram type dropdown */}
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            Diagram needed
+                          </label>
+                          <Select
+                            value={selected.diagram_type || "none"}
+                            onValueChange={(value) => {
+                              const required = value !== "none";
+                              const prompt = buildDiagramPrompt(value, selected.subtopic, selected.topic);
+                              const alt = selected.image_alt_text || suggestAltText(value, selected.subtopic);
+                              patchQuestion({
+                                diagram_type: value,
+                                diagram_required: required,
+                                diagram_prompt: prompt,
+                                visual_type: value,
+                                visual_prompt: prompt,
+                                visual_title: BIOLOGY_DIAGRAM_TYPES.find((d) => d.value === value)?.label || value,
+                                image_alt_text: alt,
+                              });
+                            }}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Choose a Biology diagram type" />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-[60vh]">
+                              {BIOLOGY_DIAGRAM_TYPES.map((d) => (
+                                <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </div>
 
+                        {/* Auto-generated prompt */}
                         <Area
-                          label="Visual prompt"
-                          value={selected.visual_prompt || ""}
-                          onSave={(value) => patchQuestion({ visual_prompt: replaceBelowWithAbove(value) })}
-                          placeholder="Prompt to paste into ChatGPT for image generation..."
+                          label="Diagram prompt (auto-generated — edit if needed)"
+                          value={selected.diagram_prompt || selected.visual_prompt || ""}
+                          onSave={(value) => patchQuestion({ diagram_prompt: value, visual_prompt: value })}
+                          placeholder="Choose a diagram type above to auto-generate this prompt."
                         />
 
-                        <Button variant="outline" onClick={copyVisualPrompt}>
-                          <Copy className="mr-2 h-4 w-4" />
-                          Copy visual prompt
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            variant="outline"
+                            onClick={async () => {
+                              const text = selected.diagram_prompt || selected.visual_prompt || "";
+                              if (!text) { toast({ title: "No prompt yet", description: "Pick a diagram type first." }); return; }
+                              await navigator.clipboard.writeText(text);
+                              toast({ title: "Copied", description: "Paste into ChatGPT to generate the diagram image." });
+                            }}
+                          >
+                            <Copy className="mr-2 h-4 w-4" />
+                            Copy ChatGPT image prompt
+                          </Button>
+
+                          <label className="inline-flex">
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/jpg,image/webp"
+                              className="hidden"
+                              id={`upload-${selected.id}`}
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                if (file.size > 5 * 1024 * 1024) {
+                                  toast({ title: "Too large", description: "Max 5MB image.", variant: "destructive" });
+                                  return;
+                                }
+                                const ext = file.name.split(".").pop() || "png";
+                                const path = `${selected.subject}/${selected.topic}/${selected.id}-${Date.now()}.${ext}`
+                                  .replace(/\s+/g, "-").toLowerCase();
+                                const { error: upErr } = await supabase.storage
+                                  .from("question-images").upload(path, file, { upsert: true, contentType: file.type });
+                                if (upErr) {
+                                  toast({ title: "Upload failed", description: upErr.message, variant: "destructive" });
+                                  return;
+                                }
+                                const { data: pub } = supabase.storage.from("question-images").getPublicUrl(path);
+                                const url = pub.publicUrl;
+                                await patchQuestion({
+                                  image_url: url,
+                                  visual_image_url: url,
+                                  visual_ready: true,
+                                  image_alt_text: selected.image_alt_text
+                                    || suggestAltText(selected.diagram_type || "custom", selected.subtopic),
+                                });
+                                toast({ title: "Image attached", description: "Diagram saved to this question." });
+                                (e.target as HTMLInputElement).value = "";
+                              }}
+                            />
+                            <Button variant="outline" type="button" onClick={() => document.getElementById(`upload-${selected.id}`)?.click()}>
+                              <ImageIcon className="mr-2 h-4 w-4" />
+                              {(selected.image_url || selected.visual_image_url) ? "Replace image" : "Upload ChatGPT image"}
+                            </Button>
+                          </label>
+
+                          {(selected.image_url || selected.visual_image_url) && (
+                            <Button
+                              variant="ghost"
+                              onClick={() => patchQuestion({ image_url: "", visual_image_url: "", visual_ready: false })}
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Remove image
+                            </Button>
+                          )}
+                        </div>
 
                         <Field
-                          label="Visual image URL"
-                          value={selected.visual_image_url || ""}
-                          onSave={(value) =>
-                            patchQuestion({
-                              visual_image_url: value,
-                              visual_ready: Boolean(value),
-                            })
-                          }
+                          label="Image alt text (required when image is attached)"
+                          value={selected.image_alt_text || ""}
+                          onSave={(value) => patchQuestion({ image_alt_text: value })}
                         />
 
-                        <Area
-                          label="Visual labels JSON"
-                          value={toJsonText(selected.visual_labels || [])}
-                          onSave={(value) =>
-                            patchQuestion({
-                              visual_labels: parseJsonText(value, []),
-                            })
-                          }
-                        />
-
-                        <Area
-                          label="SVG code"
-                          value={selected.visual_svg || ""}
-                          onSave={(value) => patchQuestion({ visual_svg: value })}
-                        />
-
-                        {selected.visual_image_url && (
+                        {(selected.image_url || selected.visual_image_url) ? (
                           <div className="rounded-2xl border bg-muted/30 p-3">
                             <img
-                              src={selected.visual_image_url}
-                              alt={selected.visual_title || "Question visual"}
-                              className="max-h-[420px] w-full rounded-xl object-contain"
+                              src={selected.image_url || selected.visual_image_url}
+                              alt={selected.image_alt_text || selected.visual_title || "Question diagram"}
+                              className="max-h-[420px] w-full rounded-xl object-contain bg-white"
                             />
                           </div>
-                        )}
+                        ) : selected.diagram_required ? (
+                          <div className="rounded-2xl border border-dashed border-yellow-500/40 bg-yellow-500/5 p-4 text-sm text-yellow-700 dark:text-yellow-300">
+                            ⚠️ Diagram prompt ready. Generate the image in ChatGPT and upload it before publishing.
+                          </div>
+                        ) : null}
                       </div>
                     </TabsContent>
                   </Tabs>
