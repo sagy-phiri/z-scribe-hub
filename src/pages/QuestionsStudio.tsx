@@ -685,6 +685,18 @@ const QuestionsStudio = () => {
   };
 
   const updateStatus = async (status: string) => {
+    if (status === "published" && selected) {
+      const hasImg = Boolean(selected.image_url || selected.visual_image_url);
+      if (selected.diagram_required && !hasImg) {
+        const ok = window.confirm(
+          "This question needs a diagram but no image is attached. Publish without an image anyway?"
+        );
+        if (!ok) return;
+      }
+      await patchQuestion({ status, published_at: new Date().toISOString() } as any);
+      toast({ title: "Published", description: "Question is now visible to students under this subtopic." });
+      return;
+    }
     await patchQuestion({ status });
   };
 
