@@ -89,12 +89,77 @@ type ZscribeQuestion = {
   visual_svg?: string;
   visual_labels?: any[];
 
+  // Biology Studio v3 — image upload + diagram fields
+  diagram_type?: string;
+  diagram_prompt?: string;
+  image_url?: string;
+  image_alt_text?: string;
+  published_at?: string;
+
   status?: string;
   generated_by_provider?: string;
   generated_by_model?: string;
   created_at?: string;
   updated_at?: string;
 };
+
+// Curated Biology diagram catalogue for the Visuals tab
+const BIOLOGY_DIAGRAM_TYPES: { value: string; label: string; structures: string }[] = [
+  { value: "none", label: "No diagram", structures: "" },
+  { value: "plant_cell", label: "Plant cell", structures: "cell wall, cell membrane, nucleus, cytoplasm, chloroplasts, large vacuole, mitochondria" },
+  { value: "animal_cell", label: "Animal cell", structures: "cell membrane, nucleus, cytoplasm, mitochondria, small vacuoles" },
+  { value: "specialised_cell", label: "Specialised cell (red blood / root hair / nerve / sperm / palisade)", structures: "key adaptation features for the chosen specialised cell" },
+  { value: "microscope_specimen", label: "Microscope specimen", structures: "outlined cells as seen under a light microscope, with scale bar" },
+  { value: "osmosis_setup", label: "Osmosis setup (potato / visking tubing)", structures: "potato cylinders or visking tubing in different sucrose concentrations, labels for solutions" },
+  { value: "enzyme_setup", label: "Enzyme experiment setup", structures: "water bath, test tubes, substrate, enzyme, thermometer, timing apparatus" },
+  { value: "enzyme_graph", label: "Enzyme activity graph", structures: "axes (rate of reaction vs temperature OR pH), curve showing optimum and denaturation, blank label points" },
+  { value: "food_test", label: "Food test setup", structures: "test tubes, reagent, water bath if needed, sample, colour-change indicator (unlabelled)" },
+  { value: "alimentary_canal", label: "Alimentary canal", structures: "mouth, oesophagus, stomach, small intestine, large intestine, rectum, anus, liver, pancreas" },
+  { value: "tooth", label: "Tooth structure", structures: "enamel, dentine, pulp cavity, gum, root, cement, nerve, blood vessel" },
+  { value: "villus", label: "Villus", structures: "epithelial cells, microvilli, capillary network, lacteal, goblet cells" },
+  { value: "leaf_cross_section", label: "Leaf cross-section", structures: "upper epidermis, palisade mesophyll, spongy mesophyll, xylem, phloem, stomata, guard cells, cuticle" },
+  { value: "stomata", label: "Stomata", structures: "guard cells, stomatal pore, epidermal cells (open and closed states)" },
+  { value: "photosynthesis_experiment", label: "Photosynthesis experiment", structures: "aquatic plant, beaker, light source, gas collection apparatus or destarching setup" },
+  { value: "potometer", label: "Transpiration / potometer setup", structures: "leafy shoot, capillary tube, reservoir, scale, air bubble, water" },
+  { value: "vascular_tissue", label: "Root / stem / leaf vascular tissue", structures: "xylem, phloem, cambium, cortex, epidermis arrangement" },
+  { value: "heart", label: "Heart structure", structures: "right atrium, right ventricle, left atrium, left ventricle, aorta, pulmonary artery, pulmonary vein, vena cava, valves (tricuspid, bicuspid, semilunar)" },
+  { value: "blood_vessels", label: "Blood vessels", structures: "artery, vein, capillary cross-sections showing lumen, muscle/elastic walls, valves in vein" },
+  { value: "blood_cells", label: "Blood cells", structures: "red blood cells, white blood cells (phagocyte, lymphocyte), platelets" },
+  { value: "respiratory_system", label: "Respiratory system", structures: "nasal cavity, larynx, trachea, bronchi, bronchioles, alveoli, diaphragm, ribs, intercostal muscles" },
+  { value: "alveolus", label: "Alveolus", structures: "alveolus, capillary, red blood cell, thin moist wall, diffusion of O2 and CO2 (no answers labelled)" },
+  { value: "kidney", label: "Kidney", structures: "cortex, medulla, pelvis, ureter, renal artery, renal vein" },
+  { value: "nephron", label: "Nephron (kidney tubule)", structures: "Bowman's capsule, glomerulus, proximal tubule, loop of Henle, distal tubule, collecting duct" },
+  { value: "skin", label: "Skin structure", structures: "epidermis, dermis, sweat gland, hair, hair erector muscle, blood vessels, sensory receptor, fatty layer" },
+  { value: "eye", label: "Eye structure", structures: "cornea, iris, pupil, lens, ciliary muscle, suspensory ligament, retina, optic nerve, sclera, choroid" },
+  { value: "reflex_arc", label: "Reflex arc", structures: "stimulus, receptor, sensory neurone, relay neurone in spinal cord, motor neurone, effector, response (label lines blank)" },
+  { value: "flower", label: "Flower structure", structures: "petal, sepal, stamen (anther + filament), carpel (stigma, style, ovary), ovule, receptacle" },
+  { value: "male_reproductive", label: "Male reproductive system", structures: "testis, scrotum, sperm duct, prostate gland, urethra, penis" },
+  { value: "female_reproductive", label: "Female reproductive system", structures: "ovary, oviduct (fallopian tube), uterus, cervix, vagina" },
+  { value: "placenta", label: "Placenta / foetus", structures: "placenta, umbilical cord, amniotic sac, amniotic fluid, uterus wall, foetus" },
+  { value: "mitosis_meiosis", label: "Mitosis / meiosis concept diagram", structures: "parent cell, chromosome behaviour, daughter cells (count and chromosome number)" },
+  { value: "genetic_cross", label: "Genetic cross / Punnett square", structures: "parental phenotypes, gametes, Punnett grid, offspring genotypes/phenotypes (blank for learners)" },
+  { value: "food_web", label: "Food chain / food web", structures: "producers, primary/secondary/tertiary consumers, arrows showing energy flow" },
+  { value: "pyramid", label: "Pyramid of numbers / biomass", structures: "horizontal bars for trophic levels, correct proportions" },
+  { value: "carbon_cycle", label: "Carbon cycle", structures: "photosynthesis, respiration, combustion, decomposition, fossil fuels, CO2 in atmosphere (arrows)" },
+  { value: "nitrogen_cycle", label: "Nitrogen cycle", structures: "nitrogen-fixing bacteria, nitrifying bacteria, denitrifying bacteria, decomposers, plants, animals, ammonia, nitrates" },
+  { value: "population_graph", label: "Population growth graph", structures: "lag, log/exponential, stationary, death phases with axes labelled (time vs population)" },
+  { value: "custom", label: "Custom diagram", structures: "" },
+];
+
+function buildDiagramPrompt(diagramType: string, subtopic: string, topic: string): string {
+  const meta = BIOLOGY_DIAGRAM_TYPES.find((d) => d.value === diagramType);
+  if (!meta || diagramType === "none") return "";
+  if (diagramType === "custom") {
+    return `Create a clean black-and-white LGCSE Biology exam diagram for the subtopic "${subtopic}" (${topic}). Describe exactly which structures must be visible. Leave label lines blank for learners to complete. Do not include answers on the image. Use simple clear lines, no shading unless needed, no decorative background.`;
+  }
+  return `Create a clean black-and-white LGCSE Biology exam diagram of ${meta.label.toLowerCase()} for the subtopic "${subtopic}" (${topic}). The diagram must clearly show: ${meta.structures}. Draw label lines pointing to each structure but leave them blank for learners to complete. Do not include answers, callouts, or watermarks on the image. Use simple clear lines, minimal shading, white background, no decorative elements.`;
+}
+
+function suggestAltText(diagramType: string, subtopic: string): string {
+  const meta = BIOLOGY_DIAGRAM_TYPES.find((d) => d.value === diagramType);
+  if (!meta || diagramType === "none") return "";
+  return `Unlabelled LGCSE Biology diagram of ${meta.label.toLowerCase()} for ${subtopic}`;
+}
 
 type DebugState = {
   requested?: number | string;
