@@ -70,6 +70,14 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
     // Pull from BOTH the legacy practice_questions bank AND the new zscribe_questions
     // (only published rows from zscribe). This fixes the bug where freshly published
     // Question Studio questions never appeared under their subtopic.
+    // Pull from BOTH the legacy practice_questions bank AND the new
+    // zscribe_questions (only published rows). zscribe_questions stores the
+    // human-readable topic NAME (e.g. "Cell Structure & Organisation"),
+    // while the learner UI passes the topic SLUG (e.g. "cellStructure").
+    // Subtopic names are unique enough across Biology, so we root the
+    // query on the exact subtopic + published status (case-insensitive)
+    // — this is what makes "Practice this subtopic" actually show the
+    // questions an admin just generated for that subtopic.
     const [legacyRes, zsRes] = await Promise.all([
       supabase
         .from("practice_questions").select("*")
@@ -78,9 +86,10 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
       supabase
         .from("zscribe_questions")
         .select("id, question_text, question_stem, marks, marking_points, explanation, difficulty, image_url, visual_image_url, image_alt_text, visual_title")
-        .eq("topic", topicId).eq("subtopic", subtopic).eq("status", "published")
+        .ilike("subtopic", subtopic).eq("status", "published")
         .order("published_at", { ascending: false }),
     ]);
+
 
     if (legacyRes.error && zsRes.error) {
       toast.error("Failed to load questions");

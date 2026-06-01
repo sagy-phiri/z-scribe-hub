@@ -180,71 +180,26 @@ type DebugState = {
   selectedSubtopic?: string;
 };
 
-const SUBJECTS: Record<string, Record<string, string[]>> = {
-  Biology: {
-    "Classification & Diversity": [
-      "Characteristics of Living Organisms",
-      "Binomial Naming System",
-      "Vertebrate Classification",
-      "Invertebrate Classification",
-      "Dichotomous Keys",
-    ],
-    "Cell Structure & Organisation": [
-      "Animal & Plant Cells",
-      "Cell Diagrams",
-      "Cell Membrane, Nucleus & Cytoplasm",
-      "Cell Wall, Chloroplasts & Vacuole",
-      "Specialised Cells",
-      "Tissues, Organs & Organ Systems",
-      "Magnification Calculations",
-    ],
-    "Movement In & Out of Cells": ["Diffusion", "Osmosis", "Active Transport", "Water Potential"],
-    Enzymes: [
-      "Catalysts & Biological Catalysts",
-      "Lock & Key Hypothesis",
-      "Effect of Temperature on Enzymes",
-      "Effect of pH on Enzymes",
-      "Uses of Enzymes",
-    ],
-    "Excretion in Humans": ["Excretion", "Kidney Structure", "Kidney Function", "Dialysis", "Kidney Transplants"],
-  },
-  Chemistry: {
-    "Rates of Reaction": [
-      "Effect of Temperature",
-      "Effect of Concentration",
-      "Effect of Surface Area",
-      "Catalysts",
-      "Collision Theory",
-    ],
-    "Atomic Structure": [
-      "Atoms, Elements & Compounds",
-      "Atomic Number & Mass Number",
-      "Isotopes",
-      "Electronic Configuration",
-      "Periodic Table Structure",
-    ],
-  },
-  Physics: {
-    Mechanics: [
-      "Speed, Velocity & Acceleration",
-      "Motion Graphs",
-      "Forces & Newton's Laws",
-      "Mass & Weight",
-      "Density",
-      "Moments",
-    ],
-  },
-  Mathematics: {
-    Algebra: [
-      "Algebraic Expressions",
-      "Equations",
-      "Inequalities",
-      "Sequences",
-      "Simultaneous Equations",
-      "Quadratic Equations",
-    ],
-  },
-};
+// Build the Studio's subject → topic → subtopics map from the SAME source of
+// truth the learner uses (`src/data/subjects.ts`). This guarantees that the
+// topic / subtopic strings stored on `zscribe_questions` match exactly what
+// the practice page queries for, so published questions actually surface
+// under the correct subtopic. It also exposes ALL Biology topics & subtopics
+// from the LGCSE syllabus instead of the previous 5-topic hardcoded subset.
+import { subjects as APP_SUBJECTS } from "@/data/subjects";
+
+const SUBJECTS: Record<string, Record<string, string[]>> = (() => {
+  const out: Record<string, Record<string, string[]>> = {};
+  for (const subject of Object.values(APP_SUBJECTS)) {
+    const topicMap: Record<string, string[]> = {};
+    for (const topic of subject.topics) {
+      topicMap[topic.name] = [...topic.subtopics];
+    }
+    out[subject.name] = topicMap;
+  }
+  return out;
+})();
+
 
 function clean(value: unknown) {
   return String(value || "").trim();
