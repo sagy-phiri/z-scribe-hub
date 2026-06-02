@@ -1442,6 +1442,45 @@ export type Database = {
         }
         Relationships: []
       }
+      syllabus_content_points: {
+        Row: {
+          code: string
+          content_point_text: string
+          created_at: string
+          id: string
+          is_active: boolean
+          sort_order: number
+          subject_key: string
+          subtopic: string
+          topic_id: string
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          content_point_text: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          sort_order?: number
+          subject_key: string
+          subtopic: string
+          topic_id: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          content_point_text?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          sort_order?: number
+          subject_key?: string
+          subtopic?: string
+          topic_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       time_tracking: {
         Row: {
           created_at: string
@@ -1573,6 +1612,7 @@ export type Database = {
           subject: string
           subtopic: string
           syllabus_content: string | null
+          syllabus_content_point_id: string | null
           syllabus_point_id: string | null
           syllabus_skill: string | null
           template_key: string | null
@@ -1642,6 +1682,7 @@ export type Database = {
           subject: string
           subtopic: string
           syllabus_content?: string | null
+          syllabus_content_point_id?: string | null
           syllabus_point_id?: string | null
           syllabus_skill?: string | null
           template_key?: string | null
@@ -1711,6 +1752,7 @@ export type Database = {
           subject?: string
           subtopic?: string
           syllabus_content?: string | null
+          syllabus_content_point_id?: string | null
           syllabus_point_id?: string | null
           syllabus_skill?: string | null
           template_key?: string | null
