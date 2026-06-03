@@ -34,6 +34,8 @@ interface SyllabusPoint {
   required_visuals: string[];
   exam_notes: string | null;
   difficulty_level: string;
+  _source?: "exact" | "legacy";
+  _code?: string | null;
 }
 interface Template {
   id: string;
