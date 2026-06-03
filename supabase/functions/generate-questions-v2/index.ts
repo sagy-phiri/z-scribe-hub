@@ -14,6 +14,7 @@ const SUPER_ADMIN_EMAIL = "saggyphiri@outlook.com";
 interface Body {
   subject?: string;
   topic: string;
+  topicId?: string;
   subtopic: string;
   count?: number;
   difficultyMix?: string;
@@ -34,6 +35,8 @@ interface SyllabusPoint {
   required_visuals: string[];
   exam_notes: string | null;
   difficulty_level: string;
+  _source?: "exact" | "legacy";
+  _code?: string | null;
 }
 interface Template {
   id: string;
@@ -394,6 +397,7 @@ Deno.serve(async (req) => {
     const body = (await req.json()) as Body;
     const subject = "Biology"; // forced
     const topic = String(body.topic || "").trim();
+    const topicId = String(body.topicId || "").trim();
     const subtopic = String(body.subtopic || "").trim();
     const count = Math.min(Math.max(Number(body.count || 1), 1), 20);
     const difficultyMix = String(body.difficultyMix || "mixed");
@@ -402,20 +406,52 @@ Deno.serve(async (req) => {
 
     if (!topic || !subtopic) return jsonResp({ success: false, error: "topic and subtopic required" }, 400);
 
-    // Load syllabus points + templates
-    const { data: pointsRaw } = await admin
-      .from("biology_syllabus_points")
-      .select("*")
-      .eq("topic", topic)
-      .eq("subtopic", subtopic)
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true });
-    const points = (pointsRaw || []) as SyllabusPoint[];
+    // Prefer the exact-wording syllabus_content_points table (LGCSE official).
+    let points: SyllabusPoint[] = [];
+    {
+      let q = admin
+        .from("syllabus_content_points")
+        .select("*")
+        .eq("subject_key", "biology")
+        .ilike("subtopic", subtopic)
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true });
+      if (topicId) q = q.eq("topic_id", topicId);
+      const { data: exactRaw } = await q;
+      points = (exactRaw || []).map((r: any) => ({
+        id: r.id,
+        topic: topic,
+        subtopic: r.subtopic,
+        content_point: r.content_point_text,
+        learning_objective: r.content_point_text,
+        keywords: [],
+        command_words: [],
+        common_mistakes: [],
+        question_angles: [],
+        required_visuals: [],
+        exam_notes: null,
+        difficulty_level: "medium",
+        _source: "exact",
+        _code: r.code || null,
+      }));
+    }
+
+    // Fallback to legacy biology_syllabus_points if exact table has nothing yet for this subtopic.
+    if (points.length === 0) {
+      const { data: legacyRaw } = await admin
+        .from("biology_syllabus_points")
+        .select("*")
+        .eq("topic", topic)
+        .eq("subtopic", subtopic)
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true });
+      points = ((legacyRaw || []) as any[]).map((r) => ({ ...r, _source: "legacy" as const }));
+    }
 
     if (points.length === 0) {
       return jsonResp({
         success: false,
-        error: `No syllabus points seeded for Biology > ${topic} > ${subtopic}. Add them in the Syllabus admin first.`,
+        error: `No syllabus points found for Biology > ${topic} > ${subtopic}. Seed syllabus_content_points first.`,
       }, 400);
     }
 
@@ -600,7 +636,8 @@ Deno.serve(async (req) => {
         sort_order: i + 1,
         generation_fingerprint: fingerprintFor(parsed),
         template_key: bp.template.template_key,
-        syllabus_point_id: bp.syllabus_point.id,
+        syllabus_point_id: bp.syllabus_point._source === "legacy" ? bp.syllabus_point.id : null,
+        syllabus_content_point_id: bp.syllabus_point._source === "exact" ? bp.syllabus_point.id : null,
         generation_run_id: runId,
         generated_by_provider: providerUsed || null,
         generated_by_model: modelUsed || null,
