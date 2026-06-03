@@ -511,6 +511,7 @@ const QuestionsStudio = () => {
         body: {
           subject,
           topic,
+          topicId: TOPIC_ID_MAP[subject]?.[topic] || "",
           subtopic,
           count: Math.min(Math.max(Number(count || 1), 1), 20),
           difficultyMix,
