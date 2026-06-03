@@ -368,12 +368,43 @@ const AdminVideos = () => {
             </div>
 
             <div>
-              <Label>Subtopic name</Label>
-              <Input
-                value={draft.subtopic}
-                onChange={(e) => setDraft({ ...draft, subtopic: e.target.value })}
-                placeholder="e.g. Photosynthesis Equation"
-              />
+              <Label>Subtopic</Label>
+              {(() => {
+                const topic = draft.subject_key && draft.topic_id
+                  ? subjects[draft.subject_key]?.topics.find((t: any) => t.id === draft.topic_id)
+                  : null;
+                const subs: string[] = topic?.subtopics ?? [];
+                const isCustom = draft.subtopic === "__custom__" || (draft.subtopic && !subs.includes(draft.subtopic));
+                return (
+                  <>
+                    <Select
+                      value={subs.includes(draft.subtopic) ? draft.subtopic : (draft.subtopic ? "__custom__" : "")}
+                      onValueChange={(v) =>
+                        setDraft({ ...draft, subtopic: v === "__custom__" ? "" : v })
+                      }
+                      disabled={!draft.topic_id}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder={draft.topic_id ? "Select subtopic" : "Pick topic first"} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {subs.map((s) => (
+                          <SelectItem key={s} value={s}>{s}</SelectItem>
+                        ))}
+                        <SelectItem value="__custom__">Custom…</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {isCustom && (
+                      <Input
+                        className="mt-2"
+                        value={draft.subtopic}
+                        onChange={(e) => setDraft({ ...draft, subtopic: e.target.value })}
+                        placeholder="Custom subtopic name"
+                      />
+                    )}
+                  </>
+                );
+              })()}
             </div>
 
             <div>
