@@ -200,6 +200,17 @@ const SUBJECTS: Record<string, Record<string, string[]>> = (() => {
   return out;
 })();
 
+// subject name + topic name -> topic_id (slug) used by syllabus_content_points
+const TOPIC_ID_MAP: Record<string, Record<string, string>> = (() => {
+  const out: Record<string, Record<string, string>> = {};
+  for (const subject of Object.values(APP_SUBJECTS)) {
+    const m: Record<string, string> = {};
+    for (const topic of subject.topics) m[topic.name] = topic.id;
+    out[subject.name] = m;
+  }
+  return out;
+})();
+
 
 function clean(value: unknown) {
   return String(value || "").trim();
