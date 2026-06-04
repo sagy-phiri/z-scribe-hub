@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import LivingLayout from "@/components/LivingLayout";
-import { Play, Search, ExternalLink } from "lucide-react";
+import { Play, Search, ExternalLink, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { subjects } from "@/data/subjects";
 import { supabase } from "@/integrations/supabase/client";
-import { getYoutubeThumbnailUrl, getYoutubeVideoUrl } from "@/data/subtopicVideos";
+import {
+  getYoutubeThumbnailUrl,
+  getYoutubeVideoUrl,
+  getYoutubeEmbedUrl,
+  getYouTubeVideoId,
+} from "@/data/subtopicVideos";
 
 type DbVideo = {
   id: string;
