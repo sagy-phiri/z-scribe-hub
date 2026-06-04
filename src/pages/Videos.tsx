@@ -39,6 +39,8 @@ const Videos = () => {
   const [rows, setRows] = useState<DbVideo[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [playingId, setPlayingId] = useState<string | null>(null);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
