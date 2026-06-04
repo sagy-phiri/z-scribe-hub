@@ -182,36 +182,74 @@ const Videos = () => {
               </div>
 
               <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 snap-x">
-                {g.videos.map((v) => (
-                  <a
-                    key={v.id}
-                    href={getYoutubeVideoUrl(v.youtube_id)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="snap-start shrink-0 w-64 rounded-2xl border border-border bg-card overflow-hidden hover:border-primary transition"
-                  >
-                    <div className="relative aspect-video bg-muted">
-                      <img
-                        src={getYoutubeThumbnailUrl(v.youtube_id)}
-                        alt={v.title}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
-                      <div className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 hover:opacity-100 transition">
-                        <Play className="h-10 w-10 text-white" />
+                {g.videos.map((v) => {
+                  const vid = getYouTubeVideoId(v.youtube_id);
+                  const isPlaying = playingId === v.id && !!vid;
+                  return (
+                    <div
+                      key={v.id}
+                      className="snap-start shrink-0 w-64 rounded-2xl border border-border bg-card overflow-hidden hover:border-primary transition"
+                    >
+                      <div className="relative aspect-video bg-black">
+                        {isPlaying && vid ? (
+                          <>
+                            <iframe
+                              src={getYoutubeEmbedUrl(vid)}
+                              title={v.title}
+                              className="h-full w-full"
+                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                              allowFullScreen
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setPlayingId(null)}
+                              aria-label="Close player"
+                              className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => vid && setPlayingId(v.id)}
+                            disabled={!vid}
+                            className="group relative h-full w-full"
+                            aria-label={`Play ${v.title}`}
+                          >
+                            <img
+                              src={getYoutubeThumbnailUrl(vid || v.youtube_id)}
+                              alt={v.title}
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                            <div className="absolute inset-0 flex items-center justify-center bg-black/30 transition group-hover:bg-black/50">
+                              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary shadow-lg transition-transform group-hover:scale-110">
+                                <Play className="ml-0.5 h-5 w-5 text-primary-foreground" />
+                              </div>
+                            </div>
+                          </button>
+                        )}
+                      </div>
+                      <div className="p-3 space-y-1.5">
+                        <p className="text-sm font-semibold text-foreground line-clamp-2">{v.title}</p>
+                        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">{v.label}</span>
+                          <span>•</span>
+                          <span className="truncate">{v.source}</span>
+                        </div>
+                        <a
+                          href={getYoutubeVideoUrl(vid || v.youtube_id)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary"
+                        >
+                          Open on YouTube <ExternalLink className="h-3 w-3" />
+                        </a>
                       </div>
                     </div>
-                    <div className="p-3 space-y-1">
-                      <p className="text-sm font-semibold text-foreground line-clamp-2">{v.title}</p>
-                      <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">{v.label}</span>
-                        <span>•</span>
-                        <span>{v.source}</span>
-                        <ExternalLink className="h-3 w-3 ml-auto" />
-                      </p>
-                    </div>
-                  </a>
-                ))}
+                  );
+                })}
               </div>
             </section>
           ))}
