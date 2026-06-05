@@ -1060,16 +1060,6 @@ const QuestionsStudio = () => {
                           />
                         )}
 
-                        <Area
-                          label="Question parts JSON"
-                          value={toJsonText(selected.question_parts || [])}
-                          onSave={(value) =>
-                            patchQuestion({
-                              question_parts: parseJsonText(value, []),
-                            })
-                          }
-                          placeholder='[{"label":"A","question_text":"...","marks":2}]'
-                        />
 
                         <Area
                           label="Student instructions"
