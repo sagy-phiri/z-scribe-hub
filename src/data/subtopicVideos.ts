@@ -18,7 +18,12 @@ export function getYoutubeVideoUrl(id: string): string {
 }
 
 export function getYoutubeEmbedUrl(id: string): string {
-  return `https://www.youtube.com/embed/${id}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+  const origin =
+    typeof window !== "undefined" && window.location?.origin
+      ? `&origin=${encodeURIComponent(window.location.origin)}`
+      : "";
+  // Use privacy-enhanced domain to reduce YouTube's "Sign in to confirm you're not a bot" gate.
+  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1&playsinline=1${origin}`;
 }
 
 // Extract a YouTube video ID from any common URL form, or return the input if it is already an ID.
