@@ -6,6 +6,8 @@ import { Send, Bot, User, Sparkles, Loader2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import katex from "katex";
 import "katex/dist/katex.min.css";
+import { toast } from "sonner";
+import { humanizeAiError } from "@/lib/aiErrors";
 
 interface Message {
   role: "user" | "assistant";
