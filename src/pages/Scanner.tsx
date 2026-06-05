@@ -31,8 +31,10 @@ const Scanner = () => {
       });
       if (error) throw error;
       setResult(data);
-    } catch {
-      setResult({ question: "Error", explanation: "Failed to analyze the image. Please try again with a clearer photo.", solution: "" });
+    } catch (err) {
+      const f = humanizeAiError(err);
+      toast.error(f.title, { description: f.message });
+      setResult({ question: f.title, explanation: f.message, solution: "Try again with a clearer photo, or type the question into Chat." });
     } finally {
       setLoading(false);
     }
