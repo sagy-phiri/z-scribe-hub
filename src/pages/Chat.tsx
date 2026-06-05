@@ -101,8 +101,10 @@ const Chat = () => {
       });
       if (error) throw error;
       setMessages([...newMessages, { role: "assistant", content: data.reply }]);
-    } catch {
-      setMessages([...newMessages, { role: "assistant", content: "Sorry, I couldn't process that. Please try again." }]);
+    } catch (err) {
+      const f = humanizeAiError(err);
+      toast.error(f.title, { description: f.message });
+      setMessages([...newMessages, { role: "assistant", content: `⚠️ **${f.title}** — ${f.message} You can retry, or keep studying with your saved summaries and questions.` }]);
     } finally {
       setLoading(false);
     }
