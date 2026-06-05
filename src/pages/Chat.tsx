@@ -6,6 +6,8 @@ import { Send, Bot, User, Sparkles, Loader2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import katex from "katex";
 import "katex/dist/katex.min.css";
+import { toast } from "sonner";
+import { humanizeAiError } from "@/lib/aiErrors";
 
 interface Message {
   role: "user" | "assistant";
@@ -99,8 +101,10 @@ const Chat = () => {
       });
       if (error) throw error;
       setMessages([...newMessages, { role: "assistant", content: data.reply }]);
-    } catch {
-      setMessages([...newMessages, { role: "assistant", content: "Sorry, I couldn't process that. Please try again." }]);
+    } catch (err) {
+      const f = humanizeAiError(err);
+      toast.error(f.title, { description: f.message });
+      setMessages([...newMessages, { role: "assistant", content: `⚠️ **${f.title}** — ${f.message} You can retry, or keep studying with your saved summaries and questions.` }]);
     } finally {
       setLoading(false);
     }
