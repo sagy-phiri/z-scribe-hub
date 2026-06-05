@@ -44,8 +44,13 @@ const clampTitle = (title: string) => {
 
 const getYoutubeThumbnailUrl = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 const getYoutubeWatchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
-const getYoutubeEmbedUrl = (id: string) =>
-  `https://www.youtube.com/embed/${id}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+const getYoutubeEmbedUrl = (id: string) => {
+  const origin =
+    typeof window !== "undefined" && window.location?.origin
+      ? `&origin=${encodeURIComponent(window.location.origin)}`
+      : "";
+  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1&playsinline=1${origin}`;
+};
 
 const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowProps) => {
   const [allVideos, setAllVideos] = useState<DbVideo[]>([]);
