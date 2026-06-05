@@ -481,9 +481,35 @@ const AdminAI = () => {
               Success: {p.success_count || 0} · Failed: {p.failure_count || 0}
             </div>
 
-            {p.last_error && (
-              <div className="text-[10px] text-destructive truncate max-w-[520px] mt-1">{p.last_error}</div>
-            )}
+            {p.last_error && (() => {
+              const f = humanizeAiError(p.last_error);
+              const badgeColor =
+                f.severity === "error"
+                  ? "bg-destructive/15 text-destructive border-destructive/30"
+                  : f.severity === "warning"
+                  ? "bg-amber-500/15 text-amber-600 border-amber-500/30"
+                  : "bg-muted text-muted-foreground border-border";
+              return (
+                <TooltipProvider delayDuration={200}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <div className={`mt-1 inline-flex items-center gap-1.5 text-[10px] px-2 py-1 rounded-md border max-w-[520px] cursor-help ${badgeColor}`}>
+                        <span className="font-semibold">{f.code ? `${f.code} · ` : ""}{f.title}</span>
+                        <span className="truncate opacity-80">— {f.message}</span>
+                      </div>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" className="max-w-sm text-xs space-y-1">
+                      <div className="font-semibold">{f.title}{f.code ? ` (${f.code})` : ""}</div>
+                      <div>{f.message}</div>
+                      {f.hint && <div className="text-muted-foreground">Fix: {f.hint}</div>}
+                      <div className="pt-1 border-t border-border/50 text-[10px] text-muted-foreground break-all">
+                        Raw: {p.last_error.slice(0, 240)}{p.last_error.length > 240 ? "…" : ""}
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              );
+            })()}
           </div>
         </div>
 
