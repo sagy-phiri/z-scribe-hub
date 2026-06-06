@@ -1,0 +1,1 @@
+ALTER TABLE public.subtopic_videos ADD CONSTRAINT subtopic_videos_unique_match UNIQUE (youtube_id, subject_key, topic_id, subtopic);
