@@ -454,6 +454,49 @@ const AdminVideos = () => {
 
         <div className="rounded-3xl border border-border bg-card/70 p-5 space-y-3">
           <h3 className="font-heading font-bold flex items-center gap-2">
+            <Plus className="h-4 w-4" /> Import CSV
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            Columns (with or without header):{" "}
+            <code>subject,topic,subtopic,title,youtube_url,label,source,sort_order</code>. Use{" "}
+            <code>__ALL__</code> as subtopic for topic-wide videos. Rows are upserted on
+            youtube_id + subject + topic + subtopic and verified via YouTube oEmbed.
+          </p>
+          <Textarea
+            value={csvText}
+            onChange={(e) => setCsvText(e.target.value)}
+            placeholder="Biology,Enzymes,Lock & Key Hypothesis,GCSE Biology - What are Enzymes?,https://www.youtube.com/watch?v=gUncqL1ul8Q,Quick explanation,Cognito,2"
+            className="font-mono text-xs min-h-[140px]"
+          />
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button onClick={importCsv} disabled={importing}>
+              {importing ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4 mr-2" />
+              )}
+              Import & verify
+            </Button>
+            {importResult && (
+              <div className="text-xs text-muted-foreground">
+                Imported {importResult.imported} · Updated {importResult.updated} · Verified{" "}
+                {importResult.verified} · Failed {importResult.failed}
+              </div>
+            )}
+          </div>
+          {importResult && importResult.failures.length > 0 && (
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 space-y-1 max-h-40 overflow-auto">
+              {importResult.failures.map((f) => (
+                <p key={f.row} className="text-[11px] text-destructive">
+                  Row {f.row}: {f.reason}
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-3xl border border-border bg-card/70 p-5 space-y-3">
+          <h3 className="font-heading font-bold flex items-center gap-2">
             <Plus className="h-4 w-4" /> Add video
           </h3>
 
