@@ -233,6 +233,125 @@ const AdminVideos = () => {
     }
   };
 
+  // Normalise for matching subject/topic/subtopic names
+  const normalizeKey = (v: string) =>
+    (v || "")
+      .toString()
+      .toLowerCase()
+      .replace(/&/g, "and")
+      .replace(/([a-z])([A-Z])/g, "$1 $2")
+      .replace(/[^a-z0-9]+/g, "");
+
+  const resolveSubjectKey = (raw: string): string | null => {
+    const n = normalizeKey(raw);
+    return (
+      Object.keys(subjects).find(
+        (k) => normalizeKey(k) === n || normalizeKey(subjects[k].name) === n,
+      ) ?? null
+    );
+  };
+
+  const resolveTopicId = (subjectKey: string, raw: string): string => {
+    const topics = subjects[subjectKey]?.topics ?? [];
+    const n = normalizeKey(raw);
+    const found = topics.find(
+      (t: any) => normalizeKey(t.id) === n || normalizeKey(t.name) === n,
+    );
+    return found?.id ?? raw.trim();
+  };
+
+  // Split a CSV line respecting quoted fields
+  const splitCsvLine = (line: string): string[] => {
+    const out: string[] = [];
+    let cur = "";
+    let inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (c === '"' ) {
+        if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+        else inQ = !inQ;
+      } else if (c === "," && !inQ) {
+        out.push(cur); cur = "";
+      } else cur += c;
+    }
+    out.push(cur);
+    return out.map((s) => s.trim());
+  };
+
+  const importCsv = async () => {
+    if (!csvText.trim()) {
+      toast.error("Paste CSV first");
+      return;
+    }
+    setImporting(true);
+    setImportResult(null);
+    const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    // Skip header if present
+    if (/^subject\s*,/i.test(lines[0])) lines.shift();
+
+    let imported = 0, updated = 0, verified = 0, failed = 0;
+    const failures: { row: number; reason: string }[] = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const cols = splitCsvLine(lines[i]);
+      // subject,topic,subtopic,title,youtube_url,label,source,sort_order
+      if (cols.length < 7) {
+        failed++; failures.push({ row: i + 1, reason: "Not enough columns" }); continue;
+      }
+      const [subjectRaw, topicRaw, subtopicRaw, title, url, label, source, sortRaw] = cols;
+      const subjectKey = resolveSubjectKey(subjectRaw);
+      if (!subjectKey) {
+        failed++; failures.push({ row: i + 1, reason: `Unknown subject "${subjectRaw}"` }); continue;
+      }
+      const topicId = resolveTopicId(subjectKey, topicRaw);
+      const yid = extractYoutubeId(url);
+      if (!/^[\w-]{11}$/.test(yid)) {
+        failed++; failures.push({ row: i + 1, reason: `Invalid YouTube ID/URL "${url}"` }); continue;
+      }
+
+      // Verify via oEmbed
+      let isActive = true;
+      try {
+        const resp = await fetch(
+          `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${yid}&format=json`,
+        );
+        if (resp.ok) verified++; else isActive = false;
+      } catch { isActive = false; }
+
+      const payload = {
+        subject_key: subjectKey,
+        topic_id: topicId,
+        subtopic: subtopicRaw || "__ALL__",
+        title,
+        youtube_id: yid,
+        label: label || "Quick explanation",
+        source: source || "",
+        sort_order: Number(sortRaw) || 0,
+        is_active: isActive,
+        last_verified_at: new Date().toISOString(),
+      };
+
+      const { data, error } = await supabase
+        .from("subtopic_videos")
+        .upsert(payload, { onConflict: "youtube_id,subject_key,topic_id,subtopic" })
+        .select("created_at,updated_at")
+        .maybeSingle();
+
+      if (error) {
+        failed++; failures.push({ row: i + 1, reason: error.message });
+      } else if (data && data.created_at === data.updated_at) {
+        imported++;
+      } else {
+        updated++;
+      }
+    }
+
+    setImporting(false);
+    setImportResult({ imported, updated, verified, failed, failures });
+    toast.success(`Imported ${imported}, updated ${updated}, verified ${verified}, failed ${failed}`);
+    load();
+  };
+
   if (authLoading || isAdmin === null) {
     return (
       <LivingLayout>
