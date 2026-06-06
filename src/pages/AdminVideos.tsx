@@ -72,6 +72,16 @@ const AdminVideos = () => {
   const [draft, setDraft] = useState({ ...empty });
   const [saving, setSaving] = useState(false);
   const [playingVideo, setPlayingVideo] = useState<Video | null>(null);
+  const [csvText, setCsvText] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<{
+    imported: number;
+    updated: number;
+    verified: number;
+    failed: number;
+    failures: { row: number; reason: string }[];
+  } | null>(null);
+
 
   useEffect(() => {
     if (authLoading) return;
