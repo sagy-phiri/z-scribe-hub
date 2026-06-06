@@ -89,21 +89,32 @@ const SubtopicVideoRow = ({ subjectKey, topicId, subtopic }: SubtopicVideoRowPro
     );
     const subNorm = normalizeKey(subtopic);
 
-    return allVideos
-      .filter((v) => {
-        const validId = v.youtube_id && /^[a-zA-Z0-9_-]{10,12}$/.test(v.youtube_id.trim());
-        if (!validId) return false;
-        if (!topicNorms.has(normalizeKey(v.topic_id))) return false;
-        return normalizeKey(v.subtopic) === subNorm;
-      })
-      .sort((a, b) => {
-        const aExam = a.label === "Exam focus" ? 0 : 1;
-        const bExam = b.label === "Exam focus" ? 0 : 1;
-        if (aExam !== bExam) return aExam - bExam;
-        if ((a.sort_order ?? 0) !== (b.sort_order ?? 0))
-          return (a.sort_order ?? 0) - (b.sort_order ?? 0);
-        return (b.created_at || "").localeCompare(a.created_at || "");
-      });
+    const filtered = allVideos.filter((v) => {
+      const validId = v.youtube_id && /^[a-zA-Z0-9_-]{10,12}$/.test(v.youtube_id.trim());
+      if (!validId) return false;
+      if (!topicNorms.has(normalizeKey(v.topic_id))) return false;
+      // Match exact subtopic OR topic-wide "__ALL__" entries
+      if (v.subtopic === "__ALL__") return true;
+      return normalizeKey(v.subtopic) === subNorm;
+    });
+
+    // Dedupe by youtube_id (keep first occurrence)
+    const seen = new Set<string>();
+    const unique: DbVideo[] = [];
+    for (const v of filtered) {
+      if (seen.has(v.youtube_id)) continue;
+      seen.add(v.youtube_id);
+      unique.push(v);
+    }
+
+    return unique.sort((a, b) => {
+      const aExam = a.label === "Exam focus" ? 0 : 1;
+      const bExam = b.label === "Exam focus" ? 0 : 1;
+      if (aExam !== bExam) return aExam - bExam;
+      if ((a.sort_order ?? 0) !== (b.sort_order ?? 0))
+        return (a.sort_order ?? 0) - (b.sort_order ?? 0);
+      return (b.created_at || "").localeCompare(a.created_at || "");
+    });
   }, [allVideos, subjectKey, topicId, subtopic]);
 
   if (matched.length === 0) return null;
