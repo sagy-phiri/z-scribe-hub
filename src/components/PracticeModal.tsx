@@ -146,14 +146,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
       // No-AI / Limited mode: skip AI grader entirely and use keyword marking.
       if (mode !== "full") {
         const m = await markAnswer(q.id, answer, "practice");
-        if (m) {
-          data = {
-            pointsAwarded: m.pointsAwarded,
-            correct: m.correct,
-            feedback: m.feedback,
-            improvementTips: m.improvementTips,
-          };
-        }
+        if (m) data = { ...m };
       } else {
         const { data: aiData, error } = await supabase.functions.invoke("check-answer", {
           body: { questionId: q.id, studentAnswer: answer },
@@ -164,15 +157,33 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
       // Final fallback: try keyword marking if AI failed.
       if (!data) {
         const m = await markAnswer(q.id, answer, "practice");
-        if (m) data = {
-          pointsAwarded: m.pointsAwarded, correct: m.correct,
-          feedback: m.feedback, improvementTips: m.improvementTips,
-        };
+        if (m) data = { ...m };
       }
       if (!data) { toast.error("Couldn't grade right now — try again in a moment."); return; }
 
-      setFeedback(data);
+      // Normalise to feedback shape used by the rich card.
+      const inferredStatus: "correct" | "partial" | "incorrect" =
+        data.status || (data.pointsAwarded >= q.marks ? "correct" : data.pointsAwarded > 0 ? "partial" : "incorrect");
+      const normalised = {
+        pointsAwarded: data.pointsAwarded,
+        maxMarks: data.maxMarks ?? q.marks,
+        correct: data.correct,
+        status: inferredStatus,
+        feedback: data.feedback || "",
+        improvementTips: data.improvementTip || data.improvementTips || "",
+        studentAnswer: data.studentAnswer || answer,
+        gotRight: data.gotRight || [],
+        lostMarks: data.lostMarks || data.missingPoints || [],
+        modelAnswer: data.modelAnswer || null,
+        acceptedAnswers: data.acceptedAnswers || [],
+        improvementTip: data.improvementTip || data.improvementTips || "",
+        teacherExplanation: data.teacherExplanation || data.feedback || "",
+        examinerNote: data.examinerNote || (q.examiner_notes ?? ""),
+      };
+
+      setFeedback(normalised);
       setEmotionalState(data.correct ? "correct" : "incorrect");
+
 
       const earnedXP = data.correct ? q.marks * 10 : Math.floor(data.pointsAwarded * 3);
       setSessionXP(prev => prev + earnedXP);
