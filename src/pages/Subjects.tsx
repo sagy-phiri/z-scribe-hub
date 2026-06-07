@@ -19,12 +19,9 @@ const Subjects = () => {
 
   const selectedKeys = profile?.selected_subjects || [];
   const allEntries = Object.entries(subjects);
-  const filteredSubjects = selectedKeys.length > 0
-    ? [
-        ...allEntries.filter(([key]) => selectedKeys.includes(key)),
-        ...allEntries.filter(([key]) => !selectedKeys.includes(key)),
-      ]
-    : allEntries;
+  // Show ONLY the subjects this user picked. Never leak other users' or default subjects.
+  const filteredSubjects = allEntries.filter(([key]) => selectedKeys.includes(key));
+
 
   const startTimeTracking = async (subjectKey: string) => {
     if (!user) return;
