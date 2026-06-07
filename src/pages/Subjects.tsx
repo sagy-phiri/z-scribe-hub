@@ -19,12 +19,9 @@ const Subjects = () => {
 
   const selectedKeys = profile?.selected_subjects || [];
   const allEntries = Object.entries(subjects);
-  const filteredSubjects = selectedKeys.length > 0
-    ? [
-        ...allEntries.filter(([key]) => selectedKeys.includes(key)),
-        ...allEntries.filter(([key]) => !selectedKeys.includes(key)),
-      ]
-    : allEntries;
+  // Show ONLY the subjects this user picked. Never leak other users' or default subjects.
+  const filteredSubjects = allEntries.filter(([key]) => selectedKeys.includes(key));
+
 
   const startTimeTracking = async (subjectKey: string) => {
     if (!user) return;
@@ -67,13 +64,29 @@ const Subjects = () => {
           </div>
         </motion.div>
 
-        <div className="space-y-2">
-          {filteredSubjects.map(([key, subject], i) => (
-            <motion.div key={key} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-              <SubjectCard subjectKey={key} subject={subject} onSubtopicClick={handleSubtopicClick} />
-            </motion.div>
-          ))}
-        </div>
+        {filteredSubjects.length === 0 ? (
+          <div className="bg-card border border-border rounded-2xl p-6 text-center space-y-3">
+            <p className="text-base font-heading font-bold text-foreground">Choose your subjects</p>
+            <p className="text-sm text-muted-foreground">
+              You haven't picked any LGCSE subjects yet. Pick the ones you're studying so we can personalise practice and summaries.
+            </p>
+            <a
+              href="/settings"
+              className="inline-block bg-primary text-primary-foreground rounded-xl px-4 py-2 text-sm font-semibold"
+            >
+              Pick subjects in Settings
+            </a>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {filteredSubjects.map(([key, subject], i) => (
+              <motion.div key={key} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
+                <SubjectCard subjectKey={key} subject={subject} onSubtopicClick={handleSubtopicClick} />
+              </motion.div>
+            ))}
+          </div>
+        )}
+
       </div>
 
       {active && (

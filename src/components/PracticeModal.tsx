@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, ChevronRight, Award, AlertCircle, CheckCircle2, Zap, Flame, RotateCcw } from "lucide-react";
+import { X, ChevronRight, Award, AlertCircle, CheckCircle2, Zap, Flame, RotateCcw, Sparkles, BookOpen, Target, Lightbulb, Heart } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -39,10 +39,21 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState<{
     pointsAwarded: number;
+    maxMarks?: number;
     feedback: string;
     improvementTips: string;
     correct: boolean;
+    status?: "correct" | "partial" | "incorrect";
+    studentAnswer?: string;
+    gotRight?: string[];
+    lostMarks?: string[];
+    modelAnswer?: string | null;
+    acceptedAnswers?: string[];
+    improvementTip?: string;
+    teacherExplanation?: string;
+    examinerNote?: string;
   } | null>(null);
+
   const [checking, setChecking] = useState(false);
   const [sessionXP, setSessionXP] = useState(0);
   const [sessionStreak, setSessionStreak] = useState(0);
@@ -135,14 +146,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
       // No-AI / Limited mode: skip AI grader entirely and use keyword marking.
       if (mode !== "full") {
         const m = await markAnswer(q.id, answer, "practice");
-        if (m) {
-          data = {
-            pointsAwarded: m.pointsAwarded,
-            correct: m.correct,
-            feedback: m.feedback,
-            improvementTips: m.improvementTips,
-          };
-        }
+        if (m) data = { ...m };
       } else {
         const { data: aiData, error } = await supabase.functions.invoke("check-answer", {
           body: { questionId: q.id, studentAnswer: answer },
@@ -153,15 +157,33 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
       // Final fallback: try keyword marking if AI failed.
       if (!data) {
         const m = await markAnswer(q.id, answer, "practice");
-        if (m) data = {
-          pointsAwarded: m.pointsAwarded, correct: m.correct,
-          feedback: m.feedback, improvementTips: m.improvementTips,
-        };
+        if (m) data = { ...m };
       }
       if (!data) { toast.error("Couldn't grade right now — try again in a moment."); return; }
 
-      setFeedback(data);
+      // Normalise to feedback shape used by the rich card.
+      const inferredStatus: "correct" | "partial" | "incorrect" =
+        data.status || (data.pointsAwarded >= q.marks ? "correct" : data.pointsAwarded > 0 ? "partial" : "incorrect");
+      const normalised = {
+        pointsAwarded: data.pointsAwarded,
+        maxMarks: data.maxMarks ?? q.marks,
+        correct: data.correct,
+        status: inferredStatus,
+        feedback: data.feedback || "",
+        improvementTips: data.improvementTip || data.improvementTips || "",
+        studentAnswer: data.studentAnswer || answer,
+        gotRight: data.gotRight || [],
+        lostMarks: data.lostMarks || data.missingPoints || [],
+        modelAnswer: data.modelAnswer || null,
+        acceptedAnswers: data.acceptedAnswers || [],
+        improvementTip: data.improvementTip || data.improvementTips || "",
+        teacherExplanation: data.teacherExplanation || data.feedback || "",
+        examinerNote: data.examinerNote || (q.examiner_notes ?? ""),
+      };
+
+      setFeedback(normalised);
       setEmotionalState(data.correct ? "correct" : "incorrect");
+
 
       const earnedXP = data.correct ? q.marks * 10 : Math.floor(data.pointsAwarded * 3);
       setSessionXP(prev => prev + earnedXP);
@@ -359,33 +381,129 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                   >
-                    <div className={`rounded-2xl p-4 border ${feedback.correct ? "border-stat-green/30 bg-stat-green/5" : "border-destructive/30 bg-destructive/5"}`}>
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          {feedback.correct ? <CheckCircle2 className="h-5 w-5 text-stat-green" /> : <AlertCircle className="h-5 w-5 text-destructive" />}
-                          <span className={`font-heading font-bold ${feedback.correct ? "text-stat-green" : "text-destructive"}`}>
-                            {feedback.correct ? "Correct! 🎉" : "Not quite"}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {feedback.correct && (
-                            <motion.span
-                              className="text-xs font-bold text-primary flex items-center gap-1"
-                              initial={{ scale: 0 }}
-                              animate={{ scale: 1 }}
-                              transition={{ type: "spring", stiffness: 300 }}
-                            >
-                              <Zap className="h-3 w-3" /> +{q.marks * 10} XP
-                            </motion.span>
+                    {(() => {
+                      const status = feedback.status || (feedback.correct ? "correct" : feedback.pointsAwarded > 0 ? "partial" : "incorrect");
+                      const cfg = {
+                        correct:   { label: "Correct",       emoji: "✅", ring: "border-stat-green/40 bg-stat-green/5",       text: "text-stat-green",  Icon: CheckCircle2 },
+                        partial:   { label: "Almost there",  emoji: "⚠️", ring: "border-stat-amber/40 bg-stat-amber/5",       text: "text-stat-amber",  Icon: AlertCircle },
+                        incorrect: { label: "Not quite",     emoji: "❌", ring: "border-destructive/40 bg-destructive/5",     text: "text-destructive", Icon: AlertCircle },
+                      } as const;
+                      const c = cfg[status];
+                      const max = feedback.maxMarks ?? q.marks;
+                      return (
+                        <div className={`rounded-2xl p-4 border-2 ${c.ring} space-y-4`}>
+                          {/* Header — status + score */}
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <c.Icon className={`h-5 w-5 ${c.text}`} />
+                              <span className={`font-heading font-bold ${c.text}`}>
+                                {c.label} {c.emoji}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {feedback.correct && (
+                                <motion.span className="text-xs font-bold text-primary flex items-center gap-1" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 300 }}>
+                                  <Zap className="h-3 w-3" /> +{q.marks * 10} XP
+                                </motion.span>
+                              )}
+                              <span className="text-sm font-bold text-card-foreground bg-secondary px-2.5 py-0.5 rounded-full">
+                                {feedback.pointsAwarded}/{max} marks
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Your answer */}
+                          <div>
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">Your answer</p>
+                            <p className="text-sm text-card-foreground bg-background/60 rounded-xl px-3 py-2 whitespace-pre-wrap border border-border/30">
+                              {feedback.studentAnswer || answer}
+                            </p>
+                          </div>
+
+                          {/* Teacher voice */}
+                          {feedback.teacherExplanation && (
+                            <div className="flex gap-2">
+                              <Heart className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                              <p className="text-sm text-card-foreground leading-relaxed">{feedback.teacherExplanation}</p>
+                            </div>
                           )}
-                          <span className="text-sm font-bold text-muted-foreground bg-secondary px-2 py-0.5 rounded">{feedback.pointsAwarded}/{q.marks}</span>
+
+                          {/* What you got right */}
+                          {feedback.gotRight && feedback.gotRight.length > 0 && (
+                            <div>
+                              <p className="text-[11px] font-semibold uppercase tracking-wide text-stat-green mb-1.5 flex items-center gap-1">
+                                <CheckCircle2 className="h-3.5 w-3.5" /> What you got right
+                              </p>
+                              <ul className="space-y-1">
+                                {feedback.gotRight.map((g, i) => (
+                                  <li key={i} className="text-sm text-card-foreground flex gap-2"><span className="text-stat-green">✓</span><span>{g}</span></li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+
+                          {/* Where you lost marks */}
+                          {feedback.lostMarks && feedback.lostMarks.length > 0 && (
+                            <div>
+                              <p className="text-[11px] font-semibold uppercase tracking-wide text-destructive mb-1.5 flex items-center gap-1">
+                                <Target className="h-3.5 w-3.5" /> Where you lost marks
+                              </p>
+                              <ul className="space-y-1">
+                                {feedback.lostMarks.map((l, i) => (
+                                  <li key={i} className="text-sm text-card-foreground flex gap-2"><span className="text-destructive">✗</span><span>{l}</span></li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+
+                          {/* Correct answer */}
+                          {feedback.modelAnswer && (
+                            <div>
+                              <p className="text-[11px] font-semibold uppercase tracking-wide text-primary mb-1.5 flex items-center gap-1">
+                                <BookOpen className="h-3.5 w-3.5" /> Correct answer
+                              </p>
+                              <p className="text-sm text-card-foreground bg-primary/5 border border-primary/20 rounded-xl px-3 py-2">
+                                {feedback.modelAnswer}
+                              </p>
+                            </div>
+                          )}
+
+                          {/* Also accepted */}
+                          {feedback.acceptedAnswers && feedback.acceptedAnswers.length > 0 && (
+                            <div>
+                              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">Also accepted</p>
+                              <ul className="space-y-1">
+                                {feedback.acceptedAnswers.map((a, i) => (
+                                  <li key={i} className="text-sm text-muted-foreground flex gap-2"><span>•</span><span>{a}</span></li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+
+                          {/* Improvement tip */}
+                          {feedback.improvementTip && (
+                            <div className="bg-stat-blue/5 border border-stat-blue/20 rounded-xl px-3 py-2 flex gap-2">
+                              <Lightbulb className="h-4 w-4 text-stat-blue shrink-0 mt-0.5" />
+                              <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wide text-stat-blue mb-0.5">Next time</p>
+                                <p className="text-sm text-card-foreground">{feedback.improvementTip}</p>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Examiner note */}
+                          {feedback.examinerNote && (
+                            <details className="text-sm text-muted-foreground bg-card/50 rounded-xl border border-border/30">
+                              <summary className="cursor-pointer hover:text-foreground font-medium px-3 py-2 flex items-center gap-1.5">
+                                <Sparkles className="h-3.5 w-3.5" /> Examiner note
+                              </summary>
+                              <p className="px-3 pb-3 leading-relaxed">{feedback.examinerNote}</p>
+                            </details>
+                          )}
                         </div>
-                      </div>
-                      <p className="text-sm text-card-foreground">{feedback.feedback}</p>
-                      {feedback.improvementTips && (
-                        <p className="text-sm text-primary mt-2 flex items-start gap-1.5"><span>💡</span> {feedback.improvementTips}</p>
-                      )}
-                    </div>
+                      );
+                    })()}
+
 
                     {sessionStreak >= 3 && feedback.correct && (
                       <motion.div
@@ -398,12 +516,8 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                       </motion.div>
                     )}
 
-                    {q.examiner_notes && (
-                      <details className="text-sm text-muted-foreground bg-card/50 rounded-xl">
-                        <summary className="cursor-pointer hover:text-foreground font-medium px-4 py-2.5">📋 Examiner Notes</summary>
-                        <p className="px-4 pb-3 border-l-2 border-primary/20 ml-4">{q.examiner_notes}</p>
-                      </details>
-                    )}
+
+
 
                     <div className="flex gap-2">
                       <Button onClick={nextQuestion} className="flex-1 gap-1">
