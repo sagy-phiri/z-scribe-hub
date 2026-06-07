@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, ChevronRight, Award, AlertCircle, CheckCircle2, Zap, Flame, RotateCcw } from "lucide-react";
+import { X, ChevronRight, Award, AlertCircle, CheckCircle2, Zap, Flame, RotateCcw, Sparkles, BookOpen, Target, Lightbulb, Heart } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -39,10 +39,21 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState<{
     pointsAwarded: number;
+    maxMarks?: number;
     feedback: string;
     improvementTips: string;
     correct: boolean;
+    status?: "correct" | "partial" | "incorrect";
+    studentAnswer?: string;
+    gotRight?: string[];
+    lostMarks?: string[];
+    modelAnswer?: string | null;
+    acceptedAnswers?: string[];
+    improvementTip?: string;
+    teacherExplanation?: string;
+    examinerNote?: string;
   } | null>(null);
+
   const [checking, setChecking] = useState(false);
   const [sessionXP, setSessionXP] = useState(0);
   const [sessionStreak, setSessionStreak] = useState(0);
