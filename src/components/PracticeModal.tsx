@@ -516,12 +516,8 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                       </motion.div>
                     )}
 
-                    {q.examiner_notes && (
-                      <details className="text-sm text-muted-foreground bg-card/50 rounded-xl">
-                        <summary className="cursor-pointer hover:text-foreground font-medium px-4 py-2.5">📋 Examiner Notes</summary>
-                        <p className="px-4 pb-3 border-l-2 border-primary/20 ml-4">{q.examiner_notes}</p>
-                      </details>
-                    )}
+
+
 
                     <div className="flex gap-2">
                       <Button onClick={nextQuestion} className="flex-1 gap-1">
