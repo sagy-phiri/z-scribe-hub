@@ -52,19 +52,32 @@ export async function callAi<T = any>(args: RouterArgs): Promise<AiResponse<T>> 
   }
 }
 
+export type MarkStatus = "correct" | "partial" | "incorrect";
+
 export interface MarkResult {
   pointsAwarded: number;
   maxMarks: number;
   correct: boolean;
+  status?: MarkStatus;
+  studentAnswer?: string;
+  gotRight?: string[];
+  lostMarks?: string[];
+  modelAnswer?: string | null;
+  acceptedAnswers?: string[];
+  improvementTip?: string;
+  teacherExplanation?: string;
+  examinerNote?: string;
+  confidence?: "high" | "medium" | "low";
+  // Back-compat
   feedback: string;
   improvementTips: string;
-  matchedPoints: string[];
-  missingPoints: string[];
-  modelAnswer?: string | null;
+  matchedPoints?: string[];
+  missingPoints?: string[];
   commonMistakes?: string[];
   explanation?: string | null;
   source: "keyword_marking" | "ai";
 }
+
 
 /** No-AI keyword marking (works always). Pass source="zscribe" for new question table, "practice" for legacy. */
 export async function markAnswer(questionId: string, studentAnswer: string, source: "zscribe" | "practice" = "practice"): Promise<MarkResult | null> {
