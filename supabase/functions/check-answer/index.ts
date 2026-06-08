@@ -434,10 +434,27 @@ serve(async (req) => {
 
     const maxMarks = Math.max(Number(q.marks || 0), 1);
 
-    const { data: settings } = await admin.from("ai_settings").select("*").eq("id", 1).maybeSingle();
+    // -------- Step 1: lenient rule pre-check --------
+    const rule = ruleCheck(q, studentAnswer, maxMarks);
+    const derived = deriveAcceptedPhrases(q);
+    const debug = {
+      ruleMatched: rule.matched,
+      matchedPhrase: rule.matchedPhrase || null,
+      matchedVia: rule.matchedVia || null,
+      rulePoints: rule.pointsAwarded,
+      reason: rule.reason,
+      acceptedPhrasesUsed: derived.slice(0, 10),
+    };
 
+    // For 1-mark questions, if the rule check matched cleanly, short-circuit (saves AI quota).
+    if (rule.matched && maxMarks === 1) {
+      const out = offlineMark(q, studentAnswer, maxMarks);
+      return jsonResponse({ ...out, debug, marker: "rule-only" });
+    }
+
+    const { data: settings } = await admin.from("ai_settings").select("*").eq("id", 1).maybeSingle();
     if (settings?.ai_enabled === false) {
-      return jsonResponse(offlineMark(q, studentAnswer, maxMarks));
+      return jsonResponse({ ...offlineMark(q, studentAnswer, maxMarks), debug, marker: "rule-only" });
     }
 
     const { data: statusRows } = await admin.from("ai_provider_status")
@@ -458,7 +475,7 @@ serve(async (req) => {
       const chosen = await callWithFallback(
         [
           { role: "system", content: buildSystemPrompt() },
-          { role: "user", content: buildUserPrompt(q, studentAnswer, maxMarks) },
+          { role: "user", content: buildUserPrompt(q, studentAnswer, maxMarks, rule, derived) },
         ],
         {
           functionName: "check-answer", userId: user.id, priority, allowLovable, enabledMap,
@@ -469,6 +486,17 @@ serve(async (req) => {
       const parsed = safeJSON(chosen.text);
       if (!parsed || typeof parsed !== "object") throw new Error("AI marker returned invalid JSON");
       finalResult = normalizeResult(parsed, q, studentAnswer, maxMarks, chosen.provider || "ai-router", chosen.model || "unknown");
+
+      // FLOOR by rule score — never let AI mark below a confirmed rule match.
+      if (rule.pointsAwarded > finalResult.pointsAwarded) {
+        finalResult.pointsAwarded = rule.pointsAwarded;
+        finalResult.status = statusFromMarks(rule.pointsAwarded, maxMarks);
+        finalResult.correct = rule.pointsAwarded >= maxMarks;
+        finalResult.percentage = Math.round((rule.pointsAwarded / maxMarks) * 100);
+        if (rule.matched && rule.matchedPhrase && !finalResult.gotRight.length) {
+          finalResult.gotRight = [`"${studentAnswer}" matches accepted answer "${rule.matchedPhrase}".`];
+        }
+      }
     } catch (e) {
       console.error("AI marking failed:", e);
       const fb = offlineMark(q, studentAnswer, maxMarks);
@@ -488,7 +516,8 @@ serve(async (req) => {
       created_at: new Date().toISOString(),
     }).then(({ error }: any) => { if (error) console.error("ai_usage insert error:", error.message); });
 
-    return jsonResponse(finalResult);
+    return jsonResponse({ ...finalResult, debug, marker: "rule+ai" });
+
   } catch (e) {
     console.error("check-answer error:", e);
     return jsonResponse({ error: e instanceof Error ? e.message : "Unknown error" }, 500);
