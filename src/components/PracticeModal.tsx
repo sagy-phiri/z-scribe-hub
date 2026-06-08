@@ -34,6 +34,7 @@ interface PracticeModalProps {
 const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModalProps) => {
   const { user } = useAuth();
   const { mode } = useAiMode();
+  const { isSuperAdmin } = useAdminAccess();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentIdx, setCurrentIdx] = useState(0);
