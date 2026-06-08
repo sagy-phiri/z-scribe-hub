@@ -135,61 +135,140 @@ function normalizeResult(raw: any, q: any, studentAnswer: string, maxMarks: numb
   };
 }
 
-function keywordsFromQuestion(q: any): string[] {
-  const accepted = ensureArray(q.accepted_keywords);
-  const markingPoints = ensureArray(q.marking_points);
-  const answerRules = ensureArray(q.answer_checking_rules);
-  const rawWords = [
-    ...accepted.map((i) => clean(i)),
-    ...markingPoints.map((i: any) => clean(i?.point || i)),
-    ...answerRules.map((i: any) => clean(i?.rule || i)),
-    clean(q.model_answer),
-  ].join(" ");
-  const stop = new Set(["this","that","with","from","they","them","then","than","must","should","would","could","answer","student","question","mark","marks","point","correct","explain","describe","state","calculate","because","therefore","which","where","when","what","about"]);
-  return rawWords.toLowerCase().split(/[^a-z0-9₂₃²³]+/i).map((w) => w.trim())
-    .filter((w) => w.length > 3 && !stop.has(w)).slice(0, 80);
+// -------- Lenient normalization & rule-based pre-check --------
+const HARMLESS = new Set([
+  "stain","stains","the","a","an","of","is","are","was","were","be","to","in","on","for",
+  "and","or","with","without","just","some","any","kind","type","types","sort","sorts",
+  "example","examples","eg","ie","also","really","very","mark","marks","answer","my","your","its","it",
+]);
+function singularize(w: string): string {
+  if (w.length > 4 && w.endsWith("ies")) return w.slice(0, -3) + "y";
+  if (w.length > 3 && w.endsWith("es") && !w.endsWith("ses")) return w.slice(0, -2);
+  if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss")) return w.slice(0, -1);
+  return w;
+}
+function normalizeAnswer(raw: string): string {
+  return String(raw || "").toLowerCase()
+    .replace(/[^a-z0-9₂₃²³\s-]/g, " ")
+    .split(/\s+/).map(singularize)
+    .filter((w) => w && !HARMLESS.has(w))
+    .join(" ").trim();
+}
+function lev(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a.length || !b.length) return Math.max(a.length, b.length);
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => i);
+  for (let j = 1; j <= b.length; j++) {
+    let prev = dp[0]; dp[0] = j;
+    for (let i = 1; i <= a.length; i++) {
+      const tmp = dp[i];
+      dp[i] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[i], dp[i - 1]);
+      prev = tmp;
+    }
+  }
+  return dp[a.length];
+}
+function fuzzyEq(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const len = Math.max(a.length, b.length);
+  if (len <= 4) return a === b;
+  const d = lev(a, b);
+  return d <= (len <= 6 ? 1 : len <= 10 ? 2 : 3);
+}
+
+/** Build full set of accepted-answer phrases, including alternatives parsed from model_answer. */
+function deriveAcceptedPhrases(q: any): string[] {
+  const out: string[] = [];
+  const push = (s: any) => { const t = clean(s); if (t) out.push(t); };
+  ensureArray(q.accepted_keywords).forEach(push);
+  ensureArray(q.marking_points).forEach((p: any) => push(p?.point || p?.text || p));
+  ensureArray(q.answer_checking_rules).forEach((r: any) => push(r?.rule || r?.text || r));
+  const ma = clean(q.model_answer);
+  if (ma) {
+    push(ma);
+    ma.split(/\s+or\s+|[,/;]| and (?:also )?/i)
+      .map((s) => s.replace(/\.$/, "").trim())
+      .filter((s) => s && s.length < 80)
+      .forEach(push);
+  }
+  return [...new Set(out)];
+}
+
+interface RuleHit {
+  matched: boolean; matchedPhrase?: string;
+  matchedVia?: "exact" | "contains" | "token-overlap" | "fuzzy";
+  pointsAwarded: number; reason: string;
+}
+
+/** Lenient rule check — rewards meaning over exact wording. */
+function ruleCheck(q: any, studentAnswer: string, maxMarks: number): RuleHit {
+  const studentNorm = normalizeAnswer(studentAnswer);
+  if (!studentNorm) return { matched: false, pointsAwarded: 0, reason: "Empty answer." };
+  const studentTokens = new Set(studentNorm.split(/\s+/).filter(Boolean));
+
+  const phrases = deriveAcceptedPhrases(q);
+  const markingPoints = ensureArray(q.marking_points)
+    .map((p: any) => ({ text: clean(p?.point || p?.text || p), mark: Number(p?.mark || 1) }))
+    .filter((p) => p.text);
+
+  // 1) Whole-phrase match (each accepted phrase, normalised).
+  for (const phrase of phrases) {
+    const pn = normalizeAnswer(phrase);
+    if (!pn) continue;
+    if (studentNorm === pn) return { matched: true, matchedPhrase: phrase, matchedVia: "exact", pointsAwarded: maxMarks, reason: `Exact meaning match with "${phrase}".` };
+    if (studentNorm.includes(pn) || pn.includes(studentNorm)) {
+      return { matched: true, matchedPhrase: phrase, matchedVia: "contains", pointsAwarded: maxMarks, reason: `Student answer matches accepted answer "${phrase}".` };
+    }
+    const ptoks = pn.split(/\s+/).filter(Boolean);
+    if (ptoks.length <= 2 && studentTokens.size <= 3) {
+      if (ptoks.every((pt) => [...studentTokens].some((st) => fuzzyEq(st, pt)))) {
+        return { matched: true, matchedPhrase: phrase, matchedVia: "fuzzy", pointsAwarded: maxMarks, reason: `Close spelling match with "${phrase}".` };
+      }
+    }
+  }
+
+  // 2) Multi-mark: tally marking-point token overlap.
+  if (markingPoints.length > 0 && maxMarks > 1) {
+    let scored = 0;
+    for (const mp of markingPoints) {
+      const mpToks = normalizeAnswer(mp.text).split(/\s+/).filter((t) => t.length >= 3);
+      if (!mpToks.length) continue;
+      const hits = mpToks.filter((t) => [...studentTokens].some((st) => fuzzyEq(st, t))).length;
+      if (hits / mpToks.length >= 0.5) scored += mp.mark;
+    }
+    if (scored > 0) {
+      return { matched: scored >= maxMarks, matchedVia: "token-overlap",
+        pointsAwarded: Math.min(maxMarks, scored),
+        reason: `Matched ${scored}/${maxMarks} marking points by meaning.` };
+    }
+  }
+  return { matched: false, pointsAwarded: 0, reason: "No accepted phrase or marking point matched." };
 }
 
 function offlineMark(q: any, studentAnswer: string, maxMarks: number): MarkingResult {
-  const ans = studentAnswer.toLowerCase();
-  const markingPoints = ensureArray(q.marking_points);
-  const rules = ensureArray(q.answer_checking_rules);
-  const keywords = keywordsFromQuestion(q);
-  const matchedKeywords = [...new Set(keywords.filter((k) => ans.includes(k.toLowerCase())))];
-  const keywordScore = keywords.length
-    ? matchedKeywords.length / Math.min(keywords.length, Math.max(4, maxMarks * 3)) : 0;
-  let estimated = clamp(Math.round(keywordScore * maxMarks), 0, maxMarks);
-  if (studentAnswer.trim().length < 5) estimated = 0;
-
-  const pointsToUse = markingPoints.length > 0 ? markingPoints : rules;
-  const marksBreakdown = pointsToUse.slice(0, Math.max(maxMarks, 1)).map((item: any, idx: number) => {
-    const point = clean(item?.point || item?.rule || item);
-    const awarded = idx < estimated;
-    return {
-      point: point || `Marking point ${idx + 1}`,
-      awarded, mark: Number(item?.mark || item?.marks || 1),
-      reason: awarded ? "Likely matched by keywords in your answer." : "Not clearly found in your answer.",
-    };
-  });
-  const missingPoints = marksBreakdown.filter((m) => !m.awarded).map((m) => m.point);
-  const modelAnswer = clean(q.model_answer);
-  const status = statusFromMarks(estimated, maxMarks);
-
+  const rule = ruleCheck(q, studentAnswer, maxMarks);
+  const phrases = deriveAcceptedPhrases(q);
+  const status = statusFromMarks(rule.pointsAwarded, maxMarks);
+  const correct = rule.pointsAwarded >= maxMarks && maxMarks > 0;
   return normalizeResult({
-    pointsAwarded: estimated, status,
-    gotRight: matchedKeywords.length ? [`You used relevant terms like: ${matchedKeywords.slice(0,3).join(", ")}.`] : [],
-    lostMarks: missingPoints.length ? [`Your answer didn't clearly cover: ${missingPoints.slice(0,3).join("; ")}.`] : [],
-    modelAnswer,
-    acceptedAnswers: ensureArray(q.accepted_keywords).map(clean).filter(Boolean).slice(0,5),
-    improvementTip: "Add the specific terms from the marking scheme and link each idea back to the question's command word.",
-    teacherExplanation: "I marked this offline because the AI grader is unavailable. Compare your answer to the model answer and try to include the missing ideas next time.",
-    examinerNote: "",
-    confidence: "low",
-    feedback: "Marked offline using keyword matching — this is an estimate.",
-    improvementTips: "Compare with the model answer and add missing keywords.",
-    marksBreakdown, missingPoints, matchedKeywords,
+    pointsAwarded: rule.pointsAwarded, status,
+    gotRight: correct ? [`"${studentAnswer}" is an accepted answer.`]
+            : rule.pointsAwarded > 0 ? ["You included part of the expected idea."] : [],
+    lostMarks: correct ? [] : [`Your answer didn't clearly match the expected idea.`],
+    modelAnswer: clean(q.model_answer),
+    acceptedAnswers: phrases.slice(0, 6),
+    improvementTip: correct ? "Nice — keep using these specific terms."
+                            : "Look at the model answer and try one of the accepted alternatives next time.",
+    teacherExplanation: correct
+      ? `Correct — "${studentAnswer}" matches the accepted answer.`
+      : "I marked this without the AI examiner. Compare your answer with the accepted alternatives below.",
+    examinerNote: "", confidence: correct ? "high" : "low",
+    feedback: correct ? "Correct." : "Compare with the accepted answers.",
+    improvementTips: "Use a specific accepted term from the marking scheme.",
+    marksBreakdown: [], missingPoints: [], matchedKeywords: rule.matchedPhrase ? [rule.matchedPhrase] : [],
     fallback: true,
-  }, q, studentAnswer, maxMarks, "local-fallback", "keyword-matcher");
+  }, q, studentAnswer, maxMarks, "rule-marker", rule.matchedVia || "rules");
 }
 
 function buildSystemPrompt() {
