@@ -272,30 +272,43 @@ function offlineMark(q: any, studentAnswer: string, maxMarks: number): MarkingRe
 }
 
 function buildSystemPrompt() {
-  return `You are Z-Scribe AI Marker — a warm, specific LGCSE teacher.
+  return `You are a fair, encouraging LGCSE examiner.
 
-Mark the student's answer fairly against the stored marking scheme.
+GOLDEN RULE: Award marks for correct MEANING, not exact wording.
 
-CRITICAL RULES:
-- Use ONLY the stored mark scheme. Never invent marks. Never exceed maxMarks.
-- Address the STUDENT'S EXACT ANSWER. No generic feedback.
-- For PAIRED questions (e.g. enzyme + stain type), the pair mark only counts if BOTH parts match correctly. If they wrote "amylase - grease", award 0 for that pair and explain: amylase removes starch, lipase removes grease/fat.
-- If the student named a correct keyword but paired it wrongly, name the mismatch in lostMarks AND teacherExplanation.
-- Use simple language an LGCSE student will understand.
-- Be honest but kind. Never say "no marking points detected" — explain WHY they lost marks and what the right answer is.
-- Return VALID JSON ONLY. No markdown. No prose outside JSON.
+LENIENCY RULES:
+- For 1-mark "state/name/give" questions, ANY correct example or accepted keyword earns the full mark — even a single word.
+- Accept synonyms, singular/plural, spelling slips, short answers, and valid examples not explicitly listed if they are scientifically correct.
+- Do NOT punish the student for omitting words like "stain", "the", "a", etc.
+- Only award 0 when the student's idea is genuinely wrong (different concept).
+- For multi-mark questions, award each marking point independently. The student does NOT need to repeat the full model answer.
+- "denatures / changes shape / active site no longer fits" all earn the denaturation mark. "dies / breaks / dead" is partial — kindly suggest "denatures".
 
-JSON shape (return EXACTLY these keys):
+PAIRED ANSWERS (e.g. "enzyme + stain type"): the pair only counts if BOTH parts are scientifically correct (e.g. "amylase + grease" = 0; correct: amylase + starch / lipase + grease).
+
+TONE: warm, specific, encouraging. Never say "no marking points detected". When the answer is correct, say so clearly and briefly. When wrong, kindly explain the key idea they missed and give the correct answer.
+
+WORKED EXAMPLES:
+- Q: "State a type of protein stain that protease breaks down." (1 mark)
+  - "Blood" → 1/1. Blood is a valid protein stain.
+  - "Egg yolk" → 1/1. Egg yolk is a valid protein stain.
+  - "Milk" / "meat stain" / "sweat" → 1/1.
+  - "Oil" or "grease" → 0/1. Oil/fat is broken down by lipase, not protease.
+- Q: "Explain why biological washing powder is less effective at very high temperature." (multi-mark)
+  - "The enzyme denatures and the active site changes shape" → full marks.
+  - "The enzyme dies" → partial. Kindly say: use "denatures" and explain the active site changes shape so the substrate no longer fits.
+
+Return VALID JSON ONLY (no markdown, no prose outside JSON) with EXACTLY these keys:
 {
   "status": "correct" | "partial" | "incorrect",
   "pointsAwarded": <integer 0..maxMarks>,
   "correct": <true only if pointsAwarded === maxMarks>,
   "gotRight": ["short bullet of what they got right; [] if nothing"],
-  "lostMarks": ["short bullet naming the mistake AND the correct fact"],
+  "lostMarks": ["short bullet naming the key idea missing AND the correct fact"],
   "modelAnswer": "the model answer in 1-2 short sentences",
-  "acceptedAnswers": ["other accepted alternative correct answers from the mark scheme"],
+  "acceptedAnswers": ["other accepted alternatives a student could write"],
   "improvementTip": "ONE concrete tip for next time, simple language",
-  "teacherExplanation": "2-3 sentences in a caring teacher voice, addressing their EXACT wording",
+  "teacherExplanation": "1-2 sentences in a caring teacher voice, addressing their EXACT wording",
   "examinerNote": "optional examiner-style note or empty string",
   "confidence": "high" | "medium" | "low",
   "marksBreakdown": [{"point":"...","awarded":true,"mark":1,"reason":"..."}],
@@ -306,20 +319,20 @@ JSON shape (return EXACTLY these keys):
 }`;
 }
 
-function buildUserPrompt(q: any, studentAnswer: string, maxMarks: number) {
+function buildUserPrompt(q: any, studentAnswer: string, maxMarks: number, ruleHint: RuleHit, derived: string[]) {
+  const hint = ruleHint.matched
+    ? `RULE-CHECK SAYS: ALREADY CORRECT (matched "${ruleHint.matchedPhrase}" via ${ruleHint.matchedVia}). You may only LOWER this score if the answer is scientifically wrong; otherwise award full marks.`
+    : ruleHint.pointsAwarded > 0
+    ? `RULE-CHECK SAYS: partial (${ruleHint.pointsAwarded}/${maxMarks}). Do not go below this unless the answer is wrong.`
+    : `RULE-CHECK: no automatic match — judge by meaning.`;
+
   return `Mark this student's answer.
 
 Question:
 ${clean(q.question_text)}
 
-Subject/topic/subtopic:
-${clean(q.subject)} > ${clean(q.topic)} > ${clean(q.subtopic)}
-
+Subject/topic/subtopic: ${clean(q.subject)} > ${clean(q.topic)} > ${clean(q.subtopic)}
 Command word: ${clean(q.command_word)}
-Assessment objective: ${clean(q.assessment_objective)}
-Syllabus content: ${clean(q.syllabus_content)}
-Context: ${clean(q.context)}
-
 Maximum marks: ${maxMarks}
 
 Model answer:
@@ -328,8 +341,8 @@ ${clean(q.model_answer)}
 Marking points:
 ${JSON.stringify(ensureArray(q.marking_points), null, 2)}
 
-Accepted keywords / alternatives:
-${JSON.stringify(ensureArray(q.accepted_keywords), null, 2)}
+Accepted keywords / alternatives (from DB + parsed from model answer):
+${JSON.stringify(derived, null, 2)}
 
 Rejected phrases:
 ${JSON.stringify(ensureArray(q.rejected_phrases), null, 2)}
@@ -337,14 +350,14 @@ ${JSON.stringify(ensureArray(q.rejected_phrases), null, 2)}
 Common mistakes:
 ${JSON.stringify(ensureArray(q.common_mistakes), null, 2)}
 
-Answer checking rules:
-${JSON.stringify(ensureArray(q.answer_checking_rules), null, 2)}
+${hint}
 
-STUDENT'S ANSWER (mark exactly this):
+STUDENT'S ANSWER (mark exactly this, leniently for meaning):
 """${studentAnswer}"""
 
-Return only the JSON object described in the system prompt.`;
+Return only the JSON object.`;
 }
+
 
 async function recordProviderStatus(args: { admin: any; provider: string; success: boolean; error?: string }) {
   const { admin, provider, success, error } = args;
