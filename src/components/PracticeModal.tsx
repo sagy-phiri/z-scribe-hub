@@ -391,8 +391,8 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                       const status = feedback.status || (feedback.correct ? "correct" : feedback.pointsAwarded > 0 ? "partial" : "incorrect");
                       const cfg = {
                         correct:   { label: "Correct",       emoji: "✅", ring: "border-stat-green/40 bg-stat-green/5",       text: "text-stat-green",  Icon: CheckCircle2 },
-                        partial:   { label: "Almost there",  emoji: "⚠️", ring: "border-stat-amber/40 bg-stat-amber/5",       text: "text-stat-amber",  Icon: AlertCircle },
-                        incorrect: { label: "Not quite",     emoji: "❌", ring: "border-destructive/40 bg-destructive/5",     text: "text-destructive", Icon: AlertCircle },
+                        partial:   { label: "Almost there",  emoji: "🟡", ring: "border-stat-amber/40 bg-stat-amber/5",       text: "text-stat-amber",  Icon: AlertCircle },
+                        incorrect: { label: "Not yet",       emoji: "🔴", ring: "border-destructive/25 bg-destructive/5",     text: "text-destructive", Icon: AlertCircle },
                       } as const;
                       const c = cfg[status];
                       const max = feedback.maxMarks ?? q.marks;
