@@ -181,6 +181,8 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
         improvementTip: data.improvementTip || data.improvementTips || "",
         teacherExplanation: data.teacherExplanation || data.feedback || "",
         examinerNote: data.examinerNote || (q.examiner_notes ?? ""),
+        debug: data.debug,
+        marker: data.marker,
       };
 
       setFeedback(normalised);
