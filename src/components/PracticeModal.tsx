@@ -52,6 +52,8 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
     improvementTip?: string;
     teacherExplanation?: string;
     examinerNote?: string;
+    debug?: any;
+    marker?: string;
   } | null>(null);
 
   const [checking, setChecking] = useState(false);
