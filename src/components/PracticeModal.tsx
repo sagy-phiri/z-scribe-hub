@@ -506,6 +506,16 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                               <p className="px-3 pb-3 leading-relaxed">{feedback.examinerNote}</p>
                             </details>
                           )}
+
+                          {/* Admin-only marking debug */}
+                          {isSuperAdmin && feedback.debug && (
+                            <details className="text-xs text-muted-foreground bg-stat-blue/5 rounded-xl border border-stat-blue/20">
+                              <summary className="cursor-pointer hover:text-foreground font-medium px-3 py-2">
+                                🔧 Marking debug ({feedback.marker || "—"})
+                              </summary>
+                              <pre className="px-3 pb-3 overflow-x-auto whitespace-pre-wrap leading-relaxed">{JSON.stringify(feedback.debug, null, 2)}</pre>
+                            </details>
+                          )}
                         </div>
                       );
                     })()}
