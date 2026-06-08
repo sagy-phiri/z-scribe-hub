@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import FactLoadingScreen from "@/components/FactLoadingScreen";
 import { useAuth } from "@/hooks/useAuth";
 import { useAiMode } from "@/hooks/useAiMode";
+import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { markAnswer } from "@/lib/aiClient";
 import { formatQuestionText, getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
 import MultipartQuestionRenderer from "@/components/MultipartQuestionRenderer";
@@ -33,6 +34,7 @@ interface PracticeModalProps {
 const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModalProps) => {
   const { user } = useAuth();
   const { mode } = useAiMode();
+  const { isSuperAdmin } = useAdminAccess();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -52,6 +54,8 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
     improvementTip?: string;
     teacherExplanation?: string;
     examinerNote?: string;
+    debug?: any;
+    marker?: string;
   } | null>(null);
 
   const [checking, setChecking] = useState(false);
@@ -179,6 +183,8 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
         improvementTip: data.improvementTip || data.improvementTips || "",
         teacherExplanation: data.teacherExplanation || data.feedback || "",
         examinerNote: data.examinerNote || (q.examiner_notes ?? ""),
+        debug: data.debug,
+        marker: data.marker,
       };
 
       setFeedback(normalised);
@@ -385,8 +391,8 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                       const status = feedback.status || (feedback.correct ? "correct" : feedback.pointsAwarded > 0 ? "partial" : "incorrect");
                       const cfg = {
                         correct:   { label: "Correct",       emoji: "✅", ring: "border-stat-green/40 bg-stat-green/5",       text: "text-stat-green",  Icon: CheckCircle2 },
-                        partial:   { label: "Almost there",  emoji: "⚠️", ring: "border-stat-amber/40 bg-stat-amber/5",       text: "text-stat-amber",  Icon: AlertCircle },
-                        incorrect: { label: "Not quite",     emoji: "❌", ring: "border-destructive/40 bg-destructive/5",     text: "text-destructive", Icon: AlertCircle },
+                        partial:   { label: "Almost there",  emoji: "🟡", ring: "border-stat-amber/40 bg-stat-amber/5",       text: "text-stat-amber",  Icon: AlertCircle },
+                        incorrect: { label: "Not yet",       emoji: "🔴", ring: "border-destructive/25 bg-destructive/5",     text: "text-destructive", Icon: AlertCircle },
                       } as const;
                       const c = cfg[status];
                       const max = feedback.maxMarks ?? q.marks;
@@ -498,6 +504,16 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                                 <Sparkles className="h-3.5 w-3.5" /> Examiner note
                               </summary>
                               <p className="px-3 pb-3 leading-relaxed">{feedback.examinerNote}</p>
+                            </details>
+                          )}
+
+                          {/* Admin-only marking debug */}
+                          {isSuperAdmin && feedback.debug && (
+                            <details className="text-xs text-muted-foreground bg-stat-blue/5 rounded-xl border border-stat-blue/20">
+                              <summary className="cursor-pointer hover:text-foreground font-medium px-3 py-2">
+                                🔧 Marking debug ({feedback.marker || "—"})
+                              </summary>
+                              <pre className="px-3 pb-3 overflow-x-auto whitespace-pre-wrap leading-relaxed">{JSON.stringify(feedback.debug, null, 2)}</pre>
                             </details>
                           )}
                         </div>
