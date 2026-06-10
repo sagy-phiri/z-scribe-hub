@@ -6,9 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import FactLoadingScreen from "@/components/FactLoadingScreen";
 import { useAuth } from "@/hooks/useAuth";
-import { useAiMode } from "@/hooks/useAiMode";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
-import { markAnswer } from "@/lib/aiClient";
 import { formatQuestionText, getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
 import MultipartQuestionRenderer from "@/components/MultipartQuestionRenderer";
 import { hasParts, detectInlineParts, cleanQuestionText } from "@/lib/questionParse";
@@ -33,7 +31,6 @@ interface PracticeModalProps {
 
 const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModalProps) => {
   const { user } = useAuth();
-  const { mode } = useAiMode();
   const { isSuperAdmin } = useAdminAccess();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
