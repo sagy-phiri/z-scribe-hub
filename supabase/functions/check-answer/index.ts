@@ -380,30 +380,7 @@ async function loadQuestion(admin: any, questionId: string): Promise<any | null>
       model_answer, marking_points, accepted_keywords, rejected_phrases,
       common_mistakes, answer_checking_rules, explanation
     `).eq("id", questionId).maybeSingle();
-  if (zsQ) return zsQ;
-
-  const { data: legacyQ } = await admin.from("practice_questions").select("*").eq("id", questionId).maybeSingle();
-  if (!legacyQ) return null;
-  return {
-    id: legacyQ.id,
-    subject: legacyQ.subject_key,
-    topic: legacyQ.topic_id,
-    subtopic: legacyQ.subtopic,
-    question_text: legacyQ.question_text,
-    marks: legacyQ.marks,
-    command_word: "",
-    assessment_objective: "",
-    syllabus_content: "",
-    context: "",
-    model_answer: legacyQ.model_answer || "",
-    marking_points: (ensureArray(legacyQ.marking_scheme) as any[]).map((p) =>
-      typeof p === "string" ? { point: p, mark: 1 } : p),
-    accepted_keywords: [],
-    rejected_phrases: [],
-    common_mistakes: legacyQ.common_mistake ? [legacyQ.common_mistake] : [],
-    answer_checking_rules: [],
-    explanation: legacyQ.explanation || legacyQ.examiner_notes || "",
-  };
+  return zsQ || null;
 }
 
 serve(async (req) => {
