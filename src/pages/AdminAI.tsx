@@ -275,7 +275,6 @@ const AdminAI = () => {
       const roleSet = new Set((roleRows || []).map((r: any) => r.role));
 
       const allowed =
-        user.email?.toLowerCase() === "saggyphiri@outlook.com" ||
         roleSet.has("admin") ||
         roleSet.has("super_admin") ||
         roleSet.has("content_editor");

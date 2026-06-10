@@ -339,15 +339,7 @@ export type Database = {
           question_id?: string
           user_id?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "answer_history_question_id_fkey"
-            columns: ["question_id"]
-            isOneToOne: false
-            referencedRelation: "practice_questions"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       batch_generation_items: {
         Row: {
@@ -950,63 +942,6 @@ export type Database = {
           invited_by?: string | null
           permission_keys?: Json
           role_to_assign?: string | null
-        }
-        Relationships: []
-      }
-      practice_questions: {
-        Row: {
-          common_mistake: string | null
-          created_at: string
-          difficulty: string
-          exam_skill_tested: string | null
-          examiner_notes: string | null
-          explanation: string | null
-          id: string
-          marking_points: string[] | null
-          marking_scheme: string[]
-          marks: number
-          model_answer: string | null
-          paper_reference: string | null
-          question_text: string
-          subject_key: string
-          subtopic: string
-          topic_id: string
-        }
-        Insert: {
-          common_mistake?: string | null
-          created_at?: string
-          difficulty?: string
-          exam_skill_tested?: string | null
-          examiner_notes?: string | null
-          explanation?: string | null
-          id?: string
-          marking_points?: string[] | null
-          marking_scheme?: string[]
-          marks?: number
-          model_answer?: string | null
-          paper_reference?: string | null
-          question_text: string
-          subject_key: string
-          subtopic: string
-          topic_id: string
-        }
-        Update: {
-          common_mistake?: string | null
-          created_at?: string
-          difficulty?: string
-          exam_skill_tested?: string | null
-          examiner_notes?: string | null
-          explanation?: string | null
-          id?: string
-          marking_points?: string[] | null
-          marking_scheme?: string[]
-          marks?: number
-          model_answer?: string | null
-          paper_reference?: string | null
-          question_text?: string
-          subject_key?: string
-          subtopic?: string
-          topic_id?: string
         }
         Relationships: []
       }

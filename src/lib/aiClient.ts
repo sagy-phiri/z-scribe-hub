@@ -79,11 +79,15 @@ export interface MarkResult {
 }
 
 
-/** No-AI keyword marking (works always). Pass source="zscribe" for new question table, "practice" for legacy. */
-export async function markAnswer(questionId: string, studentAnswer: string, source: "zscribe" | "practice" = "practice"): Promise<MarkResult | null> {
+/**
+ * @deprecated The standalone keyword-only `mark-answer` function has been removed.
+ * Use `supabase.functions.invoke("check-answer", ...)` instead — it has built-in
+ * rule-based pre-check, AI examiner, and offline fallback all in one path.
+ */
+export async function markAnswer(questionId: string, studentAnswer: string): Promise<MarkResult | null> {
   try {
-    const { data, error } = await supabase.functions.invoke("mark-answer", {
-      body: { questionId, studentAnswer, source },
+    const { data, error } = await supabase.functions.invoke("check-answer", {
+      body: { questionId, studentAnswer },
     });
     if (error || !data) return null;
     return data as MarkResult;

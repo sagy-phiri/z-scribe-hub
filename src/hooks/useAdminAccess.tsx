@@ -2,8 +2,6 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 
-const SUPER_ADMIN_EMAIL = "saggyphiri@outlook.com";
-
 export interface AdminAccess {
   loading: boolean;
   isSuperAdmin: boolean;
@@ -12,13 +10,16 @@ export interface AdminAccess {
   canSeeAdminMenu: boolean;
 }
 
+/**
+ * Admin access is sourced ENTIRELY from the `user_roles` and `user_permissions` tables.
+ * There is no hardcoded email fallback — grant access via the Users & Roles admin page,
+ * or rely on the `auto_grant_super_admin` DB trigger for designated emails on first sign-up.
+ */
 export const useAdminAccess = (): AdminAccess => {
   const { user, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(true);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [permissions, setPermissions] = useState<Set<string>>(new Set());
-
-  const emailIsSuper = (user?.email || "").toLowerCase() === SUPER_ADMIN_EMAIL;
 
   useEffect(() => {
     if (authLoading) return;
@@ -28,11 +29,8 @@ export const useAdminAccess = (): AdminAccess => {
       setLoading(false);
       return;
     }
-    // Hardcoded fallback — always treat saggyPhiri@outlook.com as super admin
-    if (emailIsSuper) {
-      setIsSuperAdmin(true);
-    }
     let alive = true;
+    setLoading(true);
     (async () => {
       const [{ data: roles }, { data: perms }] = await Promise.all([
         supabase.from("user_roles").select("role").eq("user_id", user.id),
@@ -40,15 +38,15 @@ export const useAdminAccess = (): AdminAccess => {
       ]);
       if (!alive) return;
       const roleSet = new Set((roles ?? []).map((r: any) => r.role));
-      setIsSuperAdmin(emailIsSuper || roleSet.has("super_admin") || roleSet.has("admin"));
+      setIsSuperAdmin(roleSet.has("super_admin") || roleSet.has("admin"));
       setPermissions(new Set((perms ?? []).map((p: any) => p.permission_key)));
       setLoading(false);
     })();
     return () => { alive = false; };
-  }, [user, authLoading, emailIsSuper]);
+  }, [user, authLoading]);
 
-  const hasPermission = (key: string) => emailIsSuper || isSuperAdmin || permissions.has(key);
-  const canSeeAdminMenu = emailIsSuper || isSuperAdmin || permissions.size > 0;
+  const hasPermission = (key: string) => isSuperAdmin || permissions.has(key);
+  const canSeeAdminMenu = isSuperAdmin || permissions.size > 0;
 
-  return { loading, isSuperAdmin: emailIsSuper || isSuperAdmin, permissions, hasPermission, canSeeAdminMenu };
+  return { loading, isSuperAdmin, permissions, hasPermission, canSeeAdminMenu };
 };

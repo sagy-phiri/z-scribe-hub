@@ -92,13 +92,6 @@ const AdminVideos = () => {
     }
 
     (async () => {
-      const email = user.email?.toLowerCase() || "";
-
-      if (email === "saggyphiri@outlook.com") {
-        setIsAdmin(true);
-        return;
-      }
-
       const { data } = await supabase
         .from("user_roles")
         .select("role")
