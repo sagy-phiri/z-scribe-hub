@@ -218,25 +218,54 @@ const UsersRoles = () => {
           </Card>
 
           <Card>
-            <CardHeader><CardTitle className="text-base">{selected ? `Permissions: ${selected.email}` : "Select a user"}</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
+            <CardHeader><CardTitle className="text-base">{selected ? `Access: ${selected.email}` : "Select a user"}</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
               {selected ? (
                 <>
-                  <div className="grid grid-cols-1 gap-1 max-h-[400px] overflow-auto p-2 border rounded">
-                    {ALL_PERMISSIONS.map((p) => (
-                      <label key={p} className="flex items-center gap-2 text-xs cursor-pointer">
-                        <Checkbox checked={selectedPerms.has(p)} onCheckedChange={() => togglePerm(p, selectedPerms, setSelectedPerms)} />
-                        {p}
-                      </label>
-                    ))}
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Admin roles</p>
+                    <div className="space-y-2 p-3 border rounded-lg bg-secondary/20">
+                      {MANAGEABLE_ROLES.map((r) => (
+                        <div key={r} className="flex items-center justify-between">
+                          <label htmlFor={`role-${r}`} className="flex items-center gap-2 text-sm cursor-pointer">
+                            {r === "super_admin" ? <Crown className="h-4 w-4 text-primary" /> : <ShieldCheck className="h-4 w-4 text-primary" />}
+                            <span className="font-medium">{r === "super_admin" ? "Super Admin" : "Admin"}</span>
+                            <span className="text-[11px] text-muted-foreground">
+                              {r === "super_admin" ? "full access + manage roles" : "all admin pages"}
+                            </span>
+                          </label>
+                          <Switch
+                            id={`role-${r}`}
+                            checked={selectedRoles.has(r)}
+                            onCheckedChange={() => toggleRole(r, selectedRoles, setSelectedRoles)}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                    <Button onClick={saveRoles} disabled={savingRoles} size="sm" className="w-full">
+                      {savingRoles ? "Saving..." : "Save Roles"}
+                    </Button>
                   </div>
-                  <Button onClick={savePerms} className="w-full">Save Permissions</Button>
+
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Page permissions</p>
+                    <div className="grid grid-cols-1 gap-1 max-h-[320px] overflow-auto p-2 border rounded">
+                      {ALL_PERMISSIONS.map((p) => (
+                        <label key={p} className="flex items-center gap-2 text-xs cursor-pointer">
+                          <Checkbox checked={selectedPerms.has(p)} onCheckedChange={() => togglePerm(p, selectedPerms, setSelectedPerms)} />
+                          {p}
+                        </label>
+                      ))}
+                    </div>
+                    <Button onClick={savePerms} size="sm" variant="outline" className="w-full">Save Permissions</Button>
+                  </div>
                 </>
               ) : (
-                <p className="text-xs text-muted-foreground">Pick a user to manage their permissions.</p>
+                <p className="text-xs text-muted-foreground">Pick a user to manage their roles and permissions.</p>
               )}
             </CardContent>
           </Card>
+
         </div>
       </div>
     </LivingLayout>
