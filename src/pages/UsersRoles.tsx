@@ -42,9 +42,8 @@ const UsersRoles = () => {
 
   const [selectedRoles, setSelectedRoles] = useState<Set<AppRole>>(new Set());
   const [savingRoles, setSavingRoles] = useState(false);
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [invitePerms, setInvitePerms] = useState<Set<string>>(new Set());
   const [inviteRoles, setInviteRoles] = useState<Set<AppRole>>(new Set());
+
 
   useEffect(() => { loadUsers(); }, [search]);
 
