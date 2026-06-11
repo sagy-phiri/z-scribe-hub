@@ -86,30 +86,67 @@ const UsersRoles = () => {
     toast.success(`Saved ${selectedPerms.size} permissions for ${selected.email}`);
   };
 
+  const toggleRole = (role: AppRole, set: Set<AppRole>, setter: (s: Set<AppRole>) => void) => {
+    const next = new Set(set);
+    if (next.has(role)) next.delete(role); else next.add(role);
+    setter(next);
+  };
+
+  const saveRoles = async () => {
+    if (!selected) return;
+    setSavingRoles(true);
+    try {
+      // Remove only manageable roles, then insert current selection — preserves other role values if any.
+      await supabase.from("user_roles").delete().eq("user_id", selected.id).in("role", MANAGEABLE_ROLES);
+      if (selectedRoles.size > 0) {
+        const rows = Array.from(selectedRoles).map((r) => ({ user_id: selected.id, role: r }));
+        const { error } = await supabase.from("user_roles").insert(rows);
+        if (error) { toast.error(error.message); return; }
+      }
+      toast.success(selectedRoles.size > 0
+        ? `${selected.email} is now ${Array.from(selectedRoles).join(" + ")}`
+        : `Revoked all admin roles from ${selected.email}`);
+    } finally { setSavingRoles(false); }
+  };
+
   const sendInvite = async () => {
-    if (!inviteEmail.trim() || invitePerms.size === 0) {
-      toast.error("Enter email and choose at least one permission");
+    if (!inviteEmail.trim() || (invitePerms.size === 0 && inviteRoles.size === 0)) {
+      toast.error("Enter email and choose at least one role or permission");
       return;
     }
-    // Check if user already exists
-    const { data: existing } = await supabase.from("profiles").select("id, email").ilike("email", inviteEmail.trim()).maybeSingle();
+    const email = inviteEmail.trim();
+    const { data: existing } = await supabase.from("profiles").select("id, email").ilike("email", email).maybeSingle();
     if (existing) {
-      const rows = Array.from(invitePerms).map((p) => ({
-        user_id: existing.id, user_email: existing.email, permission_key: p, active: true,
-      }));
-      await supabase.from("user_permissions").upsert(rows, { onConflict: "user_id,permission_key" });
-      toast.success(`Granted ${invitePerms.size} permissions to ${existing.email}`);
+      if (invitePerms.size > 0) {
+        const rows = Array.from(invitePerms).map((p) => ({
+          user_id: existing.id, user_email: existing.email, permission_key: p, active: true,
+        }));
+        await supabase.from("user_permissions").upsert(rows, { onConflict: "user_id,permission_key" });
+      }
+      if (inviteRoles.size > 0) {
+        const rows = Array.from(inviteRoles).map((r) => ({ user_id: existing.id, role: r }));
+        const { error } = await supabase.from("user_roles").upsert(rows, { onConflict: "user_id,role" });
+        if (error) { toast.error(error.message); return; }
+      }
+      toast.success(`Updated access for ${existing.email}`);
     } else {
-      const { error } = await supabase.from("pending_permissions").insert({
-        email: inviteEmail.trim(),
-        permission_keys: Array.from(invitePerms),
-      });
-      if (error) { toast.error(error.message); return; }
-      toast.success(`Invite saved. ${inviteEmail} will get access on first sign-up.`);
+      if (invitePerms.size > 0) {
+        const { error } = await supabase.from("pending_permissions").insert({
+          email, permission_keys: Array.from(invitePerms),
+        });
+        if (error) { toast.error(error.message); return; }
+      }
+      if (inviteRoles.size > 0) {
+        toast.info("Role will be granted after this user signs up. Promote them from the list below once they appear.");
+      } else {
+        toast.success(`Invite saved. ${email} will get access on first sign-up.`);
+      }
     }
     setInviteEmail("");
     setInvitePerms(new Set());
+    setInviteRoles(new Set());
   };
+
 
   if (loading) return null;
   if (!isSuperAdmin) return <Navigate to="/" replace />;
