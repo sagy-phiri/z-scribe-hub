@@ -163,17 +163,37 @@ const UsersRoles = () => {
           <CardHeader><CardTitle className="text-base flex items-center gap-2"><UserPlus className="h-4 w-4" /> Grant Access by Email</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <Input placeholder="friend@example.com" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-2 max-h-64 overflow-auto p-2 border rounded">
-              {ALL_PERMISSIONS.map((p) => (
-                <label key={p} className="flex items-center gap-2 text-xs cursor-pointer">
-                  <Checkbox checked={invitePerms.has(p)} onCheckedChange={() => togglePerm(p, invitePerms, setInvitePerms)} />
-                  {p}
-                </label>
-              ))}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Admin roles</p>
+              <div className="flex flex-wrap gap-2">
+                {MANAGEABLE_ROLES.map((r) => {
+                  const active = inviteRoles.has(r);
+                  return (
+                    <button key={r} type="button" onClick={() => toggleRole(r, inviteRoles, setInviteRoles)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${active ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-secondary border-border"}`}>
+                      {r === "super_admin" ? <Crown className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+                      {r === "super_admin" ? "Super Admin" : "Admin"}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-muted-foreground">Roles unlock all admin pages. Use permissions below for page-level access only.</p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Page permissions (optional)</p>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-auto p-2 border rounded">
+                {ALL_PERMISSIONS.map((p) => (
+                  <label key={p} className="flex items-center gap-2 text-xs cursor-pointer">
+                    <Checkbox checked={invitePerms.has(p)} onCheckedChange={() => togglePerm(p, invitePerms, setInvitePerms)} />
+                    {p}
+                  </label>
+                ))}
+              </div>
             </div>
             <Button onClick={sendInvite}>Save / Invite</Button>
           </CardContent>
         </Card>
+
 
         <div className="grid md:grid-cols-2 gap-4">
           <Card>
