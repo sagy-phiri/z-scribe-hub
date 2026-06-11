@@ -8,8 +8,13 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
-import { Search, UserPlus, Shield } from "lucide-react";
+import { Search, UserPlus, Shield, Crown, ShieldCheck } from "lucide-react";
+
+type AppRole = "super_admin" | "admin";
+const MANAGEABLE_ROLES: AppRole[] = ["super_admin", "admin"];
+
 
 const ALL_PERMISSIONS = [
   "admin_dashboard.view",
