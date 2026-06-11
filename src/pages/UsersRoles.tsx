@@ -40,6 +40,12 @@ const UsersRoles = () => {
   const [inviteEmail, setInviteEmail] = useState("");
   const [invitePerms, setInvitePerms] = useState<Set<string>>(new Set());
 
+  const [selectedRoles, setSelectedRoles] = useState<Set<AppRole>>(new Set());
+  const [savingRoles, setSavingRoles] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [invitePerms, setInvitePerms] = useState<Set<string>>(new Set());
+  const [inviteRoles, setInviteRoles] = useState<Set<AppRole>>(new Set());
+
   useEffect(() => { loadUsers(); }, [search]);
 
   const loadUsers = async () => {
@@ -52,9 +58,14 @@ const UsersRoles = () => {
 
   const openUser = async (u: any) => {
     setSelected(u);
-    const { data } = await supabase.from("user_permissions").select("permission_key").eq("user_id", u.id).eq("active", true);
-    setSelectedPerms(new Set((data ?? []).map((r: any) => r.permission_key)));
+    const [{ data: perms }, { data: roles }] = await Promise.all([
+      supabase.from("user_permissions").select("permission_key").eq("user_id", u.id).eq("active", true),
+      supabase.from("user_roles").select("role").eq("user_id", u.id),
+    ]);
+    setSelectedPerms(new Set((perms ?? []).map((r: any) => r.permission_key)));
+    setSelectedRoles(new Set((roles ?? []).map((r: any) => r.role).filter((r: string) => MANAGEABLE_ROLES.includes(r as AppRole))));
   };
+
 
   const togglePerm = (perm: string, set: Set<string>, setter: (s: Set<string>) => void) => {
     const next = new Set(set);
