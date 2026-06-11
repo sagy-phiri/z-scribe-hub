@@ -387,15 +387,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                             </div>
                           </div>
 
-                          {/* Your answer */}
-                          <div>
-                            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">Your answer</p>
-                            <p className="text-sm text-card-foreground bg-background/60 rounded-xl px-3 py-2 whitespace-pre-wrap border border-border/30">
-                              {feedback.studentAnswer || answer}
-                            </p>
-                          </div>
-
-                          {/* Teacher voice */}
+                          {/* Teacher voice — always visible, this is the headline feedback */}
                           {feedback.teacherExplanation && (
                             <div className="flex gap-2">
                               <Heart className="h-4 w-4 text-primary shrink-0 mt-0.5" />
@@ -403,35 +395,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                             </div>
                           )}
 
-                          {/* What you got right */}
-                          {feedback.gotRight && feedback.gotRight.length > 0 && (
-                            <div>
-                              <p className="text-[11px] font-semibold uppercase tracking-wide text-stat-green mb-1.5 flex items-center gap-1">
-                                <CheckCircle2 className="h-3.5 w-3.5" /> What you got right
-                              </p>
-                              <ul className="space-y-1">
-                                {feedback.gotRight.map((g, i) => (
-                                  <li key={i} className="text-sm text-card-foreground flex gap-2"><span className="text-stat-green">✓</span><span>{g}</span></li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-
-                          {/* Where you lost marks */}
-                          {feedback.lostMarks && feedback.lostMarks.length > 0 && (
-                            <div>
-                              <p className="text-[11px] font-semibold uppercase tracking-wide text-destructive mb-1.5 flex items-center gap-1">
-                                <Target className="h-3.5 w-3.5" /> Where you lost marks
-                              </p>
-                              <ul className="space-y-1">
-                                {feedback.lostMarks.map((l, i) => (
-                                  <li key={i} className="text-sm text-card-foreground flex gap-2"><span className="text-destructive">✗</span><span>{l}</span></li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-
-                          {/* Correct answer */}
+                          {/* Correct answer — always visible */}
                           {feedback.modelAnswer && (
                             <div>
                               <p className="text-[11px] font-semibold uppercase tracking-wide text-primary mb-1.5 flex items-center gap-1">
@@ -443,19 +407,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                             </div>
                           )}
 
-                          {/* Also accepted */}
-                          {feedback.acceptedAnswers && feedback.acceptedAnswers.length > 0 && (
-                            <div>
-                              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">Also accepted</p>
-                              <ul className="space-y-1">
-                                {feedback.acceptedAnswers.map((a, i) => (
-                                  <li key={i} className="text-sm text-muted-foreground flex gap-2"><span>•</span><span>{a}</span></li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-
-                          {/* Improvement tip */}
+                          {/* Improvement tip — always visible, keeps momentum */}
                           {feedback.improvementTip && (
                             <div className="bg-stat-blue/5 border border-stat-blue/20 rounded-xl px-3 py-2 flex gap-2">
                               <Lightbulb className="h-4 w-4 text-stat-blue shrink-0 mt-0.5" />
@@ -465,6 +417,63 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                               </div>
                             </div>
                           )}
+
+                          {/* Everything else collapsed — saves scrolling on small viewports */}
+                          {((feedback.gotRight && feedback.gotRight.length > 0) ||
+                            (feedback.lostMarks && feedback.lostMarks.length > 0) ||
+                            (feedback.acceptedAnswers && feedback.acceptedAnswers.length > 0) ||
+                            feedback.studentAnswer || answer) && (
+                            <details className="text-sm bg-card/60 rounded-xl border border-border/30 group">
+                              <summary className="cursor-pointer hover:text-foreground font-medium px-3 py-2 text-xs text-muted-foreground flex items-center justify-between">
+                                <span className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" /> Show breakdown</span>
+                                <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
+                              </summary>
+                              <div className="px-3 pb-3 space-y-3">
+                                {/* Your answer */}
+                                <div>
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">Your answer</p>
+                                  <p className="text-sm text-card-foreground bg-background/60 rounded-lg px-3 py-2 whitespace-pre-wrap border border-border/30">
+                                    {feedback.studentAnswer || answer}
+                                  </p>
+                                </div>
+                                {feedback.gotRight && feedback.gotRight.length > 0 && (
+                                  <div>
+                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-stat-green mb-1.5 flex items-center gap-1">
+                                      <CheckCircle2 className="h-3.5 w-3.5" /> What you got right
+                                    </p>
+                                    <ul className="space-y-1">
+                                      {feedback.gotRight.map((g, i) => (
+                                        <li key={i} className="text-sm text-card-foreground flex gap-2"><span className="text-stat-green">✓</span><span>{g}</span></li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+                                {feedback.lostMarks && feedback.lostMarks.length > 0 && (
+                                  <div>
+                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-destructive mb-1.5 flex items-center gap-1">
+                                      <Target className="h-3.5 w-3.5" /> Where you lost marks
+                                    </p>
+                                    <ul className="space-y-1">
+                                      {feedback.lostMarks.map((l, i) => (
+                                        <li key={i} className="text-sm text-card-foreground flex gap-2"><span className="text-destructive">✗</span><span>{l}</span></li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+                                {feedback.acceptedAnswers && feedback.acceptedAnswers.length > 0 && (
+                                  <div>
+                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">Also accepted</p>
+                                    <ul className="space-y-1">
+                                      {feedback.acceptedAnswers.map((a, i) => (
+                                        <li key={i} className="text-sm text-muted-foreground flex gap-2"><span>•</span><span>{a}</span></li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+                              </div>
+                            </details>
+                          )}
+
 
                           {/* Examiner note */}
                           {feedback.examinerNote && (
