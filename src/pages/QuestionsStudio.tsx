@@ -1610,8 +1610,8 @@ function PracticePreview({
 
         {blockedGeneratedQuestion ? null : hasParts ? (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-5">
-              <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-3 sm:p-4 md:p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <Badge className="bg-emerald-500/20 text-emerald-300">
                   Part {activePart?.label || String.fromCharCode(65 + currentPartIndex)}
                 </Badge>
@@ -1619,10 +1619,11 @@ function PracticePreview({
                 <Badge className="bg-violet-500/20 text-violet-300">{activePart?.marks || 1} marks</Badge>
               </div>
 
-              <p className={`whitespace-pre-wrap font-bold ${getQuestionTextClass(activePart?.question_text || "")}`}>
+              <p className={`whitespace-pre-wrap break-words font-bold ${getQuestionTextClass(activePart?.question_text || "")}`}>
                 {formatMathText(activePart?.question_text || "Invalid generated part — edit or regenerate.")}
               </p>
             </div>
+
 
             <Textarea
               value={partAnswers[activePart?.label || String(currentPartIndex)] || ""}
