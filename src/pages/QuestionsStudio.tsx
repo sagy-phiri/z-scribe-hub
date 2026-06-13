@@ -1665,13 +1665,14 @@ function PracticePreview({
           </div>
         ) : (
           <>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-5">
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-3 sm:p-4 md:p-5">
               {prettyText ? (
-                <p className={`whitespace-pre-wrap font-bold ${getQuestionTextClass(prettyText)}`}>{prettyText}</p>
+                <p className={`whitespace-pre-wrap break-words font-bold ${getQuestionTextClass(prettyText)}`}>{prettyText}</p>
               ) : (
                 <p className="font-bold text-slate-300">No question text yet.</p>
               )}
             </div>
+
 
             {question.student_instructions && <p className="text-sm text-slate-400">{question.student_instructions}</p>}
 
