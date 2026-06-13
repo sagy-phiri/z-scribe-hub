@@ -946,8 +946,8 @@ const QuestionsStudio = () => {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-[340px_1fr] min-w-0">
-            <Card className="h-fit min-w-0">
+          <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
+            <Card className="h-fit">
               <CardHeader>
                 <CardTitle className="text-base">Questions</CardTitle>
               </CardHeader>
@@ -969,19 +969,19 @@ const QuestionsStudio = () => {
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <p className="font-bold break-words min-w-0">
+                        <p className="font-bold">
                           Q{index + 1}. {q.question_title || `Question ${index + 1}`}
                         </p>
 
                         {q.diagram_required && (
-                          <Badge variant="secondary" className="gap-1 shrink-0">
+                          <Badge variant="secondary" className="gap-1">
                             <ImageIcon className="h-3 w-3" />
                             image
                           </Badge>
                         )}
                       </div>
 
-                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground break-words">
+                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                         {text || "No question text yet"}
                       </p>
 
@@ -998,13 +998,13 @@ const QuestionsStudio = () => {
             </Card>
 
             {selected && (
-              <Card className="min-w-0 overflow-hidden">
-                <CardHeader className="p-4 sm:p-6">
+              <Card>
+                <CardHeader>
                   <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                    <CardTitle className="text-base break-words">{selected.question_title || "Question"}</CardTitle>
+                    <CardTitle className="text-base">{selected.question_title || "Question"}</CardTitle>
 
                     {missing.length > 0 && (
-                      <Badge variant="destructive" className="break-words whitespace-normal text-left">
+                      <Badge variant="destructive">
                         Missing: {missing.slice(0, 3).join(", ")}
                         {missing.length > 3 ? "..." : ""}
                       </Badge>
@@ -1012,14 +1012,14 @@ const QuestionsStudio = () => {
                   </div>
                 </CardHeader>
 
-                <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+                <CardContent>
                   <Tabs defaultValue="preview" className="space-y-4">
-                    <TabsList className="flex h-auto w-full overflow-x-auto whitespace-nowrap justify-start gap-1 p-1">
-                      <TabsTrigger value="preview" className="shrink-0">Preview</TabsTrigger>
-                      <TabsTrigger value="question" className="shrink-0">Question</TabsTrigger>
-                      <TabsTrigger value="answer" className="shrink-0">Answer</TabsTrigger>
-                      <TabsTrigger value="marking" className="shrink-0">Marking</TabsTrigger>
-                      <TabsTrigger value="visual" className="shrink-0">Visual</TabsTrigger>
+                    <TabsList className="grid w-full grid-cols-5">
+                      <TabsTrigger value="preview">Preview</TabsTrigger>
+                      <TabsTrigger value="question">Question</TabsTrigger>
+                      <TabsTrigger value="answer">Answer</TabsTrigger>
+                      <TabsTrigger value="marking">Marking</TabsTrigger>
+                      <TabsTrigger value="visual">Visual</TabsTrigger>
                     </TabsList>
 
                     <TabsContent value="preview">
@@ -1501,7 +1501,7 @@ function PracticePreview({
 
   return (
     <div
-      className="w-full max-w-full min-w-0 overflow-hidden rounded-3xl border bg-[#090f1d] text-white shadow-2xl touch-pan-y break-words"
+      className="overflow-hidden rounded-3xl border bg-[#090f1d] text-white shadow-2xl touch-pan-y"
       onTouchStart={(e) => {
         const startX = e.touches[0].clientX;
 
@@ -1520,26 +1520,26 @@ function PracticePreview({
         window.addEventListener("touchend", onEnd);
       }}
     >
-      <div className="border-b border-white/10 p-3 sm:p-4 md:p-6">
+      <div className="border-b border-white/10 p-4 md:p-6">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex gap-3 min-w-0 flex-1">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300">
-              <FileQuestion className="h-5 w-5 sm:h-6 sm:w-6" />
+          <div className="flex gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300">
+              <FileQuestion className="h-6 w-6" />
             </div>
 
-            <div className="min-w-0">
-              <h2 className="text-base sm:text-xl font-bold md:text-2xl break-words">{question.subtopic}</h2>
-              <p className="text-xs sm:text-sm text-slate-400">Focus Mode • Practice</p>
+            <div>
+              <h2 className="text-xl font-bold md:text-2xl">{question.subtopic}</h2>
+              <p className="text-sm text-slate-400">Focus Mode • Practice</p>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 text-xs text-slate-300">
+          <div className="flex items-center gap-2 text-xs text-slate-300">
             <RefreshCw className="h-4 w-4" />
             Reset
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-3 sm:gap-5 text-sm font-bold">
+        <div className="mt-5 flex flex-wrap gap-5 font-bold">
           <span className="text-emerald-400">⚡ 0 XP</span>
           <span className="text-orange-400">🔥 0 streak</span>
           <span className="text-slate-400">
@@ -1557,21 +1557,20 @@ function PracticePreview({
         </div>
       </div>
 
-      <div className="space-y-4 p-3 sm:p-4 md:p-6 min-w-0">
+      <div className="space-y-4 p-4 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Badge className="bg-emerald-500/20 text-emerald-300 break-words whitespace-normal text-left max-w-full">{question.question_title || "Question"}</Badge>
+          <Badge className="bg-emerald-500/20 text-emerald-300">{question.question_title || "Question"}</Badge>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex gap-2">
             <Badge className="bg-emerald-500/20 text-emerald-300">{question.difficulty || "medium"}</Badge>
 
             <Badge className="bg-violet-500/20 text-violet-300">{question.marks || 1} marks</Badge>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-blue-400/20 bg-blue-500/10 px-3 sm:px-4 py-3 text-sm font-semibold text-blue-200 break-words">
+        <div className="rounded-2xl border border-blue-400/20 bg-blue-500/10 px-4 py-3 text-sm font-semibold text-blue-200">
           📄 {question.syllabus_content || `${question.subject} • ${question.topic}`}
         </div>
-
 
         {question.visual_image_url && (
           <div className="rounded-2xl border border-white/10 bg-white p-2">
@@ -1610,8 +1609,8 @@ function PracticePreview({
 
         {blockedGeneratedQuestion ? null : hasParts ? (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-3 sm:p-4 md:p-5">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-5">
+              <div className="mb-3 flex items-center justify-between gap-2">
                 <Badge className="bg-emerald-500/20 text-emerald-300">
                   Part {activePart?.label || String.fromCharCode(65 + currentPartIndex)}
                 </Badge>
@@ -1619,11 +1618,10 @@ function PracticePreview({
                 <Badge className="bg-violet-500/20 text-violet-300">{activePart?.marks || 1} marks</Badge>
               </div>
 
-              <p className={`whitespace-pre-wrap break-words font-bold ${getQuestionTextClass(activePart?.question_text || "")}`}>
+              <p className={`whitespace-pre-wrap font-bold ${getQuestionTextClass(activePart?.question_text || "")}`}>
                 {formatMathText(activePart?.question_text || "Invalid generated part — edit or regenerate.")}
               </p>
             </div>
-
 
             <Textarea
               value={partAnswers[activePart?.label || String(currentPartIndex)] || ""}
@@ -1665,14 +1663,13 @@ function PracticePreview({
           </div>
         ) : (
           <>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-3 sm:p-4 md:p-5">
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-5">
               {prettyText ? (
-                <p className={`whitespace-pre-wrap break-words font-bold ${getQuestionTextClass(prettyText)}`}>{prettyText}</p>
+                <p className={`whitespace-pre-wrap font-bold ${getQuestionTextClass(prettyText)}`}>{prettyText}</p>
               ) : (
                 <p className="font-bold text-slate-300">No question text yet.</p>
               )}
             </div>
-
 
             {question.student_instructions && <p className="text-sm text-slate-400">{question.student_instructions}</p>}
 
