@@ -299,11 +299,11 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                 exit={{ opacity: 0, x: -40 }}
                 transition={{ duration: 0.3 }}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="bg-primary/10 text-primary text-xs font-bold px-3 py-1 rounded-full">
                     Q{currentIdx + 1}/{questions.length}
                   </span>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <span className={`px-2.5 py-1 text-xs font-semibold rounded-full ${diff.bg} ${diff.text}`}>{diff.label}</span>
                     <span className="px-2.5 py-1 text-xs font-semibold bg-primary/10 text-primary rounded-full">{q.marks} mark{q.marks !== 1 ? "s" : ""}</span>
                   </div>
@@ -311,7 +311,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
 
                 {q.paper_reference && (
                   <div className="bg-stat-blue/10 border border-stat-blue/20 rounded-lg px-3 py-2">
-                    <p className="text-xs text-stat-blue font-medium">📄 {q.paper_reference}</p>
+                    <p className="text-xs text-stat-blue font-medium break-words">📄 {q.paper_reference}</p>
                   </div>
                 )}
 
@@ -320,15 +320,16 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                   const cleaned = cleanQuestionText(q.question_text || "");
                   return (
                     <motion.div
-                      className={`bg-card/80 backdrop-blur-xl rounded-2xl px-3 sm:px-5 py-3 sm:py-5 border border-border/30 ${isLongQuestion(cleaned.text) ? "max-h-72 overflow-y-auto" : ""}`}
+                      className={`bg-card/80 backdrop-blur-xl rounded-2xl px-3 sm:px-5 py-3 sm:py-5 border border-border/30 min-w-0 ${isLongQuestion(cleaned.text) ? "max-h-72 overflow-y-auto" : ""}`}
                       layoutId={`question-${currentIdx}`}
                     >
-                      <p className={`text-card-foreground font-medium whitespace-pre-wrap ${getQuestionTextClass(cleaned.text)}`}>
+                      <p className={`text-card-foreground font-medium whitespace-pre-wrap break-words ${getQuestionTextClass(cleaned.text)}`}>
                         {formatQuestionText(cleaned.text)}
                       </p>
                     </motion.div>
                   );
                 })()}
+
 
                 <textarea
                   value={answer}
