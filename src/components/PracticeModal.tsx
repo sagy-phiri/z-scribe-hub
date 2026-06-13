@@ -403,9 +403,10 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                               <p className="text-[11px] font-semibold uppercase tracking-wide text-primary mb-1.5 flex items-center gap-1">
                                 <BookOpen className="h-3.5 w-3.5" /> Correct answer
                               </p>
-                              <p className="text-sm text-card-foreground bg-primary/5 border border-primary/20 rounded-xl px-3 py-2">
+                              <p className="text-sm text-card-foreground bg-primary/5 border border-primary/20 rounded-xl px-3 py-2 break-words whitespace-pre-wrap">
                                 {feedback.modelAnswer}
                               </p>
+
                             </div>
                           )}
 
