@@ -946,8 +946,8 @@ const QuestionsStudio = () => {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
-            <Card className="h-fit">
+          <div className="grid gap-4 lg:grid-cols-[340px_1fr] min-w-0">
+            <Card className="h-fit min-w-0">
               <CardHeader>
                 <CardTitle className="text-base">Questions</CardTitle>
               </CardHeader>
@@ -969,19 +969,19 @@ const QuestionsStudio = () => {
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <p className="font-bold">
+                        <p className="font-bold break-words min-w-0">
                           Q{index + 1}. {q.question_title || `Question ${index + 1}`}
                         </p>
 
                         {q.diagram_required && (
-                          <Badge variant="secondary" className="gap-1">
+                          <Badge variant="secondary" className="gap-1 shrink-0">
                             <ImageIcon className="h-3 w-3" />
                             image
                           </Badge>
                         )}
                       </div>
 
-                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground break-words">
                         {text || "No question text yet"}
                       </p>
 
@@ -998,13 +998,13 @@ const QuestionsStudio = () => {
             </Card>
 
             {selected && (
-              <Card>
-                <CardHeader>
+              <Card className="min-w-0 overflow-hidden">
+                <CardHeader className="p-4 sm:p-6">
                   <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                    <CardTitle className="text-base">{selected.question_title || "Question"}</CardTitle>
+                    <CardTitle className="text-base break-words">{selected.question_title || "Question"}</CardTitle>
 
                     {missing.length > 0 && (
-                      <Badge variant="destructive">
+                      <Badge variant="destructive" className="break-words whitespace-normal text-left">
                         Missing: {missing.slice(0, 3).join(", ")}
                         {missing.length > 3 ? "..." : ""}
                       </Badge>
@@ -1012,14 +1012,14 @@ const QuestionsStudio = () => {
                   </div>
                 </CardHeader>
 
-                <CardContent>
+                <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
                   <Tabs defaultValue="preview" className="space-y-4">
-                    <TabsList className="grid w-full grid-cols-5">
-                      <TabsTrigger value="preview">Preview</TabsTrigger>
-                      <TabsTrigger value="question">Question</TabsTrigger>
-                      <TabsTrigger value="answer">Answer</TabsTrigger>
-                      <TabsTrigger value="marking">Marking</TabsTrigger>
-                      <TabsTrigger value="visual">Visual</TabsTrigger>
+                    <TabsList className="flex h-auto w-full overflow-x-auto whitespace-nowrap justify-start gap-1 p-1">
+                      <TabsTrigger value="preview" className="shrink-0">Preview</TabsTrigger>
+                      <TabsTrigger value="question" className="shrink-0">Question</TabsTrigger>
+                      <TabsTrigger value="answer" className="shrink-0">Answer</TabsTrigger>
+                      <TabsTrigger value="marking" className="shrink-0">Marking</TabsTrigger>
+                      <TabsTrigger value="visual" className="shrink-0">Visual</TabsTrigger>
                     </TabsList>
 
                     <TabsContent value="preview">
