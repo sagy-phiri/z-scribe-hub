@@ -210,9 +210,9 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
     : "border-border/50 shadow-primary/10";
 
   return (
-    <div className="fixed inset-0 bg-background/90 backdrop-blur-xl flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-background/90 backdrop-blur-xl flex items-center justify-center z-50 p-2 sm:p-4">
       <motion.div
-        className={`bg-card/95 backdrop-blur-2xl rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col border-2 transition-colors duration-500 ${borderClass}`}
+        className={`bg-card/95 backdrop-blur-2xl rounded-2xl shadow-2xl w-full max-w-2xl max-h-[95vh] sm:max-h-[90vh] overflow-hidden flex flex-col border-2 transition-colors duration-500 ${borderClass}`}
         initial={{ scale: 0.9, opacity: 0 }}
         animate={
           emotionalState === "incorrect"
@@ -235,22 +235,22 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
         </AnimatePresence>
 
         {/* Header */}
-        <div className="px-5 py-4 border-b border-border/30 shrink-0 relative z-10">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-3">
+        <div className="px-3 sm:px-5 py-3 sm:py-4 border-b border-border/30 shrink-0 relative z-10">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               <motion.div
-                className="bg-gradient-to-br from-primary/20 to-accent/20 rounded-xl p-2"
+                className="bg-gradient-to-br from-primary/20 to-accent/20 rounded-xl p-2 shrink-0"
                 animate={emotionalState === "correct" ? { scale: [1, 1.2, 1] } : {}}
               >
                 <Award className="h-5 w-5 text-primary" />
               </motion.div>
-              <div>
-                <h3 className="text-sm font-heading font-bold text-card-foreground">{subtopic}</h3>
+              <div className="min-w-0">
+                <h3 className="text-sm font-heading font-bold text-card-foreground break-words">{subtopic}</h3>
                 <p className="text-[10px] text-muted-foreground">Focus Mode • Practice</p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={resetQuestions} className="text-xs gap-1">
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+              <Button variant="ghost" size="sm" onClick={resetQuestions} className="text-xs gap-1 px-2">
                 <RotateCcw className="h-3 w-3" /> Reset
               </Button>
               <button onClick={onClose} className="text-muted-foreground hover:text-foreground p-1.5 rounded-lg hover:bg-secondary transition-colors">
@@ -259,7 +259,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
             </div>
           </div>
 
-          <div className="flex items-center gap-4 text-xs">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             <motion.div
               className="flex items-center gap-1 text-primary font-bold"
               animate={emotionalState === "correct" ? { scale: [1, 1.3, 1] } : {}}
@@ -275,7 +275,8 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
         </div>
 
         {/* Content */}
-        <div className="overflow-y-auto flex-1 px-5 py-4 relative z-10">
+        <div className="overflow-y-auto flex-1 px-3 sm:px-5 py-4 relative z-10 min-w-0">
+
           {loading && (
             <FactLoadingScreen mode="questions" subjectKey={subjectKey} topicId={topicId} subtopic={subtopic} />
           )}
@@ -298,11 +299,11 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                 exit={{ opacity: 0, x: -40 }}
                 transition={{ duration: 0.3 }}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="bg-primary/10 text-primary text-xs font-bold px-3 py-1 rounded-full">
                     Q{currentIdx + 1}/{questions.length}
                   </span>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <span className={`px-2.5 py-1 text-xs font-semibold rounded-full ${diff.bg} ${diff.text}`}>{diff.label}</span>
                     <span className="px-2.5 py-1 text-xs font-semibold bg-primary/10 text-primary rounded-full">{q.marks} mark{q.marks !== 1 ? "s" : ""}</span>
                   </div>
@@ -310,7 +311,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
 
                 {q.paper_reference && (
                   <div className="bg-stat-blue/10 border border-stat-blue/20 rounded-lg px-3 py-2">
-                    <p className="text-xs text-stat-blue font-medium">📄 {q.paper_reference}</p>
+                    <p className="text-xs text-stat-blue font-medium break-words">📄 {q.paper_reference}</p>
                   </div>
                 )}
 
@@ -319,15 +320,16 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                   const cleaned = cleanQuestionText(q.question_text || "");
                   return (
                     <motion.div
-                      className={`bg-card/80 backdrop-blur-xl rounded-2xl px-3 sm:px-5 py-3 sm:py-5 border border-border/30 ${isLongQuestion(cleaned.text) ? "max-h-72 overflow-y-auto" : ""}`}
+                      className={`bg-card/80 backdrop-blur-xl rounded-2xl px-3 sm:px-5 py-3 sm:py-5 border border-border/30 min-w-0 ${isLongQuestion(cleaned.text) ? "max-h-72 overflow-y-auto" : ""}`}
                       layoutId={`question-${currentIdx}`}
                     >
-                      <p className={`text-card-foreground font-medium whitespace-pre-wrap ${getQuestionTextClass(cleaned.text)}`}>
+                      <p className={`text-card-foreground font-medium whitespace-pre-wrap break-words ${getQuestionTextClass(cleaned.text)}`}>
                         {formatQuestionText(cleaned.text)}
                       </p>
                     </motion.div>
                   );
                 })()}
+
 
                 <textarea
                   value={answer}
@@ -401,9 +403,10 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                               <p className="text-[11px] font-semibold uppercase tracking-wide text-primary mb-1.5 flex items-center gap-1">
                                 <BookOpen className="h-3.5 w-3.5" /> Correct answer
                               </p>
-                              <p className="text-sm text-card-foreground bg-primary/5 border border-primary/20 rounded-xl px-3 py-2">
+                              <p className="text-sm text-card-foreground bg-primary/5 border border-primary/20 rounded-xl px-3 py-2 break-words whitespace-pre-wrap">
                                 {feedback.modelAnswer}
                               </p>
+
                             </div>
                           )}
 
