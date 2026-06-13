@@ -1501,7 +1501,7 @@ function PracticePreview({
 
   return (
     <div
-      className="overflow-hidden rounded-3xl border bg-[#090f1d] text-white shadow-2xl touch-pan-y"
+      className="w-full max-w-full min-w-0 overflow-hidden rounded-3xl border bg-[#090f1d] text-white shadow-2xl touch-pan-y break-words"
       onTouchStart={(e) => {
         const startX = e.touches[0].clientX;
 
@@ -1520,26 +1520,26 @@ function PracticePreview({
         window.addEventListener("touchend", onEnd);
       }}
     >
-      <div className="border-b border-white/10 p-4 md:p-6">
+      <div className="border-b border-white/10 p-3 sm:p-4 md:p-6">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300">
-              <FileQuestion className="h-6 w-6" />
+          <div className="flex gap-3 min-w-0 flex-1">
+            <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300">
+              <FileQuestion className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
 
-            <div>
-              <h2 className="text-xl font-bold md:text-2xl">{question.subtopic}</h2>
-              <p className="text-sm text-slate-400">Focus Mode • Practice</p>
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-xl font-bold md:text-2xl break-words">{question.subtopic}</h2>
+              <p className="text-xs sm:text-sm text-slate-400">Focus Mode • Practice</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-slate-300">
+          <div className="flex shrink-0 items-center gap-1 text-xs text-slate-300">
             <RefreshCw className="h-4 w-4" />
             Reset
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap gap-5 font-bold">
+        <div className="mt-4 flex flex-wrap gap-3 sm:gap-5 text-sm font-bold">
           <span className="text-emerald-400">⚡ 0 XP</span>
           <span className="text-orange-400">🔥 0 streak</span>
           <span className="text-slate-400">
@@ -1557,20 +1557,21 @@ function PracticePreview({
         </div>
       </div>
 
-      <div className="space-y-4 p-4 md:p-6">
+      <div className="space-y-4 p-3 sm:p-4 md:p-6 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Badge className="bg-emerald-500/20 text-emerald-300">{question.question_title || "Question"}</Badge>
+          <Badge className="bg-emerald-500/20 text-emerald-300 break-words whitespace-normal text-left max-w-full">{question.question_title || "Question"}</Badge>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Badge className="bg-emerald-500/20 text-emerald-300">{question.difficulty || "medium"}</Badge>
 
             <Badge className="bg-violet-500/20 text-violet-300">{question.marks || 1} marks</Badge>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-blue-400/20 bg-blue-500/10 px-4 py-3 text-sm font-semibold text-blue-200">
+        <div className="rounded-2xl border border-blue-400/20 bg-blue-500/10 px-3 sm:px-4 py-3 text-sm font-semibold text-blue-200 break-words">
           📄 {question.syllabus_content || `${question.subject} • ${question.topic}`}
         </div>
+
 
         {question.visual_image_url && (
           <div className="rounded-2xl border border-white/10 bg-white p-2">
