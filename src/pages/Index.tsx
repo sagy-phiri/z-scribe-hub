@@ -1,179 +1,90 @@
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion, AnimatePresence, useMotionValue, useTransform, useSpring } from "framer-motion";
+import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
-import { subjects } from "@/data/subjects";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
-import LivingLayout from "@/components/LivingLayout";
+import { subjects } from "@/data/subjects";
+import ZScribeLogo from "@/components/ZScribeLogo";
+import BottomNav from "@/components/BottomNav";
 import {
-  BookOpen,
-  Brain,
-  PenLine,
-  BarChart3,
-  Sparkles,
-  Zap,
+  Bell,
+  Target,
+  XCircle,
+  ShieldCheck,
   Flame,
-  MessageSquare,
-  Camera,
-  Play,
-  Calendar,
+  CheckCircle2,
   Trophy,
-  Users,
+  Star,
+  Play,
+  ChevronRight,
+  Leaf,
+  Calculator,
+  FileText,
+  Atom,
+  FlaskConical,
+  Globe,
+  BookOpen,
+  Settings as SettingsIcon,
 } from "lucide-react";
-import PassProbabilityMeter from "@/components/PassProbabilityMeter";
 
-const quotes = [
-  {
-    text: "Success is not final, failure is not fatal: it is the courage to continue that counts.",
-    author: "Winston Churchill",
-  },
-  { text: "Education is the most powerful weapon which you can use to change the world.", author: "Nelson Mandela" },
-  { text: "The beautiful thing about learning is that no one can take it away from you.", author: "B.B. King" },
-  { text: "The only way to do great work is to love what you do.", author: "Steve Jobs" },
-  { text: "It always seems impossible until it's done.", author: "Nelson Mandela" },
+const subjectIconMap: Record<string, { icon: any; tint: string; bg: string }> = {
+  biology: { icon: Leaf, tint: "text-emerald-500", bg: "bg-emerald-500/10" },
+  mathematics: { icon: Calculator, tint: "text-blue-500", bg: "bg-blue-500/10" },
+  english: { icon: FileText, tint: "text-orange-500", bg: "bg-orange-500/10" },
+  physics: { icon: Atom, tint: "text-violet-500", bg: "bg-violet-500/10" },
+  chemistry: { icon: FlaskConical, tint: "text-cyan-500", bg: "bg-cyan-500/10" },
+  geography: { icon: Globe, tint: "text-teal-500", bg: "bg-teal-500/10" },
+};
 
-  { text: "Start where you are. Use what you have. Do what you can.", author: "Arthur Ashe" },
-  { text: "Dream big. Start small. Act now.", author: "Robin Sharma" },
-  { text: "Believe you can and you're halfway there.", author: "Theodore Roosevelt" },
-  { text: "The future belongs to those who prepare for it today.", author: "Malcolm X" },
-  { text: "An investment in knowledge pays the best interest.", author: "Benjamin Franklin" },
-
-  { text: "One topic mastered today is one step closer to the result you want.", author: "Z-Scribe" },
-  {
-    text: "Do not just read to finish. Read to understand, practise to remember, and review to improve.",
-    author: "Z-Scribe",
-  },
-  {
-    text: "Top achievers are not born in the exam room. They are built in the quiet hours of practice.",
-    author: "Z-Scribe",
-  },
-  { text: "Every mistake is a message. Listen to it, fix it, and try again.", author: "Z-Scribe" },
-  { text: "If the topic feels hard, that is exactly where growth begins.", author: "Z-Scribe" },
-  { text: "You do not need to master the whole syllabus today. Master the next subtopic.", author: "Z-Scribe" },
-  { text: "Practice until the question pattern stops surprising you.", author: "Z-Scribe" },
-  { text: "Your marks improve when your mistakes stop repeating.", author: "Z-Scribe" },
-  { text: "Small revision done daily beats panic done late.", author: "Z-Scribe" },
-  { text: "Read the summary. Try the question. Check the mistake. Repeat the win.", author: "Z-Scribe" },
-
-  { text: "Discipline is choosing your future over your excuses.", author: "Z-Scribe" },
-  { text: "The student who reviews mistakes becomes dangerous in the exam room.", author: "Z-Scribe" },
-  { text: "Do not study everything randomly. Attack one weakness at a time.", author: "Z-Scribe" },
-  { text: "A weak topic is not your enemy. It is your next upgrade.", author: "Z-Scribe" },
-  { text: "You are not behind. You are one focused session away from progress.", author: "Z-Scribe" },
-  { text: "Confidence comes from proof. Practice gives you proof.", author: "Z-Scribe" },
-  { text: "The syllabus looks big until you break it into topics.", author: "Z-Scribe" },
-  { text: "Your future self is watching what you choose to do today.", author: "Z-Scribe" },
-  {
-    text: "Marks are not magic. They come from correct words, clear steps, and repeated practice.",
-    author: "Z-Scribe",
-  },
-  { text: "The exam rewards understanding, not panic.", author: "Z-Scribe" },
-
-  { text: "One question answered properly is better than ten pages read without focus.", author: "Z-Scribe" },
-  { text: "Do not chase motivation only. Build a routine that works even when motivation is low.", author: "Z-Scribe" },
-  { text: "If you can explain it simply, you are starting to own it.", author: "Z-Scribe" },
-  { text: "The goal is not to look busy. The goal is to improve.", author: "Z-Scribe" },
-  { text: "A top achiever is just a student who refused to practise blindly.", author: "Z-Scribe" },
-  { text: "Learn the idea. Use the right words. Show the examiner the mark.", author: "Z-Scribe" },
-  { text: "Every subtopic you master removes fear from the exam.", author: "Z-Scribe" },
-  { text: "Your notes help you understand. Your practice proves you understand.", author: "Z-Scribe" },
-  { text: "Do not fear difficult questions. Train for them.", author: "Z-Scribe" },
-  { text: "Today’s focus becomes tomorrow’s confidence.", author: "Z-Scribe" },
-];
-
-// Hub node config
-const hubNodes = [
-  {
-    id: "learn",
-    label: "Learn",
-    icon: BookOpen,
-    path: "/subjects",
-    color: "from-primary to-glow-purple",
-    desc: "Study subjects & topics",
-  },
-  {
-    id: "practice",
-    label: "Practice",
-    icon: Brain,
-    path: "/subjects",
-    color: "from-accent to-stat-blue",
-    desc: "Test your knowledge",
-  },
-  {
-    id: "notes",
-    label: "Notes",
-    icon: PenLine,
-    path: "/subjects",
-    color: "from-stat-purple to-primary",
-    desc: "Write & refine notes",
-  },
-  {
-    id: "progress",
-    label: "Progress",
-    icon: BarChart3,
-    path: "/progress",
-    color: "from-stat-green to-accent",
-    desc: "Track your growth",
-  },
-];
-
-const quickActions = [
-  { label: "AI Chat", icon: MessageSquare, path: "/chat", color: "bg-primary/10 text-primary" },
-  { label: "Scanner", icon: Camera, path: "/scanner", color: "bg-accent/10 text-accent" },
-  { label: "Leaderboards", icon: Trophy, path: "/leaderboards", color: "bg-stat-amber/10 text-stat-amber" },
-  { label: "Buddies", icon: Users, path: "/buddies", color: "bg-stat-green/10 text-stat-green" },
-  { label: "Videos", icon: Play, path: "/videos", color: "bg-stat-purple/10 text-stat-purple" },
-  { label: "Timetable", icon: Calendar, path: "/timetable", color: "bg-stat-blue/10 text-stat-blue" },
-];
+const fallbackSubjectIcon = { icon: BookOpen, tint: "text-primary", bg: "bg-primary/10" };
 
 const Index = () => {
   const { user, loading: authLoading } = useAuth();
   const { profile, needsOnboarding } = useProfile();
   const navigate = useNavigate();
-  const [stats, setStats] = useState({ streak: 0, topicsStudied: 0, totalTopics: 0, xp: 0 });
-  const [hoveredNode, setHoveredNode] = useState<string | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const quote = quotes[Math.floor(Date.now() / 86400000) % quotes.length];
-
-  // XP-based vibrancy level (0-1)
-  const vibrancy = Math.min(stats.xp / 500, 1);
+  const [stats, setStats] = useState({
+    streak: 0,
+    correct: 0,
+    topicsMastered: 0,
+    xp: 0,
+  });
+  const [progressBySubject, setProgressBySubject] = useState<
+    { key: string; name: string; pct: number; topic: string }[]
+  >([]);
+  const [mission, setMission] = useState<{ subjectKey: string; topic: string; readiness: number } | null>(null);
+  const [recentMistake, setRecentMistake] = useState<{ topic: string; marks: number; keyword?: string } | null>(null);
 
   useEffect(() => {
     if (!authLoading && !user) navigate("/auth");
   }, [user, authLoading, navigate]);
 
   useEffect(() => {
-    if (user && profile && !needsOnboarding) loadStats();
     if (user && needsOnboarding) navigate("/onboarding");
+    if (user && profile && !needsOnboarding) loadData();
   }, [user, profile, needsOnboarding]);
 
-  const loadStats = async () => {
+  const loadData = async () => {
     if (!user) return;
-    const selectedKeys = profile?.selected_subjects || [];
-    let total = 0;
-    const subjectEntries =
-      selectedKeys.length > 0
-        ? Object.entries(subjects).filter(([k]) => selectedKeys.includes(k))
-        : Object.entries(subjects);
-    subjectEntries.forEach(([_, s]) => s.topics.forEach((t) => (total += t.subtopics.length)));
+    const selectedKeys: string[] = profile?.selected_subjects || [];
 
     const { data: progress } = await supabase
       .from("student_progress")
-      .select("subtopic, questions_correct")
+      .select("subject, topic, subtopic, questions_correct, questions_total, mastery_level")
       .eq("user_id", user.id);
 
-    const topicsStudied = new Set((progress || []).map((p) => p.subtopic)).size;
-    const xp = (progress || []).reduce((sum, p) => sum + p.questions_correct * 10, 0);
+    const prog = progress || [];
+    const correct = prog.reduce((s, p: any) => s + (p.questions_correct || 0), 0);
+    const topicsMastered = prog.filter((p: any) => (p.mastery_level || 0) >= 80).length;
+    const xp = correct * 10;
 
+    // Streak via time_tracking
     const { data: timeData } = await supabase
       .from("time_tracking")
       .select("tracked_date")
       .eq("user_id", user.id)
       .order("tracked_date", { ascending: false })
       .limit(30);
-
     let streak = 0;
     if (timeData) {
       const today = new Date();
@@ -185,271 +96,291 @@ const Index = () => {
         else if (i > 0) break;
       }
     }
+    setStats({ streak, correct, topicsMastered, xp });
 
-    setStats({ streak, topicsStudied, totalTopics: total, xp });
+    // Per-subject progress
+    const subjectEntries =
+      selectedKeys.length > 0
+        ? Object.entries(subjects).filter(([k]) => selectedKeys.includes(k))
+        : Object.entries(subjects).slice(0, 4);
+
+    const items = subjectEntries.map(([key, s]) => {
+      const subjProg = prog.filter((p: any) => p.subject === s.name);
+      const totalSubtopics = s.topics.reduce((sum, t) => sum + t.subtopics.length, 0);
+      const studied = new Set(subjProg.map((p: any) => p.subtopic)).size;
+      const pct = totalSubtopics ? Math.round((studied / totalSubtopics) * 100) : 0;
+      const lastTopic = subjProg[subjProg.length - 1]?.topic || s.topics[0]?.name || "Get started";
+      return { key, name: s.name, pct, topic: lastTopic };
+    });
+    setProgressBySubject(items);
+
+    // Today's mission — pick subject with lowest progress
+    if (items.length) {
+      const weakest = [...items].sort((a, b) => a.pct - b.pct)[0];
+      setMission({ subjectKey: weakest.key, topic: weakest.topic, readiness: weakest.pct });
+    }
+
+    // Recent mistake — most recent answer_history with low score
+    const { data: hist } = await supabase
+      .from("answer_history")
+      .select("subject, topic, points_awarded, max_points, ai_feedback")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    const wrong = (hist || []).find((h: any) => (h.points_awarded || 0) < (h.max_points || 1));
+    if (wrong) {
+      setRecentMistake({
+        topic: (wrong as any).topic || (wrong as any).subject || "Recent question",
+        marks: ((wrong as any).max_points || 1) - ((wrong as any).points_awarded || 0),
+        keyword: (wrong as any).ai_feedback?.match?.(/keyword "([^"]+)"/)?.[1],
+      });
+    }
   };
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <motion.div
-          className="h-16 w-16 rounded-full border-4 border-primary/20 border-t-primary"
-          animate={{ rotate: 360 }}
-          transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-        />
+      <div className="min-h-screen bg-background flex items-center justify-center gap-4">
+        <ZScribeLogo size={56} />
       </div>
     );
   }
-
   if (!user) return null;
 
+  const firstName = profile?.full_name?.split(" ")[0] || "Student";
+  const readiness = mission?.readiness ?? 0;
+  const dash = 2 * Math.PI * 34; // r=34
+  const dashOffset = dash * (1 - readiness / 100);
+
   return (
-    <LivingLayout>
-      <div className="max-w-5xl mx-auto px-4 py-6 space-y-8" ref={containerRef}>
-        {/* Greeting — compact, alive */}
-        <motion.div
-          className="text-center pt-4"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1, duration: 0.6 }}
-        >
-          <motion.div
-            className="inline-flex items-center gap-2 bg-card/60 backdrop-blur-xl border border-border/30 rounded-full px-5 py-2 mb-4"
-            whileHover={{ scale: 1.05 }}
-          >
-            <div className="h-2 w-2 rounded-full bg-stat-green animate-pulse" />
-            <span className="text-xs text-muted-foreground font-medium">
-              {profile?.school_name || "Z-scribe"} • Online
-            </span>
-          </motion.div>
-          <h1 className="text-3xl sm:text-4xl font-heading font-bold text-foreground">
-            Hey, {profile?.full_name?.split(" ")[0] || "Student"} <span className="inline-block animate-float">👋</span>
-          </h1>
-          <p className="text-muted-foreground text-sm mt-2 max-w-md mx-auto italic">
-            "{quote.text}" — <span className="text-foreground/70">{quote.author}</span>
-          </p>
-        </motion.div>
-
-        {/* Stats — energy bar style */}
-        <motion.div
-          className="grid grid-cols-4 gap-2 sm:gap-3"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.6 }}
-        >
-          {[
-            {
-              value: stats.streak,
-              label: "Streak",
-              icon: Flame,
-              color: "text-stat-amber",
-              glow: "shadow-stat-amber/20",
-            },
-            { value: stats.xp, label: "XP", icon: Zap, color: "text-primary", glow: "shadow-primary/20" },
-            {
-              value: stats.topicsStudied,
-              label: "Studied",
-              icon: BookOpen,
-              color: "text-stat-purple",
-              glow: "shadow-stat-purple/20",
-            },
-            {
-              value: stats.totalTopics,
-              label: "Total",
-              icon: Sparkles,
-              color: "text-stat-blue",
-              glow: "shadow-stat-blue/20",
-            },
-          ].map((stat, i) => (
-            <motion.div
-              key={stat.label}
-              className={`bg-card/60 backdrop-blur-xl border border-border/30 rounded-2xl p-3 text-center shadow-lg ${stat.glow} hover:shadow-xl transition-shadow`}
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.3 + i * 0.08 }}
-              whileHover={{ scale: 1.05, y: -2 }}
-            >
-              <stat.icon className={`h-4 w-4 ${stat.color} mx-auto mb-1`} />
-              <p className={`text-xl sm:text-2xl font-heading font-bold ${stat.color}`}>{stat.value}</p>
-              <p className="text-[10px] text-muted-foreground">{stat.label}</p>
-            </motion.div>
-          ))}
-        </motion.div>
-
-        {/* AI Core Hub — orbiting nodes */}
-        <motion.div className="relative" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>
-          {/* Central core */}
-          <div className="flex justify-center mb-6">
-            <motion.div
-              className="relative"
-              animate={{
-                boxShadow: [
-                  `0 0 20px hsl(var(--daily-primary) / 0.2)`,
-                  `0 0 40px hsl(var(--daily-primary) / 0.4)`,
-                  `0 0 20px hsl(var(--daily-primary) / 0.2)`,
-                ],
-              }}
-              transition={{ duration: 3, repeat: Infinity }}
-              style={{ borderRadius: "50%" }}
-            >
-              <div className="h-20 w-20 sm:h-24 sm:w-24 rounded-full bg-gradient-to-br from-primary/20 to-accent/20 border border-primary/30 backdrop-blur-xl flex items-center justify-center">
-                <motion.div animate={{ rotate: 360 }} transition={{ duration: 20, repeat: Infinity, ease: "linear" }}>
-                  <Sparkles className="h-8 w-8 sm:h-10 sm:w-10 text-primary" />
-                </motion.div>
-              </div>
-              {/* Orbiting ring */}
-              <motion.div
-                className="absolute inset-[-8px] border border-primary/20 rounded-full"
-                animate={{ rotate: 360 }}
-                transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
-              />
-              <motion.div
-                className="absolute inset-[-18px] border border-accent/10 rounded-full"
-                animate={{ rotate: -360 }}
-                transition={{ duration: 25, repeat: Infinity, ease: "linear" }}
-              />
-            </motion.div>
-          </div>
-
-          {/* Hub nodes — grid on mobile, orbiting feel */}
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 max-w-md mx-auto">
-            {hubNodes.map((node, i) => (
-              <motion.button
-                key={node.id}
-                onClick={() => navigate(node.path)}
-                onMouseEnter={() => setHoveredNode(node.id)}
-                onMouseLeave={() => setHoveredNode(null)}
-                className="relative group"
-                initial={{ opacity: 0, y: 30 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.5 + i * 0.1, type: "spring", stiffness: 200 }}
-                whileHover={{ scale: 1.04, y: -4 }}
-                whileTap={{ scale: 0.96 }}
-              >
-                <div className="bg-card/70 backdrop-blur-xl border border-border/40 rounded-2xl p-5 sm:p-6 text-center relative overflow-hidden transition-all group-hover:border-primary/40 group-hover:shadow-lg group-hover:shadow-primary/10">
-                  {/* Background gradient */}
-                  <div
-                    className={`absolute inset-0 bg-gradient-to-br ${node.color} opacity-0 group-hover:opacity-10 transition-opacity duration-500`}
-                  />
-
-                  <motion.div
-                    className={`inline-flex p-3 rounded-2xl bg-gradient-to-br ${node.color} mb-3`}
-                    animate={hoveredNode === node.id ? { rotate: [0, -5, 5, 0] } : {}}
-                    transition={{ duration: 0.5 }}
-                  >
-                    <node.icon className="h-6 w-6 text-primary-foreground" />
-                  </motion.div>
-                  <h3 className="font-heading font-bold text-foreground text-base">{node.label}</h3>
-                  <p className="text-xs text-muted-foreground mt-1">{node.desc}</p>
-
-                  {/* Pulse dot */}
-                  <motion.div
-                    className="absolute top-3 right-3 h-2 w-2 rounded-full bg-primary"
-                    animate={{ scale: [1, 1.5, 1], opacity: [0.5, 1, 0.5] }}
-                    transition={{ duration: 2, repeat: Infinity, delay: i * 0.5 }}
-                  />
-                </div>
-              </motion.button>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* Quick actions — floating chips */}
-        <motion.div
-          className="flex flex-wrap justify-center gap-2"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.8 }}
-        >
-          {quickActions.map((action, i) => (
-            <motion.button
-              key={action.label}
-              onClick={() => navigate(action.path)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-full ${action.color} border border-border/30 backdrop-blur-xl text-sm font-medium transition-all hover:shadow-md`}
-              whileHover={{ scale: 1.05, y: -2 }}
-              whileTap={{ scale: 0.95 }}
-              initial={{ opacity: 0, x: -10 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.9 + i * 0.05 }}
-            >
-              <action.icon className="h-4 w-4" />
-              {action.label}
-            </motion.button>
-          ))}
-        </motion.div>
-
-        {/* Pass Probability Meter */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.95 }}>
-          <PassProbabilityMeter />
-        </motion.div>
-
-        {/* Magnetic flow suggestion */}
-        <motion.div
-          className="bg-card/50 backdrop-blur-xl border border-border/30 rounded-2xl p-5 text-center"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 1 }}
-          whileHover={{ borderColor: "hsl(var(--primary) / 0.3)" }}
-        >
-          <div className="flex items-center justify-center gap-2 mb-2">
-            <motion.div animate={{ rotate: [0, 10, -10, 0] }} transition={{ duration: 2, repeat: Infinity }}>
-              <Zap className="h-5 w-5 text-primary" />
-            </motion.div>
-            <span className="text-xs font-bold text-primary uppercase tracking-wider">Suggested Flow</span>
-          </div>
-          <div className="flex items-center justify-center gap-1 text-sm text-muted-foreground flex-wrap">
-            {["Learn", "→", "Practice", "→", "Review", "→", "Notes"].map((step, i) => (
-              <motion.span
-                key={i}
-                className={
-                  step === "→"
-                    ? "text-primary/50"
-                    : "bg-secondary/50 px-2.5 py-1 rounded-lg font-medium text-foreground"
-                }
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 1.1 + i * 0.1 }}
-              >
-                {step}
-              </motion.span>
-            ))}
-          </div>
-          <motion.button
-            onClick={() => navigate("/subjects")}
-            className="mt-3 text-xs text-primary font-semibold hover:underline"
-            whileHover={{ scale: 1.05 }}
-          >
-            Start your flow →
-          </motion.button>
-        </motion.div>
-
-        {/* XP vibrancy indicator */}
-        {vibrancy > 0 && (
-          <motion.div
-            className="text-center"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1.2 }}
-          >
-            <div className="inline-flex items-center gap-2 bg-primary/5 border border-primary/20 rounded-full px-4 py-2">
-              <div className="flex gap-0.5">
-                {[...Array(5)].map((_, i) => (
-                  <motion.div
-                    key={i}
-                    className={`h-3 w-1 rounded-full ${i / 5 < vibrancy ? "bg-primary" : "bg-primary/20"}`}
-                    animate={i / 5 < vibrancy ? { scaleY: [1, 1.5, 1] } : {}}
-                    transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.1 }}
-                  />
-                ))}
-              </div>
-              <span className="text-[10px] text-primary font-medium">
-                Environment energy: {Math.round(vibrancy * 100)}%
-              </span>
+    <div className="min-h-screen bg-background pb-20">
+      <div className="max-w-xl mx-auto px-4 pt-4 space-y-5">
+        {/* Header */}
+        <header className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <ZScribeLogo size={36} />
+            <div className="leading-tight">
+              <p className="text-[15px] font-heading font-bold text-foreground">Z-Scribe-Study-Hub</p>
+              <p className="text-[11px] text-emerald-500 flex items-center gap-1">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> Online
+              </p>
             </div>
-          </motion.div>
-        )}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              className="relative h-10 w-10 rounded-full bg-secondary/70 flex items-center justify-center hover:bg-secondary transition-colors"
+              aria-label="Notifications"
+            >
+              <Bell className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
+              <span className="absolute top-1 right-1 h-4 min-w-4 px-1 rounded-full bg-primary text-[9px] font-bold text-primary-foreground flex items-center justify-center">
+                3
+              </span>
+            </button>
+            <button
+              onClick={() => navigate("/settings")}
+              className="h-10 w-10 rounded-full overflow-hidden border-2 border-primary/40 bg-gradient-to-br from-primary/30 to-accent/30 flex items-center justify-center"
+              aria-label="Profile"
+            >
+              {profile?.avatar_url ? (
+                <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <span className="text-sm font-bold text-foreground">{firstName[0]}</span>
+              )}
+            </button>
+          </div>
+        </header>
+
+        {/* Greeting */}
+        <section className="pt-1">
+          <h1 className="text-[28px] leading-tight font-heading font-bold text-foreground">
+            Hey, {firstName} <span className="inline-block animate-float">👋</span>
+          </h1>
+          <p className="text-[13px] text-muted-foreground italic mt-1">
+            "Read the summary. Try the question. <br />
+            Check the mistake. <span className="text-primary font-semibold not-italic">Repeat the win.</span>"
+          </p>
+        </section>
+
+        {/* Today's Mission */}
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-2xl overflow-hidden border border-border bg-card shadow-sm"
+        >
+          <div className="flex items-center justify-between px-4 pt-4">
+            <div className="flex items-center gap-2">
+              <Target className="h-4 w-4 text-primary" strokeWidth={1.75} />
+              <span className="text-[13px] font-semibold text-foreground">Today's Mission</span>
+            </div>
+            <span className="text-[10px] font-medium text-muted-foreground bg-secondary px-2 py-1 rounded-md">
+              Form 5 · LGCSE
+            </span>
+          </div>
+          <div className="px-4 pt-3 pb-4 flex items-center gap-4">
+            {/* Readiness ring */}
+            <div className="relative h-20 w-20 shrink-0">
+              <svg viewBox="0 0 80 80" className="h-20 w-20 -rotate-90">
+                <circle cx="40" cy="40" r="34" className="stroke-secondary" strokeWidth="7" fill="none" />
+                <circle
+                  cx="40"
+                  cy="40"
+                  r="34"
+                  className="stroke-primary"
+                  strokeWidth="7"
+                  strokeLinecap="round"
+                  fill="none"
+                  strokeDasharray={dash}
+                  strokeDashoffset={dashOffset}
+                  style={{ transition: "stroke-dashoffset 0.8s ease" }}
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-[18px] font-heading font-bold text-foreground leading-none">{readiness}%</span>
+                <span className="text-[8px] text-muted-foreground mt-0.5">Exam ready</span>
+              </div>
+            </div>
+            <div className="flex-1 min-w-0">
+              <span className="inline-block text-[10px] font-medium text-primary bg-primary/10 px-2 py-0.5 rounded-md mb-1">
+                Recommended for you
+              </span>
+              <p className="font-heading font-bold text-foreground text-[15px] leading-snug truncate">
+                {mission ? `${subjects[mission.subjectKey]?.name} · ${mission.topic}` : "Pick a subject to start"}
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-1 leading-snug">
+                Chosen because this is where you can gain marks fastest.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => mission && navigate(`/subjects`)}
+            className="flex items-center justify-center gap-2 w-[calc(100%-2rem)] mx-4 mb-4 py-2.5 rounded-xl bg-foreground text-background font-semibold text-sm hover:opacity-90 transition-opacity"
+          >
+            <Play className="h-4 w-4 fill-current" strokeWidth={0} />
+            Resume mission
+          </button>
+        </motion.section>
+
+        {/* Mistake + Streak */}
+        <section className="grid grid-cols-2 gap-3">
+          <div className="rounded-2xl border border-border bg-card p-3.5">
+            <div className="flex items-center gap-1.5 mb-1.5">
+              <XCircle className="h-4 w-4 text-red-500" strokeWidth={1.75} />
+              <span className="text-[12px] font-semibold text-foreground">Recent mistake</span>
+            </div>
+            {recentMistake ? (
+              <>
+                <p className="text-[11px] text-foreground font-medium leading-snug">{recentMistake.topic}</p>
+                <p className="text-[11px] text-red-500 font-semibold mt-1">You lost {recentMistake.marks} marks</p>
+                <p className="text-[10px] text-muted-foreground leading-snug mt-0.5">
+                  {recentMistake.keyword
+                    ? `Missed keyword "${recentMistake.keyword}".`
+                    : "Review the feedback to recover marks."}
+                </p>
+              </>
+            ) : (
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                No mistakes yet — practise a question to get personalised feedback.
+              </p>
+            )}
+            <button
+              onClick={() => navigate("/subjects")}
+              className="mt-2 text-[11px] font-semibold text-red-500 inline-flex items-center gap-1"
+            >
+              Practice again <ChevronRight className="h-3 w-3" />
+            </button>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-3.5">
+            <div className="flex items-center gap-1.5 mb-1.5">
+              <ShieldCheck className="h-4 w-4 text-emerald-500" strokeWidth={1.75} />
+              <span className="text-[12px] font-semibold text-foreground">Win streak</span>
+            </div>
+            <p className="text-[11px] text-foreground font-medium leading-snug">
+              {stats.streak > 0 ? `Great job! ${stats.streak}-day streak` : "Start your streak today"}
+            </p>
+            <p className="text-[10px] text-muted-foreground leading-snug mt-1">
+              You've answered <span className="text-foreground font-semibold">{stats.correct}</span> questions correctly.
+            </p>
+            <p className="mt-2 text-[11px] font-semibold text-emerald-500">Keep it going! 🎉</p>
+          </div>
+        </section>
+
+        {/* Stat grid */}
+        <section className="grid grid-cols-4 gap-2.5">
+          {[
+            { icon: Flame, value: stats.streak, label: "Day streak", tint: "text-orange-500" },
+            { icon: CheckCircle2, value: stats.correct, label: "Questions corrected", tint: "text-primary" },
+            { icon: Trophy, value: stats.topicsMastered, label: "Topics mastered", tint: "text-amber-500" },
+            { icon: Star, value: stats.xp.toLocaleString(), label: "Total XP", tint: "text-blue-500" },
+          ].map((s) => (
+            <div key={s.label} className="rounded-2xl border border-border bg-card p-2.5 text-center">
+              <s.icon className={`h-5 w-5 mx-auto mb-1 ${s.tint}`} strokeWidth={1.75} />
+              <p className="text-[17px] font-heading font-bold text-foreground leading-none">{s.value}</p>
+              <p className="text-[9px] text-muted-foreground mt-1 leading-tight">{s.label}</p>
+            </div>
+          ))}
+        </section>
+
+        {/* Continue learning */}
+        <section>
+          <div className="flex items-center justify-between mb-2.5">
+            <h2 className="text-[15px] font-heading font-bold text-foreground">Continue learning</h2>
+            <button
+              onClick={() => navigate("/subjects")}
+              className="text-[11px] font-semibold text-primary"
+            >
+              See all
+            </button>
+          </div>
+          <div className="rounded-2xl border border-border bg-card divide-y divide-border overflow-hidden">
+            {progressBySubject.length === 0 && (
+              <div className="p-4 text-center text-[12px] text-muted-foreground">
+                Pick subjects in Settings to start learning.
+              </div>
+            )}
+            {progressBySubject.map((s) => {
+              const meta = subjectIconMap[s.key] || fallbackSubjectIcon;
+              const Icon = meta.icon;
+              return (
+                <button
+                  key={s.key}
+                  onClick={() => navigate("/subjects")}
+                  className="w-full flex items-center gap-3 p-3 hover:bg-secondary/40 transition-colors text-left"
+                >
+                  <div className={`h-10 w-10 rounded-xl ${meta.bg} flex items-center justify-center shrink-0`}>
+                    <Icon className={`h-5 w-5 ${meta.tint}`} strokeWidth={1.75} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="font-semibold text-foreground text-[13px] truncate">{s.name}</p>
+                      <span className="text-[11px] font-semibold text-foreground tabular-nums">{s.pct}%</span>
+                    </div>
+                    <div className="mt-1 h-1.5 rounded-full bg-secondary overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-primary to-accent transition-all"
+                        style={{ width: `${s.pct}%` }}
+                      />
+                    </div>
+                    <p className="text-[10px] text-muted-foreground mt-1 truncate">{s.topic}</p>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Settings shortcut */}
+        <button
+          onClick={() => navigate("/settings")}
+          className="w-full flex items-center justify-center gap-2 text-[12px] text-muted-foreground py-2 hover:text-foreground transition-colors"
+        >
+          <SettingsIcon className="h-4 w-4" strokeWidth={1.75} />
+          Open profile & settings
+        </button>
       </div>
-    </LivingLayout>
+
+      <BottomNav />
+    </div>
   );
 };
 
