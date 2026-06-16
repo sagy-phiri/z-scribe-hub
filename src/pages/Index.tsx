@@ -123,19 +123,20 @@ const Index = () => {
       setMission({ subjectKey: weakest.key, topic: weakest.topic, readiness: weakest.pct });
     }
 
-    // Recent mistake — most recent answer_history with low score
+    // Recent mistake — most recent wrong answer
     const { data: hist } = await supabase
       .from("answer_history")
-      .select("subject, topic, points_awarded, max_points, ai_feedback")
+      .select("is_correct, feedback, points_awarded, created_at")
       .eq("user_id", user.id)
+      .eq("is_correct", false)
       .order("created_at", { ascending: false })
-      .limit(20);
-    const wrong = (hist || []).find((h: any) => (h.points_awarded || 0) < (h.max_points || 1));
-    if (wrong) {
+      .limit(1);
+    if (hist && hist[0]) {
+      const fb = (hist[0] as any).feedback as string | null;
       setRecentMistake({
-        topic: (wrong as any).topic || (wrong as any).subject || "Recent question",
-        marks: ((wrong as any).max_points || 1) - ((wrong as any).points_awarded || 0),
-        keyword: (wrong as any).ai_feedback?.match?.(/keyword "([^"]+)"/)?.[1],
+        topic: "Last question",
+        marks: 1,
+        keyword: fb?.match(/keyword "([^"]+)"/)?.[1] || fb?.match(/missed ['"]([^'"]+)['"]/)?.[1],
       });
     }
   };
