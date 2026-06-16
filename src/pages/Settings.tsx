@@ -1,188 +1,270 @@
 import { useState, useEffect } from "react";
-import LivingLayout from "@/components/LivingLayout";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
-import LearningStyleSelector, { type LearningStyle } from "@/components/LearningStyleSelector";
-import { Button } from "@/components/ui/button";
-import { Settings as SettingsIcon, Save, Palette, Check, BookOpen, CheckCircle2 } from "lucide-react";
-import { toast } from "sonner";
-import { useColorTheme } from "@/hooks/useColorTheme";
+import ZScribeLogo from "@/components/ZScribeLogo";
+import BottomNav from "@/components/BottomNav";
 import { subjects } from "@/data/subjects";
+import { toast } from "sonner";
+import {
+  Settings as SettingsIcon,
+  ShieldCheck,
+  Pencil,
+  Building2,
+  MapPin,
+  GraduationCap,
+  User,
+  BookMarked,
+  CircleCheck,
+  Target,
+  Lock,
+  Bell,
+  HelpCircle,
+  LogOut,
+  ChevronRight,
+  CheckCircle2,
+} from "lucide-react";
+
+type Row = {
+  icon: any;
+  label: string;
+  desc: string;
+  onClick: () => void;
+  danger?: boolean;
+};
 
 const Settings = () => {
-  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { user, signOut } = useAuth();
   const { profile, refetch } = useProfile();
-  const [style, setStyle] = useState<LearningStyle>("mixed");
-  const [saving, setSaving] = useState(false);
+
+  const [editing, setEditing] = useState<null | "subjects">(null);
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
-  const [savingSubjects, setSavingSubjects] = useState(false);
-  const { theme: colorTheme, themes: colorThemes, setTheme: setColorTheme } = useColorTheme();
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (profile?.learning_style) setStyle(profile.learning_style as LearningStyle);
     if (profile?.selected_subjects) setSelectedSubjects(profile.selected_subjects);
   }, [profile]);
 
-  const handleSave = async () => {
-    if (!user) return;
-    setSaving(true);
-    try {
-      const { error } = await supabase
-        .from("profiles")
-        .update({ learning_style: style } as any)
-        .eq("id", user.id);
-      if (error) throw error;
-      await refetch();
-      toast.success("Learning style updated!");
-    } catch (err: any) {
-      toast.error(err.message || "Failed to save");
-    } finally {
-      setSaving(false);
-    }
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/auth");
   };
 
-  const toggleSubject = (key: string) => {
-    setSelectedSubjects((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
-    );
-  };
+  const toggleSubject = (key: string) =>
+    setSelectedSubjects((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
 
-  const handleSaveSubjects = async () => {
-    if (!user) return;
-    if (selectedSubjects.length === 0) {
+  const saveSubjects = async () => {
+    if (!user || selectedSubjects.length === 0) {
       toast.error("Pick at least one subject");
       return;
     }
-    setSavingSubjects(true);
-    try {
-      const { error } = await supabase
-        .from("profiles")
-        .update({ selected_subjects: selectedSubjects } as any)
-        .eq("id", user.id);
-      if (error) throw error;
-      await refetch();
-      toast.success("Your subjects are updated. Removed subjects keep their progress in case you add them back.");
-    } catch (err: any) {
-      toast.error(err.message || "Failed to save subjects");
-    } finally {
-      setSavingSubjects(false);
-    }
+    setSaving(true);
+    const { error } = await supabase
+      .from("profiles")
+      .update({ selected_subjects: selectedSubjects } as any)
+      .eq("id", user.id);
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    await refetch();
+    toast.success("Subjects updated");
+    setEditing(null);
   };
 
-  const subjectsDirty =
-    JSON.stringify([...selectedSubjects].sort()) !==
-    JSON.stringify([...(profile?.selected_subjects || [])].sort());
+  const firstName = profile?.full_name?.split(" ")[0] || "Student";
+  const initials = firstName[0]?.toUpperCase() || "Z";
+
+  const rows: Row[] = [
+    {
+      icon: User,
+      label: "Personal details",
+      desc: "View and edit your personal information",
+      onClick: () => toast("Personal details editor coming soon"),
+    },
+    {
+      icon: Building2,
+      label: "School details",
+      desc: "View and edit your school information",
+      onClick: () => toast("School details editor coming soon"),
+    },
+    {
+      icon: BookMarked,
+      label: "Subjects",
+      desc: "Manage your subjects",
+      onClick: () => setEditing("subjects"),
+    },
+    {
+      icon: Target,
+      label: "Learning goal",
+      desc: "Your target and motivation",
+      onClick: () => navigate("/onboarding"),
+    },
+    {
+      icon: Lock,
+      label: "Account & security",
+      desc: "Password and security settings",
+      onClick: () => navigate("/reset-password"),
+    },
+    {
+      icon: Bell,
+      label: "Notifications",
+      desc: "Manage your preferences",
+      onClick: () => toast("Notification preferences coming soon"),
+    },
+    {
+      icon: HelpCircle,
+      label: "Help & support",
+      desc: "Get help and contact us",
+      onClick: () => toast("Help center coming soon"),
+    },
+  ];
 
   return (
-    <LivingLayout>
-      <div className="max-w-xl mx-auto space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="bg-primary/10 rounded-xl p-2.5">
-            <SettingsIcon className="h-6 w-6 text-primary" />
+    <div className="min-h-screen bg-background pb-20">
+      <div className="max-w-xl mx-auto px-4 pt-4 space-y-5">
+        {/* Header */}
+        <header className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <ZScribeLogo size={36} />
+            <div className="leading-tight">
+              <p className="text-[15px] font-heading font-bold text-foreground">Z-Scribe-Study-Hub</p>
+              <p className="text-[11px] text-primary flex items-center gap-1 font-medium">
+                <ShieldCheck className="h-3 w-3" strokeWidth={2} /> Student Passport
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-2xl font-heading font-bold text-foreground">Settings</h2>
-            <p className="text-sm text-muted-foreground">Personalize your learning experience</p>
-          </div>
-        </div>
+          <button
+            onClick={() => toast("Settings panel")}
+            className="h-10 w-10 rounded-full bg-secondary/70 flex items-center justify-center hover:bg-secondary transition-colors"
+            aria-label="Settings"
+          >
+            <SettingsIcon className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
+          </button>
+        </header>
 
-        {/* My Subjects */}
-        <div className="bg-card rounded-xl border border-border p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <BookOpen className="h-5 w-5 text-primary" />
-            <h3 className="font-heading font-bold text-foreground">My Subjects</h3>
+        {/* Passport card */}
+        <section className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-primary via-primary to-accent p-5 text-primary-foreground shadow-lg">
+          <ShieldCheck
+            className="absolute -right-4 -top-4 h-32 w-32 text-primary-foreground/10"
+            strokeWidth={1}
+          />
+          <div className="flex items-center gap-4 relative">
+            <div className="relative shrink-0">
+              <div className="h-20 w-20 rounded-full overflow-hidden border-4 border-primary-foreground/30 bg-primary-foreground/20 flex items-center justify-center">
+                {profile?.avatar_url ? (
+                  <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <span className="text-2xl font-heading font-bold">{initials}</span>
+                )}
+              </div>
+              <button
+                className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-primary-foreground text-primary flex items-center justify-center shadow"
+                aria-label="Change photo"
+              >
+                <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
+              </button>
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <h2 className="text-xl font-heading font-bold truncate">{firstName}</h2>
+                <Pencil className="h-3.5 w-3.5 opacity-70" strokeWidth={2} />
+              </div>
+              <p className="text-[12px] opacity-90 truncate">{profile?.full_name || "Add your full name"}</p>
+              <div className="mt-1.5 space-y-0.5">
+                <p className="text-[11px] flex items-center gap-1.5 opacity-90">
+                  <Building2 className="h-3 w-3" strokeWidth={1.75} />
+                  {profile?.school_name || "Add your school"}
+                </p>
+                <p className="text-[11px] flex items-center gap-1.5 opacity-90">
+                  <MapPin className="h-3 w-3" strokeWidth={1.75} />
+                  Maseru, Lesotho
+                </p>
+                <p className="text-[11px] flex items-center gap-1.5 opacity-90">
+                  <GraduationCap className="h-3 w-3" strokeWidth={1.75} />
+                  Form 5 / LGCSE
+                </p>
+              </div>
+            </div>
           </div>
-          <p className="text-sm text-muted-foreground">
-            Add or remove the LGCSE subjects you're studying. Your progress is kept even if you remove a subject — it'll be there if you add it back later.
-          </p>
+        </section>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            {Object.entries(subjects).map(([key, s]) => {
-              const active = selectedSubjects.includes(key);
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => toggleSubject(key)}
-                  className={`relative rounded-xl border-2 p-3 text-center transition-all ${
-                    active
-                      ? "border-primary bg-primary/5 shadow-sm"
-                      : "border-border bg-background hover:border-primary/30"
-                  }`}
-                >
-                  {active && <CheckCircle2 className="absolute top-1.5 right-1.5 h-4 w-4 text-primary" />}
-                  <span className="text-2xl block mb-1">{s.icon}</span>
-                  <span className="text-xs font-heading font-semibold text-card-foreground block leading-tight">
-                    {s.name}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-muted-foreground">
-              {selectedSubjects.length} selected
-            </p>
-            <Button
-              onClick={handleSaveSubjects}
-              disabled={savingSubjects || !subjectsDirty || selectedSubjects.length === 0}
-              size="sm"
-              className="gap-2"
+        {/* Rows */}
+        <section className="rounded-2xl border border-border bg-card divide-y divide-border overflow-hidden">
+          {rows.map((r) => (
+            <button
+              key={r.label}
+              onClick={r.onClick}
+              className="w-full flex items-center gap-3 p-4 text-left hover:bg-secondary/40 transition-colors"
             >
-              <Save className="h-4 w-4" />
-              {savingSubjects ? "Saving..." : "Save subjects"}
-            </Button>
-          </div>
-        </div>
+              <div className="h-10 w-10 rounded-xl bg-secondary flex items-center justify-center shrink-0">
+                <r.icon className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-[13px] font-semibold text-foreground">{r.label}</p>
+                <p className="text-[11px] text-muted-foreground truncate">{r.desc}</p>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+            </button>
+          ))}
+          <button
+            onClick={handleSignOut}
+            className="w-full flex items-center gap-3 p-4 text-left hover:bg-red-500/5 transition-colors"
+          >
+            <div className="h-10 w-10 rounded-xl bg-red-500/10 flex items-center justify-center shrink-0">
+              <LogOut className="h-[18px] w-[18px] text-red-500" strokeWidth={1.75} />
+            </div>
+            <p className="text-[13px] font-semibold text-red-500">Sign out</p>
+          </button>
+        </section>
 
-        <div className="bg-card rounded-xl border border-border p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <Palette className="h-5 w-5 text-primary" />
-            <h3 className="font-heading font-bold text-foreground">Color Theme</h3>
-          </div>
-          <p className="text-sm text-muted-foreground">Pick a vibe. Changes apply instantly across the app.</p>
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-            {colorThemes.map((t) => {
-              const active = t.id === colorTheme.id;
-              return (
-                <button
-                  key={t.id}
-                  onClick={() => setColorTheme(t.id)}
-                  className={`relative rounded-xl p-3 border-2 transition-all hover:scale-105 ${
-                    active ? "border-primary shadow-lg" : "border-border hover:border-primary/40"
-                  }`}
-                  style={{
-                    background: `linear-gradient(135deg, hsl(${t.primary}), hsl(${t.accent}))`,
-                  }}
-                >
-                  <div className="h-10" />
-                  <div className="text-[11px] font-semibold text-white drop-shadow mt-1 text-center leading-tight">
-                    {t.name}
-                  </div>
-                  {active && (
-                    <div className="absolute top-1.5 right-1.5 bg-white/90 rounded-full p-0.5">
-                      <Check className="h-3 w-3 text-primary" />
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="bg-card rounded-xl border border-border p-6 space-y-4">
-          <h3 className="font-heading font-bold text-foreground">Learning Style</h3>
-          <p className="text-sm text-muted-foreground">How do you prefer to learn? This affects how content is presented to you.</p>
-          <LearningStyleSelector value={style} onChange={setStyle} />
-          <Button onClick={handleSave} disabled={saving} className="gap-2 w-full">
-            <Save className="h-4 w-4" />
-            {saving ? "Saving..." : "Save Preferences"}
-          </Button>
-        </div>
+        {/* Inline subject editor */}
+        {editing === "subjects" && (
+          <section className="rounded-2xl border border-border bg-card p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-heading font-bold text-foreground text-sm">Edit subjects</h3>
+              <button onClick={() => setEditing(null)} className="text-[12px] text-muted-foreground">
+                Cancel
+              </button>
+            </div>
+            <p className="text-[11px] text-muted-foreground">Select all subjects you are studying.</p>
+            <div className="grid grid-cols-2 gap-2">
+              {Object.entries(subjects).map(([key, s]) => {
+                const active = selectedSubjects.includes(key);
+                return (
+                  <button
+                    key={key}
+                    onClick={() => toggleSubject(key)}
+                    className={`flex items-center justify-between rounded-xl border-2 px-3 py-2.5 text-left transition-all ${
+                      active ? "border-primary bg-primary/5" : "border-border bg-background"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className="text-base">{s.icon}</span>
+                      <span className="text-[12px] font-semibold text-foreground">{s.name}</span>
+                    </span>
+                    {active ? (
+                      <CheckCircle2 className="h-4 w-4 text-primary" strokeWidth={2} />
+                    ) : (
+                      <CircleCheck className="h-4 w-4 text-muted-foreground/40" strokeWidth={1.5} />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              onClick={saveSubjects}
+              disabled={saving}
+              className="w-full py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm disabled:opacity-60"
+            >
+              {saving ? "Saving..." : "Save subjects"}
+            </button>
+          </section>
+        )}
       </div>
-    </LivingLayout>
+
+      <BottomNav />
+    </div>
   );
 };
 
