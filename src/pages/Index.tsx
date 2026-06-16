@@ -70,12 +70,14 @@ const Index = () => {
 
     const { data: progress } = await supabase
       .from("student_progress")
-      .select("subject, topic, subtopic, questions_correct, questions_total, mastery_level")
+      .select("subject_key, topic_id, subtopic, questions_correct, questions_attempted")
       .eq("user_id", user.id);
 
-    const prog = progress || [];
-    const correct = prog.reduce((s, p: any) => s + (p.questions_correct || 0), 0);
-    const topicsMastered = prog.filter((p: any) => (p.mastery_level || 0) >= 80).length;
+    const prog = (progress || []) as any[];
+    const correct = prog.reduce((s, p) => s + (p.questions_correct || 0), 0);
+    const topicsMastered = prog.filter(
+      (p) => (p.questions_attempted || 0) > 0 && (p.questions_correct || 0) / Math.max(p.questions_attempted, 1) >= 0.8
+    ).length;
     const xp = correct * 10;
 
     // Streak via time_tracking
@@ -105,11 +107,12 @@ const Index = () => {
         : Object.entries(subjects).slice(0, 4);
 
     const items = subjectEntries.map(([key, s]) => {
-      const subjProg = prog.filter((p: any) => p.subject === s.name);
+      const subjProg = prog.filter((p) => p.subject_key === key);
       const totalSubtopics = s.topics.reduce((sum, t) => sum + t.subtopics.length, 0);
-      const studied = new Set(subjProg.map((p: any) => p.subtopic)).size;
+      const studied = new Set(subjProg.map((p) => p.subtopic)).size;
       const pct = totalSubtopics ? Math.round((studied / totalSubtopics) * 100) : 0;
-      const lastTopic = subjProg[subjProg.length - 1]?.topic || s.topics[0]?.name || "Get started";
+      const lastTopicId = subjProg[subjProg.length - 1]?.topic_id;
+      const lastTopic = s.topics.find((t) => t.id === lastTopicId)?.name || s.topics[0]?.name || "Get started";
       return { key, name: s.name, pct, topic: lastTopic };
     });
     setProgressBySubject(items);
