@@ -637,6 +637,30 @@ export type Database = {
         }
         Relationships: []
       }
+      daily_quotes: {
+        Row: {
+          author: string
+          category: string | null
+          created_at: string
+          id: string
+          quote: string
+        }
+        Insert: {
+          author: string
+          category?: string | null
+          created_at?: string
+          id?: string
+          quote: string
+        }
+        Update: {
+          author?: string
+          category?: string | null
+          created_at?: string
+          id?: string
+          quote?: string
+        }
+        Relationships: []
+      }
       diagram_images: {
         Row: {
           created_at: string
