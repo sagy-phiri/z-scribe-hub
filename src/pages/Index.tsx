@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,13 +11,16 @@ import {
   Bell,
   Target,
   XCircle,
-  ShieldCheck,
   Flame,
   CheckCircle2,
   Trophy,
   Star,
   Play,
   ChevronRight,
+  Sparkles,
+  Camera,
+  Crosshair,
+  Quote as QuoteIcon,
   Leaf,
   Calculator,
   FileText,
@@ -25,35 +28,43 @@ import {
   FlaskConical,
   Globe,
   BookOpen,
-  Settings as SettingsIcon,
+  ShieldCheck,
 } from "lucide-react";
 
 const subjectIconMap: Record<string, { icon: any; tint: string; bg: string }> = {
-  biology: { icon: Leaf, tint: "text-emerald-500", bg: "bg-emerald-500/10" },
-  mathematics: { icon: Calculator, tint: "text-blue-500", bg: "bg-blue-500/10" },
-  english: { icon: FileText, tint: "text-orange-500", bg: "bg-orange-500/10" },
-  physics: { icon: Atom, tint: "text-violet-500", bg: "bg-violet-500/10" },
-  chemistry: { icon: FlaskConical, tint: "text-cyan-500", bg: "bg-cyan-500/10" },
-  geography: { icon: Globe, tint: "text-teal-500", bg: "bg-teal-500/10" },
+  biology: { icon: Leaf, tint: "text-emerald-600", bg: "bg-emerald-50" },
+  mathematics: { icon: Calculator, tint: "text-blue-600", bg: "bg-blue-50" },
+  english: { icon: FileText, tint: "text-orange-600", bg: "bg-orange-50" },
+  physics: { icon: Atom, tint: "text-violet-600", bg: "bg-violet-50" },
+  chemistry: { icon: FlaskConical, tint: "text-cyan-600", bg: "bg-cyan-50" },
+  geography: { icon: Globe, tint: "text-teal-600", bg: "bg-teal-50" },
 };
+const fallbackSubjectIcon = { icon: BookOpen, tint: "text-blue-600", bg: "bg-blue-50" };
 
-const fallbackSubjectIcon = { icon: BookOpen, tint: "text-primary", bg: "bg-primary/10" };
+type Quote = { quote: string; author: string };
 
 const Index = () => {
   const { user, loading: authLoading } = useAuth();
   const { profile, needsOnboarding } = useProfile();
   const navigate = useNavigate();
-  const [stats, setStats] = useState({
-    streak: 0,
-    correct: 0,
-    topicsMastered: 0,
-    xp: 0,
-  });
+  const [stats, setStats] = useState({ streak: 0, correct: 0, topicsMastered: 0, xp: 0 });
   const [progressBySubject, setProgressBySubject] = useState<
     { key: string; name: string; pct: number; topic: string }[]
   >([]);
-  const [mission, setMission] = useState<{ subjectKey: string; topic: string; readiness: number } | null>(null);
-  const [recentMistake, setRecentMistake] = useState<{ topic: string; marks: number; keyword?: string } | null>(null);
+  const [mission, setMission] = useState<{
+    subjectKey: string;
+    subjectName: string;
+    topic: string;
+    readiness: number;
+    reason: string;
+  } | null>(null);
+  const [recentMistake, setRecentMistake] = useState<{
+    subject: string;
+    topic: string;
+    marks: number;
+    keyword?: string;
+  } | null>(null);
+  const [quote, setQuote] = useState<Quote | null>(null);
 
   useEffect(() => {
     if (!authLoading && !user) navigate("/auth");
@@ -64,23 +75,37 @@ const Index = () => {
     if (user && profile && !needsOnboarding) loadData();
   }, [user, profile, needsOnboarding]);
 
+  useEffect(() => {
+    loadQuote();
+  }, []);
+
+  const loadQuote = async () => {
+    const { data } = await supabase.from("daily_quotes").select("quote, author");
+    if (data && data.length) {
+      // Deterministic per day so it rotates daily but stays stable through the day
+      const dayIndex = Math.floor(Date.now() / 86400000);
+      setQuote(data[dayIndex % data.length] as Quote);
+    }
+  };
+
   const loadData = async () => {
     if (!user) return;
     const selectedKeys: string[] = profile?.selected_subjects || [];
 
     const { data: progress } = await supabase
       .from("student_progress")
-      .select("subject_key, topic_id, subtopic, questions_correct, questions_attempted")
+      .select("subject_key, topic_id, subtopic, questions_correct, questions_attempted, last_studied_at")
       .eq("user_id", user.id);
 
     const prog = (progress || []) as any[];
     const correct = prog.reduce((s, p) => s + (p.questions_correct || 0), 0);
     const topicsMastered = prog.filter(
-      (p) => (p.questions_attempted || 0) > 0 && (p.questions_correct || 0) / Math.max(p.questions_attempted, 1) >= 0.8
+      (p) =>
+        (p.questions_attempted || 0) > 0 &&
+        (p.questions_correct || 0) / Math.max(p.questions_attempted, 1) >= 0.8,
     ).length;
     const xp = correct * 10;
 
-    // Streak via time_tracking
     const { data: timeData } = await supabase
       .from("time_tracking")
       .select("tracked_date")
@@ -100,7 +125,6 @@ const Index = () => {
     }
     setStats({ streak, correct, topicsMastered, xp });
 
-    // Per-subject progress
     const subjectEntries =
       selectedKeys.length > 0
         ? Object.entries(subjects).filter(([k]) => selectedKeys.includes(k))
@@ -112,82 +136,122 @@ const Index = () => {
       const studied = new Set(subjProg.map((p) => p.subtopic)).size;
       const pct = totalSubtopics ? Math.round((studied / totalSubtopics) * 100) : 0;
       const lastTopicId = subjProg[subjProg.length - 1]?.topic_id;
-      const lastTopic = s.topics.find((t) => t.id === lastTopicId)?.name || s.topics[0]?.name || "Get started";
+      const lastTopic =
+        s.topics.find((t) => t.id === lastTopicId)?.name || s.topics[0]?.name || "Get started";
       return { key, name: s.name, pct, topic: lastTopic };
     });
     setProgressBySubject(items);
 
-    // Today's mission — pick subject with lowest progress
-    if (items.length) {
-      const weakest = [...items].sort((a, b) => a.pct - b.pct)[0];
-      setMission({ subjectKey: weakest.key, topic: weakest.topic, readiness: weakest.pct });
-    }
-
-    // Recent mistake — most recent wrong answer
     const { data: hist } = await supabase
       .from("answer_history")
-      .select("is_correct, feedback, points_awarded, created_at")
+      .select("is_correct, feedback, points_awarded, subject_key, topic_id, created_at")
       .eq("user_id", user.id)
       .eq("is_correct", false)
       .order("created_at", { ascending: false })
       .limit(1);
+
+    let mistakeSubjectKey: string | undefined;
     if (hist && hist[0]) {
-      const fb = (hist[0] as any).feedback as string | null;
+      const h: any = hist[0];
+      mistakeSubjectKey = h.subject_key;
+      const subjName = subjects[h.subject_key]?.name || "Recent question";
+      const topicName =
+        subjects[h.subject_key]?.topics.find((t) => t.id === h.topic_id)?.name || "Last question";
+      const fb = (h.feedback as string) || "";
       setRecentMistake({
-        topic: "Last question",
-        marks: 1,
-        keyword: fb?.match(/keyword "([^"]+)"/)?.[1] || fb?.match(/missed ['"]([^'"]+)['"]/)?.[1],
+        subject: subjName,
+        topic: topicName,
+        marks: Math.max(1, h.points_awarded || 1),
+        keyword: fb.match(/keyword "([^"]+)"/)?.[1] || fb.match(/missed ['"]([^'"]+)['"]/)?.[1],
+      });
+    }
+
+    if (items.length) {
+      // Pick mission: prefer subject of recent mistake; else weakest by progress.
+      let chosen = items[0];
+      let reason = "Recommended to keep your momentum going.";
+      if (mistakeSubjectKey) {
+        const match = items.find((i) => i.key === mistakeSubjectKey);
+        if (match) {
+          chosen = match;
+          reason = "Chosen because you lost marks here recently.";
+        }
+      } else {
+        chosen = [...items].sort((a, b) => a.pct - b.pct)[0];
+        reason = "Chosen because this is where you can gain marks fastest.";
+      }
+      setMission({
+        subjectKey: chosen.key,
+        subjectName: chosen.name,
+        topic: chosen.topic,
+        readiness: chosen.pct,
+        reason,
       });
     }
   };
 
+  const firstName = useMemo(
+    () => profile?.full_name?.split(" ")[0] || "Student",
+    [profile?.full_name],
+  );
+  const readiness = mission?.readiness ?? 0;
+  const dash = 2 * Math.PI * 34;
+  const dashOffset = dash * (1 - readiness / 100);
+
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center gap-4">
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-blue-50 via-white to-white">
         <ZScribeLogo size={56} />
       </div>
     );
   }
   if (!user) return null;
 
-  const firstName = profile?.full_name?.split(" ")[0] || "Student";
-  const readiness = mission?.readiness ?? 0;
-  const dash = 2 * Math.PI * 34; // r=34
-  const dashOffset = dash * (1 - readiness / 100);
+  const quickActions = [
+    { label: "Mission", icon: Crosshair, grad: "from-blue-500 to-cyan-400", onClick: () => mission && navigate(`/subjects`) },
+    { label: "Practice", icon: Target, grad: "from-violet-500 to-fuchsia-400", onClick: () => navigate("/subjects") },
+    { label: "Scanner", icon: Camera, grad: "from-cyan-500 to-emerald-400", onClick: () => navigate("/scanner") },
+    { label: "Leaderboard", icon: Trophy, grad: "from-amber-500 to-orange-400", onClick: () => navigate("/leaderboards") },
+  ];
 
   return (
-    <div className="min-h-screen bg-background pb-20">
-      <div className="max-w-xl mx-auto px-4 pt-4 space-y-5">
+    <div className="min-h-screen pb-28 text-slate-900 bg-gradient-to-b from-blue-50/70 via-white to-white">
+      {/* Decorative ambient orbs */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
+        <div className="absolute -top-24 -left-16 h-72 w-72 rounded-full bg-blue-300/20 blur-3xl" />
+        <div className="absolute top-40 -right-20 h-80 w-80 rounded-full bg-purple-300/20 blur-3xl" />
+        <div className="absolute top-[55%] left-1/3 h-60 w-60 rounded-full bg-cyan-200/30 blur-3xl" />
+      </div>
+
+      <div className="max-w-xl mx-auto px-4 pt-5 space-y-5">
         {/* Header */}
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <ZScribeLogo size={36} />
+            <ZScribeLogo size={40} />
             <div className="leading-tight">
-              <p className="text-[15px] font-heading font-bold text-foreground">Z-Scribe-Study-Hub</p>
-              <p className="text-[11px] text-emerald-500 flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> Online
+              <p className="text-[15px] font-heading font-bold text-slate-900">Z-Scribe Study Hub</p>
+              <p className="text-[11px] text-emerald-600 flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Studying online
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <button
-              className="relative h-10 w-10 rounded-full bg-secondary/70 flex items-center justify-center hover:bg-secondary transition-colors"
+              className="relative h-10 w-10 rounded-2xl bg-white border border-slate-200/70 shadow-sm flex items-center justify-center hover:shadow-md transition-shadow"
               aria-label="Notifications"
             >
-              <Bell className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
-              <span className="absolute top-1 right-1 h-4 min-w-4 px-1 rounded-full bg-primary text-[9px] font-bold text-primary-foreground flex items-center justify-center">
-                3
-              </span>
+              <Bell className="h-[18px] w-[18px] text-slate-700" strokeWidth={1.75} />
             </button>
             <button
               onClick={() => navigate("/settings")}
-              className="h-10 w-10 rounded-full overflow-hidden border-2 border-primary/40 bg-gradient-to-br from-primary/30 to-accent/30 flex items-center justify-center"
+              className="h-10 w-10 rounded-2xl overflow-hidden border-2 border-white shadow-md ring-1 ring-blue-200/60 bg-gradient-to-br from-blue-500 via-cyan-400 to-purple-500 flex items-center justify-center"
               aria-label="Profile"
             >
               {profile?.avatar_url ? (
                 <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" />
               ) : (
-                <span className="text-sm font-bold text-foreground">{firstName[0]}</span>
+                <span className="text-sm font-bold text-white">{firstName[0]}</span>
               )}
             </button>
           </div>
@@ -195,40 +259,86 @@ const Index = () => {
 
         {/* Greeting */}
         <section className="pt-1">
-          <h1 className="text-[28px] leading-tight font-heading font-bold text-foreground">
+          <h1 className="text-[28px] leading-tight font-heading font-bold text-slate-900">
             Hey, {firstName} <span className="inline-block animate-float">👋</span>
           </h1>
-          <p className="text-[13px] text-muted-foreground italic mt-1">
-            "Read the summary. Try the question. <br />
-            Check the mistake. <span className="text-primary font-semibold not-italic">Repeat the win.</span>"
-          </p>
+          <p className="text-[13px] text-slate-500 mt-1">Your personal academic command center.</p>
+        </section>
+
+        {/* Quote */}
+        {quote && (
+          <motion.section
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="relative rounded-3xl bg-white/80 backdrop-blur-xl border border-white shadow-[0_12px_30px_-14px_rgba(30,41,99,0.2)] p-4 overflow-hidden"
+          >
+            <div className="absolute -top-6 -right-6 h-24 w-24 rounded-full bg-gradient-to-br from-blue-200/50 to-purple-200/40 blur-2xl" />
+            <div className="flex gap-3">
+              <span className="h-9 w-9 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-blue-500/20">
+                <QuoteIcon className="h-4 w-4" strokeWidth={2} />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[13.5px] leading-snug text-slate-800 font-medium italic">
+                  "{quote.quote}"
+                </p>
+                <p className="text-[11px] text-slate-500 mt-1.5 font-semibold tracking-wide">
+                  — {quote.author}
+                </p>
+              </div>
+            </div>
+          </motion.section>
+        )}
+
+        {/* Quick actions */}
+        <section className="grid grid-cols-4 gap-2.5">
+          {quickActions.map((a) => (
+            <button
+              key={a.label}
+              onClick={a.onClick}
+              className="group rounded-2xl bg-white border border-slate-100 shadow-sm hover:shadow-md transition-all p-2.5 flex flex-col items-center gap-1.5"
+            >
+              <span
+                className={`h-10 w-10 rounded-xl bg-gradient-to-br ${a.grad} text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform`}
+              >
+                <a.icon className="h-[18px] w-[18px]" strokeWidth={2} />
+              </span>
+              <span className="text-[10.5px] font-semibold text-slate-700">{a.label}</span>
+            </button>
+          ))}
         </section>
 
         {/* Today's Mission */}
         <motion.section
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-2xl overflow-hidden border border-border bg-card shadow-sm"
+          className="relative rounded-3xl overflow-hidden text-white shadow-[0_24px_50px_-18px_rgba(59,130,246,0.45)]"
+          style={{
+            background:
+              "linear-gradient(135deg, #1e3a8a 0%, #2563eb 35%, #06b6d4 75%, #a855f7 100%)",
+          }}
         >
-          <div className="flex items-center justify-between px-4 pt-4">
+          <div className="absolute inset-0 opacity-30 pointer-events-none">
+            <div className="absolute -top-10 -right-10 h-44 w-44 rounded-full bg-white/20 blur-3xl" />
+            <div className="absolute bottom-0 left-0 h-32 w-32 rounded-full bg-cyan-300/30 blur-2xl" />
+          </div>
+          <div className="relative flex items-center justify-between px-5 pt-5">
             <div className="flex items-center gap-2">
-              <Target className="h-4 w-4 text-primary" strokeWidth={1.75} />
-              <span className="text-[13px] font-semibold text-foreground">Today's Mission</span>
+              <Sparkles className="h-4 w-4" strokeWidth={2} />
+              <span className="text-[12px] font-semibold tracking-wide uppercase">Today's Mission</span>
             </div>
-            <span className="text-[10px] font-medium text-muted-foreground bg-secondary px-2 py-1 rounded-md">
+            <span className="text-[10px] font-semibold bg-white/15 backdrop-blur px-2.5 py-1 rounded-full">
               Form 5 · LGCSE
             </span>
           </div>
-          <div className="px-4 pt-3 pb-4 flex items-center gap-4">
-            {/* Readiness ring */}
-            <div className="relative h-20 w-20 shrink-0">
-              <svg viewBox="0 0 80 80" className="h-20 w-20 -rotate-90">
-                <circle cx="40" cy="40" r="34" className="stroke-secondary" strokeWidth="7" fill="none" />
+          <div className="relative px-5 pt-4 pb-5 flex items-center gap-4">
+            <div className="relative h-24 w-24 shrink-0">
+              <svg viewBox="0 0 80 80" className="h-24 w-24 -rotate-90">
+                <circle cx="40" cy="40" r="34" stroke="rgba(255,255,255,0.18)" strokeWidth="7" fill="none" />
                 <circle
                   cx="40"
                   cy="40"
                   r="34"
-                  className="stroke-primary"
+                  stroke="white"
                   strokeWidth="7"
                   strokeLinecap="round"
                   fill="none"
@@ -238,88 +348,101 @@ const Index = () => {
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-[18px] font-heading font-bold text-foreground leading-none">{readiness}%</span>
-                <span className="text-[8px] text-muted-foreground mt-0.5">Exam ready</span>
+                <span className="text-[20px] font-heading font-bold leading-none">{readiness}%</span>
+                <span className="text-[9px] opacity-90 mt-1">Exam ready</span>
               </div>
             </div>
             <div className="flex-1 min-w-0">
-              <span className="inline-block text-[10px] font-medium text-primary bg-primary/10 px-2 py-0.5 rounded-md mb-1">
-                Recommended for you
-              </span>
-              <p className="font-heading font-bold text-foreground text-[15px] leading-snug truncate">
-                {mission ? `${subjects[mission.subjectKey]?.name} · ${mission.topic}` : "Pick a subject to start"}
+              <p className="text-[11px] uppercase tracking-wider opacity-80 font-semibold">
+                {mission?.subjectName || "Pick a subject"}
               </p>
-              <p className="text-[11px] text-muted-foreground mt-1 leading-snug">
-                Chosen because this is where you can gain marks fastest.
+              <p className="font-heading font-bold text-[18px] leading-tight mt-0.5 truncate">
+                {mission?.topic || "Get started"}
+              </p>
+              <p className="text-[11.5px] opacity-90 mt-1.5 leading-snug">
+                {mission?.reason || "Set up your subjects to get a personalised mission."}
               </p>
             </div>
           </div>
           <button
-            onClick={() => mission && navigate(`/subjects`)}
-            className="flex items-center justify-center gap-2 w-[calc(100%-2rem)] mx-4 mb-4 py-2.5 rounded-xl bg-foreground text-background font-semibold text-sm hover:opacity-90 transition-opacity"
+            onClick={() => navigate("/subjects")}
+            className="relative w-[calc(100%-2.5rem)] mx-5 mb-5 py-3 rounded-2xl bg-white text-slate-900 font-bold text-[14px] flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transition-shadow"
           >
             <Play className="h-4 w-4 fill-current" strokeWidth={0} />
-            Resume mission
+            Resume Mission
           </button>
         </motion.section>
 
         {/* Mistake + Streak */}
         <section className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-border bg-card p-3.5">
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <XCircle className="h-4 w-4 text-red-500" strokeWidth={1.75} />
-              <span className="text-[12px] font-semibold text-foreground">Recent mistake</span>
+          <div className="rounded-3xl bg-white border border-slate-100 p-4 shadow-sm">
+            <div className="flex items-center gap-1.5 mb-2">
+              <span className="h-7 w-7 rounded-xl bg-red-50 flex items-center justify-center">
+                <XCircle className="h-4 w-4 text-red-500" strokeWidth={2} />
+              </span>
+              <span className="text-[12px] font-bold text-slate-900">Recent mistake</span>
             </div>
             {recentMistake ? (
               <>
-                <p className="text-[11px] text-foreground font-medium leading-snug">{recentMistake.topic}</p>
-                <p className="text-[11px] text-red-500 font-semibold mt-1">You lost {recentMistake.marks} marks</p>
-                <p className="text-[10px] text-muted-foreground leading-snug mt-0.5">
+                <p className="text-[11px] font-semibold text-slate-700 leading-snug">
+                  {recentMistake.subject} · {recentMistake.topic}
+                </p>
+                <p className="text-[11px] text-red-600 font-bold mt-1">
+                  Lost {recentMistake.marks} mark{recentMistake.marks > 1 ? "s" : ""}
+                </p>
+                <p className="text-[10.5px] text-slate-500 leading-snug mt-1">
                   {recentMistake.keyword
                     ? `Missed keyword "${recentMistake.keyword}".`
                     : "Review the feedback to recover marks."}
                 </p>
               </>
             ) : (
-              <p className="text-[11px] text-muted-foreground leading-snug">
+              <p className="text-[11px] text-slate-500 leading-snug">
                 No mistakes yet — practise a question to get personalised feedback.
               </p>
             )}
             <button
               onClick={() => navigate("/subjects")}
-              className="mt-2 text-[11px] font-semibold text-red-500 inline-flex items-center gap-1"
+              className="mt-2.5 text-[11px] font-bold text-red-600 inline-flex items-center gap-1"
             >
               Practice again <ChevronRight className="h-3 w-3" />
             </button>
           </div>
 
-          <div className="rounded-2xl border border-border bg-card p-3.5">
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <ShieldCheck className="h-4 w-4 text-emerald-500" strokeWidth={1.75} />
-              <span className="text-[12px] font-semibold text-foreground">Win streak</span>
+          <div className="rounded-3xl bg-white border border-slate-100 p-4 shadow-sm">
+            <div className="flex items-center gap-1.5 mb-2">
+              <span className="h-7 w-7 rounded-xl bg-emerald-50 flex items-center justify-center">
+                <ShieldCheck className="h-4 w-4 text-emerald-600" strokeWidth={2} />
+              </span>
+              <span className="text-[12px] font-bold text-slate-900">Win streak</span>
             </div>
-            <p className="text-[11px] text-foreground font-medium leading-snug">
-              {stats.streak > 0 ? `Great job! ${stats.streak}-day streak` : "Start your streak today"}
+            <p className="text-[11px] text-slate-700 font-semibold leading-snug">
+              {stats.streak > 0 ? `${stats.streak}-day streak — keep it alive!` : "Start your streak today"}
             </p>
-            <p className="text-[10px] text-muted-foreground leading-snug mt-1">
-              You've answered <span className="text-foreground font-semibold">{stats.correct}</span> questions correctly.
+            <p className="text-[10.5px] text-slate-500 leading-snug mt-1">
+              <span className="text-slate-900 font-bold">{stats.correct}</span> correct answers so far.
             </p>
-            <p className="mt-2 text-[11px] font-semibold text-emerald-500">Keep it going! 🎉</p>
+            <p className="mt-2.5 text-[11px] font-bold text-emerald-600">Keep it going 🎉</p>
           </div>
         </section>
 
-        {/* Stat grid */}
+        {/* Stats */}
         <section className="grid grid-cols-4 gap-2.5">
           {[
-            { icon: Flame, value: stats.streak, label: "Day streak", tint: "text-orange-500" },
-            { icon: CheckCircle2, value: stats.correct, label: "Questions corrected", tint: "text-primary" },
-            { icon: Trophy, value: stats.topicsMastered, label: "Topics mastered", tint: "text-amber-500" },
-            { icon: Star, value: stats.xp.toLocaleString(), label: "Total XP", tint: "text-blue-500" },
+            { icon: Flame, value: stats.streak, label: "Day streak", tint: "text-orange-500", bg: "bg-orange-50" },
+            { icon: CheckCircle2, value: stats.correct, label: "Corrected", tint: "text-blue-600", bg: "bg-blue-50" },
+            { icon: Trophy, value: stats.topicsMastered, label: "Mastered", tint: "text-amber-600", bg: "bg-amber-50" },
+            { icon: Star, value: stats.xp.toLocaleString(), label: "Total XP", tint: "text-violet-600", bg: "bg-violet-50" },
           ].map((s) => (
-            <div key={s.label} className="rounded-2xl border border-border bg-card p-2.5 text-center">
-              <s.icon className={`h-5 w-5 mx-auto mb-1 ${s.tint}`} strokeWidth={1.75} />
-              <p className="text-[17px] font-heading font-bold text-foreground leading-none">{s.value}</p>
-              <p className="text-[9px] text-muted-foreground mt-1 leading-tight">{s.label}</p>
+            <div
+              key={s.label}
+              className="rounded-2xl bg-white border border-slate-100 p-3 text-center shadow-sm"
+            >
+              <span className={`mx-auto mb-1.5 h-8 w-8 rounded-xl ${s.bg} flex items-center justify-center`}>
+                <s.icon className={`h-[18px] w-[18px] ${s.tint}`} strokeWidth={2} />
+              </span>
+              <p className="text-[17px] font-heading font-bold text-slate-900 leading-none">{s.value}</p>
+              <p className="text-[9.5px] text-slate-500 mt-1 leading-tight">{s.label}</p>
             </div>
           ))}
         </section>
@@ -327,17 +450,17 @@ const Index = () => {
         {/* Continue learning */}
         <section>
           <div className="flex items-center justify-between mb-2.5">
-            <h2 className="text-[15px] font-heading font-bold text-foreground">Continue learning</h2>
+            <h2 className="text-[15px] font-heading font-bold text-slate-900">Continue learning</h2>
             <button
               onClick={() => navigate("/subjects")}
-              className="text-[11px] font-semibold text-primary"
+              className="text-[11px] font-bold text-blue-600"
             >
               See all
             </button>
           </div>
-          <div className="rounded-2xl border border-border bg-card divide-y divide-border overflow-hidden">
+          <div className="rounded-3xl bg-white border border-slate-100 divide-y divide-slate-100 overflow-hidden shadow-sm">
             {progressBySubject.length === 0 && (
-              <div className="p-4 text-center text-[12px] text-muted-foreground">
+              <div className="p-4 text-center text-[12px] text-slate-500">
                 Pick subjects in Settings to start learning.
               </div>
             )}
@@ -348,39 +471,32 @@ const Index = () => {
                 <button
                   key={s.key}
                   onClick={() => navigate("/subjects")}
-                  className="w-full flex items-center gap-3 p-3 hover:bg-secondary/40 transition-colors text-left"
+                  className="w-full flex items-center gap-3 p-3.5 hover:bg-slate-50 transition-colors text-left"
                 >
-                  <div className={`h-10 w-10 rounded-xl ${meta.bg} flex items-center justify-center shrink-0`}>
+                  <div
+                    className={`h-11 w-11 rounded-2xl ${meta.bg} flex items-center justify-center shrink-0`}
+                  >
                     <Icon className={`h-5 w-5 ${meta.tint}`} strokeWidth={1.75} />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline justify-between gap-2">
-                      <p className="font-semibold text-foreground text-[13px] truncate">{s.name}</p>
-                      <span className="text-[11px] font-semibold text-foreground tabular-nums">{s.pct}%</span>
+                      <p className="font-bold text-slate-900 text-[13.5px] truncate">{s.name}</p>
+                      <span className="text-[11px] font-bold text-slate-900 tabular-nums">{s.pct}%</span>
                     </div>
-                    <div className="mt-1 h-1.5 rounded-full bg-secondary overflow-hidden">
+                    <div className="mt-1.5 h-1.5 rounded-full bg-slate-100 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-primary to-accent transition-all"
+                        className="h-full rounded-full bg-gradient-to-r from-blue-500 via-cyan-400 to-purple-500 transition-all"
                         style={{ width: `${s.pct}%` }}
                       />
                     </div>
-                    <p className="text-[10px] text-muted-foreground mt-1 truncate">{s.topic}</p>
+                    <p className="text-[10.5px] text-slate-500 mt-1.5 truncate">{s.topic}</p>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
                 </button>
               );
             })}
           </div>
         </section>
-
-        {/* Settings shortcut */}
-        <button
-          onClick={() => navigate("/settings")}
-          className="w-full flex items-center justify-center gap-2 text-[12px] text-muted-foreground py-2 hover:text-foreground transition-colors"
-        >
-          <SettingsIcon className="h-4 w-4" strokeWidth={1.75} />
-          Open profile & settings
-        </button>
       </div>
 
       <BottomNav />
