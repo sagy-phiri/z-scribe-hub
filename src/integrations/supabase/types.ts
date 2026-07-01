@@ -1026,6 +1026,65 @@ export type Database = {
         }
         Relationships: []
       }
+      question_generation_jobs: {
+        Row: {
+          attempts: number
+          completed_at: string | null
+          content_point_id: string
+          created_at: string
+          difficulty_mix: Json | null
+          id: string
+          last_error: string | null
+          last_run_at: string | null
+          status: string
+          subject: string
+          subtopic: string | null
+          target_count: number
+          topic: string | null
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          completed_at?: string | null
+          content_point_id: string
+          created_at?: string
+          difficulty_mix?: Json | null
+          id?: string
+          last_error?: string | null
+          last_run_at?: string | null
+          status?: string
+          subject: string
+          subtopic?: string | null
+          target_count?: number
+          topic?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          completed_at?: string | null
+          content_point_id?: string
+          created_at?: string
+          difficulty_mix?: Json | null
+          id?: string
+          last_error?: string | null
+          last_run_at?: string | null
+          status?: string
+          subject?: string
+          subtopic?: string | null
+          target_count?: number
+          topic?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_generation_jobs_content_point_id_fkey"
+            columns: ["content_point_id"]
+            isOneToOne: false
+            referencedRelation: "syllabus_content_points"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       question_generation_rejections: {
         Row: {
           created_at: string
@@ -1404,38 +1463,121 @@ export type Database = {
       syllabus_content_points: {
         Row: {
           code: string
+          command_word: string | null
           content_point_text: string
           created_at: string
           id: string
           is_active: boolean
+          marks_weight: number | null
+          notes: string | null
+          objective_text: string | null
+          paper: string | null
+          prerequisites: Json | null
+          skill_type: string | null
           sort_order: number
           subject_key: string
           subtopic: string
+          syllabus_version_id: string | null
+          tier: string | null
           topic_id: string
           updated_at: string
+          vocabulary: Json | null
         }
         Insert: {
           code: string
+          command_word?: string | null
           content_point_text: string
           created_at?: string
           id?: string
           is_active?: boolean
+          marks_weight?: number | null
+          notes?: string | null
+          objective_text?: string | null
+          paper?: string | null
+          prerequisites?: Json | null
+          skill_type?: string | null
           sort_order?: number
           subject_key: string
           subtopic: string
+          syllabus_version_id?: string | null
+          tier?: string | null
           topic_id: string
           updated_at?: string
+          vocabulary?: Json | null
         }
         Update: {
           code?: string
+          command_word?: string | null
           content_point_text?: string
           created_at?: string
           id?: string
           is_active?: boolean
+          marks_weight?: number | null
+          notes?: string | null
+          objective_text?: string | null
+          paper?: string | null
+          prerequisites?: Json | null
+          skill_type?: string | null
           sort_order?: number
           subject_key?: string
           subtopic?: string
+          syllabus_version_id?: string | null
+          tier?: string | null
           topic_id?: string
+          updated_at?: string
+          vocabulary?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "syllabus_content_points_syllabus_version_id_fkey"
+            columns: ["syllabus_version_id"]
+            isOneToOne: false
+            referencedRelation: "syllabus_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      syllabus_versions: {
+        Row: {
+          created_at: string
+          exam_year: string | null
+          id: string
+          ingest_error: string | null
+          ingest_status: string
+          ingested_at: string | null
+          page_count: number | null
+          raw_markdown: string
+          source_filename: string | null
+          subject: string
+          subject_code: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          exam_year?: string | null
+          id?: string
+          ingest_error?: string | null
+          ingest_status?: string
+          ingested_at?: string | null
+          page_count?: number | null
+          raw_markdown: string
+          source_filename?: string | null
+          subject: string
+          subject_code?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          exam_year?: string | null
+          id?: string
+          ingest_error?: string | null
+          ingest_status?: string
+          ingested_at?: string | null
+          page_count?: number | null
+          raw_markdown?: string
+          source_filename?: string | null
+          subject?: string
+          subject_code?: string | null
           updated_at?: string
         }
         Relationships: []

@@ -7,6 +7,10 @@ project_id = "zcywcskomwhuqtmfvwmf"
     verify_jwt = true
   [functions.zscribe-ai-router]
     verify_jwt = false
+  [functions.ingest-syllabus]
+    verify_jwt = false
+  [functions.examiner-engine]
+    verify_jwt = false
 
 [functions.send-transactional-email]
 verify_jwt = true
