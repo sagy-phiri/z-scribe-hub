@@ -135,17 +135,25 @@ Deno.serve(async (req) => {
       const topicId = String(t.topic_id ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
       const topicName = String(t.topic_name ?? t.topic_id ?? "").trim();
       if (!topicId) continue;
+      let idx = 0;
       for (const st of (t.subtopics ?? [])) {
         const sub = String(st.subtopic ?? "").trim();
         if (!sub) continue;
         for (const o of (st.objectives ?? [])) {
+          idx++;
+          const objText = String(o.objective_text ?? "").slice(0, 2000);
+          if (!objText) continue;
+          const subjKey = body.subject.toLowerCase().replace(/\s+/g, "-");
+          const code = `${subjKey}.${topicId}.${sub.toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,40)}.${idx}`;
           const row = {
             syllabus_version_id: version.id,
-            subject_key: body.subject.toLowerCase().replace(/\s+/g, "-"),
+            subject_key: subjKey,
             topic_id: topicId,
-            topic_name: topicName,
             subtopic: sub,
-            objective_text: String(o.objective_text ?? "").slice(0, 2000),
+            code,
+            content_point_text: objText,
+            sort_order: idx,
+            objective_text: objText,
             command_word: o.command_word ?? null,
             skill_type: o.skill_type ?? null,
             paper: o.paper ?? null,
@@ -153,12 +161,13 @@ Deno.serve(async (req) => {
             marks_weight: Number.isFinite(o.marks_weight) ? o.marks_weight : 1,
             vocabulary: Array.isArray(o.vocabulary) ? o.vocabulary : [],
             prerequisites: Array.isArray(o.prerequisites) ? o.prerequisites : [],
-            notes: o.notes ?? null,
+            notes: (o.notes ?? "") + (topicName && topicName !== topicId ? ` [topic:${topicName}]` : ""),
           };
-          const { data: cp, error: ce } = await admin.from("syllabus_content_points").insert(row).select("id").single();
+          const { data: cp, error: ce } = await admin.from("syllabus_content_points")
+            .upsert(row, { onConflict: "subject_key,code" })
+            .select("id").single();
           if (ce) { console.warn("cp insert", ce.message); continue; }
           inserted++;
-          // Queue a question generation job for each content point
           await admin.from("question_generation_jobs").insert({
             content_point_id: cp.id,
             subject: body.subject,
