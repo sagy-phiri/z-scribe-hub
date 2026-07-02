@@ -341,6 +341,318 @@ export type Database = {
         }
         Relationships: []
       }
+      assessment_blueprints: {
+        Row: {
+          assessment_objectives: Json
+          command_words: Json
+          common_misconceptions: Json
+          content_point_id: string
+          created_at: string
+          dependency_chain: Json
+          difficulty: string
+          id: string
+          notes: string | null
+          real_world_context: string | null
+          required_visuals: Json
+          scenario_type: string | null
+          skill_level: string
+          status: string
+          subject: string
+          subtopic: string | null
+          topic: string | null
+          total_marks: number
+          updated_at: string
+        }
+        Insert: {
+          assessment_objectives?: Json
+          command_words?: Json
+          common_misconceptions?: Json
+          content_point_id: string
+          created_at?: string
+          dependency_chain?: Json
+          difficulty?: string
+          id?: string
+          notes?: string | null
+          real_world_context?: string | null
+          required_visuals?: Json
+          scenario_type?: string | null
+          skill_level?: string
+          status?: string
+          subject: string
+          subtopic?: string | null
+          topic?: string | null
+          total_marks?: number
+          updated_at?: string
+        }
+        Update: {
+          assessment_objectives?: Json
+          command_words?: Json
+          common_misconceptions?: Json
+          content_point_id?: string
+          created_at?: string
+          dependency_chain?: Json
+          difficulty?: string
+          id?: string
+          notes?: string | null
+          real_world_context?: string | null
+          required_visuals?: Json
+          scenario_type?: string | null
+          skill_level?: string
+          status?: string
+          subject?: string
+          subtopic?: string | null
+          topic?: string | null
+          total_marks?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assessment_blueprints_content_point_id_fkey"
+            columns: ["content_point_id"]
+            isOneToOne: false
+            referencedRelation: "syllabus_content_points"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assessment_objects: {
+        Row: {
+          assessment_objectives: Json
+          blueprint_id: string | null
+          command_words_used: Json
+          common_misconceptions: Json
+          content_point_id: string
+          created_at: string
+          difficulty: string
+          examiner_notes: string | null
+          generated_by_model: string | null
+          id: string
+          metadata: Json
+          qa_score: number | null
+          qa_summary: Json
+          required_visuals: Json
+          revision_advice: string | null
+          scenario: string
+          scenario_data: Json
+          scenario_type: string | null
+          status: string
+          subject: string
+          subtopic: string | null
+          title: string | null
+          topic: string | null
+          total_marks: number
+          updated_at: string
+        }
+        Insert: {
+          assessment_objectives?: Json
+          blueprint_id?: string | null
+          command_words_used?: Json
+          common_misconceptions?: Json
+          content_point_id: string
+          created_at?: string
+          difficulty?: string
+          examiner_notes?: string | null
+          generated_by_model?: string | null
+          id?: string
+          metadata?: Json
+          qa_score?: number | null
+          qa_summary?: Json
+          required_visuals?: Json
+          revision_advice?: string | null
+          scenario: string
+          scenario_data?: Json
+          scenario_type?: string | null
+          status?: string
+          subject: string
+          subtopic?: string | null
+          title?: string | null
+          topic?: string | null
+          total_marks?: number
+          updated_at?: string
+        }
+        Update: {
+          assessment_objectives?: Json
+          blueprint_id?: string | null
+          command_words_used?: Json
+          common_misconceptions?: Json
+          content_point_id?: string
+          created_at?: string
+          difficulty?: string
+          examiner_notes?: string | null
+          generated_by_model?: string | null
+          id?: string
+          metadata?: Json
+          qa_score?: number | null
+          qa_summary?: Json
+          required_visuals?: Json
+          revision_advice?: string | null
+          scenario?: string
+          scenario_data?: Json
+          scenario_type?: string | null
+          status?: string
+          subject?: string
+          subtopic?: string | null
+          title?: string | null
+          topic?: string | null
+          total_marks?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assessment_objects_blueprint_id_fkey"
+            columns: ["blueprint_id"]
+            isOneToOne: false
+            referencedRelation: "assessment_blueprints"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assessment_objects_content_point_id_fkey"
+            columns: ["content_point_id"]
+            isOneToOne: false
+            referencedRelation: "syllabus_content_points"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assessment_qa_results: {
+        Row: {
+          assessment_id: string
+          check_name: string
+          created_at: string
+          details: string | null
+          id: string
+          passed: boolean
+          regenerated: boolean
+          severity: string
+          suggested_fix: string | null
+        }
+        Insert: {
+          assessment_id: string
+          check_name: string
+          created_at?: string
+          details?: string | null
+          id?: string
+          passed: boolean
+          regenerated?: boolean
+          severity?: string
+          suggested_fix?: string | null
+        }
+        Update: {
+          assessment_id?: string
+          check_name?: string
+          created_at?: string
+          details?: string | null
+          id?: string
+          passed?: boolean
+          regenerated?: boolean
+          severity?: string
+          suggested_fix?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assessment_qa_results_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "assessment_objects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assessment_questions: {
+        Row: {
+          accepted_keywords: Json
+          assessment_id: string
+          assessment_objective: string | null
+          command_word: string
+          common_mistakes: Json
+          created_at: string
+          depends_on: Json
+          id: string
+          mark_scheme: Json
+          marks: number
+          model_answer: string | null
+          order_index: number
+          part_label: string
+          question_text: string
+          skill_level: string | null
+          visual_ref: string | null
+        }
+        Insert: {
+          accepted_keywords?: Json
+          assessment_id: string
+          assessment_objective?: string | null
+          command_word: string
+          common_mistakes?: Json
+          created_at?: string
+          depends_on?: Json
+          id?: string
+          mark_scheme?: Json
+          marks?: number
+          model_answer?: string | null
+          order_index: number
+          part_label: string
+          question_text: string
+          skill_level?: string | null
+          visual_ref?: string | null
+        }
+        Update: {
+          accepted_keywords?: Json
+          assessment_id?: string
+          assessment_objective?: string | null
+          command_word?: string
+          common_mistakes?: Json
+          created_at?: string
+          depends_on?: Json
+          id?: string
+          mark_scheme?: Json
+          marks?: number
+          model_answer?: string | null
+          order_index?: number
+          part_label?: string
+          question_text?: string
+          skill_level?: string | null
+          visual_ref?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assessment_questions_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "assessment_objects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      autonomous_engine_state: {
+        Row: {
+          daily_job_budget: number
+          id: number
+          jobs_processed_today: number
+          last_tick_at: string | null
+          paused_reason: string | null
+          running: boolean
+          updated_at: string
+        }
+        Insert: {
+          daily_job_budget?: number
+          id?: number
+          jobs_processed_today?: number
+          last_tick_at?: string | null
+          paused_reason?: string | null
+          running?: boolean
+          updated_at?: string
+        }
+        Update: {
+          daily_job_budget?: number
+          id?: number
+          jobs_processed_today?: number
+          last_tick_at?: string | null
+          paused_reason?: string | null
+          running?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       batch_generation_items: {
         Row: {
           created_at: string
@@ -634,6 +946,42 @@ export type Database = {
           message?: string
           read_at?: string | null
           to_user?: string
+        }
+        Relationships: []
+      }
+      command_words: {
+        Row: {
+          created_at: string
+          definition: string
+          evidence_required: string
+          examples: Json
+          id: string
+          skill_level: string
+          typical_marks: number
+          updated_at: string
+          word: string
+        }
+        Insert: {
+          created_at?: string
+          definition: string
+          evidence_required: string
+          examples?: Json
+          id?: string
+          skill_level?: string
+          typical_marks?: number
+          updated_at?: string
+          word: string
+        }
+        Update: {
+          created_at?: string
+          definition?: string
+          evidence_required?: string
+          examples?: Json
+          id?: string
+          skill_level?: string
+          typical_marks?: number
+          updated_at?: string
+          word?: string
         }
         Relationships: []
       }
@@ -1036,6 +1384,9 @@ export type Database = {
           id: string
           last_error: string | null
           last_run_at: string | null
+          payload: Json
+          priority: number
+          stage: string
           status: string
           subject: string
           subtopic: string | null
@@ -1052,6 +1403,9 @@ export type Database = {
           id?: string
           last_error?: string | null
           last_run_at?: string | null
+          payload?: Json
+          priority?: number
+          stage?: string
           status?: string
           subject: string
           subtopic?: string | null
@@ -1068,6 +1422,9 @@ export type Database = {
           id?: string
           last_error?: string | null
           last_run_at?: string | null
+          payload?: Json
+          priority?: number
+          stage?: string
           status?: string
           subject?: string
           subtopic?: string | null
@@ -1465,6 +1822,7 @@ export type Database = {
           code: string
           command_word: string | null
           content_point_text: string
+          coverage_target: number
           created_at: string
           id: string
           is_active: boolean
@@ -1473,6 +1831,7 @@ export type Database = {
           objective_text: string | null
           paper: string | null
           prerequisites: Json | null
+          priority_score: number
           skill_type: string | null
           sort_order: number
           subject_key: string
@@ -1487,6 +1846,7 @@ export type Database = {
           code: string
           command_word?: string | null
           content_point_text: string
+          coverage_target?: number
           created_at?: string
           id?: string
           is_active?: boolean
@@ -1495,6 +1855,7 @@ export type Database = {
           objective_text?: string | null
           paper?: string | null
           prerequisites?: Json | null
+          priority_score?: number
           skill_type?: string | null
           sort_order?: number
           subject_key: string
@@ -1509,6 +1870,7 @@ export type Database = {
           code?: string
           command_word?: string | null
           content_point_text?: string
+          coverage_target?: number
           created_at?: string
           id?: string
           is_active?: boolean
@@ -1517,6 +1879,7 @@ export type Database = {
           objective_text?: string | null
           paper?: string | null
           prerequisites?: Json | null
+          priority_score?: number
           skill_type?: string | null
           sort_order?: number
           subject_key?: string
@@ -1530,6 +1893,134 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "syllabus_content_points_syllabus_version_id_fkey"
+            columns: ["syllabus_version_id"]
+            isOneToOne: false
+            referencedRelation: "syllabus_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      syllabus_coverage: {
+        Row: {
+          approved_count: number
+          assessment_objectives: Json
+          assessments_count: number
+          command_words_used: Json
+          content_point_id: string
+          coverage_score: number
+          difficulty_distribution: Json
+          question_types: Json
+          subject: string
+          updated_at: string
+          visual_types: Json
+        }
+        Insert: {
+          approved_count?: number
+          assessment_objectives?: Json
+          assessments_count?: number
+          command_words_used?: Json
+          content_point_id: string
+          coverage_score?: number
+          difficulty_distribution?: Json
+          question_types?: Json
+          subject: string
+          updated_at?: string
+          visual_types?: Json
+        }
+        Update: {
+          approved_count?: number
+          assessment_objectives?: Json
+          assessments_count?: number
+          command_words_used?: Json
+          content_point_id?: string
+          coverage_score?: number
+          difficulty_distribution?: Json
+          question_types?: Json
+          subject?: string
+          updated_at?: string
+          visual_types?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "syllabus_coverage_content_point_id_fkey"
+            columns: ["content_point_id"]
+            isOneToOne: true
+            referencedRelation: "syllabus_content_points"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      syllabus_ingest_chunks: {
+        Row: {
+          attempts: number
+          chunk_index: number
+          chunk_level: string
+          completed_at: string | null
+          created_at: string
+          id: string
+          last_error: string | null
+          last_run_at: string | null
+          parent_chunk_id: string | null
+          raw_markdown: string
+          result: Json | null
+          status: string
+          subject: string
+          subtopic: string | null
+          syllabus_version_id: string
+          topic_id: string | null
+          topic_name: string | null
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          chunk_index: number
+          chunk_level: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          last_run_at?: string | null
+          parent_chunk_id?: string | null
+          raw_markdown: string
+          result?: Json | null
+          status?: string
+          subject: string
+          subtopic?: string | null
+          syllabus_version_id: string
+          topic_id?: string | null
+          topic_name?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          chunk_index?: number
+          chunk_level?: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          last_run_at?: string | null
+          parent_chunk_id?: string | null
+          raw_markdown?: string
+          result?: Json | null
+          status?: string
+          subject?: string
+          subtopic?: string | null
+          syllabus_version_id?: string
+          topic_id?: string | null
+          topic_name?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "syllabus_ingest_chunks_parent_chunk_id_fkey"
+            columns: ["parent_chunk_id"]
+            isOneToOne: false
+            referencedRelation: "syllabus_ingest_chunks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "syllabus_ingest_chunks_syllabus_version_id_fkey"
             columns: ["syllabus_version_id"]
             isOneToOne: false
             referencedRelation: "syllabus_versions"
@@ -2152,6 +2643,10 @@ export type Database = {
       }
       record_provider_success: {
         Args: { p_provider: string }
+        Returns: undefined
+      }
+      refresh_syllabus_coverage: {
+        Args: { p_content_point_id: string }
         Returns: undefined
       }
       upsert_student_progress: {
