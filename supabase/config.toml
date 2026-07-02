@@ -11,6 +11,12 @@ project_id = "zcywcskomwhuqtmfvwmf"
     verify_jwt = false
   [functions.examiner-engine]
     verify_jwt = false
+  [functions.ingest-syllabus-chunked]
+    verify_jwt = false
+  [functions.assessment-engine]
+    verify_jwt = false
+  [functions.autonomous-orchestrator]
+    verify_jwt = false
 
 [functions.send-transactional-email]
 verify_jwt = true
