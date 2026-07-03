@@ -34,6 +34,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
   const { user } = useAuth();
   const { isSuperAdmin } = useAdminAccess();
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [assessments, setAssessments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answer, setAnswer] = useState("");
