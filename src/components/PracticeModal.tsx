@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { formatQuestionText, getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
 import MultipartQuestionRenderer from "@/components/MultipartQuestionRenderer";
+import AssessmentSession from "@/components/AssessmentSession";
 import { hasParts, detectInlineParts, cleanQuestionText } from "@/lib/questionParse";
 import { toast } from "sonner";
 
