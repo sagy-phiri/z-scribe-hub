@@ -26,6 +26,7 @@ import BuddyInvite from "./pages/BuddyInvite.tsx";
 import Pilot from "./pages/Pilot.tsx";
 import AdminVideos from "./pages/AdminVideos.tsx";
 import AdminAI from "./pages/AdminAI.tsx";
+import AdminExaminer from "./pages/AdminExaminer.tsx";
 import SummaryStudio from "./pages/SummaryStudio.tsx";
 import SubjectBuilder from "./pages/SubjectBuilder.tsx";
 import QuestionsStudio from "./pages/QuestionsStudio.tsx";
@@ -65,6 +66,7 @@ const App = () => (
             <Route path="/pilot" element={<Pilot />} />
             <Route path="/admin/videos" element={<AdminVideos />} />
             <Route path="/admin/ai" element={<AdminAI />} />
+            <Route path="/admin/examiner" element={<AdminExaminer />} />
             <Route path="/admin/summary-studio" element={<SummaryStudio />} />
             <Route path="/admin/subject-builder" element={<SubjectBuilder />} />
             <Route path="/admin/questions-studio" element={<QuestionsStudio />} />
