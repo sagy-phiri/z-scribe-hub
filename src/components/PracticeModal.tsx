@@ -317,7 +317,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
             </div>
           )}
 
-          {!loading && q && (
+          {!loading && assessments.length === 0 && q && (
             <AnimatePresence mode="wait">
               <motion.div
                 className="space-y-4"
