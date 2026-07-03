@@ -81,6 +81,23 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
       answeredIds = (history || []).map(h => h.question_id);
     }
 
+    // 1. Prefer approved assessment_objects (examiner-engine output) for this subtopic.
+    const { data: aoRows } = await supabase
+      .from("assessment_objects")
+      .select("id, title, scenario, difficulty, total_marks, revision_advice, subtopic")
+      .ilike("subtopic", subtopic)
+      .in("status", ["approved", "published"])
+      .order("created_at", { ascending: false })
+      .limit(20);
+
+    if (aoRows && aoRows.length > 0) {
+      setAssessments(aoRows);
+      setQuestions([]);
+      setLoading(false);
+      return;
+    }
+    setAssessments([]);
+
     // Single source of truth: zscribe_questions (published only).
     // Match by exact subtopic name — the only stable key shared by admin + learner UI.
     const { data, error } = await supabase
