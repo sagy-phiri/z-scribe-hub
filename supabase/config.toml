@@ -17,6 +17,8 @@ project_id = "zcywcskomwhuqtmfvwmf"
     verify_jwt = false
   [functions.autonomous-orchestrator]
     verify_jwt = false
+  [functions.mark-assessment]
+    verify_jwt = false
 
 [functions.send-transactional-email]
 verify_jwt = true

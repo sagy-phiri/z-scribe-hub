@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { formatQuestionText, getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
 import MultipartQuestionRenderer from "@/components/MultipartQuestionRenderer";
+import AssessmentSession from "@/components/AssessmentSession";
 import { hasParts, detectInlineParts, cleanQuestionText } from "@/lib/questionParse";
 import { toast } from "sonner";
 
@@ -33,6 +34,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
   const { user } = useAuth();
   const { isSuperAdmin } = useAdminAccess();
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [assessments, setAssessments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answer, setAnswer] = useState("");
@@ -78,6 +80,23 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
       const { data: history } = await supabase.from("answer_history").select("question_id").eq("user_id", user.id);
       answeredIds = (history || []).map(h => h.question_id);
     }
+
+    // 1. Prefer approved assessment_objects (examiner-engine output) for this subtopic.
+    const { data: aoRows } = await supabase
+      .from("assessment_objects")
+      .select("id, title, scenario, difficulty, total_marks, revision_advice, subtopic")
+      .ilike("subtopic", subtopic)
+      .in("status", ["approved", "published"])
+      .order("created_at", { ascending: false })
+      .limit(20);
+
+    if (aoRows && aoRows.length > 0) {
+      setAssessments(aoRows);
+      setQuestions([]);
+      setLoading(false);
+      return;
+    }
+    setAssessments([]);
 
     // Single source of truth: zscribe_questions (published only).
     // Match by exact subtopic name — the only stable key shared by admin + learner UI.
@@ -280,15 +299,25 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
             <FactLoadingScreen mode="questions" subjectKey={subjectKey} topicId={topicId} subtopic={subtopic} />
           )}
 
-          {!loading && questions.length === 0 && (
+          {!loading && assessments.length > 0 && (
+            <AssessmentSession
+              subjectKey={subjectKey}
+              topicId={topicId}
+              subtopic={subtopic}
+              assessments={assessments}
+              onExit={onClose}
+            />
+          )}
+
+          {!loading && assessments.length === 0 && questions.length === 0 && (
             <div className="text-center py-12 px-4">
               <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
               <p className="text-foreground font-medium">Questions for this subtopic are being prepared.</p>
-              <p className="text-xs text-muted-foreground mt-2">Check back soon — admin reviews each question before it's released.</p>
+              <p className="text-xs text-muted-foreground mt-2">The examiner engine is generating original assessments — check back soon.</p>
             </div>
           )}
 
-          {!loading && q && (
+          {!loading && assessments.length === 0 && q && (
             <AnimatePresence mode="wait">
               <motion.div
                 className="space-y-4"
