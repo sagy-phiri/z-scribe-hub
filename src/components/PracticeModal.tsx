@@ -299,11 +299,21 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
             <FactLoadingScreen mode="questions" subjectKey={subjectKey} topicId={topicId} subtopic={subtopic} />
           )}
 
-          {!loading && questions.length === 0 && (
+          {!loading && assessments.length > 0 && (
+            <AssessmentSession
+              subjectKey={subjectKey}
+              topicId={topicId}
+              subtopic={subtopic}
+              assessments={assessments}
+              onExit={onClose}
+            />
+          )}
+
+          {!loading && assessments.length === 0 && questions.length === 0 && (
             <div className="text-center py-12 px-4">
               <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
               <p className="text-foreground font-medium">Questions for this subtopic are being prepared.</p>
-              <p className="text-xs text-muted-foreground mt-2">Check back soon — admin reviews each question before it's released.</p>
+              <p className="text-xs text-muted-foreground mt-2">The examiner engine is generating original assessments — check back soon.</p>
             </div>
           )}
 
