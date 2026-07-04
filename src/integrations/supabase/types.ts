@@ -341,6 +341,47 @@ export type Database = {
         }
         Relationships: []
       }
+      assessment_attempts: {
+        Row: {
+          assessment_id: string
+          awarded_total: number
+          created_at: string
+          id: string
+          max_total: number
+          part_scores: Json
+          percent: number
+          user_id: string
+        }
+        Insert: {
+          assessment_id: string
+          awarded_total: number
+          created_at?: string
+          id?: string
+          max_total: number
+          part_scores?: Json
+          percent: number
+          user_id: string
+        }
+        Update: {
+          assessment_id?: string
+          awarded_total?: number
+          created_at?: string
+          id?: string
+          max_total?: number
+          part_scores?: Json
+          percent?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assessment_attempts_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "assessment_objects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assessment_blueprints: {
         Row: {
           assessment_objectives: Json
@@ -418,6 +459,8 @@ export type Database = {
       assessment_objects: {
         Row: {
           assessment_objectives: Json
+          attempts_count: number
+          avg_score: number | null
           blueprint_id: string | null
           command_words_used: Json
           common_misconceptions: Json
@@ -427,17 +470,22 @@ export type Database = {
           examiner_notes: string | null
           generated_by_model: string | null
           id: string
+          last_revised_at: string | null
           metadata: Json
           qa_score: number | null
           qa_summary: Json
           required_visuals: Json
+          retire_reason: string | null
+          retired_at: string | null
           revision_advice: string | null
+          revision_count: number
           scenario: string
           scenario_data: Json
           scenario_type: string | null
           status: string
           subject: string
           subtopic: string | null
+          success_rate: number | null
           title: string | null
           topic: string | null
           total_marks: number
@@ -445,6 +493,8 @@ export type Database = {
         }
         Insert: {
           assessment_objectives?: Json
+          attempts_count?: number
+          avg_score?: number | null
           blueprint_id?: string | null
           command_words_used?: Json
           common_misconceptions?: Json
@@ -454,17 +504,22 @@ export type Database = {
           examiner_notes?: string | null
           generated_by_model?: string | null
           id?: string
+          last_revised_at?: string | null
           metadata?: Json
           qa_score?: number | null
           qa_summary?: Json
           required_visuals?: Json
+          retire_reason?: string | null
+          retired_at?: string | null
           revision_advice?: string | null
+          revision_count?: number
           scenario: string
           scenario_data?: Json
           scenario_type?: string | null
           status?: string
           subject: string
           subtopic?: string | null
+          success_rate?: number | null
           title?: string | null
           topic?: string | null
           total_marks?: number
@@ -472,6 +527,8 @@ export type Database = {
         }
         Update: {
           assessment_objectives?: Json
+          attempts_count?: number
+          avg_score?: number | null
           blueprint_id?: string | null
           command_words_used?: Json
           common_misconceptions?: Json
@@ -481,17 +538,22 @@ export type Database = {
           examiner_notes?: string | null
           generated_by_model?: string | null
           id?: string
+          last_revised_at?: string | null
           metadata?: Json
           qa_score?: number | null
           qa_summary?: Json
           required_visuals?: Json
+          retire_reason?: string | null
+          retired_at?: string | null
           revision_advice?: string | null
+          revision_count?: number
           scenario?: string
           scenario_data?: Json
           scenario_type?: string | null
           status?: string
           subject?: string
           subtopic?: string | null
+          success_rate?: number | null
           title?: string | null
           topic?: string | null
           total_marks?: number
@@ -2567,6 +2629,7 @@ export type Database = {
     }
     Functions: {
       accept_buddy_invite: { Args: { p_code: string }; Returns: Json }
+      auto_flag_assessments: { Args: never; Returns: Json }
       compute_ai_mode: { Args: never; Returns: string }
       consume_ai_quota: {
         Args: { p_task_type: string; p_user_id: string }
@@ -2631,6 +2694,16 @@ export type Database = {
           msg_id: number
           read_ct: number
         }[]
+      }
+      record_assessment_attempt: {
+        Args: {
+          p_assessment_id: string
+          p_awarded: number
+          p_max: number
+          p_part_scores: Json
+          p_percent: number
+        }
+        Returns: undefined
       }
       record_provider_failure: {
         Args: {

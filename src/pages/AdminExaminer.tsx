@@ -232,6 +232,9 @@ export default function AdminExaminer() {
             <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("ingest-syllabus-chunked", { action: "process", limit: 2 })}>
               {triggering === "ingest-syllabus-chunked" ? "Ingesting…" : "Ingest 2 chunks"}
             </Button>
+            <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("assessment-improve", { limit: 2 })}>
+              {triggering === "assessment-improve" ? "Improving…" : "Self-improve (revise + retire)"}
+            </Button>
           </CardContent>
         </Card>
 

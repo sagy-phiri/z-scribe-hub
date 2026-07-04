@@ -97,15 +97,28 @@ const AssessmentSession = ({ subjectKey, topicId, subtopic, assessments, onExit 
         percent: data.percent,
         parts: data.parts,
       });
-      // record progress
+      // record progress + attempt (feeds Phase 4 self-improvement loop)
       if (user) {
-        await (supabase.rpc as any)("upsert_student_progress", {
-          p_user_id: user.id,
-          p_subject_key: subjectKey,
-          p_topic_id: topicId,
-          p_subtopic: subtopic,
-          p_correct: data.percent >= 60,
+        const partScores: Record<string, { awarded: number; max: number }> = {};
+        Object.entries(data.parts || {}).forEach(([id, p]: [string, any]) => {
+          partScores[id] = { awarded: p.awarded, max: p.max };
         });
+        await Promise.all([
+          (supabase.rpc as any)("upsert_student_progress", {
+            p_user_id: user.id,
+            p_subject_key: subjectKey,
+            p_topic_id: topicId,
+            p_subtopic: subtopic,
+            p_correct: data.percent >= 60,
+          }),
+          (supabase.rpc as any)("record_assessment_attempt", {
+            p_assessment_id: assessment.id,
+            p_awarded: data.awardedTotal,
+            p_max: data.maxTotal,
+            p_percent: data.percent,
+            p_part_scores: partScores,
+          }),
+        ]);
       }
     } finally {
       setSubmitting(false);
