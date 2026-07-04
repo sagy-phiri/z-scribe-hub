@@ -74,6 +74,13 @@ Deno.serve(async (req) => {
     results.push({ engine: eng.body });
     processed += 2;
 
+    // 4) Self-improvement tick — revise flagged assessments (data-driven + AI)
+    if (processed < state.daily_job_budget) {
+      const imp = await call("assessment-improve", { limit: 1 });
+      results.push({ improve: imp.body });
+      processed += 1;
+    }
+
     await admin.from("autonomous_engine_state").update({
       last_tick_at: new Date().toISOString(),
       jobs_processed_today: processed,
