@@ -87,6 +87,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
       .select("id, title, scenario, difficulty, total_marks, revision_advice, subtopic")
       .ilike("subtopic", subtopic)
       .in("status", ["approved", "published"])
+      .is("retired_at", null)
       .order("created_at", { ascending: false })
       .limit(20);
 
