@@ -2644,6 +2644,21 @@ export type Database = {
         Args: { payload: Json; queue_name: string }
         Returns: number
       }
+      get_coverage_heatmap: {
+        Args: { p_subject?: string }
+        Returns: {
+          approved_count: number
+          assessments_count: number
+          avg_coverage: number
+          avg_qa_score: number
+          avg_success_rate: number
+          objectives_count: number
+          subject: string
+          subtopic: string
+          topic_id: string
+        }[]
+      }
+      get_examiner_report: { Args: { p_subject?: string }; Returns: Json }
       get_pilot_stats: { Args: { school: string }; Returns: Json }
       get_weekly_leaderboard: {
         Args: { school: string; scope: string }
