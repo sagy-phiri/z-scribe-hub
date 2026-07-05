@@ -9,7 +9,10 @@ import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { RefreshCcw, Play, Pause, Zap, Activity, Layers, ShieldCheck } from "lucide-react";
+import { RefreshCcw, Zap, Activity, Layers, ShieldCheck, Flame, FileText } from "lucide-react";
+import CoverageHeatmap from "@/components/CoverageHeatmap";
+import ExaminerReport from "@/components/ExaminerReport";
+import SeedSubjectCard from "@/components/SeedSubjectCard";
 
 type EngineState = {
   running: boolean;
@@ -238,12 +241,19 @@ export default function AdminExaminer() {
           </CardContent>
         </Card>
 
-        <Tabs defaultValue="jobs">
-          <TabsList>
+        <Tabs defaultValue="heatmap">
+          <TabsList className="flex-wrap h-auto">
+            <TabsTrigger value="heatmap"><Flame className="w-4 h-4 mr-1" /> Heatmap</TabsTrigger>
+            <TabsTrigger value="report"><FileText className="w-4 h-4 mr-1" /> Report</TabsTrigger>
             <TabsTrigger value="jobs"><Layers className="w-4 h-4 mr-1" /> Jobs</TabsTrigger>
             <TabsTrigger value="coverage"><ShieldCheck className="w-4 h-4 mr-1" /> Coverage</TabsTrigger>
             <TabsTrigger value="recent">Recent</TabsTrigger>
+            <TabsTrigger value="seed">Seed subject</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="heatmap" className="mt-4"><CoverageHeatmap /></TabsContent>
+          <TabsContent value="report" className="mt-4"><ExaminerReport /></TabsContent>
+          <TabsContent value="seed" className="mt-4"><SeedSubjectCard /></TabsContent>
 
           <TabsContent value="jobs" className="mt-4">
             <Card>
