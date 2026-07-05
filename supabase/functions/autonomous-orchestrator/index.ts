@@ -47,24 +47,34 @@ Deno.serve(async (req) => {
     results.push({ ingest: ingest.body });
     processed += 1;
 
-    // 2) Coverage top-up: for the 3 lowest-coverage objectives, ensure at least one blueprint job pending
-    const { data: needy } = await admin.rpc("compute_ai_mode"); // ensure mode check consistent
+    // 2) Coverage top-up: weighted prioritisation — pick objectives with the lowest
+    //    coverage_score first, then lowest approved_count, then oldest updated coverage.
+    //    Priority score inversely proportional to coverage so scarce topics jump the queue.
+    const { data: needy } = await admin.rpc("compute_ai_mode");
     if (needy === "full" && processed < state.daily_job_budget) {
       const { data: lowCov } = await admin
         .from("syllabus_content_points")
-        .select("id, subject_key, topic_id, subtopic, syllabus_coverage:syllabus_coverage!left(approved_count, coverage_score)")
-        .limit(200);
-      const under = (lowCov ?? [])
-        .filter((r: any) => (r.syllabus_coverage?.approved_count ?? 0) < 3)
-        .slice(0, 3);
-      for (const cp of under) {
-        // Skip if a job already pending for this content point
+        .select("id, subject_key, topic_id, subtopic, syllabus_coverage:syllabus_coverage!left(approved_count, coverage_score, updated_at)")
+        .limit(400);
+      const ranked = (lowCov ?? [])
+        .map((r: any) => {
+          const approved = r.syllabus_coverage?.approved_count ?? 0;
+          const cov = Number(r.syllabus_coverage?.coverage_score ?? 0);
+          // weight: lower coverage + fewer approved = higher weight
+          const weight = (1 - cov) * 100 + Math.max(0, 3 - approved) * 20;
+          return { ...r, approved, cov, weight };
+        })
+        .filter((r: any) => r.approved < 3)
+        .sort((a: any, b: any) => b.weight - a.weight)
+        .slice(0, 5);
+      for (const cp of ranked) {
         const { data: existing } = await admin.from("question_generation_jobs")
           .select("id").eq("content_point_id", cp.id).in("status", ["pending", "running"]).limit(1);
         if (existing?.length) continue;
         await admin.from("question_generation_jobs").insert({
           content_point_id: cp.id, subject: cp.subject_key, topic: cp.topic_id,
-          subtopic: cp.subtopic, target_count: 1, stage: "blueprint", priority: 50,
+          subtopic: cp.subtopic, target_count: 1, stage: "blueprint",
+          priority: Math.min(100, Math.round(cp.weight)),
         });
       }
     }
