@@ -2659,7 +2659,33 @@ export type Database = {
         }[]
       }
       get_examiner_report: { Args: { p_subject?: string }; Returns: Json }
+      get_next_best_assessments: {
+        Args: { p_limit?: number; p_subject?: string; p_user_id: string }
+        Returns: {
+          assessment_id: string
+          difficulty: string
+          reason: string
+          subject: string
+          subtopic: string
+          title: string
+          topic: string
+          total_marks: number
+          user_mastery: number
+        }[]
+      }
       get_pilot_stats: { Args: { school: string }; Returns: Json }
+      get_student_mastery: {
+        Args: { p_subject?: string; p_user_id: string }
+        Returns: {
+          attempts: number
+          avg_percent: number
+          last_attempt_at: string
+          mastery: number
+          subject: string
+          subtopic: string
+          topic: string
+        }[]
+      }
       get_weekly_leaderboard: {
         Args: { school: string; scope: string }
         Returns: {
