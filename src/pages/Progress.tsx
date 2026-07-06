@@ -2,6 +2,8 @@ import LivingLayout from "@/components/LivingLayout";
 import DynamicProgress from "@/components/DynamicProgress";
 import FocusAreas from "@/components/FocusAreas";
 import TimeTracker from "@/components/TimeTracker";
+import StudentMastery from "@/components/StudentMastery";
+import NextBestAssessments from "@/components/NextBestAssessments";
 import { motion } from "framer-motion";
 import { BarChart3 } from "lucide-react";
 
@@ -22,9 +24,18 @@ const Progress = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+            <StudentMastery />
+          </motion.div>
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
+            <NextBestAssessments />
+          </motion.div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
             <DynamicProgress />
           </motion.div>
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
             <FocusAreas />
           </motion.div>
         </div>
