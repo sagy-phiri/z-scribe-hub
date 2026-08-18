@@ -1,8 +1,11 @@
 project_id = "zcywcskomwhuqtmfvwmf"
 
 [functions]
+  [functions.ai]
+    verify_jwt = false
   [functions.auth-email-hook]
     verify_jwt = false
+
   [functions.process-email-queue]
     verify_jwt = true
   [functions.zscribe-ai-router]
