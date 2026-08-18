@@ -1,0 +1,89 @@
+import { supabase } from "@/integrations/supabase/client";
+
+export type AiRole = "system" | "user" | "assistant";
+
+export interface AiMessage {
+  role: AiRole;
+  content: string;
+}
+
+export interface AiChatSuccess {
+  ok: true;
+  content: string;
+  provider: string;
+  model: string;
+}
+
+export interface AiChatFailure {
+  ok: false;
+  code: string;
+  message: string;
+}
+
+export type AiChatOutcome = AiChatSuccess | AiChatFailure;
+
+export interface AiHealth {
+  provider: string;
+  ok: boolean;
+  model: string;
+  models?: string[];
+  modelAvailable?: boolean;
+  message?: string;
+}
+
+const GENERIC_FAILURE: AiChatFailure = {
+  ok: false,
+  code: "AI_UNAVAILABLE",
+  message: "AI help is temporarily unavailable. You can keep studying saved summaries and questions.",
+};
+
+function unwrapError(error: unknown, data: any): AiChatFailure {
+  const payload = data?.error;
+  if (payload?.message) {
+    return { ok: false, code: String(payload.code ?? "AI_ERROR"), message: String(payload.message) };
+  }
+  if (error) return GENERIC_FAILURE;
+  return GENERIC_FAILURE;
+}
+
+/** Provider-agnostic chat call. Never throws. */
+export async function aiChat(
+  messages: AiMessage[],
+  options: { model?: string; temperature?: number; maxTokens?: number } = {},
+): Promise<AiChatOutcome> {
+  try {
+    const { data, error } = await supabase.functions.invoke("ai", {
+      body: { action: "chat", messages, ...options },
+    });
+    if (error || !data?.success) return unwrapError(error, data);
+    return {
+      ok: true,
+      content: String(data.data?.content ?? ""),
+      provider: String(data.data?.provider ?? "unknown"),
+      model: String(data.data?.model ?? "unknown"),
+    };
+  } catch {
+    return GENERIC_FAILURE;
+  }
+}
+
+/** Single-prompt convenience wrapper. */
+export function aiGenerate(
+  prompt: string,
+  options: { model?: string; temperature?: number; maxTokens?: number } = {},
+): Promise<AiChatOutcome> {
+  return aiChat([{ role: "user", content: prompt }], options);
+}
+
+/** Provider/model health probe for admin screens. Never throws. */
+export async function aiHealth(): Promise<AiHealth> {
+  try {
+    const { data, error } = await supabase.functions.invoke("ai", { body: { action: "health" } });
+    if (error || !data?.success) {
+      return { provider: "unknown", ok: false, model: "unknown", message: "Could not reach the AI service." };
+    }
+    return data.data as AiHealth;
+  } catch {
+    return { provider: "unknown", ok: false, model: "unknown", message: "Could not reach the AI service." };
+  }
+}
