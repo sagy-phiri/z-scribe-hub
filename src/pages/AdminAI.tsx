@@ -574,6 +574,8 @@ const AdminAI = () => {
           </TabsList>
 
           <TabsContent value="controls" className="space-y-4">
+            <AiServiceHealth />
+
             <Card>
               <CardHeader>
                 <CardTitle>AI Mode</CardTitle>
