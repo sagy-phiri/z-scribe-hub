@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.4"
+    PostgrestVersion: "14.5"
   }
   public: {
     Tables: {
@@ -2644,6 +2644,15 @@ export type Database = {
         Args: { payload: Json; queue_name: string }
         Returns: number
       }
+      get_activity_series: {
+        Args: { p_days?: number }
+        Returns: {
+          correct: number
+          day: string
+          minutes: number
+          questions: number
+        }[]
+      }
       get_coverage_heatmap: {
         Args: { p_subject?: string }
         Returns: {
@@ -2674,6 +2683,7 @@ export type Database = {
         }[]
       }
       get_pilot_stats: { Args: { school: string }; Returns: Json }
+      get_progress_overview: { Args: never; Returns: Json }
       get_student_mastery: {
         Args: { p_subject?: string; p_user_id: string }
         Returns: {
@@ -2684,6 +2694,21 @@ export type Database = {
           subject: string
           subtopic: string
           topic: string
+        }[]
+      }
+      get_subject_progress: {
+        Args: never
+        Returns: {
+          accuracy: number
+          accuracy_previous: number
+          accuracy_recent: number
+          last_studied_at: string
+          minutes_studied: number
+          questions_attempted: number
+          questions_correct: number
+          subject_key: string
+          subtopics_covered: number
+          summaries_read: number
         }[]
       }
       get_weekly_leaderboard: {
