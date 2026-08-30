@@ -1,44 +1,87 @@
 import LivingLayout from "@/components/LivingLayout";
-import DynamicProgress from "@/components/DynamicProgress";
 import FocusAreas from "@/components/FocusAreas";
 import TimeTracker from "@/components/TimeTracker";
 import StudentMastery from "@/components/StudentMastery";
 import NextBestAssessments from "@/components/NextBestAssessments";
+import ReadinessCard from "@/components/progress/ReadinessCard";
+import ActivityStrip from "@/components/progress/ActivityStrip";
+import SubjectBreakdown from "@/components/progress/SubjectBreakdown";
+import { useProgressData } from "@/hooks/useProgressData";
+import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
-import { BarChart3 } from "lucide-react";
+import { BarChart3, RefreshCw, AlertTriangle } from "lucide-react";
+import Seo from "@/components/Seo";
 
 const Progress = () => {
+  const { overview, activity, subjectRows, loading, error, refetch } = useProgressData(14);
+
   return (
     <LivingLayout>
-      <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+      <Seo
+        title="Your Progress & Exam Readiness | Z-Scribe"
+        description="See exactly how ready you are for your LGCSE exams: readiness score, accuracy, syllabus coverage, streaks and what to study next."
+      />
+      <div className="mx-auto max-w-4xl space-y-5 px-4 py-6">
         <motion.div
-          className="flex items-center gap-3"
+          className="flex items-center justify-between gap-3"
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
         >
-          <div className="bg-stat-green/10 rounded-xl p-2.5">
-            <BarChart3 className="h-5 w-5 text-stat-green" />
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-stat-green/10 p-2.5">
+              <BarChart3 className="h-5 w-5 text-stat-green" strokeWidth={1.75} />
+            </div>
+            <div>
+              <h1 className="text-2xl font-heading font-bold text-foreground">Progress</h1>
+              <p className="text-xs text-muted-foreground">What's working, what's not, and what to do next</p>
+            </div>
           </div>
-          <h2 className="text-2xl font-heading font-bold text-foreground">Progress & Tracking</h2>
+          <Button variant="ghost" size="icon" onClick={refetch} aria-label="Refresh progress">
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} strokeWidth={1.75} />
+          </Button>
         </motion.div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+        {error && (
+          <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="space-y-4">
+            <div className="h-56 animate-pulse rounded-2xl bg-secondary/50" />
+            <div className="h-40 animate-pulse rounded-2xl bg-secondary/50" />
+            <div className="h-64 animate-pulse rounded-2xl bg-secondary/50" />
+          </div>
+        ) : (
+          <>
+            <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
+              <ReadinessCard o={overview} />
+            </motion.div>
+
+            <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
+              <ActivityStrip days={activity} />
+            </motion.div>
+
+            <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+              <SubjectBreakdown rows={subjectRows} />
+            </motion.div>
+          </>
+        )}
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
             <StudentMastery />
           </motion.div>
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
             <NextBestAssessments />
           </motion.div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-            <DynamicProgress />
-          </motion.div>
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
-            <FocusAreas />
-          </motion.div>
-        </div>
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
+          <FocusAreas />
+        </motion.div>
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
           <TimeTracker />
