@@ -20,6 +20,7 @@ const Progress = () => {
       <Seo
         title="Your Progress & Exam Readiness | Z-Scribe"
         description="See exactly how ready you are for your LGCSE exams: readiness score, accuracy, syllabus coverage, streaks and what to study next."
+        path="/progress"
       />
       <div className="mx-auto max-w-4xl space-y-5 px-4 py-6">
         <motion.div
