@@ -18,8 +18,8 @@ interface Body {
   source_filename?: string; raw_markdown: string; page_count?: number;
 }
 
-const LOVABLE_KEY = Deno.env.get("LOVABLE_API_KEY")!;
-const MODEL = "google/gemini-2.5-flash"; // cheap + supports big context
+import { ollamaJson, ollamaModel } from "../_shared/ollama.ts";
+const MODEL = ollamaModel();
 
 const SYSTEM = `You are an LGCSE (Examinations Council of Lesotho) curriculum
 architect. Extract EVERY assessable learning objective from the syllabus text
@@ -74,29 +74,7 @@ ${md}
 }
 
 async function callGemini(prompt: string): Promise<any> {
-  const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Lovable-API-Key": LOVABLE_KEY },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [
-        { role: "system", content: SYSTEM },
-        { role: "user", content: prompt },
-      ],
-      response_format: { type: "json_object" },
-    }),
-  });
-  if (!resp.ok) {
-    const t = await resp.text();
-    throw new Error(`gateway ${resp.status}: ${t.slice(0, 300)}`);
-  }
-  const data = await resp.json();
-  const text = data.choices?.[0]?.message?.content ?? "";
-  try { return JSON.parse(text); } catch {
-    const m = text.match(/\{[\s\S]*\}/);
-    if (m) return JSON.parse(m[0]);
-    throw new Error("model did not return JSON");
-  }
+  return await ollamaJson(SYSTEM, prompt);
 }
 
 Deno.serve(async (req) => {
