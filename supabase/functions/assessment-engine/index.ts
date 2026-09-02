@@ -14,26 +14,11 @@ const corsHeaders = {
 const json = (s: number, b: unknown) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-const LOVABLE_KEY = Deno.env.get("LOVABLE_API_KEY")!;
-const MODEL = "google/gemini-2.5-flash";
+import { ollamaJson, ollamaModel } from "../_shared/ollama.ts";
+const MODEL = ollamaModel();
 
 async function ai(system: string, user: string): Promise<any> {
-  const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Lovable-API-Key": LOVABLE_KEY },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [{ role: "system", content: system }, { role: "user", content: user }],
-      response_format: { type: "json_object" },
-    }),
-  });
-  if (!r.ok) throw new Error(`gateway ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const d = await r.json();
-  const t = d.choices?.[0]?.message?.content ?? "";
-  try { return JSON.parse(t); } catch {
-    const m = t.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]);
-    throw new Error("bad JSON");
-  }
+  return await ollamaJson(system, user);
 }
 
 // --- BLUEPRINT ---
