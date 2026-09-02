@@ -978,6 +978,11 @@ async function generateAiImage(args: {
   labelLetters: string[];
   admin?: any;
 }): Promise<ImageResult> {
+  // AI image generation is disabled: Z-Scribe now runs on Ollama text models only.
+  // All cloud image providers were removed. Cached diagrams still work.
+  throw new Error("AI image generation is disabled — Z-Scribe runs on the local Ollama text model only.");
+
+  // deno-lint-ignore no-unreachable
   const errors: string[] = [];
 
   const recordSuccess = (p: string) => {
