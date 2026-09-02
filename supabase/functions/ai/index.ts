@@ -58,8 +58,39 @@ serve(async (req) => {
     const provider = getProvider(providerId);
 
     if (action === "health") {
-      const health = await provider.healthCheck();
+      const health = await ollamaHealth();
       return json({ success: true, data: health });
+    }
+
+    // Admin connection test: returns latency + token metrics, never the API key.
+    if (action === "test") {
+      const promptText = String((body as any).prompt ?? "Reply with: Z-Scribe AI connection OK.");
+      try {
+        const out = await ollamaChat([{ role: "user", content: promptText }], { maxTokens: 200 });
+        return json({
+          success: true,
+          data: {
+            provider: "ollama",
+            model: out.model,
+            baseUrl: ollamaBaseUrl(),
+            apiKeySet: !!Deno.env.get("OLLAMA_API_KEY"),
+            latencyMs: out.latencyMs,
+            promptTokens: out.promptTokens ?? null,
+            completionTokens: out.completionTokens ?? null,
+            output: out.text,
+          },
+        });
+      } catch (e) {
+        return json({
+          success: false,
+          error: {
+            code: "AI_PROVIDER_UNAVAILABLE",
+            message: "Could not reach the Ollama endpoint. Check that the server or tunnel is running.",
+            detail: e instanceof Error ? e.message : String(e),
+          },
+          data: { baseUrl: ollamaBaseUrl(), model: ollamaModel(), apiKeySet: !!Deno.env.get("OLLAMA_API_KEY") },
+        }, 200);
+      }
     }
 
     if (action !== "chat" && action !== "generate") {
