@@ -130,6 +130,45 @@ async function callOpenAIStyle(opts: {
   };
 }
 
+async function callOllama(messages: ChatMsg[], baseUrl: string): Promise<{ text: string; model: string }> {
+  const model = Deno.env.get("OLLAMA_MODEL") || "llama3.2:latest";
+  const url = `${baseUrl.replace(/\/+$/, "")}/api/chat`;
+  const accessClientId = Deno.env.get("CLOUDFLARE_ACCESS_CLIENT_ID");
+  const accessClientSecret = Deno.env.get("CLOUDFLARE_ACCESS_CLIENT_SECRET");
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(accessClientId && accessClientSecret
+        ? {
+            "CF-Access-Client-Id": accessClientId,
+            "CF-Access-Client-Secret": accessClientSecret,
+          }
+        : {}),
+    },
+    body: JSON.stringify({
+      model,
+      messages: cleanMessages(messages),
+      stream: false,
+      options: { temperature: 0.7, num_predict: 2200 },
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`ollama ${res.status}: ${(await res.text()).slice(0, 500)}`);
+  }
+
+  const data = await res.json();
+  const text = data.message?.content ?? "";
+
+  if (!String(text).trim()) {
+    throw new Error("ollama empty response");
+  }
+
+  return { text: String(text), model: String(data.model || model) };
+}
+
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
   let binary = "";
@@ -158,6 +197,13 @@ async function fetchImageUrlAsBase64(url: string): Promise<{ base64: string; mim
 }
 
 export const PROVIDERS: Record<string, TextProviderDefinition> = {
+  // OLLAMA_BASE_URL is an Edge Function setting containing the HTTPS tunnel URL,
+  // never a browser-visible value. Ollama itself does not require an API key.
+  ollama: {
+    envKeys: ["OLLAMA_BASE_URL"],
+    call: (messages, baseUrl) => callOllama(messages, baseUrl),
+  },
+
   groq: {
     envKeys: ["GROQ_API_KEY"],
     call: (m, k) =>
@@ -747,6 +793,7 @@ export const IMAGE_PROVIDERS: Record<string, ImageProviderDefinition> = {
 };
 
 export const DEFAULT_TEXT_PRIORITY = [
+  "ollama",
   "gemini",
   "openrouter",
   "groq",
