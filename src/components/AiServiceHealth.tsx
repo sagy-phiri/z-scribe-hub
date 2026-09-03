@@ -53,8 +53,8 @@ const AiServiceHealth = () => {
               </p>
             )}
             <p className="text-[11px] text-muted-foreground">
-              Switch providers with the <code>AI_PROVIDER</code> backend setting (<code>cloud</code> or{" "}
-              <code>ollama</code>). No frontend change needed.
+              Ollama is the only AI backend. Configure it with the <code>OLLAMA_BASE_URL</code> and{" "}
+              <code>OLLAMA_MODEL</code> backend settings.
             </p>
           </>
         )}
