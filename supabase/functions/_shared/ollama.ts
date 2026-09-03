@@ -34,6 +34,23 @@ function headers(): Record<string, string> {
   return h;
 }
 
+
+function looksLikeHtml(body: string): boolean {
+  const head = body.trimStart().slice(0, 200).toLowerCase();
+  return head.startsWith("<!doctype") || head.startsWith("<html");
+}
+
+/** Turns tunnel/HTML error pages into an explanation an admin can act on. */
+function describeBadBody(status: number, body: string): string {
+  if (/ERR_NGROK_3200/i.test(body)) {
+    return "the ngrok tunnel is offline — start `ollama serve` and re-open the tunnel";
+  }
+  if (looksLikeHtml(body)) {
+    return `endpoint returned an HTML page (status ${status}) instead of JSON — check the base URL`;
+  }
+  return `ollama ${status}: ${body.slice(0, 300)}`;
+}
+
 export class OllamaUnavailableError extends Error {
   code = "AI_PROVIDER_UNAVAILABLE";
   constructor(message: string) {
@@ -85,12 +102,18 @@ export async function ollamaChat(
       }),
     });
 
+    const raw = await res.text();
+
     if (!res.ok) {
-      const body = (await res.text().catch(() => "")).slice(0, 300);
-      throw new OllamaUnavailableError(`ollama ${res.status}: ${body}`);
+      throw new OllamaUnavailableError(describeBadBody(res.status, raw));
     }
 
-    const data = await res.json().catch(() => null) as any;
+    if (looksLikeHtml(raw)) {
+      throw new OllamaUnavailableError(describeBadBody(res.status, raw));
+    }
+
+    let data: any = null;
+    try { data = JSON.parse(raw); } catch { /* handled below */ }
     const text = String(
       data?.choices?.[0]?.message?.content ?? data?.message?.content ?? data?.response ?? "",
     ).trim();
@@ -163,7 +186,12 @@ export async function ollamaHealth() {
     if (!res.ok) {
       return { provider: "ollama", ok: false, model, baseUrl: base, message: `Endpoint returned ${res.status}.` };
     }
-    const data = await res.json().catch(() => null) as any;
+    const raw = await res.text();
+    if (looksLikeHtml(raw)) {
+      return { provider: "ollama", ok: false, model, baseUrl: base, message: `Could not reach Ollama: ${describeBadBody(res.status, raw)}.` };
+    }
+    let data: any = null;
+    try { data = JSON.parse(raw); } catch { /* tolerate */ }
     const models: string[] = Array.isArray(data?.data)
       ? data.data.map((m: any) => String(m?.id ?? "")).filter(Boolean)
       : [];
