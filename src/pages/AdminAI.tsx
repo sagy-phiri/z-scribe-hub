@@ -14,19 +14,19 @@ import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { aiHealth, aiTest, type AiHealth, type AiTestResult } from "@/lib/ai";
 import {
-  Activity,
   ArrowLeft,
   CheckCircle2,
   Cpu,
-  Gauge,
   KeyRound,
   Link2,
   Play,
   RefreshCcw,
   Server,
+  ShieldCheck,
   Sparkles,
   Timer,
   XCircle,
+  Zap,
 } from "lucide-react";
 
 type AiSettings = {
@@ -48,21 +48,28 @@ const FEATURE_TOGGLES: { key: keyof AiSettings; label: string; hint: string }[] 
   { key: "scanner_enabled", label: "Scanner (OCR)", hint: "Photo → text (OCR only, no vision AI)" },
 ];
 
-const MetricRow = ({
+const MetricCard = ({
   icon: Icon,
   label,
-  value,
+  children,
 }: {
   icon: typeof Server;
   label: string;
-  value: React.ReactNode;
+  children: React.ReactNode;
 }) => (
-  <div className="flex items-start justify-between gap-3 rounded-xl border border-border/60 bg-card/60 px-3 py-2.5">
-    <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+  <div className="rounded-xl border border-border/60 bg-card px-4 py-3.5">
+    <span className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
       <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
       {label}
     </span>
-    <span className="max-w-[60%] break-words text-right text-xs font-semibold">{value}</span>
+    <div className="break-words text-sm font-semibold">{children}</div>
+  </div>
+);
+
+const DebugRow = ({ label, value }: { label: string; value: React.ReactNode }) => (
+  <div className="flex items-start justify-between gap-4 border-b border-border/40 px-4 py-2.5 last:border-b-0">
+    <span className="text-xs text-muted-foreground">{label}</span>
+    <span className="max-w-[65%] break-all text-right text-xs font-medium">{value}</span>
   </div>
 );
 
@@ -71,7 +78,7 @@ const AdminAI = () => {
   const [checking, setChecking] = useState(false);
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<AiTestResult | null>(null);
-  const [testPrompt, setTestPrompt] = useState("Say hello and confirm you are the Z-Scribe AI model.");
+  const [testPrompt, setTestPrompt] = useState("Summarize the function of the cell membrane in 2 sentences.");
   const [settings, setSettings] = useState<AiSettings | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -117,6 +124,10 @@ const AdminAI = () => {
   };
 
   const connected = health?.ok === true;
+  const apiKeySet = test?.apiKeySet ?? health?.apiKeySet ?? false;
+  const model = test?.model ?? health?.model ?? "—";
+  const baseUrl = test?.baseUrl ?? health?.baseUrl ?? "—";
+  const totalTokens = test?.totalTokens ?? null;
 
   return (
     <LivingLayout>
@@ -135,145 +146,187 @@ const AdminAI = () => {
           Back to Z-Scribe
         </Link>
 
-        <header className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight">AI Settings</h1>
+        <header className="space-y-1.5">
+          <h1 className="text-3xl font-bold tracking-tight">AI Settings</h1>
           <p className="text-sm text-muted-foreground">
             Configure the Ollama endpoint and test the AI connection used by the app.
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge className="gap-1.5">
-              <Sparkles className="h-3 w-3" strokeWidth={1.75} />
-              Active provider: Ollama
-            </Badge>
-            <Badge variant={connected ? "default" : "destructive"} className="gap-1.5">
-              {connected ? (
-                <CheckCircle2 className="h-3 w-3" strokeWidth={1.75} />
-              ) : (
-                <XCircle className="h-3 w-3" strokeWidth={1.75} />
-              )}
-              {checking ? "Checking…" : connected ? "Connected" : "Disconnected"}
-            </Badge>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            All app queries are routed through Ollama. Cloud providers and Lovable AI are switched off. Start{" "}
-            <code>ollama serve</code> locally or verify your tunnel before testing.
-          </p>
         </header>
+
+        {/* Active provider banner */}
+        <div className="rounded-2xl border border-amber-300/60 bg-amber-50/60 px-4 py-3.5 dark:border-amber-500/30 dark:bg-amber-500/10">
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <Zap className="h-4 w-4 text-amber-600 dark:text-amber-400" strokeWidth={1.75} />
+            Active provider: Ollama Local API
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            All app queries are routed through Ollama. Start <code>ollama serve</code> locally or verify your ngrok
+            tunnel before testing.
+          </p>
+        </div>
+
+        {/* Ollama configuration */}
+        <Card className="rounded-2xl shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-base">Ollama configuration</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Model</Label>
+                <Input value={model} readOnly className="bg-muted/30" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Endpoint / base URL</Label>
+                <Input value={baseUrl} readOnly className="bg-muted/30" />
+              </div>
+            </div>
+            <div className="rounded-xl border border-border/60 bg-muted/30 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+              These values live in secure backend secrets (<code>OLLAMA_BASE_URL</code>, <code>OLLAMA_MODEL</code>,{" "}
+              <code>OLLAMA_API_KEY</code>) so keys are never exposed to the browser. When the server has an API key set
+              via <code>OLLAMA_API_KEY</code>, the app sends it as a Bearer token.
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Metrics & configuration */}
         <Card className="rounded-2xl shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Gauge className="h-4 w-4 text-primary" strokeWidth={1.75} />
-              Metrics &amp; configuration
-            </CardTitle>
+            <CardTitle className="text-base">Metrics &amp; configuration</CardTitle>
             <Button size="sm" variant="outline" onClick={loadHealth} disabled={checking} className="gap-1.5">
               <RefreshCcw className={`h-3.5 w-3.5 ${checking ? "animate-spin" : ""}`} strokeWidth={1.75} />
               Refresh
             </Button>
           </CardHeader>
-          <CardContent className="grid gap-2 sm:grid-cols-2">
-            <MetricRow
-              icon={Activity}
-              label="Connection status"
-              value={
-                <span className={connected ? "text-emerald-600" : "text-destructive"}>
-                  {checking ? "Checking…" : connected ? "Connected" : "Disconnected"}
-                </span>
-              }
-            />
-            <MetricRow icon={Cpu} label="Selected model" value={health?.model ?? "—"} />
-            <MetricRow
-              icon={KeyRound}
-              label="API key status"
-              value={health?.apiKeySet ? "API key set" : "No API key (open endpoint)"}
-            />
-            <MetricRow icon={Link2} label="Endpoint / base URL" value={health?.baseUrl ?? "—"} />
-            <MetricRow
-              icon={Timer}
-              label="Last response time"
-              value={test?.latencyMs != null ? `${test.latencyMs} ms` : "No test run yet"}
-            />
-            <MetricRow
-              icon={Server}
-              label="Tokens (prompt / completion)"
-              value={
-                test?.ok && (test.promptTokens != null || test.completionTokens != null)
-                  ? `${test.promptTokens ?? "?"} / ${test.completionTokens ?? "?"}`
-                  : "No test run yet"
-              }
-            />
+          <CardContent className="grid gap-3 sm:grid-cols-2">
+            <MetricCard icon={ShieldCheck} label="Connection status">
+              {checking ? (
+                <span className="text-muted-foreground">Checking…</span>
+              ) : connected ? (
+                <Badge className="gap-1 bg-emerald-600 text-white hover:bg-emerald-600">
+                  <CheckCircle2 className="h-3 w-3" strokeWidth={1.75} />
+                  Connected
+                </Badge>
+              ) : (
+                <Badge variant="destructive" className="gap-1">
+                  <XCircle className="h-3 w-3" strokeWidth={1.75} />
+                  Disconnected
+                </Badge>
+              )}
+            </MetricCard>
+            <MetricCard icon={Cpu} label="Selected model">
+              {model}
+            </MetricCard>
+            <MetricCard icon={KeyRound} label="API key status">
+              {apiKeySet ? "API key set" : "API key missing"}
+            </MetricCard>
+            <MetricCard icon={Link2} label="Endpoint / base URL">
+              {baseUrl}
+            </MetricCard>
+            <MetricCard icon={Timer} label="Last response time">
+              {test?.latencyMs != null ? `${test.latencyMs} ms` : "No test run yet"}
+            </MetricCard>
+            <MetricCard icon={Server} label="Tokens (prompt / completion)">
+              {test?.ok && (test.promptTokens != null || test.completionTokens != null)
+                ? `${test.promptTokens ?? "?"} / ${test.completionTokens ?? "?"}${totalTokens ? ` · total ${totalTokens}` : ""}`
+                : "No test run yet"}
+            </MetricCard>
             {health?.message && (
-              <p className="sm:col-span-2 text-xs text-muted-foreground">{health.message}</p>
+              <p className="text-xs text-muted-foreground sm:col-span-2">{health.message}</p>
             )}
             {health?.models && health.models.length > 0 && (
-              <p className="sm:col-span-2 text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground sm:col-span-2">
                 Available models: {health.models.slice(0, 10).join(", ")}
                 {health.models.length > 10 ? "…" : ""}
               </p>
             )}
-            <p className="sm:col-span-2 text-[11px] text-muted-foreground">
-              The endpoint, model and API key live in secure backend settings (<code>OLLAMA_BASE_URL</code>,{" "}
-              <code>OLLAMA_MODEL</code>, <code>OLLAMA_API_KEY</code>) so keys are never exposed to the browser.
-            </p>
           </CardContent>
         </Card>
 
-        {/* Connection test */}
+        {/* Test Ollama connection */}
         <Card className="rounded-2xl shadow-sm">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Play className="h-4 w-4 text-primary" strokeWidth={1.75} />
-              Test Ollama connection
-            </CardTitle>
+            <CardTitle className="text-base">Test Ollama connection</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="test-prompt" className="text-xs">
                 Test prompt
               </Label>
-              <Input
+              <Textarea
                 id="test-prompt"
                 value={testPrompt}
                 onChange={(e) => setTestPrompt(e.target.value)}
-                placeholder="Say hello"
+                placeholder="Ask the model something…"
+                className="min-h-20 resize-y"
               />
             </div>
-            <Button onClick={runTest} disabled={testing} className="w-full gap-2 sm:w-auto">
-              {testing ? (
-                <RefreshCcw className="h-4 w-4 animate-spin" strokeWidth={1.75} />
-              ) : (
-                <Play className="h-4 w-4" strokeWidth={1.75} />
-              )}
-              {testing ? "Running…" : "Run connection test"}
-            </Button>
+            <div className="flex justify-end">
+              <Button onClick={runTest} disabled={testing} className="gap-2">
+                {testing ? (
+                  <RefreshCcw className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+                ) : (
+                  <Play className="h-4 w-4" strokeWidth={1.75} />
+                )}
+                {testing ? "Running…" : "Run connection test"}
+              </Button>
+            </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">Execution output</Label>
-              <div className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl border border-border/60 bg-muted/40 p-3 text-xs">
+            {/* Execution output */}
+            <div className="rounded-xl border border-border/60">
+              <div className="flex flex-wrap items-center gap-2 border-b border-border/60 px-4 py-2.5">
+                <span className="text-xs font-medium text-muted-foreground">Execution output</span>
+                {test && (
+                  <>
+                    <Badge variant="outline" className="text-[11px]">Ollama API</Badge>
+                    {test.model && <Badge variant="outline" className="text-[11px]">{test.model}</Badge>}
+                    {test.httpStatus != null && (
+                      <Badge
+                        className={
+                          test.httpStatus >= 200 && test.httpStatus < 300
+                            ? "bg-emerald-600 text-white hover:bg-emerald-600 text-[11px]"
+                            : "text-[11px]"
+                        }
+                        variant={test.httpStatus >= 200 && test.httpStatus < 300 ? "default" : "destructive"}
+                      >
+                        {test.httpStatus} {test.httpStatus >= 200 && test.httpStatus < 300 ? "OK" : ""}
+                      </Badge>
+                    )}
+                    {test.latencyMs != null && (
+                      <Badge variant="outline" className="text-[11px]">{test.latencyMs} ms</Badge>
+                    )}
+                  </>
+                )}
+              </div>
+              <div className="max-h-64 overflow-auto whitespace-pre-wrap px-4 py-3 font-mono text-xs leading-relaxed">
                 {testing
                   ? "Waiting for the model…"
                   : test
                     ? test.ok
                       ? test.output || "(empty response)"
-                      : test.message
+                      : `${test.message}${test.detail ? `\n\n${test.detail}` : ""}`
                     : "Run a test to see the raw response here."}
               </div>
             </div>
 
-            {test && (
-              <div className="space-y-1.5">
-                <Label className="text-xs">Debug details</Label>
-                <div className="rounded-xl border border-border/60 bg-muted/30 p-3 text-[11px] leading-relaxed text-muted-foreground">
-                  <div>provider: {test.provider ?? "ollama"}</div>
-                  <div>model: {test.model ?? health?.model ?? "—"}</div>
-                  <div>endpoint: {test.baseUrl ?? health?.baseUrl ?? "—"}</div>
-                  <div>api key: {(test.apiKeySet ?? health?.apiKeySet) ? "set" : "not set"}</div>
-                  <div>latency: {test.latencyMs != null ? `${test.latencyMs} ms` : "—"}</div>
-                  {test.detail && <div className="mt-1 text-destructive">detail: {test.detail}</div>}
+            {/* Debug / headers */}
+            <div className="rounded-xl border border-border/60">
+              <p className="border-b border-border/60 px-4 py-2.5 text-xs font-semibold">Debug / headers</p>
+              {test ? (
+                <div>
+                  <DebugRow label="Provider" value={test.provider ?? "ollama"} />
+                  <DebugRow label="Endpoint" value={test.endpoint ?? (test.baseUrl ? `${test.baseUrl}/v1/chat/completions` : "—")} />
+                  <DebugRow label="Auth header sent" value={test.authHeaderSent ?? (apiKeySet ? "Bearer •••" : "none")} />
+                  <DebugRow label="Header source" value={test.headerSource ?? (apiKeySet ? "OLLAMA_API_KEY" : "none")} />
+                  <DebugRow label="HTTP status" value={test.httpStatus != null ? String(test.httpStatus) : "—"} />
+                  <DebugRow label="Total tokens" value={totalTokens != null ? String(totalTokens) : "—"} />
                 </div>
-              </div>
-            )}
+              ) : (
+                <p className="px-4 py-3 text-xs text-muted-foreground">
+                  Header details appear here after a test run.
+                </p>
+              )}
+            </div>
           </CardContent>
         </Card>
 

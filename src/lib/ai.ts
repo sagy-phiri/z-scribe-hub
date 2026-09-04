@@ -38,10 +38,15 @@ export interface AiTestResult {
   provider?: string;
   model?: string;
   baseUrl?: string;
+  endpoint?: string;
   apiKeySet?: boolean;
+  authHeaderSent?: string;
+  headerSource?: string;
+  httpStatus?: number | null;
   latencyMs?: number;
   promptTokens?: number | null;
   completionTokens?: number | null;
+  totalTokens?: number | null;
   output?: string;
   message?: string;
   detail?: string;
