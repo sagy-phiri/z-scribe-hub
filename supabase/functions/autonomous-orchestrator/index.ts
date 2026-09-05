@@ -29,20 +29,38 @@ Deno.serve(async (req) => {
     const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
     const body = await req.json().catch(() => ({}));
     const requestedSubject = typeof body.subject === "string" ? body.subject.trim() : "";
-    const { data: configuredState } = await admin
-      .from("autonomous_engine_state")
-      .select("autonomous_subject_key")
-      .eq("id", 1)
-      .maybeSingle();
-    const subject = requestedSubject || configuredState?.autonomous_subject_key || "";
     const { data: state } = await admin.from("autonomous_engine_state").select("*").eq("id", 1).single();
     if (!state?.running) return json(200, { ok: true, skipped: "paused", reason: state?.paused_reason });
+
+    const configured = (state.autonomous_subject_key ?? "__ALL__") as string;
+
+    // Subject selection: an explicit request wins, otherwise rotate across every
+    // subject that has active syllabus content points (all subjects, not just Biology).
+    let subject = requestedSubject && requestedSubject !== "__ALL__" ? requestedSubject : "";
+    let rotationIndex = state.rotation_index ?? 0;
+    if (!subject) {
+      if (configured && configured !== "__ALL__") {
+        subject = configured;
+      } else {
+        const { data: cps } = await admin
+          .from("syllabus_content_points")
+          .select("subject_key")
+          .eq("is_active", true)
+          .limit(5000);
+        const allSubjects = Array.from(new Set((cps ?? []).map((r: any) => r.subject_key).filter(Boolean))).sort();
+        if (allSubjects.length) {
+          rotationIndex = (rotationIndex + 1) % allSubjects.length;
+          subject = allSubjects[rotationIndex];
+        }
+      }
+    }
 
     // Reset daily counter if new day
     const today = new Date().toISOString().slice(0, 10);
     const lastDay = state.updated_at?.slice(0, 10);
     let processed = state.jobs_processed_today ?? 0;
     if (lastDay !== today) processed = 0;
+
 
     const continuous = Boolean(state.continuous_generation && (subject || state.autonomous_subject_key));
     if (!continuous && processed >= state.daily_job_budget) {
