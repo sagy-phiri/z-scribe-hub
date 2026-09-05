@@ -687,29 +687,38 @@ export type Database = {
       }
       autonomous_engine_state: {
         Row: {
+          autonomous_subject_key: string | null
+          continuous_generation: boolean
           daily_job_budget: number
           id: number
           jobs_processed_today: number
           last_tick_at: string | null
           paused_reason: string | null
+          rotation_index: number
           running: boolean
           updated_at: string
         }
         Insert: {
+          autonomous_subject_key?: string | null
+          continuous_generation?: boolean
           daily_job_budget?: number
           id?: number
           jobs_processed_today?: number
           last_tick_at?: string | null
           paused_reason?: string | null
+          rotation_index?: number
           running?: boolean
           updated_at?: string
         }
         Update: {
+          autonomous_subject_key?: string | null
+          continuous_generation?: boolean
           daily_job_budget?: number
           id?: number
           jobs_processed_today?: number
           last_tick_at?: string | null
           paused_reason?: string | null
+          rotation_index?: number
           running?: boolean
           updated_at?: string
         }
