@@ -80,7 +80,7 @@ const BottomNav = () => {
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 16, opacity: 0, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 320, damping: 28 }}
-            className="fixed left-1/2 -translate-x-1/2 bottom-[88px] z-50 w-[calc(100%-1.5rem)] max-w-xl"
+            className="fixed left-1/2 -translate-x-1/2 bottom-[88px] z-50 w-[calc(100%-1.5rem)] max-w-xl md:max-w-2xl"
           >
             <div className="rounded-3xl bg-white/85 backdrop-blur-2xl border border-white/60 shadow-[0_30px_60px_-20px_rgba(30,41,99,0.25)] p-4">
               <div className="flex items-center justify-between px-1 pb-3">
@@ -93,7 +93,7 @@ const BottomNav = () => {
                   <X className="h-3.5 w-3.5 text-slate-700" strokeWidth={2} />
                 </button>
               </div>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
                 {menuItems.map((m, i) => (
                   <motion.button
                     key={m.label}
@@ -121,7 +121,7 @@ const BottomNav = () => {
         className="fixed bottom-0 inset-x-0 z-50 pb-[env(safe-area-inset-bottom)]"
         aria-label="Primary"
       >
-        <div className="mx-auto max-w-xl px-3 pb-3">
+        <div className="mx-auto max-w-xl md:max-w-2xl px-3 pb-3">
           <ul className="grid grid-cols-5 items-end bg-white/85 backdrop-blur-2xl border border-white/60 rounded-[28px] shadow-[0_18px_40px_-14px_rgba(30,41,99,0.25)] px-1.5 py-1.5">
             {primary.map((it) => {
               const isMenuBtn = it.path === "__menu__";

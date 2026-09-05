@@ -22,7 +22,7 @@ const Progress = () => {
         description="See exactly how ready you are for your LGCSE exams: readiness score, accuracy, syllabus coverage, streaks and what to study next."
         path="/progress"
       />
-      <div className="mx-auto max-w-4xl space-y-5 px-4 py-6">
+      <div className="mx-auto w-full max-w-4xl xl:max-w-5xl space-y-5 px-0 sm:px-2 py-6">
         <motion.div
           className="flex items-center justify-between gap-3"
           initial={{ opacity: 0, x: -20 }}
