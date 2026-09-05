@@ -14,7 +14,11 @@ import { RefreshCcw, Zap, Activity, Layers, ShieldCheck, Flame, FileText } from 
 import CoverageHeatmap from "@/components/CoverageHeatmap";
 import ExaminerReport from "@/components/ExaminerReport";
 import SeedSubjectCard from "@/components/SeedSubjectCard";
+import SeedAllSubjectsCard from "@/components/SeedAllSubjectsCard";
 import { subjects } from "@/data/subjects";
+
+const ALL_SUBJECTS = "__ALL__";
+
 
 type EngineState = {
   running: boolean;
@@ -246,20 +250,19 @@ export default function AdminExaminer() {
                 <SelectValue placeholder="Choose subject" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value={ALL_SUBJECTS}>All subjects (rotating)</SelectItem>
                 {Object.entries(subjects).map(([key, subject]) => (
                   <SelectItem key={key} value={key}>{subject.name}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("autonomous-orchestrator", { subject: selectedSubject })}>
-              {triggering === "autonomous-orchestrator" ? "Generating…" : "Generate selected subject"}
+            <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("autonomous-orchestrator", isAllSubjects ? {} : { subject: selectedSubject })}>
+              {triggering === "autonomous-orchestrator" ? "Generating…" : isAllSubjects ? "Generate (all subjects)" : "Generate selected subject"}
             </Button>
-            <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("assessment-engine", { limit: 3, subject: selectedSubject })}>
+            <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("assessment-engine", { limit: 3, ...(isAllSubjects ? {} : { subject: selectedSubject }) })}>
               {triggering === "assessment-engine" ? "Working…" : "Process 3 jobs"}
             </Button>
-            <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("ingest-syllabus-chunked", { action: "process", limit: 2 })}>
-              {triggering === "ingest-syllabus-chunked" ? "Ingesting…" : "Ingest 2 chunks"}
-            </Button>
+
             <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("assessment-improve", { limit: 2 })}>
               {triggering === "assessment-improve" ? "Improving…" : "Self-improve (revise + retire)"}
             </Button>
