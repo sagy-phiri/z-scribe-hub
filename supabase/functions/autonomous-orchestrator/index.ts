@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
     if (lastDay !== today) processed = 0;
 
 
-    const continuous = Boolean(state.continuous_generation && (subject || state.autonomous_subject_key));
+    const continuous = Boolean(state.continuous_generation);
     if (!continuous && processed >= state.daily_job_budget) {
       return json(200, { ok: true, skipped: "budget exhausted", processed });
     }
@@ -79,11 +79,13 @@ Deno.serve(async (req) => {
     //    Priority score inversely proportional to coverage so scarce topics jump the queue.
     const { data: needy } = await admin.rpc("compute_ai_mode");
     if (needy === "full" && (continuous || processed < state.daily_job_budget)) {
-      const { data: lowCov } = await admin
+      let cpQuery = admin
         .from("syllabus_content_points")
         .select("id, subject_key, topic_id, subtopic, syllabus_coverage:syllabus_coverage!left(approved_count, coverage_score, updated_at)")
-        .eq(subject ? "subject_key" : "is_active", subject || true)
-        .limit(400);
+        .eq("is_active", true);
+      if (subject) cpQuery = cpQuery.eq("subject_key", subject);
+      const { data: lowCov } = await cpQuery.limit(400);
+
       const ranked = (lowCov ?? [])
         .map((r: any) => {
           const approved = r.syllabus_coverage?.approved_count ?? 0;
@@ -122,10 +124,12 @@ Deno.serve(async (req) => {
     await admin.from("autonomous_engine_state").update({
       last_tick_at: new Date().toISOString(),
       jobs_processed_today: processed,
+      rotation_index: rotationIndex,
       updated_at: new Date().toISOString(),
     }).eq("id", 1);
 
-    return json(200, { ok: true, processed, results });
+    return json(200, { ok: true, subject: subject || "all", processed, results });
+
   } catch (e) {
     console.error(e);
     return json(200, { ok: false, error: (e as Error).message });
