@@ -60,11 +60,19 @@ export function humanizeAiError(input: unknown): FriendlyError {
   }
 
   // Payment / credits
-  if (code === 402 || lower.includes("credits") || lower.includes("payment required") || lower.includes("insufficient")) {
+  if (
+    code === 402 ||
+    lower.includes("credits") ||
+    lower.includes("credit") ||
+    lower.includes("payment required") ||
+    lower.includes("billing") ||
+    lower.includes("balance") ||
+    lower.includes("insufficient")
+  ) {
     return {
       title: "AI credits exhausted",
       message: "Today's AI quota is used up. You can still revise saved summaries and questions.",
-      hint: "Top up Lovable AI credits or enable another provider key in Project Secrets.",
+      hint: "Z-Scribe will use local syllabus formatting when paid AI is unavailable.",
       severity: "error",
       code: 402,
     };

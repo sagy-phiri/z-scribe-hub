@@ -1,5 +1,7 @@
 /// <reference lib="deno.ns" />
 
+import { ollamaChat, ollamaModel, OllamaUnavailableError } from "./ollama.ts";
+
 // Shared provider chain used by all Z-Scribe AI edge functions.
 // Text: callWithFallback(...)
 // Images: callImageWithFallback(...)
@@ -792,122 +794,26 @@ export const IMAGE_PROVIDERS: Record<string, ImageProviderDefinition> = {
   },
 };
 
-export const DEFAULT_TEXT_PRIORITY = [
-  "ollama",
-  "gemini",
-  "openrouter",
-  "groq",
-  "mistral",
-  "deepseek",
-  "openai",
-  "qwen",
-  "together",
-  "fireworks",
-  "cerebras",
-  "nvidia",
-  "cohere",
-  "huggingface",
-  "replicate_text",
-  "lovable",
-];
+export const DEFAULT_TEXT_PRIORITY = ["ollama"];
 
 export const DEFAULT_IMAGE_PRIORITY = ["openai", "gemini", "replicate", "together", "huggingface", "lovable"];
 
-// Backwards compatibility for your old imports.
+// Text generation is intentionally routed directly through the local Ollama service.
+export const LOCAL_TEXT_PROVIDER = "ollama";
+export const LOCAL_IMAGE_PROVIDERS: string[] = [];
 export const DEFAULT_PRIORITY = DEFAULT_TEXT_PRIORITY;
 
-const ADMIN_ALERT_EMAIL = "SaggyPhiri@outlook.com";
-const alertCooldown = new Map<string, number>();
-const ALERT_COOLDOWN_MS = 30 * 60 * 1000;
+export const FRIENDLY_CREDITS_MESSAGE =
+  "AI help is temporarily paused. Z-Scribe still works — keep using saved summaries, practice questions and progress tracking.";
 
-function isQuotaOrCreditsMessage(message: string) {
-  const lower = message.toLowerCase();
+export const AI_OFFLINE_MESSAGE =
+  "The Ollama AI server is not reachable right now. Start `ollama serve` or check your tunnel, then try again.";
 
-  return (
-    lower.includes("402") ||
-    lower.includes("429") ||
-    lower.includes("quota") ||
-    lower.includes("credit") ||
-    lower.includes("credits") ||
-    lower.includes("billing") ||
-    lower.includes("insufficient") ||
-    lower.includes("payment") ||
-    lower.includes("rate limit") ||
-    lower.includes("rate_limit") ||
-    lower.includes("too many requests")
-  );
-}
-
-async function notifyAdminCreditsExhausted(functionName: string, errorMessage: string, userId?: string) {
+export function safeJSON<T = any>(text: string): T | null {
   try {
-    const last = alertCooldown.get(functionName) || 0;
-
-    if (Date.now() - last < ALERT_COOLDOWN_MS) return;
-
-    alertCooldown.set(functionName, Date.now());
-
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-
-    if (!supabaseUrl || !serviceKey) return;
-
-    await fetch(`${supabaseUrl}/functions/v1/send-transactional-email`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${serviceKey}`,
-        apikey: serviceKey,
-      },
-      body: JSON.stringify({
-        templateName: "ai-credits-alert",
-        recipientEmail: ADMIN_ALERT_EMAIL,
-        idempotencyKey: `ai-credits-${functionName}-${Math.floor(Date.now() / ALERT_COOLDOWN_MS)}`,
-        templateData: {
-          functionName,
-          errorMessage: errorMessage.slice(0, 300),
-          triggeredAt: new Date().toISOString(),
-          userId,
-        },
-      }),
-    }).catch((e) => console.error("admin alert email failed", e));
-  } catch (e) {
-    console.error("notifyAdminCreditsExhausted error", e);
-  }
-}
-
-async function logProviderAttempt(args: {
-  functionName?: string;
-  userId?: string;
-  provider: string;
-  model?: string;
-  success: boolean;
-  error?: string;
-  capability?: "text" | "image";
-}) {
-  try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-
-    if (!supabaseUrl || !serviceKey) return;
-
-    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2.49.4");
-
-    const admin = createClient(supabaseUrl, serviceKey, {
-      auth: { persistSession: false },
-    });
-
-    await admin.from("ai_usage").insert({
-      user_id: args.userId || null,
-      task_type: args.functionName || "unknown",
-      provider: args.provider,
-      model: args.model || null,
-      success: args.success,
-      error_message: args.error || null,
-      capability: args.capability || "text",
-      created_at: new Date().toISOString(),
-    });
+    return JSON.parse(text) as T;
   } catch {
-    // Logging must never break AI.
+    return null;
   }
 }
 
@@ -920,295 +826,83 @@ export async function callWithFallback(
     recordStatus?: (provider: string, success: boolean, error?: string) => void;
     functionName?: string;
     userId?: string;
+    temperature?: number;
+    maxTokens?: number;
+    model?: string;
+    json?: boolean;
   } = {},
 ): Promise<ProviderResult> {
-  const priority = opts.priority ?? DEFAULT_TEXT_PRIORITY;
-  const allowLovable = opts.allowLovable !== false;
-  const errors: Record<string, string> = {};
-
-  let creditsOrQuotaProblem = false;
-
-  for (const name of priority) {
-    if (name === "lovable" && !allowLovable) continue;
-    if (opts.enabledMap && opts.enabledMap.get(name) === false) continue;
-
-    const provider = PROVIDERS[name];
-
-    if (!provider) continue;
-
-    const key = getKey(provider.envKeys);
-
-    if (!key) {
-      errors[name] = "no key";
-      continue;
-    }
-
-    try {
-      const out = await withTimeout(provider.call(messages, key), REQUEST_TIMEOUT_MS, name);
-
-      opts.recordStatus?.(name, true);
-
-      await logProviderAttempt({
-        functionName: opts.functionName,
-        userId: opts.userId,
-        provider: name,
-        model: out.model,
-        success: true,
-        capability: "text",
-      });
-
-      return {
-        text: out.text,
-        provider: name,
-        model: out.model,
-      };
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-
-      errors[name] = msg.slice(0, 500);
-
-      opts.recordStatus?.(name, false, msg);
-
-      await logProviderAttempt({
-        functionName: opts.functionName,
-        userId: opts.userId,
-        provider: name,
-        model: undefined,
-        success: false,
-        error: msg.slice(0, 500),
-        capability: "text",
-      });
-
-      if (isQuotaOrCreditsMessage(msg)) {
-        creditsOrQuotaProblem = true;
-      }
-
-      continue;
-    }
-  }
-
-  if (creditsOrQuotaProblem) {
-    await notifyAdminCreditsExhausted(
-      opts.functionName || "unknown",
-      JSON.stringify(errors).slice(0, 500),
-      opts.userId,
-    );
-
-    const err: any = new Error("AI_CREDITS_EXHAUSTED");
-    err.code = "AI_CREDITS_EXHAUSTED";
-    err.providerErrors = errors;
-    throw err;
-  }
-
-  const err: any = new Error(`All providers failed: ${JSON.stringify(errors)}`);
-  err.providerErrors = errors;
-  throw err;
-}
-
-export async function callImageWithFallback(
-  prompt: string,
-  opts: {
-    priority?: string[];
-    allowLovable?: boolean;
-    enabledMap?: Map<string, boolean>;
-    recordStatus?: (provider: string, success: boolean, error?: string) => void;
-    functionName?: string;
-    userId?: string;
-  } = {},
-): Promise<ImageProviderResult> {
-  const priority = opts.priority ?? DEFAULT_IMAGE_PRIORITY;
-  const allowLovable = opts.allowLovable !== false;
-  const errors: Record<string, string> = {};
-
-  let creditsOrQuotaProblem = false;
-
-  const cleanPrompt = clean(prompt);
-
-  if (!cleanPrompt) {
-    throw new Error("Missing image prompt");
-  }
-
-  for (const name of priority) {
-    if (name === "lovable" && !allowLovable) continue;
-    if (opts.enabledMap && opts.enabledMap.get(name) === false) continue;
-
-    const provider = IMAGE_PROVIDERS[name];
-
-    if (!provider) continue;
-
-    const key = getKey(provider.envKeys);
-
-    if (!key) {
-      errors[name] = "no key";
-      continue;
-    }
-
-    try {
-      const out = await withTimeout(provider.call(cleanPrompt, key), IMAGE_REQUEST_TIMEOUT_MS, `${name}-image`);
-
-      if (!out.base64 || !out.mimeType) {
-        throw new Error(`${name} returned no image bytes`);
-      }
-
-      opts.recordStatus?.(name, true);
-
-      await logProviderAttempt({
-        functionName: opts.functionName || "image_generation",
-        userId: opts.userId,
-        provider: name,
-        model: out.model,
-        success: true,
-        capability: "image",
-      });
-
-      return {
-        base64: out.base64,
-        mimeType: out.mimeType,
-        provider: name,
-        model: out.model,
-      };
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-
-      errors[name] = msg.slice(0, 700);
-
-      opts.recordStatus?.(name, false, msg);
-
-      await logProviderAttempt({
-        functionName: opts.functionName || "image_generation",
-        userId: opts.userId,
-        provider: name,
-        model: undefined,
-        success: false,
-        error: msg.slice(0, 500),
-        capability: "image",
-      });
-
-      if (isQuotaOrCreditsMessage(msg)) {
-        creditsOrQuotaProblem = true;
-      }
-
-      continue;
-    }
-  }
-
-  if (creditsOrQuotaProblem) {
-    await notifyAdminCreditsExhausted(
-      opts.functionName || "image_generation",
-      JSON.stringify(errors).slice(0, 500),
-      opts.userId,
-    );
-
-    const err: any = new Error("AI_IMAGE_CREDITS_EXHAUSTED");
-    err.code = "AI_CREDITS_EXHAUSTED";
-    err.providerErrors = errors;
-    throw err;
-  }
-
-  const err: any = new Error(`All image providers failed: ${JSON.stringify(errors)}`);
-  err.providerErrors = errors;
-  throw err;
-}
-
-export const FRIENDLY_CREDITS_MESSAGE =
-  "Our AI tutor is taking a quick breather while we top up its energy. The Z-Scribe team has been notified and is on it — please try again in a few minutes. 🙏";
-
-export function safeJSON<T = any>(text: string): T | null {
-  if (!text) return null;
-
   try {
-    return JSON.parse(text) as T;
-  } catch {
-    // continue
+    const out = await ollamaChat(messages, {
+      model: opts.model || ollamaModel(),
+      temperature: opts.temperature,
+      maxTokens: opts.maxTokens,
+      json: opts.json,
+    });
+    opts.recordStatus?.("ollama", true);
+    console.log(`[ai] ollama ok fn=${opts.functionName ?? "-"} model=${out.model} ms=${out.latencyMs}`);
+    return { text: out.text, provider: "ollama", model: out.model };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    opts.recordStatus?.("ollama", false, msg);
+    console.error(`[ai] ollama failed fn=${opts.functionName ?? "-"}: ${msg}`);
+    const err = new Error(AI_OFFLINE_MESSAGE) as Error & { code?: string; detail?: string };
+    err.code = "AI_PROVIDER_UNAVAILABLE";
+    err.detail = msg;
+    throw err;
   }
-
-  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-
-  if (fence) {
-    try {
-      return JSON.parse(fence[1]) as T;
-    } catch {
-      // continue
-    }
-  }
-
-  const i = text.indexOf("{");
-  const j = text.lastIndexOf("}");
-
-  if (i >= 0 && j > i) {
-    try {
-      return JSON.parse(text.slice(i, j + 1)) as T;
-    } catch {
-      // continue
-    }
-  }
-
-  const a = text.indexOf("[");
-  const b = text.lastIndexOf("]");
-
-  if (a >= 0 && b > a) {
-    try {
-      return JSON.parse(text.slice(a, b + 1)) as T;
-    } catch {
-      // continue
-    }
-  }
-
-  return null;
 }
 
 export async function callJsonWithFallback<T = any>(
   systemPrompt: string,
   userPrompt: string,
-  opts: {
-    functionName?: string;
-    userId?: string;
-    priority?: string[];
-  } = {},
+  opts: { functionName?: string; userId?: string; priority?: string[]; model?: string } = {},
 ): Promise<T> {
-  const messages: ChatMsg[] = [
-    {
-      role: "system",
-      content: `${systemPrompt}
+  const out = await callWithFallback(
+    [
+      {
+        role: "system",
+        content: `${systemPrompt}
 
 IMPORTANT:
 Reply with VALID JSON ONLY.
 No markdown fences.
 No commentary.
 No explanation outside JSON.`,
-    },
-    {
-      role: "user",
-      content: userPrompt,
-    },
-  ];
+      },
+      { role: "user", content: userPrompt },
+    ],
+    { ...opts, json: true },
+  );
 
-  const out = await callWithFallback(messages, opts);
   const parsed = safeJSON<T>(out.text);
-
-  if (parsed === null) {
-    throw new Error("Invalid JSON response from AI");
-  }
-
+  if (parsed === null) throw new Error("Invalid JSON response from AI");
   return parsed;
+}
+
+/**
+ * Image generation is unavailable: it required cloud providers which are now
+ * removed. Ollama text models cannot produce images.
+ */
+export async function callImageWithFallback(_prompt: string): Promise<ImageProviderResult> {
+  const err = new Error(
+    "AI image generation is disabled — only the local Ollama text model is enabled.",
+  ) as Error & { code?: string };
+  err.code = "AI_IMAGE_DISABLED";
+  throw err;
 }
 
 export function creditsExhaustedResponse(corsHeaders: Record<string, string>) {
   return new Response(
-    JSON.stringify({
-      error: FRIENDLY_CREDITS_MESSAGE,
-      code: "AI_CREDITS_EXHAUSTED",
-    }),
-    {
-      status: 503,
-      headers: {
-        ...corsHeaders,
-        "Content-Type": "application/json",
-      },
-    },
+    JSON.stringify({ error: AI_OFFLINE_MESSAGE, code: "AI_PROVIDER_UNAVAILABLE" }),
+    { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
   );
 }
 
 export function isCreditsExhaustedError(e: unknown): boolean {
-  return !!(e && typeof e === "object" && (e as any).code === "AI_CREDITS_EXHAUSTED");
+  if (e instanceof OllamaUnavailableError) return true;
+  const code = e && typeof e === "object" ? (e as any).code : undefined;
+  return code === "AI_CREDITS_EXHAUSTED" || code === "AI_PROVIDER_UNAVAILABLE";
 }
+
+export { ollamaModel };

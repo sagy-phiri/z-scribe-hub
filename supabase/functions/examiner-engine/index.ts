@@ -10,8 +10,8 @@ const corsHeaders = {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-const LOVABLE_KEY = Deno.env.get("LOVABLE_API_KEY")!;
-const MODEL = "google/gemini-2.5-flash";
+import { ollamaJson, ollamaModel } from "../_shared/ollama.ts";
+const MODEL = ollamaModel();
 const BATCH = 5; // jobs per run — keep small to protect global quota
 
 const SYSTEM = `You are a senior LGCSE examiner writing ORIGINAL practice
@@ -48,22 +48,7 @@ Return JSON: { "questions": [ {
 }
 
 async function callGemini(userPrompt: string): Promise<any> {
-  const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Lovable-API-Key": LOVABLE_KEY },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [{ role: "system", content: SYSTEM }, { role: "user", content: userPrompt }],
-      response_format: { type: "json_object" },
-    }),
-  });
-  if (!r.ok) throw new Error(`gateway ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const d = await r.json();
-  const text = d.choices?.[0]?.message?.content ?? "";
-  try { return JSON.parse(text); } catch {
-    const m = text.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]);
-    throw new Error("bad JSON from model");
-  }
+  return await ollamaJson(SYSTEM, userPrompt);
 }
 
 Deno.serve(async (req) => {
@@ -105,7 +90,7 @@ Deno.serve(async (req) => {
           explanation: q.explanation || null,
           common_mistakes: q.common_mistakes || [],
           exam_skill_tested: q.exam_skill_tested || null,
-          generated_by_provider: "lovable-gateway",
+          generated_by_provider: "ollama",
           generated_by_model: MODEL,
           status: "approved",
         }));

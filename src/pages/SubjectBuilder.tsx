@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { Layers, Sparkles, RefreshCcw, FileText, Image as ImageIcon, HelpCircle } from "lucide-react";
+import { syllabusProviders } from "@/data/syllabusProviders";
 
 const SubjectBuilder = () => {
   const { isSuperAdmin, hasPermission, loading: aLoading } = useAdminAccess();
@@ -97,9 +98,10 @@ const SubjectBuilder = () => {
           <Select value={subjectKey} onValueChange={setSubjectKey}>
             <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {Object.entries(SUBJECTS_DATA).map(([k, s]) => (
-                <SelectItem key={k} value={k}>{s.icon} {s.name}</SelectItem>
-              ))}
+              {syllabusProviders.flatMap((provider) => provider.subjectKeys.map((k) => {
+                const s = SUBJECTS_DATA[k];
+                return <SelectItem key={k} value={k}>{s.icon} {provider.name}: {s.name}</SelectItem>;
+              }))}
             </SelectContent>
           </Select>
         </div>

@@ -28,7 +28,28 @@ export interface AiHealth {
   model: string;
   models?: string[];
   modelAvailable?: boolean;
+  baseUrl?: string;
+  apiKeySet?: boolean;
   message?: string;
+}
+
+export interface AiTestResult {
+  ok: boolean;
+  provider?: string;
+  model?: string;
+  baseUrl?: string;
+  endpoint?: string;
+  apiKeySet?: boolean;
+  authHeaderSent?: string;
+  headerSource?: string;
+  httpStatus?: number | null;
+  latencyMs?: number;
+  promptTokens?: number | null;
+  completionTokens?: number | null;
+  totalTokens?: number | null;
+  output?: string;
+  message?: string;
+  detail?: string;
 }
 
 const GENERIC_FAILURE: AiChatFailure = {
@@ -46,7 +67,7 @@ function unwrapError(error: unknown, data: any): AiChatFailure {
   return GENERIC_FAILURE;
 }
 
-/** Provider-agnostic chat call. Never throws. */
+/** Provider-agnostic chat call (routes to Ollama). Never throws. */
 export async function aiChat(
   messages: AiMessage[],
   options: { model?: string; temperature?: number; maxTokens?: number } = {},
@@ -80,10 +101,33 @@ export async function aiHealth(): Promise<AiHealth> {
   try {
     const { data, error } = await supabase.functions.invoke("ai", { body: { action: "health" } });
     if (error || !data?.success) {
-      return { provider: "unknown", ok: false, model: "unknown", message: "Could not reach the AI service." };
+      return { provider: "ollama", ok: false, model: "unknown", message: "Could not reach the AI service." };
     }
     return data.data as AiHealth;
   } catch {
-    return { provider: "unknown", ok: false, model: "unknown", message: "Could not reach the AI service." };
+    return { provider: "ollama", ok: false, model: "unknown", message: "Could not reach the AI service." };
+  }
+}
+
+/** Admin connection test with latency + token metrics. Never throws, never returns secrets. */
+export async function aiTest(prompt: string): Promise<AiTestResult> {
+  try {
+    const { data, error } = await supabase.functions.invoke("ai", { body: { action: "test", prompt } });
+    if (error) {
+      return { ok: false, message: "Could not reach the AI service.", detail: error.message };
+    }
+    if (!data?.success) {
+      return {
+        ok: false,
+        message: String(data?.error?.message ?? "The AI endpoint did not respond."),
+        detail: data?.error?.detail ? String(data.error.detail) : undefined,
+        baseUrl: data?.data?.baseUrl,
+        model: data?.data?.model,
+        apiKeySet: data?.data?.apiKeySet,
+      };
+    }
+    return { ok: true, ...(data.data as Omit<AiTestResult, "ok">) };
+  } catch (e) {
+    return { ok: false, message: "Could not reach the AI service.", detail: e instanceof Error ? e.message : undefined };
   }
 }

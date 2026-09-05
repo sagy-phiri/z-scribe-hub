@@ -14,11 +14,13 @@ import FactLoadingScreen from "@/components/FactLoadingScreen";
 import ActiveNotes from "@/components/ActiveNotes";
 import SubtopicVideoRow from "@/components/SubtopicVideoRow";
 import { toast } from "sonner";
+import { loadUnifiedTopic } from "@/lib/syllabusChapters";
+import { buildLocalSummary } from "@/lib/localSummaryEngine";
 
 interface Props {
   subject: string;        // subject NAME (e.g. "Biology")
   topic: string;          // topic NAME
-  subtopic: string;
+  chapterName: string;
   subjectKey: string;     // key for videos/progress
   topicId: string;
   onClose: () => void;
@@ -128,7 +130,7 @@ const bold = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((p, i) =>
   p.startsWith("**") ? <strong key={i} className="text-primary font-semibold">{p.slice(2, -2)}</strong> : <span key={i}>{p}</span>
 );
 
-const InteractiveSummary = ({ subject, topic, subtopic, subjectKey, topicId, onClose, onPractice }: Props) => {
+const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, onClose, onPractice }: Props) => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<SummaryRow | null>(null);
@@ -162,17 +164,18 @@ const InteractiveSummary = ({ subject, topic, subtopic, subjectKey, topicId, onC
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const [{ data: sum }, { data: vis }] = await Promise.all([
+      const [{ data: sum }, { data: vis }, chapter] = await Promise.all([
         supabase.from("zscribe_summaries").select("*")
-          .eq("subject", subject).eq("topic", topic).eq("subtopic", subtopic)
+          .eq("subject", subject).eq("topic", topic).eq("subtopic", chapterName)
           .in("status", ["approved", "published", "needs_review", "ai_generated"])
           .maybeSingle(),
         supabase.from("zscribe_visuals").select("*")
-          .eq("subject", subject).eq("topic", topic).eq("subtopic", subtopic)
+          .eq("subject", subject).eq("topic", topic).eq("subtopic", chapterName)
           .in("status", ["approved", "published"]).order("sort_order"),
+        loadUnifiedTopic(subjectKey, topicId, topic).catch(() => null),
       ]);
       if (cancelled) return;
-      setSummary(sum as any);
+      setSummary((sum as any) || (chapter ? buildLocalSummary(chapter) : null));
       setVisuals((vis as any) || []);
 
       // Load student progress
@@ -185,13 +188,13 @@ const InteractiveSummary = ({ subject, topic, subtopic, subjectKey, topicId, onC
       // Mark summary read (legacy progress)
       if (user) {
         supabase.rpc("mark_summary_read" as any, {
-          p_user_id: user.id, p_subject_key: subjectKey, p_topic_id: topicId, p_subtopic: subtopic,
+            p_user_id: user.id, p_subject_key: subjectKey, p_topic_id: topicId, p_subtopic: chapterName,
         }).then(() => {});
       }
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [subject, topic, subtopic, subjectKey, topicId, user]);
+  }, [subject, topic, chapterName, subjectKey, topicId, user]);
 
   const persistProgress = async (sectionId: string) => {
     if (!user || !summary) return;
@@ -209,7 +212,7 @@ const InteractiveSummary = ({ subject, topic, subtopic, subjectKey, topicId, onC
     return (
       <div className="fixed inset-0 bg-foreground/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div className="bg-card rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden">
-          <FactLoadingScreen mode="summary" subjectKey={subjectKey} topicId={topicId} subtopic={subtopic} />
+          <FactLoadingScreen mode="summary" subjectKey={subjectKey} topicId={topicId} subtopic={chapterName} />
         </div>
       </div>
     );
@@ -224,10 +227,10 @@ const InteractiveSummary = ({ subject, topic, subtopic, subjectKey, topicId, onC
           </div>
           <h3 className="font-heading font-bold text-lg">This summary is being prepared</h3>
           <p className="text-sm text-muted-foreground">
-            The Z-Scribe team is crafting an interactive lesson for <strong>{subtopic}</strong>. Try another subtopic or come back soon.
+            The Z-Scribe team is crafting an interactive lesson for <strong>{chapterName}</strong>. Try another chapter or come back soon.
           </p>
           <div className="flex gap-2 pt-2">
-            <Button onClick={onPractice} variant="default" className="flex-1">Practise this subtopic</Button>
+            <Button onClick={onPractice} variant="default" className="flex-1">Practise this chapter</Button>
             <Button onClick={onClose} variant="outline">Close</Button>
           </div>
         </div>
@@ -247,7 +250,7 @@ const InteractiveSummary = ({ subject, topic, subtopic, subjectKey, topicId, onC
             <header className="px-4 py-3 border-b border-border bg-card/80 backdrop-blur sticky top-0 z-10">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="text-base font-heading font-bold truncate">{summary.title || subtopic}</h2>
+                  <h2 className="text-base font-heading font-bold truncate">{summary.title || chapterName}</h2>
                   <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
                     <Sparkles className="h-3 w-3" /> {summary.read_time_minutes || 5} min read · {progressPct}% complete
                   </p>
@@ -304,7 +307,7 @@ const InteractiveSummary = ({ subject, topic, subtopic, subjectKey, topicId, onC
             {/* Content */}
             <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
               {/* Videos */}
-              <SubtopicVideoRow subjectKey={subjectKey} topicId={topicId} subtopic={subtopic} />
+              <SubtopicVideoRow subjectKey={subjectKey} topicId={topicId} subtopic={chapterName} />
 
               {/* HOOK */}
               {summary.hook && (

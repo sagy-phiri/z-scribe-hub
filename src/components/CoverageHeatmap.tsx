@@ -23,20 +23,24 @@ const heatColor = (v: number) => {
   return `hsl(${hue} 70% 50% / ${0.15 + clamped * 0.45})`;
 };
 
-export default function CoverageHeatmap() {
-  const [subject, setSubject] = useState<string>("biology");
+export default function CoverageHeatmap({ selectedSubject }: { selectedSubject?: string }) {
+  const [subject, setSubject] = useState<string>(selectedSubject || "biology");
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
   const [subjects, setSubjects] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (selectedSubject) setSubject(selectedSubject);
+  }, [selectedSubject]);
 
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from("syllabus_content_points").select("subject_key");
       const uniq = Array.from(new Set((data ?? []).map((r: any) => r.subject_key))).sort();
       setSubjects(uniq);
-      if (uniq.length && !uniq.includes(subject)) setSubject(uniq[0]);
+      if (!selectedSubject && uniq.length && !uniq.includes(subject)) setSubject(uniq[0]);
     })();
-  }, []);
+  }, [selectedSubject, subject]);
 
   useEffect(() => {
     if (!subject) return;
@@ -62,8 +66,8 @@ export default function CoverageHeatmap() {
     <Card>
       <CardContent className="p-4 sm:p-6 space-y-4">
         <div className="flex items-center gap-3 flex-wrap">
-          <div className="text-sm font-medium">Subject</div>
-          <Select value={subject} onValueChange={setSubject}>
+          {!selectedSubject && <div className="text-sm font-medium">Subject</div>}
+          {!selectedSubject && <Select value={subject} onValueChange={setSubject}>
             <SelectTrigger className="w-56 h-9">
               <SelectValue />
             </SelectTrigger>
@@ -72,7 +76,8 @@ export default function CoverageHeatmap() {
                 <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
               ))}
             </SelectContent>
-          </Select>
+          </Select>}
+          {selectedSubject && <div className="text-sm font-medium">{selectedSubject}</div>}
           {loading && <span className="text-xs text-muted-foreground">Loading…</span>}
           <div className="ml-auto text-xs text-muted-foreground flex items-center gap-2">
             <span>Low</span>

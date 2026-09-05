@@ -14,6 +14,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Sparkles, RefreshCcw, Save, Eye, CheckCircle2, Shield, Image as ImageIcon, Plus, Trash2 } from "lucide-react";
+import { loadUnifiedChapter } from "@/lib/syllabusChapters";
+import { buildLocalSummary } from "@/lib/localSummaryEngine";
+import { syllabusProviders } from "@/data/syllabusProviders";
 
 type SectionKey =
   | "hook" | "big_idea" | "simple_explanation" | "key_definitions"
@@ -91,12 +94,23 @@ const SummaryStudio = () => {
   const generateFull = async () => {
     if (!subjectName || !topicName || !subtopic) return toast.error("Pick subject, topic, and subtopic first");
     setBusy(true);
-    const { data, error } = await supabase.functions.invoke("generate-interactive-summary", {
-      body: { subject: subjectName, topic: topicName, subtopic, force: true },
-    });
+    const chapter = await loadUnifiedChapter(subjectKey, topicId, subtopic).catch(() => null);
+    const localSummary = chapter ? buildLocalSummary(chapter) : null;
+    if (!localSummary) {
+      setBusy(false);
+      return toast.error("No syllabus content points are available for this chapter");
+    }
+    const { data, error } = await supabase.from("zscribe_summaries").upsert({
+      subject: subjectName,
+      topic: topicName,
+      subtopic,
+      ...localSummary,
+      status: "needs_review",
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "subject,topic,subtopic" }).select().maybeSingle();
     setBusy(false);
-    if (error || data?.error) return toast.error(data?.error || error?.message || "Generation failed");
-    setSummary(data.summary);
+    if (error) return toast.error(error.message || "Generation failed");
+    setSummary(data);
     toast.success("Summary generated");
     refreshList();
   };
@@ -104,12 +118,18 @@ const SummaryStudio = () => {
   const regenerate = async (section: SectionKey) => {
     if (!summary) return toast.error("Generate the full summary first");
     setRegenSection(section);
-    const { data, error } = await supabase.functions.invoke("generate-interactive-summary", {
-      body: { subject: subjectName, topic: topicName, subtopic, section },
-    });
+    const chapter = await loadUnifiedChapter(subjectKey, topicId, subtopic).catch(() => null);
+    const localSummary = chapter ? buildLocalSummary(chapter) : null;
+    if (!localSummary || !(section in localSummary)) {
+      setRegenSection(null);
+      return toast.error("This local section cannot be regenerated from the syllabus data");
+    }
+    const { data, error } = await supabase.from("zscribe_summaries")
+      .update({ [section]: (localSummary as any)[section], generated_by_provider: "local", generated_by_model: "syllabus-parser", status: "needs_review", updated_at: new Date().toISOString() })
+      .eq("id", summary.id).select().maybeSingle();
     setRegenSection(null);
-    if (error || data?.error) return toast.error(data?.error || "Regenerate failed");
-    setSummary(data.summary);
+    if (error) return toast.error(error.message || "Regenerate failed");
+    setSummary(data);
     toast.success(`Regenerated ${SECTION_LABELS[section]}`);
   };
 
@@ -187,9 +207,10 @@ const SummaryStudio = () => {
             <Select value={subjectKey} onValueChange={setSubjectKey}>
               <SelectTrigger><SelectValue placeholder="Subject" /></SelectTrigger>
               <SelectContent>
-                {Object.entries(SUBJECTS_DATA).map(([k, s]) => (
-                  <SelectItem key={k} value={k}>{s.name}</SelectItem>
-                ))}
+                {syllabusProviders.flatMap((provider) => provider.subjectKeys.map((k) => {
+                  const s = SUBJECTS_DATA[k];
+                  return <SelectItem key={k} value={k}>{provider.name}: {s.name}</SelectItem>;
+                }))}
               </SelectContent>
             </Select>
             <Select value={topicId} onValueChange={setTopicId} disabled={!subject}>
@@ -419,7 +440,7 @@ const SummaryStudio = () => {
 
       {showPreview && subtopic && (
         <InteractiveSummary
-          subject={subjectName} topic={topicName} subtopic={subtopic}
+          subject={subjectName} topic={topicName} chapterName={subtopic}
           subjectKey={subjectKey} topicId={topicId}
           onClose={() => setShowPreview(false)}
           onPractice={() => setShowPreview(false)}

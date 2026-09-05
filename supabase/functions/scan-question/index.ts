@@ -61,23 +61,8 @@ serve(async (req) => {
       return json(200, { fallback: true, message: "Could not read the image. Please type your question." });
     }
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) return json(200, { fallback: true, message: "Could not read the image." });
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
-          { role: "system", content: "Extract the question text from this image. Reply with just the question, nothing else." },
-          { role: "user", content: [{ type: "text", text: "Extract the question text." }, { type: "image_url", image_url: { url: image } }] },
-        ],
-      }),
-    });
-    if (!res.ok) return json(200, { fallback: true, message: "Could not read the image." });
-    const data = await res.json();
-    const text = data.choices?.[0]?.message?.content ?? "";
-    return json(200, { source: "vision", text, needs_review: true });
+    // Vision AI removed: the Ollama text model cannot read images.
+    return json(200, { fallback: true, message: "Image reading is unavailable. Please type your question." });
   } catch (e) {
     console.error(e);
     return json(200, { fallback: true, message: "Could not process the image." });

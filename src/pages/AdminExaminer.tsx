@@ -7,12 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { RefreshCcw, Zap, Activity, Layers, ShieldCheck, Flame, FileText } from "lucide-react";
 import CoverageHeatmap from "@/components/CoverageHeatmap";
 import ExaminerReport from "@/components/ExaminerReport";
 import SeedSubjectCard from "@/components/SeedSubjectCard";
+import { subjects } from "@/data/subjects";
 
 type EngineState = {
   running: boolean;
@@ -20,6 +22,7 @@ type EngineState = {
   daily_job_budget: number;
   jobs_processed_today: number;
   last_tick_at: string | null;
+  autonomous_subject_key?: string | null;
 };
 
 type JobRow = {
@@ -58,17 +61,19 @@ export default function AdminExaminer() {
   const [budgetInput, setBudgetInput] = useState<string>("");
   const [refreshing, setRefreshing] = useState(false);
   const [triggering, setTriggering] = useState<string | null>(null);
+  const [selectedSubject, setSelectedSubject] = useState("biology");
 
   const load = useCallback(async () => {
     setRefreshing(true);
     try {
       const [{ data: st }, jobs, cov, ass] = await Promise.all([
         supabase.from("autonomous_engine_state").select("*").eq("id", 1).maybeSingle(),
-        supabase.from("question_generation_jobs").select("stage,status"),
-        supabase.from("syllabus_coverage").select("subject,approved_count,coverage_score,assessments_count"),
+        supabase.from("question_generation_jobs").select("stage,status").eq("subject", selectedSubject),
+        supabase.from("syllabus_coverage").select("subject,approved_count,coverage_score,assessments_count").eq("subject", selectedSubject),
         supabase
           .from("assessment_objects")
           .select("id,subject,topic,subtopic,title,status,difficulty,total_marks,qa_score,created_at")
+          .eq("subject", selectedSubject)
           .order("created_at", { ascending: false })
           .limit(20),
       ]);
@@ -76,6 +81,7 @@ export default function AdminExaminer() {
       if (st) {
         setState(st as any);
         setBudgetInput(String((st as any).daily_job_budget ?? 40));
+        if ((st as any).autonomous_subject_key) setSelectedSubject((st as any).autonomous_subject_key);
       }
 
       // Aggregate job stats
@@ -118,7 +124,7 @@ export default function AdminExaminer() {
     } finally {
       setRefreshing(false);
     }
-  }, []);
+  }, [selectedSubject]);
 
   useEffect(() => {
     if (!adminLoading && isSuperAdmin) load();
@@ -161,6 +167,15 @@ export default function AdminExaminer() {
     } finally {
       setTriggering(null);
     }
+  };
+
+  const selectSubject = async (subject: string) => {
+    setSelectedSubject(subject);
+    const { error } = await supabase
+      .from("autonomous_engine_state")
+      .update({ autonomous_subject_key: subject, updated_at: new Date().toISOString() })
+      .eq("id", 1);
+    if (error) toast.error(`Could not save background subject: ${error.message}`);
   };
 
   if (adminLoading) return <LivingLayout><div className="p-8 text-center">Loading…</div></LivingLayout>;
@@ -225,11 +240,21 @@ export default function AdminExaminer() {
               <Zap className="w-4 h-4" /> Manual Triggers
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("autonomous-orchestrator")}>
-              {triggering === "autonomous-orchestrator" ? "Ticking…" : "Run orchestrator tick"}
+          <CardContent className="flex flex-wrap items-center gap-2">
+            <Select value={selectedSubject} onValueChange={selectSubject}>
+              <SelectTrigger className="w-64" aria-label="Subject for question generation">
+                <SelectValue placeholder="Choose subject" />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(subjects).map(([key, subject]) => (
+                  <SelectItem key={key} value={key}>{subject.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("autonomous-orchestrator", { subject: selectedSubject })}>
+              {triggering === "autonomous-orchestrator" ? "Generating…" : "Generate selected subject"}
             </Button>
-            <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("assessment-engine", { limit: 3 })}>
+            <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("assessment-engine", { limit: 3, subject: selectedSubject })}>
               {triggering === "assessment-engine" ? "Working…" : "Process 3 jobs"}
             </Button>
             <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("ingest-syllabus-chunked", { action: "process", limit: 2 })}>
@@ -251,8 +276,8 @@ export default function AdminExaminer() {
             <TabsTrigger value="seed">Seed subject</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="heatmap" className="mt-4"><CoverageHeatmap /></TabsContent>
-          <TabsContent value="report" className="mt-4"><ExaminerReport /></TabsContent>
+          <TabsContent value="heatmap" className="mt-4"><CoverageHeatmap selectedSubject={selectedSubject} /></TabsContent>
+          <TabsContent value="report" className="mt-4"><ExaminerReport selectedSubject={selectedSubject} /></TabsContent>
           <TabsContent value="seed" className="mt-4"><SeedSubjectCard /></TabsContent>
 
           <TabsContent value="jobs" className="mt-4">

@@ -27,6 +27,14 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
     const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+    const body = await req.json().catch(() => ({}));
+    const requestedSubject = typeof body.subject === "string" ? body.subject.trim() : "";
+    const { data: configuredState } = await admin
+      .from("autonomous_engine_state")
+      .select("autonomous_subject_key")
+      .eq("id", 1)
+      .maybeSingle();
+    const subject = requestedSubject || configuredState?.autonomous_subject_key || "";
     const { data: state } = await admin.from("autonomous_engine_state").select("*").eq("id", 1).single();
     if (!state?.running) return json(200, { ok: true, skipped: "paused", reason: state?.paused_reason });
 
@@ -36,7 +44,8 @@ Deno.serve(async (req) => {
     let processed = state.jobs_processed_today ?? 0;
     if (lastDay !== today) processed = 0;
 
-    if (processed >= state.daily_job_budget) {
+    const continuous = Boolean(state.continuous_generation && (subject || state.autonomous_subject_key));
+    if (!continuous && processed >= state.daily_job_budget) {
       return json(200, { ok: true, skipped: "budget exhausted", processed });
     }
 
@@ -51,10 +60,11 @@ Deno.serve(async (req) => {
     //    coverage_score first, then lowest approved_count, then oldest updated coverage.
     //    Priority score inversely proportional to coverage so scarce topics jump the queue.
     const { data: needy } = await admin.rpc("compute_ai_mode");
-    if (needy === "full" && processed < state.daily_job_budget) {
+    if (needy === "full" && (continuous || processed < state.daily_job_budget)) {
       const { data: lowCov } = await admin
         .from("syllabus_content_points")
         .select("id, subject_key, topic_id, subtopic, syllabus_coverage:syllabus_coverage!left(approved_count, coverage_score, updated_at)")
+        .eq(subject ? "subject_key" : "is_active", subject || true)
         .limit(400);
       const ranked = (lowCov ?? [])
         .map((r: any) => {
@@ -80,12 +90,12 @@ Deno.serve(async (req) => {
     }
 
     // 3) Assessment engine tick — process up to 2 jobs per tick (each Gemini call takes seconds)
-    const eng = await call("assessment-engine", { limit: 2 });
+    const eng = await call("assessment-engine", { limit: 2, ...(subject ? { subject } : {}) });
     results.push({ engine: eng.body });
     processed += 2;
 
     // 4) Self-improvement tick — revise flagged assessments (data-driven + AI)
-    if (processed < state.daily_job_budget) {
+    if (continuous || processed < state.daily_job_budget) {
       const imp = await call("assessment-improve", { limit: 1 });
       results.push({ improve: imp.body });
       processed += 1;

@@ -14,7 +14,7 @@ import Seo from "@/components/Seo";
 const Subjects = () => {
   const { user } = useAuth();
   const { profile } = useProfile();
-  const [active, setActive] = useState<{ subjectKey: string; subjectName: string; topicId: string; topicName: string; subtopic: string } | null>(null);
+  const [active, setActive] = useState<{ subjectKey: string; subjectName: string; topicId: string; topicName: string } | null>(null);
   const [practiceInfo, setPracticeInfo] = useState<{ subjectKey: string; topicId: string; subtopic: string } | null>(null);
 
   const selectedKeys = profile?.selected_subjects || [];
@@ -36,13 +36,11 @@ const Subjects = () => {
     }
   };
 
-  const handleSubtopicClick = async (subjectName: string, topicName: string, subtopic: string) => {
+  const handleTopicClick = async (subjectName: string, topicName: string, topicId: string) => {
     const entry = Object.entries(subjects).find(([_, s]) => s.name === subjectName);
     if (!entry) return;
-    const [subjectKey, subject] = entry;
-    const topic = subject.topics.find((t) => t.name === topicName);
-    if (!topic) return;
-    setActive({ subjectKey, subjectName, topicId: topic.id, topicName, subtopic });
+    const [subjectKey] = entry;
+    setActive({ subjectKey, subjectName, topicId, topicName });
     startTimeTracking(subjectKey);
   };
 
@@ -81,7 +79,7 @@ const Subjects = () => {
           <div className="space-y-2">
             {filteredSubjects.map(([key, subject], i) => (
               <motion.div key={key} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-                <SubjectCard subjectKey={key} subject={subject} onSubtopicClick={handleSubtopicClick} />
+                <SubjectCard subjectKey={key} subject={subject} onTopicClick={handleTopicClick} />
               </motion.div>
             ))}
           </div>
@@ -93,12 +91,12 @@ const Subjects = () => {
         <InteractiveSummary
           subject={active.subjectName}
           topic={active.topicName}
-          subtopic={active.subtopic}
+          chapterName={active.topicName}
           subjectKey={active.subjectKey}
           topicId={active.topicId}
           onClose={() => setActive(null)}
           onPractice={() => {
-            setPracticeInfo({ subjectKey: active.subjectKey, topicId: active.topicId, subtopic: active.subtopic });
+            setPracticeInfo({ subjectKey: active.subjectKey, topicId: active.topicId, subtopic: active.topicName });
             setActive(null);
           }}
         />

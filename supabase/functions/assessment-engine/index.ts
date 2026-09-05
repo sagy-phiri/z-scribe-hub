@@ -14,26 +14,11 @@ const corsHeaders = {
 const json = (s: number, b: unknown) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-const LOVABLE_KEY = Deno.env.get("LOVABLE_API_KEY")!;
-const MODEL = "google/gemini-2.5-flash";
+import { ollamaJson, ollamaModel } from "../_shared/ollama.ts";
+const MODEL = ollamaModel();
 
 async function ai(system: string, user: string): Promise<any> {
-  const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Lovable-API-Key": LOVABLE_KEY },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [{ role: "system", content: system }, { role: "user", content: user }],
-      response_format: { type: "json_object" },
-    }),
-  });
-  if (!r.ok) throw new Error(`gateway ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const d = await r.json();
-  const t = d.choices?.[0]?.message?.content ?? "";
-  try { return JSON.parse(t); } catch {
-    const m = t.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]);
-    throw new Error("bad JSON");
-  }
+  return await ollamaJson(system, user);
 }
 
 // --- BLUEPRINT ---
@@ -214,16 +199,19 @@ Deno.serve(async (req) => {
 
     const body = req.body ? await req.json().catch(() => ({})) : {};
     const limit = Math.min(body.limit ?? 1, 3);
+    const subject = typeof body.subject === "string" ? body.subject.trim() : "";
 
     // Pull pending jobs — prioritise low priority number first (lower = more important),
     // then oldest.
-    const { data: jobs } = await admin.from("question_generation_jobs")
+    let jobsQuery = admin.from("question_generation_jobs")
       .select("*, cp:syllabus_content_points!inner(*)")
       .eq("status", "pending")
       .in("stage", ["blueprint", "assess", "qa"])
       .order("priority", { ascending: true })
       .order("created_at", { ascending: true })
       .limit(limit);
+    if (subject) jobsQuery = jobsQuery.eq("subject", subject);
+    const { data: jobs } = await jobsQuery;
 
     if (!jobs?.length) return json(200, { ok: true, processed: 0, message: "no pending jobs" });
 
