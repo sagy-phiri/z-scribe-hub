@@ -122,7 +122,7 @@ const Settings = () => {
 
   return (
     <div className="min-h-screen bg-background pb-20">
-      <div className="max-w-xl mx-auto px-4 pt-4 space-y-5">
+      <div className="w-full max-w-xl md:max-w-3xl mx-auto px-4 sm:px-6 pt-4 md:pt-8 space-y-5">
         {/* Header */}
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -228,7 +228,7 @@ const Settings = () => {
               </button>
             </div>
             <p className="text-[11px] text-muted-foreground">Select all subjects you are studying.</p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {Object.entries(subjects).map(([key, s]) => {
                 const active = selectedSubjects.includes(key);
                 return (

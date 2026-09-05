@@ -53,7 +53,7 @@ const Subjects = () => {
         description="Browse LGCSE subjects and open interactive Z-Scribe summaries with practice questions."
         path="/subjects"
       />
-      <div className="max-w-4xl mx-auto px-4 py-6 space-y-4">
+      <div className="w-full max-w-4xl xl:max-w-5xl mx-auto px-0 sm:px-2 py-6 space-y-4">
         <motion.div className="flex items-center gap-3 mb-2" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
           <div className="bg-primary/10 rounded-xl p-2.5">
             <BookOpen className="h-5 w-5 text-primary" />

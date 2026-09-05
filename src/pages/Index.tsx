@@ -223,7 +223,7 @@ const Index = () => {
         <div className="absolute top-[55%] left-1/3 h-60 w-60 rounded-full bg-cyan-200/30 blur-3xl" />
       </div>
 
-      <div className="max-w-xl mx-auto px-4 pt-5 space-y-5">
+      <div className="w-full max-w-xl md:max-w-3xl lg:max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 md:pt-8 space-y-5 md:space-y-6">
         {/* Header */}
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -259,7 +259,7 @@ const Index = () => {
 
         {/* Greeting */}
         <section className="pt-1">
-          <h1 className="text-[28px] leading-tight font-heading font-bold text-slate-900">
+          <h1 className="text-[26px] sm:text-3xl md:text-4xl leading-tight font-heading font-bold text-slate-900">
             Hey, {firstName} <span className="inline-block animate-float">👋</span>
           </h1>
           <p className="text-[13px] text-slate-500 mt-1">Your personal academic command center.</p>
@@ -290,7 +290,7 @@ const Index = () => {
         )}
 
         {/* Quick actions */}
-        <section className="grid grid-cols-4 gap-2.5">
+        <section className="grid grid-cols-4 gap-2.5 md:gap-4">
           {quickActions.map((a) => (
             <button
               key={a.label}
@@ -374,7 +374,7 @@ const Index = () => {
         </motion.section>
 
         {/* Mistake + Streak */}
-        <section className="grid grid-cols-2 gap-3">
+        <section className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
           <div className="rounded-3xl bg-white border border-slate-100 p-4 shadow-sm">
             <div className="flex items-center gap-1.5 mb-2">
               <span className="h-7 w-7 rounded-xl bg-red-50 flex items-center justify-center">
@@ -427,7 +427,7 @@ const Index = () => {
         </section>
 
         {/* Stats */}
-        <section className="grid grid-cols-4 gap-2.5">
+        <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 md:gap-4">
           {[
             { icon: Flame, value: stats.streak, label: "Day streak", tint: "text-orange-500", bg: "bg-orange-50" },
             { icon: CheckCircle2, value: stats.correct, label: "Corrected", tint: "text-blue-600", bg: "bg-blue-50" },

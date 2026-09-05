@@ -15,7 +15,7 @@ const LivingLayout = ({ children }: { children: ReactNode }) => {
       <FloatingNav />
 
       {/* Main content */}
-      <main className="relative z-10 min-h-screen">
+      <main className="relative z-10 min-h-screen w-full mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
         <PageTransition>
           {children}
         </PageTransition>
