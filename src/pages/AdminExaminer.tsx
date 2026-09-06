@@ -192,6 +192,8 @@ export default function AdminExaminer() {
   const running = state?.running ?? false;
   const budget = state?.daily_job_budget ?? 0;
   const usedToday = state?.jobs_processed_today ?? 0;
+  const isAllSubjects = selectedSubject === ALL_SUBJECTS;
+
 
   return (
     <LivingLayout>
@@ -266,8 +268,11 @@ export default function AdminExaminer() {
             <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("assessment-engine", { limit: 3, ...(isAllSubjects ? {} : { subject: selectedSubject }) })}>
               {triggering === "assessment-engine" ? "Working…" : "Process 3 jobs"}
             </Button>
-
+            <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("ingest-syllabus-chunked", { action: "process", limit: 2 })}>
+              {triggering === "ingest-syllabus-chunked" ? "Ingesting…" : "Ingest 2 chunks"}
+            </Button>
             <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("assessment-improve", { limit: 2 })}>
+
               {triggering === "assessment-improve" ? "Improving…" : "Self-improve (revise + retire)"}
             </Button>
           </CardContent>
