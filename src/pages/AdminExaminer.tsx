@@ -65,22 +65,26 @@ export default function AdminExaminer() {
   const [budgetInput, setBudgetInput] = useState<string>("");
   const [refreshing, setRefreshing] = useState(false);
   const [triggering, setTriggering] = useState<string | null>(null);
-  const [selectedSubject, setSelectedSubject] = useState("biology");
+  const [selectedSubject, setSelectedSubject] = useState(ALL_SUBJECTS);
 
   const load = useCallback(async () => {
     setRefreshing(true);
+    const all = selectedSubject === ALL_SUBJECTS;
     try {
+      const jobsQuery = supabase.from("question_generation_jobs").select("stage,status");
+      const covQuery = supabase.from("syllabus_coverage").select("subject,approved_count,coverage_score,assessments_count");
+      const assQuery = supabase
+        .from("assessment_objects")
+        .select("id,subject,topic,subtopic,title,status,difficulty,total_marks,qa_score,created_at")
+        .order("created_at", { ascending: false })
+        .limit(20);
       const [{ data: st }, jobs, cov, ass] = await Promise.all([
         supabase.from("autonomous_engine_state").select("*").eq("id", 1).maybeSingle(),
-        supabase.from("question_generation_jobs").select("stage,status").eq("subject", selectedSubject),
-        supabase.from("syllabus_coverage").select("subject,approved_count,coverage_score,assessments_count").eq("subject", selectedSubject),
-        supabase
-          .from("assessment_objects")
-          .select("id,subject,topic,subtopic,title,status,difficulty,total_marks,qa_score,created_at")
-          .eq("subject", selectedSubject)
-          .order("created_at", { ascending: false })
-          .limit(20),
+        all ? jobsQuery : jobsQuery.eq("subject", selectedSubject),
+        all ? covQuery : covQuery.eq("subject", selectedSubject),
+        all ? assQuery : assQuery.eq("subject", selectedSubject),
       ]);
+
 
       if (st) {
         setState(st as any);
