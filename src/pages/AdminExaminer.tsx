@@ -285,7 +285,7 @@ export default function AdminExaminer() {
             <TabsTrigger value="jobs"><Layers className="w-4 h-4 mr-1" /> Jobs</TabsTrigger>
             <TabsTrigger value="coverage"><ShieldCheck className="w-4 h-4 mr-1" /> Coverage</TabsTrigger>
             <TabsTrigger value="recent">Recent</TabsTrigger>
-            <TabsTrigger value="seed">Seed subject</TabsTrigger>
+            <TabsTrigger value="seed">Subjects setup</TabsTrigger>
           </TabsList>
 
           <TabsContent value="heatmap" className="mt-4"><CoverageHeatmap selectedSubject={selectedSubject} /></TabsContent>
