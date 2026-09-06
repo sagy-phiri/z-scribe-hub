@@ -104,10 +104,12 @@ const SummaryStudio = () => {
       subject: subjectName,
       topic: topicName,
       subtopic,
+      short_summary: (localSummary as any).short_summary ?? (localSummary as any).big_idea ?? "",
       ...localSummary,
       status: "needs_review",
       updated_at: new Date().toISOString(),
-    }, { onConflict: "subject,topic,subtopic" }).select().maybeSingle();
+    } as any, { onConflict: "subject,topic,subtopic" }).select().maybeSingle();
+
     setBusy(false);
     if (error) return toast.error(error.message || "Generation failed");
     setSummary(data);
