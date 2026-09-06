@@ -288,9 +288,10 @@ export default function AdminExaminer() {
             <TabsTrigger value="seed">Subjects setup</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="heatmap" className="mt-4"><CoverageHeatmap selectedSubject={selectedSubject} /></TabsContent>
-          <TabsContent value="report" className="mt-4"><ExaminerReport selectedSubject={selectedSubject} /></TabsContent>
-          <TabsContent value="seed" className="mt-4"><SeedSubjectCard /></TabsContent>
+          <TabsContent value="heatmap" className="mt-4"><CoverageHeatmap selectedSubject={isAllSubjects ? undefined : selectedSubject} /></TabsContent>
+          <TabsContent value="report" className="mt-4"><ExaminerReport selectedSubject={isAllSubjects ? undefined : selectedSubject} /></TabsContent>
+          <TabsContent value="seed" className="mt-4 space-y-4"><SeedAllSubjectsCard /><SeedSubjectCard /></TabsContent>
+
 
           <TabsContent value="jobs" className="mt-4">
             <Card>
