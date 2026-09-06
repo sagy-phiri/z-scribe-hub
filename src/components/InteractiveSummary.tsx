@@ -543,7 +543,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
       </AnimatePresence>
 
       {showNotes && (
-        <ActiveNotes subjectKey={subjectKey} topicId={topicId} subtopic={subtopic} onClose={() => setShowNotes(false)} />
+        <ActiveNotes subjectKey={subjectKey} topicId={topicId} subtopic={chapterName} onClose={() => setShowNotes(false)} />
       )}
     </>
   );
