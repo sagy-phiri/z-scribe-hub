@@ -5,6 +5,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { callWithFallback, isCreditsExhaustedError } from "../_shared/ai-providers.ts";
+import { getSubjectConfig, normalizeSubjectKey } from "../_shared/subject-config.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -242,12 +243,13 @@ function validateQuestion(q: any, bp: Blueprint): string[] {
 }
 
 // ---------- Prompt ----------
-function buildPrompt(bp: Blueprint, includeVisuals: boolean, previous: string[]): string {
+function buildPrompt(bp: Blueprint, includeVisuals: boolean, previous: string[], subject: string): string {
   const sp = bp.syllabus_point;
   const tmpl = bp.template;
-  return `You are a Biology examiner and marking scheme writer for LGCSE Biology (Lesotho).
+  const config = getSubjectConfig(subject);
+  return `You are a ${config.name} examiner and marking scheme writer for LGCSE ${config.name} (Lesotho).
 
-You are NOT inventing the structure. You are filling this blueprint to create ONE original LGCSE-style Biology question.
+You are NOT inventing the structure. You are filling this blueprint to create ONE original LGCSE-style ${config.name} question.
 
 Rules — read carefully:
 - Do not copy ECoL past paper wording.
@@ -395,7 +397,9 @@ Deno.serve(async (req) => {
     if (!isAdmin) return jsonResp({ success: false, error: "Admin access required" }, 403);
 
     const body = (await req.json()) as Body;
-    const subject = "Biology"; // forced
+    const requestedSubject = String(body.subject || "biology").trim();
+    const subject = normalizeSubjectKey(requestedSubject || "biology");
+    const subjectConfig = getSubjectConfig(subject);
     const topic = String(body.topic || "").trim();
     const topicId = String(body.topicId || "").trim();
     const subtopic = String(body.subtopic || "").trim();
@@ -412,7 +416,7 @@ Deno.serve(async (req) => {
       let q = admin
         .from("syllabus_content_points")
         .select("*")
-        .eq("subject_key", "biology")
+        .eq("subject_key", subject)
         .ilike("subtopic", subtopic)
         .eq("is_active", true)
         .order("sort_order", { ascending: true });
@@ -451,7 +455,7 @@ Deno.serve(async (req) => {
     if (points.length === 0) {
       return jsonResp({
         success: false,
-        error: `No syllabus points found for Biology > ${topic} > ${subtopic}. Seed syllabus_content_points first.`,
+        error: `No syllabus points found for ${subjectConfig.name} > ${topic} > ${subtopic}. Seed syllabus_content_points first.`,
       }, 400);
     }
 
@@ -502,11 +506,11 @@ Deno.serve(async (req) => {
     for (const bp of blueprints) {
       try {
         // First pass
-        let raw = await aiCall(buildPrompt(bp, includeVisuals, previousTexts));
+        let raw = await aiCall(buildPrompt(bp, includeVisuals, previousTexts, subject));
         let parsed = extractJson(raw);
         if (!parsed) {
           // Repair once
-          raw = await aiCall(buildPrompt(bp, includeVisuals, previousTexts) + "\n\nIMPORTANT: previous output was not valid JSON. Return ONLY the JSON object.");
+          raw = await aiCall(buildPrompt(bp, includeVisuals, previousTexts, subject) + "\n\nIMPORTANT: previous output was not valid JSON. Return ONLY the JSON object.");
           parsed = extractJson(raw);
         }
         if (!parsed) {
@@ -525,7 +529,7 @@ Deno.serve(async (req) => {
         let errors = validateQuestion(parsed, bp);
         if (errors.length > 0) {
           // Repair once with errors fed back
-          const repairPrompt = buildPrompt(bp, includeVisuals, previousTexts)
+          const repairPrompt = buildPrompt(bp, includeVisuals, previousTexts, subject)
             + `\n\nThe previous attempt was rejected for these reasons:\n${errors.map((e) => `- ${e}`).join("\n")}\nFix ALL of these and return only valid JSON.`;
           const raw2 = await aiCall(repairPrompt);
           const parsed2 = extractJson(raw2);
@@ -554,7 +558,7 @@ Deno.serve(async (req) => {
         const dup = previousTexts.find((prev) => similarityHigh(prev, fp));
         if (dup) {
           // Try one rewrite
-          const rewritePrompt = buildPrompt(bp, includeVisuals, previousTexts)
+          const rewritePrompt = buildPrompt(bp, includeVisuals, previousTexts, subject)
             + `\n\nThe previous attempt is too similar to a question already in this run. Rewrite using a clearly different angle, scenario, or numbers, while still testing the same content point.`;
           const raw3 = await aiCall(rewritePrompt);
           const parsed3 = extractJson(raw3);

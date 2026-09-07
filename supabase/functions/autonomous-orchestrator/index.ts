@@ -6,6 +6,8 @@
 //   4. Advance a slice of question_generation_jobs through the assessment engine.
 //   5. Update engine state.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { ollamaHealth } from "../_shared/ollama.ts";
+import { pickNextSubjectJob } from "../_shared/autonomous-queue.ts";
 
 const corsHeaders = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const json = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -34,8 +36,32 @@ Deno.serve(async (req) => {
       .select("autonomous_subject_key")
       .eq("id", 1)
       .maybeSingle();
-    const subject = requestedSubject || configuredState?.autonomous_subject_key || "";
     const { data: state } = await admin.from("autonomous_engine_state").select("*").eq("id", 1).single();
+    const health = await ollamaHealth();
+    if (!health.ok) {
+      await admin.from("autonomous_engine_state").update({
+        running: false,
+        paused_reason: "Ollama unavailable",
+        updated_at: new Date().toISOString(),
+      }).eq("id", 1);
+      return json(200, { ok: true, skipped: "ollama unavailable", reason: health.message, health });
+    }
+
+    const { data: pendingJobs } = await admin
+      .from("question_generation_jobs")
+      .select("id, subject, created_at, priority")
+      .eq("status", "pending")
+      .order("created_at", { ascending: true })
+      .limit(200);
+
+    const selectedQueueSubject = pickNextSubjectJob((pendingJobs ?? []).map((job: any) => ({
+      id: String(job.id),
+      subject: String(job.subject ?? "unknown"),
+      created_at: String(job.created_at ?? new Date().toISOString()),
+      priority: Number(job.priority ?? 0),
+    })))?.subject ?? "";
+
+    const subject = requestedSubject || configuredState?.autonomous_subject_key || selectedQueueSubject || "";
     if (!state?.running) return json(200, { ok: true, skipped: "paused", reason: state?.paused_reason });
 
     // Reset daily counter if new day
