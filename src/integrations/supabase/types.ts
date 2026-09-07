@@ -687,31 +687,67 @@ export type Database = {
       }
       autonomous_engine_state: {
         Row: {
+          autonomous_subject_key: string | null
+          concurrency: number
+          continuous_generation: boolean
+          current_job: Json | null
           daily_job_budget: number
           id: number
           jobs_processed_today: number
           last_tick_at: string | null
+          max_attempts: number
+          ollama_checked_at: string | null
+          ollama_ok: boolean | null
           paused_reason: string | null
+          quality_threshold: number
+          rotation_index: number
           running: boolean
+          stale_minutes: number
           updated_at: string
+          worker_message: string | null
+          worker_status: string
         }
         Insert: {
+          autonomous_subject_key?: string | null
+          concurrency?: number
+          continuous_generation?: boolean
+          current_job?: Json | null
           daily_job_budget?: number
           id?: number
           jobs_processed_today?: number
           last_tick_at?: string | null
+          max_attempts?: number
+          ollama_checked_at?: string | null
+          ollama_ok?: boolean | null
           paused_reason?: string | null
+          quality_threshold?: number
+          rotation_index?: number
           running?: boolean
+          stale_minutes?: number
           updated_at?: string
+          worker_message?: string | null
+          worker_status?: string
         }
         Update: {
+          autonomous_subject_key?: string | null
+          concurrency?: number
+          continuous_generation?: boolean
+          current_job?: Json | null
           daily_job_budget?: number
           id?: number
           jobs_processed_today?: number
           last_tick_at?: string | null
+          max_attempts?: number
+          ollama_checked_at?: string | null
+          ollama_ok?: boolean | null
           paused_reason?: string | null
+          quality_threshold?: number
+          rotation_index?: number
           running?: boolean
+          stale_minutes?: number
           updated_at?: string
+          worker_message?: string | null
+          worker_status?: string
         }
         Relationships: []
       }
@@ -1439,15 +1475,19 @@ export type Database = {
       question_generation_jobs: {
         Row: {
           attempts: number
+          claimed_at: string | null
+          claimed_by: string | null
           completed_at: string | null
           content_point_id: string
           created_at: string
           difficulty_mix: Json | null
           id: string
+          job_kind: string
           last_error: string | null
           last_run_at: string | null
           payload: Json
           priority: number
+          quality_score: number | null
           stage: string
           status: string
           subject: string
@@ -1458,15 +1498,19 @@ export type Database = {
         }
         Insert: {
           attempts?: number
+          claimed_at?: string | null
+          claimed_by?: string | null
           completed_at?: string | null
           content_point_id: string
           created_at?: string
           difficulty_mix?: Json | null
           id?: string
+          job_kind?: string
           last_error?: string | null
           last_run_at?: string | null
           payload?: Json
           priority?: number
+          quality_score?: number | null
           stage?: string
           status?: string
           subject: string
@@ -1477,15 +1521,19 @@ export type Database = {
         }
         Update: {
           attempts?: number
+          claimed_at?: string | null
+          claimed_by?: string | null
           completed_at?: string | null
           content_point_id?: string
           created_at?: string
           difficulty_mix?: Json | null
           id?: string
+          job_kind?: string
           last_error?: string | null
           last_run_at?: string | null
           payload?: Json
           priority?: number
+          quality_score?: number | null
           stage?: string
           status?: string
           subject?: string
@@ -1506,28 +1554,52 @@ export type Database = {
       }
       question_generation_rejections: {
         Row: {
+          attempt: number | null
           created_at: string
+          failure_stage: string | null
           id: string
+          job_id: string | null
+          model: string | null
+          provider: string | null
+          quality_score: number | null
           question_number: number | null
           raw_question: Json | null
           reason: string
           run_id: string | null
+          subject: string | null
+          syllabus_point_id: string | null
         }
         Insert: {
+          attempt?: number | null
           created_at?: string
+          failure_stage?: string | null
           id?: string
+          job_id?: string | null
+          model?: string | null
+          provider?: string | null
+          quality_score?: number | null
           question_number?: number | null
           raw_question?: Json | null
           reason: string
           run_id?: string | null
+          subject?: string | null
+          syllabus_point_id?: string | null
         }
         Update: {
+          attempt?: number | null
           created_at?: string
+          failure_stage?: string | null
           id?: string
+          job_id?: string | null
+          model?: string | null
+          provider?: string | null
+          quality_score?: number | null
           question_number?: number | null
           raw_question?: Json | null
           reason?: string
           run_id?: string | null
+          subject?: string | null
+          syllabus_point_id?: string | null
         }
         Relationships: [
           {
@@ -1541,52 +1613,70 @@ export type Database = {
       }
       question_generation_runs: {
         Row: {
+          attempt: number | null
           created_at: string
           created_by: string | null
           debug: Json
+          duration_ms: number | null
           error_message: string | null
           generated_count: number
           id: string
+          job_id: string | null
           model: string | null
           provider: string | null
+          quality_score: number | null
           rejected_count: number
           requested_count: number
           status: string
           subject: string
           subtopic: string
+          syllabus_point_id: string | null
           topic: string
+          validation_status: string | null
         }
         Insert: {
+          attempt?: number | null
           created_at?: string
           created_by?: string | null
           debug?: Json
+          duration_ms?: number | null
           error_message?: string | null
           generated_count?: number
           id?: string
+          job_id?: string | null
           model?: string | null
           provider?: string | null
+          quality_score?: number | null
           rejected_count?: number
           requested_count: number
           status?: string
           subject?: string
           subtopic: string
+          syllabus_point_id?: string | null
           topic: string
+          validation_status?: string | null
         }
         Update: {
+          attempt?: number | null
           created_at?: string
           created_by?: string | null
           debug?: Json
+          duration_ms?: number | null
           error_message?: string | null
           generated_count?: number
           id?: string
+          job_id?: string | null
           model?: string | null
           provider?: string | null
+          quality_score?: number | null
           rejected_count?: number
           requested_count?: number
           status?: string
           subject?: string
           subtopic?: string
+          syllabus_point_id?: string | null
           topic?: string
+          validation_status?: string | null
         }
         Relationships: []
       }
@@ -2630,6 +2720,38 @@ export type Database = {
     Functions: {
       accept_buddy_invite: { Args: { p_code: string }; Returns: Json }
       auto_flag_assessments: { Args: never; Returns: Json }
+      claim_question_jobs: {
+        Args: { p_limit?: number; p_worker?: string }
+        Returns: {
+          attempts: number
+          claimed_at: string | null
+          claimed_by: string | null
+          completed_at: string | null
+          content_point_id: string
+          created_at: string
+          difficulty_mix: Json | null
+          id: string
+          job_kind: string
+          last_error: string | null
+          last_run_at: string | null
+          payload: Json
+          priority: number
+          quality_score: number | null
+          stage: string
+          status: string
+          subject: string
+          subtopic: string | null
+          target_count: number
+          topic: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "question_generation_jobs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       compute_ai_mode: { Args: never; Returns: string }
       consume_ai_quota: {
         Args: { p_task_type: string; p_user_id: string }
@@ -2642,6 +2764,10 @@ export type Database = {
       email_queue_dispatch: { Args: never; Returns: undefined }
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
+        Returns: number
+      }
+      enqueue_question_jobs: {
+        Args: { p_limit?: number; p_subject?: string }
         Returns: number
       }
       get_activity_series: {
@@ -2667,6 +2793,7 @@ export type Database = {
           topic_id: string
         }[]
       }
+      get_engine_stats: { Args: never; Returns: Json }
       get_examiner_report: { Args: { p_subject?: string }; Returns: Json }
       get_next_best_assessments: {
         Args: { p_limit?: number; p_subject?: string; p_user_id: string }

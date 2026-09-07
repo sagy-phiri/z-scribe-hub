@@ -104,10 +104,12 @@ const SummaryStudio = () => {
       subject: subjectName,
       topic: topicName,
       subtopic,
+      short_summary: (localSummary as any).short_summary ?? (localSummary as any).big_idea ?? "",
       ...localSummary,
       status: "needs_review",
       updated_at: new Date().toISOString(),
-    }, { onConflict: "subject,topic,subtopic" }).select().maybeSingle();
+    } as any, { onConflict: "subject,topic,subtopic" }).select().maybeSingle();
+
     setBusy(false);
     if (error) return toast.error(error.message || "Generation failed");
     setSummary(data);
@@ -125,7 +127,7 @@ const SummaryStudio = () => {
       return toast.error("This local section cannot be regenerated from the syllabus data");
     }
     const { data, error } = await supabase.from("zscribe_summaries")
-      .update({ [section]: (localSummary as any)[section], generated_by_provider: "local", generated_by_model: "syllabus-parser", status: "needs_review", updated_at: new Date().toISOString() })
+      .update({ [section]: (localSummary as any)[section], generated_by_provider: "local", generated_by_model: "syllabus-parser", status: "needs_review", updated_at: new Date().toISOString() } as any)
       .eq("id", summary.id).select().maybeSingle();
     setRegenSection(null);
     if (error) return toast.error(error.message || "Regenerate failed");

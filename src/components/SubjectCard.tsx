@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Subject } from "@/data/subjects";
+
 import { ChevronRight, ChevronDown } from "lucide-react";
 interface SubjectCardProps {
   subjectKey: string;

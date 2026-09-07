@@ -14,7 +14,11 @@ import { RefreshCcw, Zap, Activity, Layers, ShieldCheck, Flame, FileText } from 
 import CoverageHeatmap from "@/components/CoverageHeatmap";
 import ExaminerReport from "@/components/ExaminerReport";
 import SeedSubjectCard from "@/components/SeedSubjectCard";
+import SeedAllSubjectsCard from "@/components/SeedAllSubjectsCard";
 import { subjects } from "@/data/subjects";
+
+const ALL_SUBJECTS = "__ALL__";
+
 
 type EngineState = {
   running: boolean;
@@ -61,22 +65,26 @@ export default function AdminExaminer() {
   const [budgetInput, setBudgetInput] = useState<string>("");
   const [refreshing, setRefreshing] = useState(false);
   const [triggering, setTriggering] = useState<string | null>(null);
-  const [selectedSubject, setSelectedSubject] = useState("biology");
+  const [selectedSubject, setSelectedSubject] = useState(ALL_SUBJECTS);
 
   const load = useCallback(async () => {
     setRefreshing(true);
+    const all = selectedSubject === ALL_SUBJECTS;
     try {
+      const jobsQuery = supabase.from("question_generation_jobs").select("stage,status");
+      const covQuery = supabase.from("syllabus_coverage").select("subject,approved_count,coverage_score,assessments_count");
+      const assQuery = supabase
+        .from("assessment_objects")
+        .select("id,subject,topic,subtopic,title,status,difficulty,total_marks,qa_score,created_at")
+        .order("created_at", { ascending: false })
+        .limit(20);
       const [{ data: st }, jobs, cov, ass] = await Promise.all([
         supabase.from("autonomous_engine_state").select("*").eq("id", 1).maybeSingle(),
-        supabase.from("question_generation_jobs").select("stage,status").eq("subject", selectedSubject),
-        supabase.from("syllabus_coverage").select("subject,approved_count,coverage_score,assessments_count").eq("subject", selectedSubject),
-        supabase
-          .from("assessment_objects")
-          .select("id,subject,topic,subtopic,title,status,difficulty,total_marks,qa_score,created_at")
-          .eq("subject", selectedSubject)
-          .order("created_at", { ascending: false })
-          .limit(20),
+        all ? jobsQuery : jobsQuery.eq("subject", selectedSubject),
+        all ? covQuery : covQuery.eq("subject", selectedSubject),
+        all ? assQuery : assQuery.eq("subject", selectedSubject),
       ]);
+
 
       if (st) {
         setState(st as any);
@@ -184,6 +192,8 @@ export default function AdminExaminer() {
   const running = state?.running ?? false;
   const budget = state?.daily_job_budget ?? 0;
   const usedToday = state?.jobs_processed_today ?? 0;
+  const isAllSubjects = selectedSubject === ALL_SUBJECTS;
+
 
   return (
     <LivingLayout>
@@ -246,21 +256,23 @@ export default function AdminExaminer() {
                 <SelectValue placeholder="Choose subject" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value={ALL_SUBJECTS}>All subjects (rotating)</SelectItem>
                 {Object.entries(subjects).map(([key, subject]) => (
                   <SelectItem key={key} value={key}>{subject.name}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("autonomous-orchestrator", { subject: selectedSubject })}>
-              {triggering === "autonomous-orchestrator" ? "Generating…" : "Generate selected subject"}
+            <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("autonomous-orchestrator", isAllSubjects ? {} : { subject: selectedSubject })}>
+              {triggering === "autonomous-orchestrator" ? "Generating…" : isAllSubjects ? "Generate (all subjects)" : "Generate selected subject"}
             </Button>
-            <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("assessment-engine", { limit: 3, subject: selectedSubject })}>
+            <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("assessment-engine", { limit: 3, ...(isAllSubjects ? {} : { subject: selectedSubject }) })}>
               {triggering === "assessment-engine" ? "Working…" : "Process 3 jobs"}
             </Button>
             <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("ingest-syllabus-chunked", { action: "process", limit: 2 })}>
               {triggering === "ingest-syllabus-chunked" ? "Ingesting…" : "Ingest 2 chunks"}
             </Button>
             <Button size="sm" variant="outline" disabled={!!triggering} onClick={() => trigger("assessment-improve", { limit: 2 })}>
+
               {triggering === "assessment-improve" ? "Improving…" : "Self-improve (revise + retire)"}
             </Button>
           </CardContent>
@@ -273,12 +285,13 @@ export default function AdminExaminer() {
             <TabsTrigger value="jobs"><Layers className="w-4 h-4 mr-1" /> Jobs</TabsTrigger>
             <TabsTrigger value="coverage"><ShieldCheck className="w-4 h-4 mr-1" /> Coverage</TabsTrigger>
             <TabsTrigger value="recent">Recent</TabsTrigger>
-            <TabsTrigger value="seed">Seed subject</TabsTrigger>
+            <TabsTrigger value="seed">Subjects setup</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="heatmap" className="mt-4"><CoverageHeatmap selectedSubject={selectedSubject} /></TabsContent>
-          <TabsContent value="report" className="mt-4"><ExaminerReport selectedSubject={selectedSubject} /></TabsContent>
-          <TabsContent value="seed" className="mt-4"><SeedSubjectCard /></TabsContent>
+          <TabsContent value="heatmap" className="mt-4"><CoverageHeatmap selectedSubject={isAllSubjects ? undefined : selectedSubject} /></TabsContent>
+          <TabsContent value="report" className="mt-4"><ExaminerReport selectedSubject={isAllSubjects ? undefined : selectedSubject} /></TabsContent>
+          <TabsContent value="seed" className="mt-4 space-y-4"><SeedAllSubjectsCard /><SeedSubjectCard /></TabsContent>
+
 
           <TabsContent value="jobs" className="mt-4">
             <Card>

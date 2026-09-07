@@ -31,12 +31,9 @@ Deno.serve(async (req) => {
     const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
     const body = await req.json().catch(() => ({}));
     const requestedSubject = typeof body.subject === "string" ? body.subject.trim() : "";
-    const { data: configuredState } = await admin
-      .from("autonomous_engine_state")
-      .select("autonomous_subject_key")
-      .eq("id", 1)
-      .maybeSingle();
     const { data: state } = await admin.from("autonomous_engine_state").select("*").eq("id", 1).single();
+    if (!state?.running) return json(200, { ok: true, skipped: "paused", reason: state?.paused_reason });
+
     const health = await ollamaHealth();
     if (!health.ok) {
       await admin.from("autonomous_engine_state").update({
@@ -61,8 +58,30 @@ Deno.serve(async (req) => {
       priority: Number(job.priority ?? 0),
     })))?.subject ?? "";
 
-    const subject = requestedSubject || configuredState?.autonomous_subject_key || selectedQueueSubject || "";
-    if (!state?.running) return json(200, { ok: true, skipped: "paused", reason: state?.paused_reason });
+    const configured = (state.autonomous_subject_key ?? "__ALL__") as string;
+
+    // Subject selection: an explicit request wins, otherwise rotate across every
+    // subject that has active syllabus content points (all subjects, not just Biology).
+    let subject = requestedSubject && requestedSubject !== "__ALL__"
+      ? requestedSubject
+      : selectedQueueSubject || (configured !== "__ALL__" ? configured : "");
+    let rotationIndex = state.rotation_index ?? 0;
+    if (!subject) {
+      if (configured && configured !== "__ALL__") {
+        subject = configured;
+      } else {
+        const { data: cps } = await admin
+          .from("syllabus_content_points")
+          .select("subject_key")
+          .eq("is_active", true)
+          .limit(5000);
+        const allSubjects = Array.from(new Set((cps ?? []).map((r: any) => r.subject_key).filter(Boolean))).sort();
+        if (allSubjects.length) {
+          rotationIndex = (rotationIndex + 1) % allSubjects.length;
+          subject = allSubjects[rotationIndex];
+        }
+      }
+    }
 
     // Reset daily counter if new day
     const today = new Date().toISOString().slice(0, 10);
@@ -70,7 +89,8 @@ Deno.serve(async (req) => {
     let processed = state.jobs_processed_today ?? 0;
     if (lastDay !== today) processed = 0;
 
-    const continuous = Boolean(state.continuous_generation && (subject || state.autonomous_subject_key));
+
+    const continuous = Boolean(state.continuous_generation);
     if (!continuous && processed >= state.daily_job_budget) {
       return json(200, { ok: true, skipped: "budget exhausted", processed });
     }
@@ -87,11 +107,13 @@ Deno.serve(async (req) => {
     //    Priority score inversely proportional to coverage so scarce topics jump the queue.
     const { data: needy } = await admin.rpc("compute_ai_mode");
     if (needy === "full" && (continuous || processed < state.daily_job_budget)) {
-      const { data: lowCov } = await admin
+      let cpQuery = admin
         .from("syllabus_content_points")
         .select("id, subject_key, topic_id, subtopic, syllabus_coverage:syllabus_coverage!left(approved_count, coverage_score, updated_at)")
-        .eq(subject ? "subject_key" : "is_active", subject || true)
-        .limit(400);
+        .eq("is_active", true);
+      if (subject) cpQuery = cpQuery.eq("subject_key", subject);
+      const { data: lowCov } = await cpQuery.limit(400);
+
       const ranked = (lowCov ?? [])
         .map((r: any) => {
           const approved = r.syllabus_coverage?.approved_count ?? 0;
@@ -130,10 +152,12 @@ Deno.serve(async (req) => {
     await admin.from("autonomous_engine_state").update({
       last_tick_at: new Date().toISOString(),
       jobs_processed_today: processed,
+      rotation_index: rotationIndex,
       updated_at: new Date().toISOString(),
     }).eq("id", 1);
 
-    return json(200, { ok: true, processed, results });
+    return json(200, { ok: true, subject: subject || "all", processed, results });
+
   } catch (e) {
     console.error(e);
     return json(200, { ok: false, error: (e as Error).message });
