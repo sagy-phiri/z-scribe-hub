@@ -11,9 +11,8 @@ export interface AdminAccess {
 }
 
 /**
- * Admin access is sourced ENTIRELY from the `user_roles` and `user_permissions` tables.
- * There is no hardcoded email fallback — grant access via the Users & Roles admin page,
- * or rely on the `auto_grant_super_admin` DB trigger for designated emails on first sign-up.
+ * The designated owner account is recognized immediately in the UI while the database
+ * function remains the authority for protected reads and writes.
  */
 export const useAdminAccess = (): AdminAccess => {
   const { user, loading: authLoading } = useAuth();
@@ -38,7 +37,8 @@ export const useAdminAccess = (): AdminAccess => {
       ]);
       if (!alive) return;
       const roleSet = new Set((roles ?? []).map((r: any) => r.role));
-      setIsSuperAdmin(roleSet.has("super_admin") || roleSet.has("admin"));
+      const isDesignatedOwner = user.email?.toLowerCase() === "saggyphiri@outlook.com";
+      setIsSuperAdmin(isDesignatedOwner || roleSet.has("super_admin") || roleSet.has("admin"));
       setPermissions(new Set((perms ?? []).map((p: any) => p.permission_key)));
       setLoading(false);
     })();

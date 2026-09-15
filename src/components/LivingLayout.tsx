@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import FloatingNav from "@/components/FloatingNav";
+import BottomNav from "@/components/BottomNav";
 import AnimatedBackground from "@/components/AnimatedBackground";
 import AiStatusBanner from "@/components/AiStatusBanner";
 import { useDailyTheme } from "@/hooks/useDailyTheme";
@@ -12,10 +12,10 @@ const LivingLayout = ({ children }: { children: ReactNode }) => {
     <div className="min-h-screen bg-background relative overflow-hidden">
       <AnimatedBackground />
       <AiStatusBanner />
-      <FloatingNav />
+      <BottomNav />
 
       {/* Main content */}
-      <main className="relative z-10 min-h-screen w-full mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
+      <main className="relative z-10 min-h-screen w-full mx-auto max-w-7xl px-3 pb-24 sm:px-6 lg:px-8">
         <PageTransition>
           {children}
         </PageTransition>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { useNavigate, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -41,10 +42,22 @@ const menuItems = [
   { label: "Settings", icon: SettingsIcon, path: "/settings" },
 ];
 
+const adminItems = [
+  { label: "Summary Studio", icon: FileText, path: "/admin/summary-studio" },
+  { label: "Questions Studio", icon: ClipboardList, path: "/admin/questions-studio" },
+  { label: "Visuals Studio", icon: LayoutGrid, path: "/admin/visuals-studio" },
+  { label: "Examiner", icon: GraduationCap, path: "/admin/examiner" },
+  { label: "Subject Builder", icon: BookOpen, path: "/admin/subject-builder" },
+  { label: "Videos Manager", icon: PlaySquare, path: "/admin/videos" },
+  { label: "Users & Roles", icon: Users, path: "/admin/users-roles" },
+  { label: "AI Settings", icon: SettingsIcon, path: "/admin/ai" },
+];
+
 const BottomNav = () => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { isSuperAdmin } = useAdminAccess();
 
   const go = (path: string) => {
     if (path === "__menu__") {
@@ -93,7 +106,7 @@ const BottomNav = () => {
                   <X className="h-3.5 w-3.5 text-slate-700" strokeWidth={2} />
                 </button>
               </div>
-              <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
                 {menuItems.map((m, i) => (
                   <motion.button
                     key={m.label}
@@ -112,6 +125,28 @@ const BottomNav = () => {
                   </motion.button>
                 ))}
               </div>
+              {isSuperAdmin && (
+                <div className="mt-4 border-t border-slate-200 pt-3">
+                  <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-blue-700">Admin workspace</p>
+                  <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+                    {adminItems.map((m, i) => (
+                      <motion.button
+                        key={m.label}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.02 * i, duration: 0.2 }}
+                        onClick={() => go(m.path)}
+                        className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50 to-white py-3 transition-colors hover:from-blue-100"
+                      >
+                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100/70">
+                          <m.icon className="h-[18px] w-[18px] text-blue-700" strokeWidth={1.75} />
+                        </span>
+                        <span className="text-center text-[10px] font-medium leading-none text-slate-700">{m.label}</span>
+                      </motion.button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </motion.div>
         )}
