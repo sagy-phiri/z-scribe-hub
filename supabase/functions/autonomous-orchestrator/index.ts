@@ -38,9 +38,11 @@ Deno.serve(async (req) => {
 
     const health = await ollamaHealth();
     if (!health.ok) {
+      // Keep `running` on so the cron tick acts as a reconnect watcher; the
+      // self-chain stops because we return before triggering the next cycle.
       await admin.from("autonomous_engine_state").update({
-        running: false,
-        paused_reason: "Ollama unavailable",
+        paused_reason: "Ollama unavailable — waiting to reconnect",
+        current_stage: "waiting_for_ollama_connection",
         updated_at: new Date().toISOString(),
       }).eq("id", 1);
       return json(200, { ok: true, skipped: "ollama unavailable", reason: health.message, health });
@@ -182,10 +184,31 @@ Deno.serve(async (req) => {
       last_tick_at: new Date().toISOString(),
       jobs_processed_today: processed,
       rotation_index: rotationIndex,
+      current_stage: "idle",
       updated_at: new Date().toISOString(),
     }).eq("id", 1);
 
-    return json(200, { ok: true, subject: subject || "all", processed, results });
+    // Self-chaining: in continuous mode, immediately trigger the next cycle (after a
+    // 1s throttle) instead of waiting for the 5-minute cron. Cron remains the
+    // reconnect watcher if Ollama goes down (health check above stops the chain).
+    const chain = continuous && state.running && !requestedTopic;
+    if (chain) {
+      const next = (async () => {
+        await new Promise((r) => setTimeout(r, 1000));
+        const { data: s2 } = await admin.from("autonomous_engine_state").select("running, continuous_generation").eq("id", 1).single();
+        if (!s2?.running || !s2?.continuous_generation) return;
+        await fetch(`${SUPABASE_URL}/functions/v1/autonomous-orchestrator`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_KEY}` },
+          body: JSON.stringify({ chained: true }),
+        }).catch((e) => console.error("chain failed", e));
+      })();
+      // deno-lint-ignore no-explicit-any
+      const er = (globalThis as any).EdgeRuntime;
+      if (er?.waitUntil) er.waitUntil(next);
+    }
+
+    return json(200, { ok: true, subject: subject || "all", processed, chained: chain, results });
 
   } catch (e) {
     console.error(e);

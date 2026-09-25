@@ -691,9 +691,17 @@ export type Database = {
           concurrency: number
           continuous_generation: boolean
           current_job: Json | null
+          current_job_id: string | null
+          current_output: string | null
+          current_prompt: string | null
+          current_stage: string | null
+          current_subject: string | null
+          current_subtopic: string | null
+          current_topic: string | null
           daily_job_budget: number
           id: number
           jobs_processed_today: number
+          last_completed_at: string | null
           last_tick_at: string | null
           max_attempts: number
           ollama_checked_at: string | null
@@ -703,6 +711,7 @@ export type Database = {
           rotation_index: number
           running: boolean
           stale_minutes: number
+          started_at: string | null
           updated_at: string
           worker_message: string | null
           worker_status: string
@@ -712,9 +721,17 @@ export type Database = {
           concurrency?: number
           continuous_generation?: boolean
           current_job?: Json | null
+          current_job_id?: string | null
+          current_output?: string | null
+          current_prompt?: string | null
+          current_stage?: string | null
+          current_subject?: string | null
+          current_subtopic?: string | null
+          current_topic?: string | null
           daily_job_budget?: number
           id?: number
           jobs_processed_today?: number
+          last_completed_at?: string | null
           last_tick_at?: string | null
           max_attempts?: number
           ollama_checked_at?: string | null
@@ -724,6 +741,7 @@ export type Database = {
           rotation_index?: number
           running?: boolean
           stale_minutes?: number
+          started_at?: string | null
           updated_at?: string
           worker_message?: string | null
           worker_status?: string
@@ -733,9 +751,17 @@ export type Database = {
           concurrency?: number
           continuous_generation?: boolean
           current_job?: Json | null
+          current_job_id?: string | null
+          current_output?: string | null
+          current_prompt?: string | null
+          current_stage?: string | null
+          current_subject?: string | null
+          current_subtopic?: string | null
+          current_topic?: string | null
           daily_job_budget?: number
           id?: number
           jobs_processed_today?: number
+          last_completed_at?: string | null
           last_tick_at?: string | null
           max_attempts?: number
           ollama_checked_at?: string | null
@@ -745,6 +771,7 @@ export type Database = {
           rotation_index?: number
           running?: boolean
           stale_minutes?: number
+          started_at?: string | null
           updated_at?: string
           worker_message?: string | null
           worker_status?: string
