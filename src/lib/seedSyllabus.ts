@@ -76,8 +76,15 @@ export async function seedSubject(subjectKey: string): Promise<number> {
   return missing.length;
 }
 
-/** Seeds every subject that currently has zero objectives. */
-export async function seedEmptySubjects(): Promise<{ seeded: string[]; inserted: number }> {
+let inFlight: Promise<{ seeded: string[]; inserted: number }> | null = null;
+
+/** Seeds every subject that currently has zero objectives (deduped across concurrent calls). */
+export function seedEmptySubjects(): Promise<{ seeded: string[]; inserted: number }> {
+  if (!inFlight) inFlight = runSeedEmpty().finally(() => { inFlight = null; });
+  return inFlight;
+}
+
+async function runSeedEmpty(): Promise<{ seeded: string[]; inserted: number }> {
   const { data, error } = await supabase.from("syllabus_content_points").select("subject_key").limit(10000);
   if (error) throw error;
   const have = new Set((data ?? []).map((r) => r.subject_key));
