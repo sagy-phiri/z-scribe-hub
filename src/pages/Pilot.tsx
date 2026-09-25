@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import LivingLayout from "@/components/LivingLayout";
@@ -125,6 +126,7 @@ const Pilot = () => {
 
   return (
     <LivingLayout>
+      <Seo title="Study Pilot — Your Next Best Move | Z-Scribe" description="Z-Scribe Pilot picks what to study next based on your LGCSE mastery and goals." path="/pilot" />
       <div className="max-w-5xl mx-auto space-y-5">
         <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
           <div className="flex items-start justify-between gap-3">

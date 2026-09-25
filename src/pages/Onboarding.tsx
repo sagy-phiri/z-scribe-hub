@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -91,6 +92,7 @@ const Onboarding = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <Seo title="Set Up Your Study Hub — Z-Scribe" description="Pick your LGCSE subjects and your personal why to start studying with Z-Scribe." path="/onboarding" />
       <div className="max-w-3xl mx-auto px-4 py-8">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-primary/10 mb-4">

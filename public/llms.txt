@@ -1,0 +1,10 @@
+# Z-Scribe Study Hub
+
+> A focused LGCSE study hub for students in Lesotho — learn topic by topic, practise original exam-style questions, review mistakes, and track progress.
+
+Z-Scribe Study Hub turns the study method used by top achievers into a guided learning flow for LGCSE (Lesotho General Certificate of Secondary Education) students. Built by Rethabile Phiri.
+
+## Pages
+
+- [Landing](/landing): Product overview, the Z-Scribe study method, features, and sign-up guidance.
+- [Sign in / Sign up](/auth): Create an account or sign in to start studying.

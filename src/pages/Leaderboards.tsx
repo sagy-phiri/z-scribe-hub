@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -80,6 +81,7 @@ const Leaderboards = () => {
 
   return (
     <LivingLayout>
+      <Seo title="LGCSE Study Leaderboards — Z-Scribe" description="See how your study streaks and mastery compare with other LGCSE students on Z-Scribe." path="/leaderboards" />
       <div className="max-w-3xl mx-auto px-4 py-6 space-y-5">
         <div className="text-center space-y-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold">

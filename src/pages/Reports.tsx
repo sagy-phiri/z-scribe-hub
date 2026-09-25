@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -54,6 +55,7 @@ const Reports = () => {
 
   return (
     <LivingLayout>
+      <Seo title="Study Reports — Z-Scribe" description="Weekly LGCSE study reports showing your progress, strengths and topics to revise." path="/reports" />
       <div className="space-y-5">
         <div>
           <h2 className="text-2xl font-heading font-bold text-foreground">📄 Examiner Reports</h2>
