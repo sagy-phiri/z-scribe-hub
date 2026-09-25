@@ -37,6 +37,8 @@ const Auth = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [microsoftLoading, setMicrosoftLoading] = useState(false);
+  const [lovableLoading, setLovableLoading] = useState(false);
   const [signupSuccess, setSignupSuccess] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
@@ -62,6 +64,29 @@ const Auth = () => {
     } catch {
       toast.error("Google sign-in failed. Please try again.");
       setGoogleLoading(false);
+    }
+  };
+
+  const handleOAuth = async (
+    provider: "microsoft" | "lovable",
+    setBusy: (v: boolean) => void,
+  ) => {
+    setBusy(true);
+    try {
+      localStorage.setItem("zscribe_remember", rememberMe ? "1" : "0");
+      const result = await lovable.auth.signInWithOAuth(provider, {
+        redirect_uri: safeNext ? window.location.origin + safeNext : window.location.origin,
+      });
+      if (result.error) {
+        toast.error("Sign-in failed. Please try again.");
+        setBusy(false);
+        return;
+      }
+      if (result.redirected) return;
+      navigate(safeNext ?? "/dashboard");
+    } catch {
+      toast.error("Sign-in failed. Please try again.");
+      setBusy(false);
     }
   };
 
