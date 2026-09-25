@@ -3,6 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Sparkles, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import SeedObjectivesEmpty from "@/components/SeedObjectivesEmpty";
 import { EXAMINER_SUBJECTS, subjectName } from "@/lib/seedSyllabus";
 
@@ -30,6 +33,23 @@ export default function CoverageHeatmap({ selectedSubject }: { selectedSubject?:
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [busyTopic, setBusyTopic] = useState<string | null>(null);
+
+  const generateForTopic = async (topic: string) => {
+    setBusyTopic(topic);
+    try {
+      const { data, error } = await supabase.functions.invoke("autonomous-orchestrator", { body: { subject, topic } });
+      if (error) throw error;
+      if (data?.ok === false) throw new Error(data.error ?? "Generation failed");
+      if (data?.skipped) toast.warning(`Not started: ${data.reason ?? data.skipped}`);
+      else toast.success(`Queued generation for ${topic}. New questions appear as they pass checks.`);
+      setReloadKey((k) => k + 1);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Couldn't start generation. Try again shortly.");
+    } finally {
+      setBusyTopic(null);
+    }
+  };
 
   useEffect(() => {
     if (selectedSubject) setSubject(selectedSubject);
@@ -92,10 +112,14 @@ export default function CoverageHeatmap({ selectedSubject }: { selectedSubject?:
               <div key={topic}>
                 <div className="flex items-center justify-between mb-2">
                   <div className="text-sm font-semibold truncate">{topic}</div>
-                  <div className="text-xs text-muted-foreground flex gap-2">
+                  <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-2">
                     <Badge variant="outline">{totalObj} obj</Badge>
                     <Badge variant="outline">{totalApproved} approved</Badge>
                     <Badge variant="outline">{(avgCov * 100).toFixed(0)}% cov</Badge>
+                    <Button size="sm" variant="outline" className="h-6 px-2 text-xs" disabled={busyTopic !== null} onClick={() => generateForTopic(topic)}>
+                      {busyTopic === topic ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                      <span className="ml-1">Generate for this topic</span>
+                    </Button>
                   </div>
                 </div>
                 <div className="grid gap-1.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))" }}>

@@ -201,16 +201,18 @@ Deno.serve(async (req) => {
     const limit = Math.min(body.limit ?? 1, 3);
     const subject = typeof body.subject === "string" ? body.subject.trim() : "";
 
-    // Pull pending jobs — prioritise low priority number first (lower = more important),
+    // Pull pending jobs — prioritise HIGH priority number first (higher = more needy),
     // then oldest.
     let jobsQuery = admin.from("question_generation_jobs")
       .select("*, cp:syllabus_content_points!inner(*)")
       .eq("status", "pending")
       .in("stage", ["blueprint", "assess", "qa"])
-      .order("priority", { ascending: true })
+      .order("priority", { ascending: false })
       .order("created_at", { ascending: true })
       .limit(limit);
     if (subject) jobsQuery = jobsQuery.eq("subject", subject);
+    const topic = typeof body.topic === "string" ? body.topic.trim() : "";
+    if (topic) jobsQuery = jobsQuery.eq("topic", topic);
     const { data: jobs } = await jobsQuery;
 
     if (!jobs?.length) return json(200, { ok: true, processed: 0, message: "no pending jobs" });

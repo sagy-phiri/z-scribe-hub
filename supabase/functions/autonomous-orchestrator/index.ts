@@ -31,8 +31,10 @@ Deno.serve(async (req) => {
     const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
     const body = await req.json().catch(() => ({}));
     const requestedSubject = typeof body.subject === "string" ? body.subject.trim() : "";
+    const requestedTopic = typeof body.topic === "string" ? body.topic.trim() : "";
+    const manual = Boolean(requestedTopic || body.force);
     const { data: state } = await admin.from("autonomous_engine_state").select("*").eq("id", 1).single();
-    if (!state?.running) return json(200, { ok: true, skipped: "paused", reason: state?.paused_reason });
+    if (!state?.running && !manual) return json(200, { ok: true, skipped: "paused", reason: state?.paused_reason });
 
     const health = await ollamaHealth();
     if (!health.ok) {
@@ -109,36 +111,63 @@ Deno.serve(async (req) => {
     if (needy === "full" && (continuous || processed < state.daily_job_budget)) {
       let cpQuery = admin
         .from("syllabus_content_points")
-        .select("id, subject_key, topic_id, subtopic, syllabus_coverage:syllabus_coverage!left(approved_count, coverage_score, updated_at)")
+        .select("id, subject_key, topic_id, subtopic, coverage_target, syllabus_coverage:syllabus_coverage!left(approved_count, coverage_score, updated_at)")
         .eq("is_active", true);
       if (subject) cpQuery = cpQuery.eq("subject_key", subject);
-      const { data: lowCov } = await cpQuery.limit(400);
+      if (requestedTopic) cpQuery = cpQuery.eq("topic_id", requestedTopic);
+      const { data: lowCov } = await cpQuery.limit(2000);
 
-      const ranked = (lowCov ?? [])
-        .map((r: any) => {
-          const approved = r.syllabus_coverage?.approved_count ?? 0;
-          const cov = Number(r.syllabus_coverage?.coverage_score ?? 0);
-          // weight: lower coverage + fewer approved = higher weight
-          const weight = (1 - cov) * 100 + Math.max(0, 3 - approved) * 20;
-          return { ...r, approved, cov, weight };
-        })
-        .filter((r: any) => r.approved < 3)
-        .sort((a: any, b: any) => b.weight - a.weight)
-        .slice(0, 5);
-      for (const cp of ranked) {
-        const { data: existing } = await admin.from("question_generation_jobs")
-          .select("id").eq("content_point_id", cp.id).in("status", ["pending", "running"]).limit(1);
-        if (existing?.length) continue;
+      // Skip objectives that already have an open job.
+      const ids = (lowCov ?? []).map((r: any) => r.id);
+      const openSet = new Set<string>();
+      for (let i = 0; i < ids.length; i += 300) {
+        const { data: open } = await admin.from("question_generation_jobs")
+          .select("content_point_id").in("content_point_id", ids.slice(i, i + 300)).in("status", ["pending", "running"]);
+        (open ?? []).forEach((o: any) => openSet.add(o.content_point_id));
+      }
+
+      // Group eligible objectives by topic, lowest coverage first within each topic.
+      const byTopic = new Map<string, any[]>();
+      for (const r of lowCov ?? []) {
+        const cov = Array.isArray(r.syllabus_coverage) ? r.syllabus_coverage[0] : r.syllabus_coverage;
+        const approved = cov?.approved_count ?? 0;
+        const target = r.coverage_target ?? 3;
+        if (approved >= target || openSet.has(r.id)) continue;
+        const c = Number(cov?.coverage_score ?? 0);
+        const weight = (1 - c) * 100 + Math.max(0, target - approved) * 20;
+        const key = `${r.subject_key}::${r.topic_id}`;
+        const arr = byTopic.get(key) ?? [];
+        arr.push({ ...r, approved, cov: c, weight });
+        byTopic.set(key, arr);
+      }
+      const topicQueues = Array.from(byTopic.values()).map((arr) =>
+        arr.sort((a, b) => b.weight - a.weight || a.approved - b.approved));
+      // Topics with the neediest objective start first; random tiebreak prevents always starting on the same topic.
+      topicQueues.sort((a, b) => b[0].weight - a[0].weight || Math.random() - 0.5);
+
+      // Round-robin across topics.
+      const picks: any[] = [];
+      const want = requestedTopic ? 3 : 6;
+      while (picks.length < want && topicQueues.some((q) => q.length)) {
+        for (const q of topicQueues) {
+          if (picks.length >= want) break;
+          const next = q.shift();
+          if (next) picks.push(next);
+        }
+      }
+      // Higher priority number = more urgent (assessment-engine sorts DESC).
+      for (const cp of picks) {
         await admin.from("question_generation_jobs").insert({
           content_point_id: cp.id, subject: cp.subject_key, topic: cp.topic_id,
           subtopic: cp.subtopic, target_count: 1, stage: "blueprint",
-          priority: Math.min(100, Math.round(cp.weight)),
+          priority: Math.min(100, Math.max(1, Math.round(cp.weight / 2))) + (requestedTopic ? 50 : 0),
         });
       }
+      results.push({ enqueued: picks.map((p) => `${p.topic_id}/${p.subtopic}`) });
     }
 
     // 3) Assessment engine tick — process up to 2 jobs per tick (each Gemini call takes seconds)
-    const eng = await call("assessment-engine", { limit: 2, ...(subject ? { subject } : {}) });
+    const eng = await call("assessment-engine", { limit: 2, ...(subject ? { subject } : {}), ...(requestedTopic ? { topic: requestedTopic } : {}) });
     results.push({ engine: eng.body });
     processed += 2;
 
