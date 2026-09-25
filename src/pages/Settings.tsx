@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -122,6 +123,7 @@ const Settings = () => {
 
   return (
     <div className="min-h-screen bg-background pb-20">
+      <Seo title="Your Student Passport & Settings | Z-Scribe" description="Manage your Z-Scribe profile, LGCSE subjects, learning style and personal study goals." path="/settings" />
       <div className="w-full max-w-xl md:max-w-3xl mx-auto px-4 sm:px-6 pt-4 md:pt-8 space-y-5">
         {/* Header */}
         <header className="flex items-center justify-between">

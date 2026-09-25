@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -216,6 +217,7 @@ const Index = () => {
 
   return (
     <div className="min-h-screen pb-28 text-slate-900 bg-gradient-to-b from-blue-50/70 via-white to-white">
+      <Seo title="Your LGCSE Study Dashboard | Z-Scribe" description="See today's study mission, streaks and next steps across your LGCSE subjects on Z-Scribe." path="/dashboard" />
       {/* Decorative ambient orbs */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
         <div className="absolute -top-24 -left-16 h-72 w-72 rounded-full bg-blue-300/20 blur-3xl" />

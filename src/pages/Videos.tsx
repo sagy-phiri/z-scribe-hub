@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useEffect, useMemo, useState } from "react";
 import LivingLayout from "@/components/LivingLayout";
 import { Play, Search, ExternalLink, X } from "lucide-react";
@@ -112,6 +113,7 @@ const Videos = () => {
 
   return (
     <LivingLayout>
+      <Seo title="LGCSE Study Videos by Subtopic | Z-Scribe" description="Watch curated LGCSE study videos matched to every syllabus subtopic, right inside Z-Scribe." path="/videos" />
       <div className="space-y-6">
         <div className="rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
           <div className="flex items-start justify-between gap-4">
