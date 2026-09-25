@@ -91,7 +91,8 @@ async function runSeedEmpty(): Promise<{ seeded: string[]; inserted: number }> {
   const seeded: string[] = [];
   let inserted = 0;
   for (const { key } of EXAMINER_SUBJECTS) {
-    if (have.has(key)) continue;
+    // Official subjects always top up (inserts only missing codes); others seed only when empty.
+    if (have.has(key) && !OFFICIAL_SUBJECTS.has(key)) continue;
     const n = await seedSubject(key);
     if (n > 0) { seeded.push(key); inserted += n; }
   }
