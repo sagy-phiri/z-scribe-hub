@@ -90,7 +90,6 @@ export default function AdminExaminer() {
       if (st) {
         setState(st as any);
         setBudgetInput(String((st as any).daily_job_budget ?? 40));
-        if ((st as any).autonomous_subject_key) setSelectedSubject((st as any).autonomous_subject_key);
       }
 
       // Aggregate job stats
@@ -134,6 +133,13 @@ export default function AdminExaminer() {
       setRefreshing(false);
     }
   }, [selectedSubject]);
+
+  // Initialise the subject picker from saved engine state once, on mount.
+  useEffect(() => {
+    if (adminLoading || !isSuperAdmin) return;
+    supabase.from("autonomous_engine_state").select("autonomous_subject_key").eq("id", 1).maybeSingle()
+      .then(({ data }) => { if (data?.autonomous_subject_key) setSelectedSubject(data.autonomous_subject_key); });
+  }, [adminLoading, isSuperAdmin]);
 
   useEffect(() => {
     if (!adminLoading && isSuperAdmin) load();
