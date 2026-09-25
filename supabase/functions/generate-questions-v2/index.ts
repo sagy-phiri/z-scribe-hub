@@ -68,7 +68,6 @@ interface Blueprint {
 
 // ---------- Banned phrases ----------
 const BANNED_PHRASES = [
-  "is a biology syllabus area",
   "is a syllabus area",
   "this question tests the syllabus point",
   "explain explanation",
