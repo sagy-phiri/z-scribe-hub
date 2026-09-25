@@ -135,6 +135,16 @@ export default function CoverageHeatmap({ selectedSubject }: { selectedSubject?:
                         <span>{r.approved_count}/{r.objectives_count}</span>
                         <span>{(Number(r.avg_coverage) * 100).toFixed(0)}%</span>
                       </div>
+                      {Number(r.avg_coverage) < 0.34 && (
+                        <button
+                          type="button"
+                          className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium underline-offset-2 hover:underline disabled:opacity-50"
+                          disabled={busyTopic !== null}
+                          onClick={() => generateForTopic(topic)}
+                        >
+                          <Sparkles className="w-3 h-3" /> Generate
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
