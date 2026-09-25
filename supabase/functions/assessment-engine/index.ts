@@ -17,8 +17,35 @@ const json = (s: number, b: unknown) =>
 import { ollamaJson, ollamaModel } from "../_shared/ollama.ts";
 const MODEL = ollamaModel();
 
+// Live pipeline monitor context (set per job).
+let LIVE: { admin: any; job: any } | null = null;
+async function live(patch: Record<string, unknown>) {
+  if (!LIVE) return;
+  try {
+    await LIVE.admin.from("autonomous_engine_state").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", 1);
+  } catch (_) { /* monitor is best-effort */ }
+}
+
+function subjectRules(subject: string): string {
+  const s = (subject || "").toLowerCase();
+  if (/math/.test(s)) return "Use LaTeX ($...$) for all maths notation. Give exact values, units where relevant, and show working in mark schemes (M/A marks).";
+  if (/phys/.test(s)) return "Use SI units and LaTeX ($...$) for formulas/equations. Mark schemes award formula, substitution and answer-with-unit separately.";
+  if (/chem/.test(s)) return "Use correct chemical formulas with subscripts (e.g. H$_2$SO$_4$), balanced equations with state symbols, and IUPAC names.";
+  if (/bio|agri/.test(s)) return "Use precise scientific terminology; data/experimental contexts should be realistic.";
+  return "Use the precise terminology and conventions of this subject's LGCSE syllabus.";
+}
+
 async function ai(system: string, user: string): Promise<any> {
-  return await ollamaJson(system, user);
+  const sys = `${system}\nSubject conventions: ${subjectRules(LIVE?.job?.subject ?? "")}`;
+  await live({ current_stage: "waiting_for_ollama", current_prompt: `SYSTEM:\n${sys}\n\nUSER:\n${user}`, current_output: null });
+  try {
+    const out = await ollamaJson(sys, user);
+    await live({ current_stage: "evaluating", current_output: JSON.stringify(out, null, 2).slice(0, 20000) });
+    return out;
+  } catch (e) {
+    await live({ current_stage: "error", current_output: `Error: ${(e as Error).message}` });
+    throw e;
+  }
 }
 
 // --- BLUEPRINT ---
