@@ -16,7 +16,7 @@ import ExaminerReport from "@/components/ExaminerReport";
 import SeedSubjectCard from "@/components/SeedSubjectCard";
 import SeedAllSubjectsCard from "@/components/SeedAllSubjectsCard";
 import { subjects } from "@/data/subjects";
-import { seedEmptySubjects } from "@/lib/seedSyllabus";
+import { seedEmptySubjects, EXAMINER_SUBJECTS } from "@/lib/seedSyllabus";
 
 const ALL_SUBJECTS = "__ALL__";
 
@@ -271,8 +271,8 @@ export default function AdminExaminer() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL_SUBJECTS}>All subjects (rotating)</SelectItem>
-                {Object.entries(subjects).map(([key, subject]) => (
-                  <SelectItem key={key} value={key}>{subject.name}</SelectItem>
+                {EXAMINER_SUBJECTS.map(({ key, name }) => (
+                  <SelectItem key={key} value={key}>{name}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
