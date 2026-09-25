@@ -3,6 +3,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { callWithFallback, isCreditsExhaustedError } from "../_shared/ai-providers.ts";
+import { getSubjectConfig } from "../_shared/subject-config.ts";
+// Subject being generated for this request (set per request; defaults to Biology).
+let SUBJECT_NAME = "Biology";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -847,14 +850,15 @@ const BAD_QUESTION_PHRASES = [
   "no part question text yet",
   "a correct answer should include",
   "basic recall",
-  "application to a biological situation",
+  "application to a situation",
   "explanation using correct keywords",
-  "answer this biology question about",
-  "this question tests the biology syllabus point",
+  "answer this question about",
+  "this question tests the syllabus point",
+  "is a syllabus area",
 ];
 
 const GENERIC_MODEL_ANSWER_PHRASES = [
-  "a correct answer should use these biology ideas",
+  "a correct answer should use these ideas",
   "it should answer the command word",
   "uses or explains the idea of",
   "check whether the answer correctly uses the idea of",
@@ -930,8 +934,8 @@ function collectBadQuestionReasons(row: any, blueprint: QuestionBlueprint) {
   if (markingPoints.length < Math.max(marks, 1)) reasons.push("marking_points length is lower than marks");
   if (!modelAnswer || modelAnswer.length < 20) reasons.push("model_answer missing or too short");
   if (includesBadPhrase(modelAnswer, GENERIC_MODEL_ANSWER_PHRASES)) reasons.push("model_answer is generic/template text");
-  if (!syllabusContent || syllabusContent !== blueprint.syllabusContentPoint) reasons.push("syllabus_content is not the selected Biology content point");
-  if (!biologyKeywordOverlap(acceptedKeywords, blueprint)) reasons.push("accepted_keywords do not include Biology terms from the content point");
+  if (!syllabusContent || syllabusContent !== blueprint.syllabusContentPoint) reasons.push(`syllabus_content is not the selected ${SUBJECT_NAME} content point`);
+  if (!biologyKeywordOverlap(acceptedKeywords, blueprint)) reasons.push(`accepted_keywords do not include ${SUBJECT_NAME} terms from the content point`);
   if (checkingRules.length === 0) reasons.push("answer_checking_rules empty");
   if (clean(row.question_title) !== `Question ${blueprint.number}`) reasons.push("question_title does not match question number");
   if (Number(row.sort_order) !== blueprint.number) reasons.push("sort_order does not match question number");
@@ -1068,7 +1072,7 @@ function getBiologySyllabusPoints(topic: string, subtopic: string) {
 }
 
 function fallbackBiologySyllabusPoint(topic: string, subtopic: string) {
-  throw new Error(`No vetted Biology syllabus points found for ${topic} > ${subtopic}. No fallback questions were generated or saved.`);
+  throw new Error(`No vetted ${SUBJECT_NAME} syllabus points found for ${topic} > ${subtopic}. No fallback questions were generated or saved.`);
 }
 
 function getDifficultyForIndex(index: number, requested: string) {
@@ -1142,23 +1146,23 @@ function getAssessmentObjective(questionType: string, index: number) {
 function getContextStyle(questionType: string, subtopic: string, index: number) {
   const contexts = [
     `a learner investigating ${subtopic} in a school laboratory`,
-    `a real-life Biology example involving ${subtopic}`,
-    `a diagram-based Biology exam scenario`,
+    `a real-life ${SUBJECT_NAME} example involving ${subtopic}`,
+    `a diagram-based ${SUBJECT_NAME} exam scenario`,
     `a practical investigation with observations`,
     `a comparison between two biological models or processes`,
-    `a data table or graph from a Biology experiment`,
+    `a data table or graph from a ${SUBJECT_NAME} experiment`,
   ];
 
   if (questionType === "data_response") {
-    return `a data table or graph from a Biology experiment about ${subtopic}`;
+    return `a data table or graph from a ${SUBJECT_NAME} experiment about ${subtopic}`;
   }
 
   if (questionType === "stem_parts") {
-    return `a shared Biology scenario with two or more linked parts about ${subtopic}`;
+    return `a shared ${SUBJECT_NAME} scenario with two or more linked parts about ${subtopic}`;
   }
 
   if (questionType === "diagram_labeling") {
-    return `a labelled or unlabelled Biology diagram about ${subtopic}`;
+    return `a labelled or unlabelled ${SUBJECT_NAME} diagram about ${subtopic}`;
   }
 
   return contexts[index % contexts.length];
@@ -1237,7 +1241,7 @@ function makeQuestionBlueprints(args: {
       requiresVisual,
       visualType,
       visualPurpose: requiresVisual
-        ? `The visual must help test this Biology syllabus point: ${point.contentPoint}`
+        ? `The visual must help test this ${SUBJECT_NAME} syllabus point: ${point.contentPoint}`
         : "",
 
       syllabusPointId: point.id,
@@ -1272,21 +1276,21 @@ function buildVisualPrompt(args: {
 
   const stem = replaceBelowWithAbove(args.questionStem || args.questionText || "");
 
-  return `Create a clean, accurate educational ${visualType} for LGCSE Biology.
+  return `Create a clean, accurate educational ${visualType} for LGCSE ${SUBJECT_NAME}.
 
 Topic: ${args.topic}
 Subtopic: ${args.subtopic}
 Visual title: ${args.visualTitle || `${args.subtopic} visual`}
 
-Biology syllabus point being tested:
+${SUBJECT_NAME} syllabus point being tested:
 ${args.blueprint?.syllabusContentPoint || args.subtopic}
 
 The visual must match this question stem:
-"${stem || `A Biology question about ${args.subtopic}.`}"
+`\${stem || \`A ${SUBJECT_NAME} question about \${args.subtopic}.\`}`
 
 Required layout:
 - Put the visual on a white or very light background.
-- Make it suitable for a student answering an exam-style Biology question.
+- Make it suitable for a student answering an exam-style ${SUBJECT_NAME} question.
 - Use clear labels and arrows where useful.
 - Make the diagram neat, simple, and scientifically accurate.
 - Use readable text, not tiny labels.
@@ -1295,7 +1299,7 @@ Required layout:
 - Do not include hints.
 - Do not use copyrighted logos or official exam-board branding.
 
-Required Biology keywords to guide the labels:
+Required ${SUBJECT_NAME} keywords to guide the labels:
 ${args.blueprint?.syllabusKeywords?.join(", ") || args.subtopic}
 
 If this is a comparison or model question:
@@ -1310,7 +1314,7 @@ If this is about enzymes:
 - Show shape match, active site, substrate, and enzyme-substrate complex where useful.
 
 Final image style:
-Premium clean study-app diagram, LGCSE Biology revision style, white background, clear labels, high contrast, mobile-readable.`;
+Premium clean study-app diagram, LGCSE ${SUBJECT_NAME} revision style, white background, clear labels, high contrast, mobile-readable.`;
 }
 
 const ONE_QUESTION_SCHEMA = `{
@@ -1354,8 +1358,8 @@ const ONE_QUESTION_SCHEMA = `{
 
   "assessment_objective": "AO1 knowledge|AO2 application|AO3 analysis/practical",
   "command_word": "state|define|describe|explain|compare|suggest|calculate|evaluate|label|identify",
-  "syllabus_content": "the exact Biology syllabus content point being tested",
-  "syllabus_skill": "the exact Biology skill students must show",
+  "syllabus_content": `the exact ${SUBJECT_NAME} syllabus content point being tested`,
+  "syllabus_skill": `the exact ${SUBJECT_NAME} skill students must show`,
   "context": "scenario/context used in the question",
 
   "answer_space_type": "short_text|paragraph|lines|working_space|table|diagram|multipart",
@@ -1364,15 +1368,15 @@ const ONE_QUESTION_SCHEMA = `{
 
   "model_answer": "complete combined model answer",
   "marking_points": [
-    { "point": "specific Biology marking point", "mark": 1, "note": "accepted wording or reason this earns the mark" }
+    { "point": `specific ${SUBJECT_NAME} marking point`, "mark": 1, "note": "accepted wording or reason this earns the mark" }
   ],
-  "accepted_keywords": ["specific Biology keyword"],
+  "accepted_keywords": [`specific ${SUBJECT_NAME} keyword`],
   "rejected_phrases": ["wrong or weak phrase"],
   "common_mistakes": ["mistake students make"],
   "say_this_not_that": [
     {
       "dont_write": "weak answer",
-      "write_this": "better Biology answer",
+      "write_this": `better ${SUBJECT_NAME} answer`,
       "why_it_scores": "reason"
     }
   ],
@@ -1410,21 +1414,21 @@ function buildQuestionMessages(args: {
   return [
     {
       role: "system",
-      content: `You are Z-Scribe Biology Exam Question Engine.
+      content: `You are Z-Scribe ${SUBJECT_NAME} Exam Question Engine.
 
-You create ORIGINAL LGCSE-style Biology questions for students in Lesotho.
+You create ORIGINAL LGCSE-style ${SUBJECT_NAME} questions for students in Lesotho.
 
-You must think like a Biology examiner and marking-scheme writer.
+You must think like a ${SUBJECT_NAME} examiner and marking-scheme writer.
 
-You are writing real LGCSE-style Biology questions, not study notes.
+You are writing real LGCSE-style ${SUBJECT_NAME} questions, not study notes.
 The question must sound like something printed on an exam paper.
-Never expose internal planning words such as syllabus point, question angle, keywords, correct keywords, Biology syllabus area, content point, or skill focus in the student-facing question.
+Never expose internal planning words such as syllabus point, question angle, keywords, correct keywords, ${SUBJECT_NAME} syllabus area, content point, or skill focus in the student-facing question.
 
 Your process:
-1. Start from the exact Biology syllabus content point.
+1. Start from the exact ${SUBJECT_NAME} syllabus content point.
 2. Decide what skill the student must show.
 3. Use the command word correctly.
-4. Create a realistic Biology context.
+4. Create a realistic ${SUBJECT_NAME} context.
 5. Set marks fairly.
 6. Write a marking scheme where each mark is clear and awardable.
 7. Include accepted alternatives and reject vague answers.
@@ -1443,14 +1447,14 @@ Good question: "The graph above shows the effect of pH on amylase activity. Iden
 Bad question: "Explain explanation using correct keywords..."
 Good question: "Explain why biological washing powder may become less effective if used in very hot water."
 
-Bad syllabus_content: "Uses of Enzymes is a Biology syllabus area under Enzymes."
+Bad syllabus_content: `Uses of Enzymes is a ${SUBJECT_NAME} syllabus area under Enzymes.`
 Good syllabus_content: "Amylase enzymes are used in industry to convert starch into glucose syrup."`,
     },
     {
       role: "user",
-      content: `Create exactly ONE high-quality LGCSE-style Biology question.
+      content: `Create exactly ONE high-quality LGCSE-style ${SUBJECT_NAME} question.
 
-Subject: Biology
+Subject: ${SUBJECT_NAME}
 Topic: ${args.topic}
 Subtopic: ${args.subtopic}
 Question number: ${args.blueprint.number} of ${args.totalQuestions}
@@ -1480,11 +1484,11 @@ Return this JSON object only:
 ${ONE_QUESTION_SCHEMA}
 
 QUALITY RULES:
-- The question must test the exact Biology syllabus point above.
+- The question must test the exact ${SUBJECT_NAME} syllabus point above.
 - Do not turn the syllabus point itself into the question.
 - Do not test the whole topic vaguely.
 - Do not write generic questions like "Explain one important idea about ${args.subtopic}".
-- Do not write "Explain explanation", "Describe identify", "using correct keywords", or "Biology syllabus area" anywhere.
+- Do not write "Explain explanation", "Describe identify", "using correct keywords", or `${SUBJECT_NAME} syllabus area` anywhere.
 - Do not write "Answer part A using the information given in the stem" or any placeholder part text.
 - Do not repeat previous questions.
 - Use the blueprint exactly.
@@ -1493,11 +1497,11 @@ QUALITY RULES:
 - question_type must be "${args.blueprint.questionType}".
 - command_word must be "${args.blueprint.commandWord}".
 - assessment_objective must be "${args.blueprint.assessmentObjective}".
-- syllabus_content must clearly state the exact Biology content point.
-- syllabus_skill must clearly state the exact Biology skill.
+- syllabus_content must clearly state the exact ${SUBJECT_NAME} content point.
+- syllabus_skill must clearly state the exact ${SUBJECT_NAME} skill.
 - context must use this style: ${args.blueprint.contextStyle}.
-- The question must be realistic for LGCSE Biology.
-- The question must be answerable without needing university-level Biology.
+- The question must be realistic for LGCSE ${SUBJECT_NAME}.
+- The question must be answerable without needing university-level ${SUBJECT_NAME}.
 - Do not ask vague opinion questions.
 
 USES OF ENZYMES QUALITY EXAMPLES:
@@ -1512,17 +1516,17 @@ MARKING SCHEME RULES:
 - Each marking point must be specific and awardable.
 - Number of marking points must be at least equal to the marks.
 - Each marking point must show its mark value.
-- Award marks for Biology meaning, not only exact wording.
-- accepted_keywords must include real Biology terms from the syllabus point.
+- Award marks for ${SUBJECT_NAME} meaning, not only exact wording.
+- accepted_keywords must include real ${SUBJECT_NAME} terms from the syllabus point.
 - rejected_phrases must include vague or wrong answers.
-- common_mistakes must be specific to this Biology subtopic.
+- common_mistakes must be specific to this ${SUBJECT_NAME} subtopic.
 - answer_checking_rules must tell the answer checker exactly what earns each mark.
 - Do not create marking points like "uses correct wording" only. That is too vague.
 - Do not award marks for repeating the question.
 
 STEM / PARTS RULES:
 - If question_type is "stem_parts":
-  - question_stem must contain the shared Biology scenario only.
+  - question_stem must contain the shared ${SUBJECT_NAME} scenario only.
   - question_parts must contain each separate part.
   - Each part must have its own marks, model_answer, marking_points, and answer_checking_rules.
   - question_text must be a fallback combined text, but parts must still be separate.
@@ -1553,11 +1557,11 @@ function buildRepairMessages(args: {
     {
       role: "system",
       content:
-        "You repair incomplete Biology exam questions into real LGCSE-style exam-paper questions. Return valid JSON only. Do not leave important fields empty. Never preserve template or placeholder wording.",
+        `You repair incomplete ${SUBJECT_NAME} exam questions into real LGCSE-style exam-paper questions. Return valid JSON only. Do not leave important fields empty. Never preserve template or placeholder wording.`,
     },
     {
       role: "user",
-      content: `Repair this Z-Scribe LGCSE Biology question.
+      content: `Repair this Z-Scribe LGCSE ${SUBJECT_NAME} question.
 
 Topic: ${args.topic}
 Subtopic: ${args.subtopic}
@@ -1575,16 +1579,16 @@ ${ONE_QUESTION_SCHEMA}
 Repair rules:
 - question_title must be "Question ${args.questionNumber}".
 - question_text must not be empty.
-- It must test the exact Biology syllabus point in the blueprint.
-- The student-facing question must sound like a printed Biology exam question, not study notes.
-- Do not expose internal words like syllabus point, question angle, keywords, correct keywords, Biology syllabus area, content point, or skill focus.
+- It must test the exact ${SUBJECT_NAME} syllabus point in the blueprint.
+- The student-facing question must sound like a printed ${SUBJECT_NAME} exam question, not study notes.
+- Do not expose internal words like syllabus point, question angle, keywords, correct keywords, ${SUBJECT_NAME} syllabus area, content point, or skill focus.
 - Never write "Explain explanation", "Describe identify", "using correct keywords", "A correct answer should include", or "No part question text yet".
 - If there are A/B/C parts, question_stem must contain only the shared scenario/stem.
 - If there are A/B/C parts, each part must have question_text.
 - Only return question_parts when there are at least two real parts; otherwise put the question in question_text and return question_parts: [].
 - If a visual is needed, the stem must say diagram/image/graph/table above, not below.
 - Fill marking side completely.
-- Marking points must be specific Biology marking points.
+- Marking points must be specific ${SUBJECT_NAME} marking points.
 - Fill visual_prompt if a diagram/image is needed.
 - Never return placeholder fields.`,
     },
@@ -1602,11 +1606,11 @@ function buildDuplicateRepairMessages(args: {
     {
       role: "system",
       content:
-        "You rewrite repeated Biology exam questions into new, different, higher-quality questions. Return valid JSON only.",
+        `You rewrite repeated ${SUBJECT_NAME} exam questions into new, different, higher-quality questions. Return valid JSON only.`,
     },
     {
       role: "user",
-      content: `This Biology question is too similar to previous generated questions. Rewrite it completely.
+      content: `This ${SUBJECT_NAME} question is too similar to previous generated questions. Rewrite it completely.
 
 Topic: ${args.topic}
 Subtopic: ${args.subtopic}
@@ -1624,7 +1628,7 @@ Return this JSON object only:
 ${ONE_QUESTION_SCHEMA}
 
 Rewrite rules:
-- Keep the same Biology subtopic.
+- Keep the same ${SUBJECT_NAME} subtopic.
 - Keep the same exact syllabus point from the blueprint.
 - Keep the same marks and command word from the blueprint.
 - Use a different scenario.
@@ -1722,7 +1726,7 @@ function normalizeForDb(args: {
       : args.blueprint.syllabusCommonMistakes;
 
   return {
-    subject: "Biology",
+    subject: `${SUBJECT_NAME}`,
     topic: args.topic,
     subtopic: args.subtopic,
 
@@ -1767,7 +1771,7 @@ function normalizeForDb(args: {
     formula_reference:
       clean(raw.formula_reference) ||
       (questionType === "calculation"
-        ? "Use the relevant Biology formula or calculation method if values are provided."
+        ? `Use the relevant ${SUBJECT_NAME} formula or calculation method if values are provided.`
         : ""),
 
     diagram_required: diagramRequired,
@@ -2039,7 +2043,8 @@ serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
 
-    const subject = "Biology";
+    const subject = getSubjectConfig(body.subject || "biology").name;
+    SUBJECT_NAME = subject;
     const topic = clean(body.topic);
     const subtopic = clean(body.subtopic);
     const requestedCount = clamp(Number(body.count ?? 5), 1, MAX_QUESTIONS);

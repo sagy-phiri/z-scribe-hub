@@ -1,4 +1,4 @@
-// Biology Question Engine v2
+// Multi-subject LGCSE Question Engine v2
 // Systematic: syllabus point + template -> blueprint -> AI -> validate -> save.
 // Never saves placeholder / fallback garbage. Returns honest counts.
 
@@ -69,6 +69,8 @@ interface Blueprint {
 // ---------- Banned phrases ----------
 const BANNED_PHRASES = [
   "is a biology syllabus area",
+  "is a syllabus area",
+  "this question tests the syllabus point",
   "explain explanation",
   "describe identify",
   "using correct keywords",
@@ -296,7 +298,7 @@ Return ONLY valid JSON (no prose, no markdown) with this exact shape:
   "time_limit_minutes": ${Math.max(1, bp.marks)},
   "assessment_objective": "${tmpl.assessment_objective}",
   "command_word": "${tmpl.command_word}",
-  "syllabus_content": "one-sentence factual statement of the biology being tested (NOT a meta description, NOT 'is a Biology syllabus area')",
+  "syllabus_content": "one-sentence factual statement of the ${config.name} being tested (NOT a meta description, NOT 'is a syllabus area')",
   "syllabus_skill": "short label like 'recall', 'application', 'analysis'",
   "context": "short real-world or biological context",
   "answer_space_type": "${tmpl.parts_required ? "paragraph" : "lines"}",
@@ -304,7 +306,7 @@ Return ONLY valid JSON (no prose, no markdown) with this exact shape:
   "answer_space_placeholder": "Write your answer here...",
   "model_answer": "a real worked answer for the overall question",
   "marking_points": ${tmpl.parts_required ? "[]" : `["${bp.marks} specific awardable marking points"]`},
-  "accepted_keywords": ["specific biology terms students must use"],
+  "accepted_keywords": ["specific ${config.name} terms students must use"],
   "rejected_phrases": ["weak / vague phrases that should NOT score"],
   "common_mistakes": ["specific student errors related to this exact question"],
   "say_this_not_that": [{"say":"...","not":"..."}],
@@ -493,7 +495,7 @@ Deno.serve(async (req) => {
     async function aiCall(prompt: string): Promise<string> {
       const out = await callWithFallback(
         [
-          { role: "system", content: "You are a strict JSON-only Biology examiner. Output ONLY valid JSON, no prose." },
+          { role: "system", content: `You are a strict JSON-only ${subjectConfig.name} examiner for LGCSE. Output ONLY valid JSON, no prose.` },
           { role: "user", content: prompt },
         ],
         { functionName: "generate-questions-v2", userId: user.id },
