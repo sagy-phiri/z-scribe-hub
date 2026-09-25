@@ -38,9 +38,11 @@ Deno.serve(async (req) => {
 
     const health = await ollamaHealth();
     if (!health.ok) {
+      // Keep `running` on so the cron tick acts as a reconnect watcher; the
+      // self-chain stops because we return before triggering the next cycle.
       await admin.from("autonomous_engine_state").update({
-        running: false,
-        paused_reason: "Ollama unavailable",
+        paused_reason: "Ollama unavailable — waiting to reconnect",
+        current_stage: "waiting_for_ollama_connection",
         updated_at: new Date().toISOString(),
       }).eq("id", 1);
       return json(200, { ok: true, skipped: "ollama unavailable", reason: health.message, health });

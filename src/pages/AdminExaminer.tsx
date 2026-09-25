@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { RefreshCcw, Zap, Activity, Layers, ShieldCheck, Flame, FileText } from "lucide-react";
 import CoverageHeatmap from "@/components/CoverageHeatmap";
+import PipelineMonitor from "@/components/PipelineMonitor";
 import ExaminerReport from "@/components/ExaminerReport";
 import SeedSubjectCard from "@/components/SeedSubjectCard";
 import SeedAllSubjectsCard from "@/components/SeedAllSubjectsCard";
@@ -227,6 +228,8 @@ export default function AdminExaminer() {
             <RefreshCcw className={`w-4 h-4 mr-2 ${refreshing ? "animate-spin" : ""}`} /> Refresh
           </Button>
         </header>
+
+        <PipelineMonitor />
 
         {/* Engine state */}
         <Card>
