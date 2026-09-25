@@ -33,6 +33,7 @@ import QuestionsStudio from "./pages/QuestionsStudio.tsx";
 import VisualsStudio from "./pages/VisualsStudio.tsx";
 import UsersRoles from "./pages/UsersRoles.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import OAuthConsent from "./pages/OAuthConsent.tsx";
 
 const queryClient = new QueryClient();
 
@@ -72,6 +73,7 @@ const App = () => (
             <Route path="/admin/questions-studio" element={<QuestionsStudio />} />
             <Route path="/admin/visuals-studio" element={<VisualsStudio />} />
             <Route path="/admin/users-roles" element={<UsersRoles />} />
+            <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
