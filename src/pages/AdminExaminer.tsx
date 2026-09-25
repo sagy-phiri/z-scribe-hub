@@ -16,6 +16,7 @@ import ExaminerReport from "@/components/ExaminerReport";
 import SeedSubjectCard from "@/components/SeedSubjectCard";
 import SeedAllSubjectsCard from "@/components/SeedAllSubjectsCard";
 import { subjects } from "@/data/subjects";
+import { seedEmptySubjects } from "@/lib/seedSyllabus";
 
 const ALL_SUBJECTS = "__ALL__";
 
@@ -136,6 +137,19 @@ export default function AdminExaminer() {
 
   useEffect(() => {
     if (!adminLoading && isSuperAdmin) load();
+  }, [adminLoading, isSuperAdmin, load]);
+
+  // Auto-seed: any subject with zero objectives gets its syllabus points on first visit.
+  useEffect(() => {
+    if (adminLoading || !isSuperAdmin) return;
+    seedEmptySubjects()
+      .then(({ seeded, inserted }) => {
+        if (seeded.length) {
+          toast.success(`Loaded ${inserted} syllabus objectives for ${seeded.length} subject(s)`);
+          load();
+        }
+      })
+      .catch((e) => console.warn("auto-seed failed", e));
   }, [adminLoading, isSuperAdmin, load]);
 
   const toggleRunning = async () => {

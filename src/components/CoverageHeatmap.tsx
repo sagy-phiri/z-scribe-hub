@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import SeedObjectivesEmpty from "@/components/SeedObjectivesEmpty";
+import { EXAMINER_SUBJECTS, subjectName } from "@/lib/seedSyllabus";
 
 type Row = {
   subject: string;
@@ -27,20 +29,11 @@ export default function CoverageHeatmap({ selectedSubject }: { selectedSubject?:
   const [subject, setSubject] = useState<string>(selectedSubject || "biology");
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
-  const [subjects, setSubjects] = useState<string[]>([]);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (selectedSubject) setSubject(selectedSubject);
   }, [selectedSubject]);
-
-  useEffect(() => {
-    (async () => {
-      const { data } = await supabase.from("syllabus_content_points").select("subject_key");
-      const uniq = Array.from(new Set((data ?? []).map((r: any) => r.subject_key))).sort();
-      setSubjects(uniq);
-      if (!selectedSubject && uniq.length && !uniq.includes(subject)) setSubject(uniq[0]);
-    })();
-  }, [selectedSubject, subject]);
 
   useEffect(() => {
     if (!subject) return;
@@ -50,7 +43,7 @@ export default function CoverageHeatmap({ selectedSubject }: { selectedSubject?:
       setRows((data ?? []) as Row[]);
       setLoading(false);
     })();
-  }, [subject]);
+  }, [subject, reloadKey]);
 
   const byTopic = useMemo(() => {
     const map = new Map<string, Row[]>();
@@ -72,12 +65,12 @@ export default function CoverageHeatmap({ selectedSubject }: { selectedSubject?:
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {subjects.map((s) => (
-                <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
+              {EXAMINER_SUBJECTS.map((s) => (
+                <SelectItem key={s.key} value={s.key}>{s.name}</SelectItem>
               ))}
             </SelectContent>
           </Select>}
-          {selectedSubject && <div className="text-sm font-medium">{selectedSubject}</div>}
+          {selectedSubject && <div className="text-sm font-medium">{subjectName(selectedSubject)}</div>}
           {loading && <span className="text-xs text-muted-foreground">Loading…</span>}
           <div className="ml-auto text-xs text-muted-foreground flex items-center gap-2">
             <span>Low</span>
@@ -87,7 +80,7 @@ export default function CoverageHeatmap({ selectedSubject }: { selectedSubject?:
         </div>
 
         {byTopic.length === 0 && !loading && (
-          <div className="text-sm text-muted-foreground p-6 text-center">No syllabus content points yet for this subject.</div>
+          <SeedObjectivesEmpty subject={subject} onSeeded={() => setReloadKey((k) => k + 1)} />
         )}
 
         <div className="space-y-4">

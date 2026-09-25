@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import SeedObjectivesEmpty from "@/components/SeedObjectivesEmpty";
+import { EXAMINER_SUBJECTS, subjectName } from "@/lib/seedSyllabus";
 
 type Report = {
   subject: string;
@@ -22,22 +24,13 @@ type Report = {
 
 export default function ExaminerReport({ selectedSubject }: { selectedSubject?: string }) {
   const [subject, setSubject] = useState<string>(selectedSubject || "biology");
-  const [subjects, setSubjects] = useState<string[]>([]);
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (selectedSubject) setSubject(selectedSubject);
   }, [selectedSubject]);
-
-  useEffect(() => {
-    (async () => {
-      const { data } = await supabase.from("syllabus_content_points").select("subject_key");
-      const uniq = Array.from(new Set((data ?? []).map((r: any) => r.subject_key))).sort();
-      setSubjects(uniq);
-      if (!selectedSubject && uniq.length && !uniq.includes(subject)) setSubject(uniq[0]);
-    })();
-  }, [selectedSubject, subject]);
 
   useEffect(() => {
     if (!subject) return;
@@ -47,7 +40,7 @@ export default function ExaminerReport({ selectedSubject }: { selectedSubject?: 
       setReport(data as unknown as Report);
       setLoading(false);
     })();
-  }, [subject]);
+  }, [subject, reloadKey]);
 
   const stat = (label: string, value: string | number, sub?: string) => (
     <div className="rounded-lg border bg-card/50 p-3">
@@ -65,14 +58,24 @@ export default function ExaminerReport({ selectedSubject }: { selectedSubject?: 
           {!selectedSubject && <Select value={subject} onValueChange={setSubject}>
             <SelectTrigger className="w-56 h-9"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {subjects.map((s) => <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>)}
+              {EXAMINER_SUBJECTS.map((s) => <SelectItem key={s.key} value={s.key}>{s.name}</SelectItem>)}
             </SelectContent>
           </Select>}
-          {selectedSubject && <div className="text-sm font-medium">{selectedSubject}</div>}
+          {selectedSubject && <div className="text-sm font-medium">{subjectName(selectedSubject)}</div>}
           {loading && <span className="text-xs text-muted-foreground">Loading…</span>}
         </div>
 
-        {report && (
+        {!loading && (!report || !report.total_objectives) && (
+          <SeedObjectivesEmpty subject={subject} onSeeded={() => setReloadKey((k) => k + 1)} />
+        )}
+
+        {report && report.total_objectives > 0 && report.assessments_total === 0 && (
+          <div className="text-xs text-muted-foreground rounded-lg border p-3">
+            {report.total_objectives} objectives ready — no assessments generated yet. Use "Generate selected subject" to start.
+          </div>
+        )}
+
+        {report && report.total_objectives > 0 && (
           <>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {stat("Objectives", report.total_objectives, `${report.covered_objectives} covered`)}
