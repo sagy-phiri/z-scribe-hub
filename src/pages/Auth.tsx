@@ -42,13 +42,15 @@ const Auth = () => {
   const [resendLoading, setResendLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
+  const rawNext = params.get("next");
+  const safeNext = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
 
   const handleGoogle = async () => {
     setGoogleLoading(true);
     try {
       localStorage.setItem("zscribe_remember", rememberMe ? "1" : "0");
       const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
+        redirect_uri: safeNext ? window.location.origin + safeNext : window.location.origin,
       });
       if (result.error) {
         toast.error("Google sign-in failed. Please try again.");
@@ -56,7 +58,7 @@ const Auth = () => {
         return;
       }
       if (result.redirected) return;
-      navigate("/dashboard");
+      navigate(safeNext ?? "/dashboard");
     } catch {
       toast.error("Google sign-in failed. Please try again.");
       setGoogleLoading(false);
@@ -114,7 +116,8 @@ const Auth = () => {
         if (error) throw error;
         toast.success("Welcome back!");
         const pending = sessionStorage.getItem("pending_buddy_code");
-        if (pending) { sessionStorage.removeItem("pending_buddy_code"); navigate(`/buddy/${pending}`); }
+        if (safeNext) navigate(safeNext);
+        else if (pending) { sessionStorage.removeItem("pending_buddy_code"); navigate(`/buddy/${pending}`); }
         else navigate("/dashboard");
       } else {
         const { error } = await supabase.auth.signUp({
@@ -122,7 +125,7 @@ const Auth = () => {
           password,
           options: {
             data: { full_name: fullName, school_name: schoolName },
-            emailRedirectTo: window.location.origin,
+            emailRedirectTo: safeNext ? window.location.origin + safeNext : window.location.origin,
           },
         });
         if (error) throw error;
