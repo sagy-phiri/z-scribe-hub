@@ -1447,7 +1447,7 @@ Good question: "The graph above shows the effect of pH on amylase activity. Iden
 Bad question: "Explain explanation using correct keywords..."
 Good question: "Explain why biological washing powder may become less effective if used in very hot water."
 
-Bad syllabus_content: `Uses of Enzymes is a ${SUBJECT_NAME} syllabus area under Enzymes.`
+Bad syllabus_content: "Uses of Enzymes is a ${SUBJECT_NAME} syllabus area under Enzymes."
 Good syllabus_content: "Amylase enzymes are used in industry to convert starch into glucose syrup."`,
     },
     {
@@ -1488,7 +1488,7 @@ QUALITY RULES:
 - Do not turn the syllabus point itself into the question.
 - Do not test the whole topic vaguely.
 - Do not write generic questions like "Explain one important idea about ${args.subtopic}".
-- Do not write "Explain explanation", "Describe identify", "using correct keywords", or `${SUBJECT_NAME} syllabus area` anywhere.
+- Do not write "Explain explanation", "Describe identify", "using correct keywords", or "${SUBJECT_NAME} syllabus area" anywhere.
 - Do not write "Answer part A using the information given in the stem" or any placeholder part text.
 - Do not repeat previous questions.
 - Use the blueprint exactly.
