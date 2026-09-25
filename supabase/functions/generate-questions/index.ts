@@ -1286,7 +1286,7 @@ ${SUBJECT_NAME} syllabus point being tested:
 ${args.blueprint?.syllabusContentPoint || args.subtopic}
 
 The visual must match this question stem:
-`\${stem || \`A ${SUBJECT_NAME} question about \${args.subtopic}.\`}`
+"${stem || `A ${SUBJECT_NAME} question about ${args.subtopic}.`}"
 
 Required layout:
 - Put the visual on a white or very light background.
