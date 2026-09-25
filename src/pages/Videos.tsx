@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useEffect, useMemo, useState } from "react";
 import LivingLayout from "@/components/LivingLayout";
 import { Play, Search, ExternalLink, X } from "lucide-react";
@@ -112,14 +113,15 @@ const Videos = () => {
 
   return (
     <LivingLayout>
+      <Seo title="LGCSE Study Videos by Subtopic | Z-Scribe" description="Watch curated LGCSE study videos matched to every syllabus subtopic, right inside Z-Scribe." path="/videos" />
       <div className="space-y-6">
         <div className="rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="flex items-center gap-2 text-2xl font-heading font-bold text-foreground">
+              <h1 className="flex items-center gap-2 text-2xl font-heading font-bold text-foreground">
                 <Play className="h-5 w-5 text-primary" />
                 Study Videos
-              </h2>
+              </h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 Curated by subtopic and managed in the backend. Opens directly in YouTube.
               </p>

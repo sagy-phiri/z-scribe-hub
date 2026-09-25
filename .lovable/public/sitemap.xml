@@ -19,6 +19,4 @@
   <url><loc>https://z-scribe-hub.lovable.app/buddies</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
   <url><loc>https://z-scribe-hub.lovable.app/pilot</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
   <url><loc>https://z-scribe-hub.lovable.app/settings</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
-  <url><loc>https://z-scribe-hub.lovable.app/admin/subject-builder</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
-  <url><loc>https://z-scribe-hub.lovable.app/admin/videos</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
 </urlset>

@@ -57,7 +57,7 @@ const Subjects = () => {
             <BookOpen className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <h2 className="text-2xl font-heading font-bold text-foreground">Your Subjects</h2>
+            <h1 className="text-2xl font-heading font-bold text-foreground">Your Subjects</h1>
             <p className="text-xs text-muted-foreground">{filteredSubjects.length} subjects</p>
           </div>
         </motion.div>
