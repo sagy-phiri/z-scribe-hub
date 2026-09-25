@@ -291,9 +291,11 @@ Deno.serve(async (req) => {
           const { data: ao } = await admin.from("assessment_objects").select("*").eq("id", aoId).maybeSingle();
           if (!ao) throw new Error("assessment missing");
           const verdict = await runQA(admin, job, ao);
+          await live({ current_stage: "saving" });
           await admin.from("question_generation_jobs").update({
             status: "done", completed_at: new Date().toISOString(), last_error: null,
           }).eq("id", job.id);
+          await live({ last_completed_at: new Date().toISOString() });
           results.push({ id: job.id, stage: "qa", ...verdict });
         }
       } catch (e) {
