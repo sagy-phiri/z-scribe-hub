@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -223,6 +224,7 @@ const ExamSimulator = () => {
   if (phase === "select") {
     return (
       <LivingLayout>
+      <Seo title="LGCSE Exam Simulator — Z-Scribe" description="Sit timed LGCSE-style mock exams and get marked feedback on every answer." path="/exam" />
         <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
           <div className="text-center space-y-2">
             <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/30">

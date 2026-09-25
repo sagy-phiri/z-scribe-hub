@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useState, useRef, useEffect } from "react";
 import LivingLayout from "@/components/LivingLayout";
 import ZScribeLogo from "@/components/ZScribeLogo";
@@ -114,6 +115,7 @@ const Chat = () => {
 
   return (
     <LivingLayout>
+      <Seo title="AI Study Tutor Chat — Z-Scribe" description="Ask an AI tutor about any LGCSE topic and get clear, step-by-step explanations." path="/chat" />
       <div className="mx-auto flex min-h-[calc(100vh-7rem)] max-w-4xl flex-col py-4 sm:py-6">
         <header className="mb-4 flex items-center justify-between rounded-2xl border border-border/60 bg-card/80 px-4 py-3 shadow-sm backdrop-blur-xl sm:px-5">
           <div className="flex items-center gap-3">

@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useState, useRef } from "react";
 import LivingLayout from "@/components/LivingLayout";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,7 @@ const Scanner = () => {
 
   return (
     <LivingLayout>
+      <Seo title="Homework Scanner — Z-Scribe" description="Snap a photo of a question and get a worked LGCSE-style solution." path="/scanner" />
       <div className="space-y-5 max-w-2xl mx-auto">
         <div className="text-center">
           <div className="inline-flex bg-gradient-to-br from-primary/20 to-glow-accent/20 rounded-2xl p-4 mb-3">

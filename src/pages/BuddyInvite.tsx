@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -42,6 +43,7 @@ const BuddyInvite = () => {
 
   return (
     <LivingLayout>
+      <Seo title="Join a Study Buddy — Z-Scribe" description="You've been invited to study together on Z-Scribe, the LGCSE study hub." path="/buddies" />
       <div className="max-w-md mx-auto px-4 py-12 text-center space-y-5">
         <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-primary/15 text-primary">
           {done ? <CheckCircle2 className="h-8 w-8" /> : <Users className="h-8 w-8" />}
