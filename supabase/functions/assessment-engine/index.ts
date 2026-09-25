@@ -236,19 +236,38 @@ Deno.serve(async (req) => {
       .in("stage", ["blueprint", "assess", "qa"])
       .order("priority", { ascending: false })
       .order("created_at", { ascending: true })
-      .limit(limit);
+      .limit(40);
     if (subject) jobsQuery = jobsQuery.eq("subject", subject);
     const topic = typeof body.topic === "string" ? body.topic.trim() : "";
     if (topic) jobsQuery = jobsQuery.eq("topic", topic);
-    const { data: jobs } = await jobsQuery;
+    const { data: pool } = await jobsQuery;
 
-    if (!jobs?.length) return json(200, { ok: true, processed: 0, message: "no pending jobs" });
+    if (!pool?.length) return json(200, { ok: true, processed: 0, message: "no pending jobs" });
+
+    // Topic round-robin: prefer jobs whose topic differs from the last one processed,
+    // and never take two jobs from the same topic in one call.
+    const { data: st } = await admin.from("autonomous_engine_state").select("current_topic").eq("id", 1).maybeSingle();
+    const lastTopic = st?.current_topic ?? null;
+    const jobs: any[] = [];
+    const used = new Set<string>();
+    const ordered = [...pool.filter((j: any) => j.topic !== lastTopic), ...pool.filter((j: any) => j.topic === lastTopic)];
+    for (const j of ordered) {
+      if (jobs.length >= limit) break;
+      if (used.has(j.topic)) continue;
+      used.add(j.topic); jobs.push(j);
+    }
 
     const results: any[] = [];
     for (const job of jobs) {
       await admin.from("question_generation_jobs").update({
         status: "running", attempts: job.attempts + 1, last_run_at: new Date().toISOString(),
       }).eq("id", job.id);
+      LIVE = { admin, job };
+      await live({
+        current_subject: job.subject, current_topic: job.topic, current_subtopic: job.subtopic,
+        current_job_id: job.id, current_stage: "preparing_prompt", started_at: new Date().toISOString(),
+        current_prompt: null, current_output: null,
+      });
 
       try {
         const stage = job.stage ?? "assess";
