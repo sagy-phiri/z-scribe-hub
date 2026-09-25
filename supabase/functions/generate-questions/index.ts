@@ -1358,8 +1358,8 @@ const ONE_QUESTION_SCHEMA = `{
 
   "assessment_objective": "AO1 knowledge|AO2 application|AO3 analysis/practical",
   "command_word": "state|define|describe|explain|compare|suggest|calculate|evaluate|label|identify",
-  "syllabus_content": `the exact ${SUBJECT_NAME} syllabus content point being tested`,
-  "syllabus_skill": `the exact ${SUBJECT_NAME} skill students must show`,
+  "syllabus_content": "the exact ${SUBJECT_NAME} syllabus content point being tested",
+  "syllabus_skill": "the exact ${SUBJECT_NAME} skill students must show",
   "context": "scenario/context used in the question",
 
   "answer_space_type": "short_text|paragraph|lines|working_space|table|diagram|multipart",
@@ -1368,15 +1368,15 @@ const ONE_QUESTION_SCHEMA = `{
 
   "model_answer": "complete combined model answer",
   "marking_points": [
-    { "point": `specific ${SUBJECT_NAME} marking point`, "mark": 1, "note": "accepted wording or reason this earns the mark" }
+    { "point": "specific ${SUBJECT_NAME} marking point", "mark": 1, "note": "accepted wording or reason this earns the mark" }
   ],
-  "accepted_keywords": [`specific ${SUBJECT_NAME} keyword`],
+  "accepted_keywords": ["specific ${SUBJECT_NAME} keyword"],
   "rejected_phrases": ["wrong or weak phrase"],
   "common_mistakes": ["mistake students make"],
   "say_this_not_that": [
     {
       "dont_write": "weak answer",
-      "write_this": `better ${SUBJECT_NAME} answer`,
+      "write_this": "better ${SUBJECT_NAME} answer",
       "why_it_scores": "reason"
     }
   ],
