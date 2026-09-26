@@ -1,53 +1,53 @@
 /// <reference lib="deno.ns" />
 
 /**
- * Single AI backend for Z-Scribe: Ollama (local or tunnelled).
- *
- * Every AI feature in the app funnels through this module. Lovable AI and all
- * other cloud providers are intentionally disabled (out of credits) — flip
- * AI_PROVIDER back on only when credits exist.
+ * Single AI backend for Z-Scribe: Ollama Cloud (https://ollama.com) by default.
+ * Runs 24/7 without a local PC or tunnel. OLLAMA_BASE_URL may override it,
+ * but legacy ngrok tunnel URLs are ignored in favour of the cloud.
  */
 
 export type ChatMsg = { role: "system" | "user" | "assistant" | string; content: string };
 
-export const DEFAULT_OLLAMA_BASE_URL = "https://swept-scenic-reassure.ngrok-free.dev";
-export const DEFAULT_OLLAMA_MODEL = "gpt-oss:120b-cloud";
+export const DEFAULT_OLLAMA_BASE_URL = "https://ollama.com";
+export const DEFAULT_OLLAMA_MODEL = "gpt-oss:120b";
 
 const TIMEOUT_MS = Number(Deno.env.get("OLLAMA_TIMEOUT_MS") || 120000);
 
 export function ollamaBaseUrl(): string {
-  return (Deno.env.get("OLLAMA_BASE_URL") || DEFAULT_OLLAMA_BASE_URL).replace(/\/+$/, "");
+  const env = (Deno.env.get("OLLAMA_BASE_URL") || "").trim();
+  const base = env && !/ngrok/i.test(env) ? env : DEFAULT_OLLAMA_BASE_URL;
+  return base.replace(/\/+$/, "").replace(/\/(api|v1)$/, "");
+}
+
+export function isCloud(): boolean {
+  return /(^|\.)ollama\.com$/i.test(new URL(ollamaBaseUrl()).hostname);
 }
 
 export function ollamaModel(): string {
-  return Deno.env.get("OLLAMA_MODEL") || DEFAULT_OLLAMA_MODEL;
+  const m = Deno.env.get("OLLAMA_MODEL") || DEFAULT_OLLAMA_MODEL;
+  // On ollama.com the "-cloud" suffix (used by local proxies) is not part of the name.
+  return isCloud() ? m.replace(/[-:]cloud$/i, "") : m;
 }
 
 function headers(): Record<string, string> {
-  const h: Record<string, string> = {
-    "Content-Type": "application/json",
-    // ngrok free tunnels otherwise return an HTML interstitial page.
-    "ngrok-skip-browser-warning": "true",
-  };
+  const h: Record<string, string> = { "Content-Type": "application/json" };
+  if (!isCloud()) h["ngrok-skip-browser-warning"] = "true";
   const key = Deno.env.get("OLLAMA_API_KEY");
   if (key) h["Authorization"] = `Bearer ${key}`;
   return h;
 }
-
 
 function looksLikeHtml(body: string): boolean {
   const head = body.trimStart().slice(0, 200).toLowerCase();
   return head.startsWith("<!doctype") || head.startsWith("<html");
 }
 
-/** Turns tunnel/HTML error pages into an explanation an admin can act on. */
 function describeBadBody(status: number, body: string): string {
-  if (/ERR_NGROK_3200/i.test(body)) {
+  if (status === 401 || status === 403) return `ollama ${status}: API key missing or invalid (OLLAMA_API_KEY)`;
+  if (!isCloud() && /ERR_NGROK_3200/i.test(body)) {
     return "the ngrok tunnel is offline — start `ollama serve` and re-open the tunnel";
   }
-  if (looksLikeHtml(body)) {
-    return `endpoint returned an HTML page (status ${status}) instead of JSON — check the base URL`;
-  }
+  if (looksLikeHtml(body)) return `endpoint returned an HTML page (status ${status}) instead of JSON — check the base URL`;
   return `ollama ${status}: ${body.slice(0, 300)}`;
 }
 
@@ -75,57 +75,59 @@ export interface OllamaChatResult {
   latencyMs: number;
 }
 
-/** OpenAI-compatible chat completion against Ollama. Throws OllamaUnavailableError on failure. */
+/** Cloud uses native /api/chat; custom hosts use OpenAI-compatible /v1/chat/completions. */
+export function chatEndpoint(): string {
+  return `${ollamaBaseUrl()}${isCloud() ? "/api/chat" : "/v1/chat/completions"}`;
+}
+
 export async function ollamaChat(
   messages: ChatMsg[],
   options: OllamaChatOptions = {},
 ): Promise<OllamaChatResult> {
-  const model = options.model || ollamaModel();
-  const url = `${ollamaBaseUrl()}/v1/chat/completions`;
+  const model = (options.model || ollamaModel()).replace(isCloud() ? /[-:]cloud$/i : /$^/, "");
+  const url = chatEndpoint();
+  const native = url.endsWith("/api/chat");
   const started = Date.now();
+  const temperature = typeof options.temperature === "number" ? options.temperature : 0.7;
+
+  const body = native
+    ? {
+      model,
+      messages,
+      stream: false,
+      ...(options.json ? { format: "json" } : {}),
+      options: { temperature, ...(options.maxTokens ? { num_predict: options.maxTokens } : {}) },
+    }
+    : {
+      model,
+      messages,
+      stream: false,
+      temperature,
+      ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+      ...(options.json ? { response_format: { type: "json_object" } } : {}),
+    };
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? TIMEOUT_MS);
 
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: headers(),
-      signal: controller.signal,
-      body: JSON.stringify({
-        model,
-        messages,
-        stream: false,
-        temperature: typeof options.temperature === "number" ? options.temperature : 0.7,
-        ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
-        ...(options.json ? { response_format: { type: "json_object" } } : {}),
-      }),
-    });
-
+    const res = await fetch(url, { method: "POST", headers: headers(), signal: controller.signal, body: JSON.stringify(body) });
     const raw = await res.text();
-
-    if (!res.ok) {
-      throw new OllamaUnavailableError(describeBadBody(res.status, raw));
-    }
-
-    if (looksLikeHtml(raw)) {
-      throw new OllamaUnavailableError(describeBadBody(res.status, raw));
-    }
+    if (!res.ok || looksLikeHtml(raw)) throw new OllamaUnavailableError(describeBadBody(res.status, raw));
 
     let data: any = null;
     try { data = JSON.parse(raw); } catch { /* handled below */ }
     const text = String(
-      data?.choices?.[0]?.message?.content ?? data?.message?.content ?? data?.response ?? "",
+      data?.message?.content ?? data?.choices?.[0]?.message?.content ?? data?.response ?? "",
     ).trim();
-
     if (!text) throw new OllamaUnavailableError("ollama returned an empty response");
 
     return {
       text,
       provider: "ollama",
       model,
-      promptTokens: data?.usage?.prompt_tokens,
-      completionTokens: data?.usage?.completion_tokens,
+      promptTokens: data?.usage?.prompt_tokens ?? data?.prompt_eval_count,
+      completionTokens: data?.usage?.completion_tokens ?? data?.eval_count,
       latencyMs: Date.now() - started,
     };
   } catch (e) {
@@ -139,7 +141,6 @@ export async function ollamaChat(
   }
 }
 
-/** JSON-only helper. Returns null when the model produced unparsable output. */
 export function parseJson<T = any>(text: string): T | null {
   const cleaned = String(text ?? "").replace(/```json/gi, "").replace(/```/g, "").trim();
   try {
@@ -162,12 +163,7 @@ export async function ollamaJson<T = any>(
 ): Promise<T> {
   const out = await ollamaChat(
     [
-      {
-        role: "system",
-        content: `${systemPrompt}
-
-IMPORTANT: Reply with VALID JSON ONLY. No markdown fences. No commentary.`,
-      },
+      { role: "system", content: `${systemPrompt}\n\nIMPORTANT: Reply with VALID JSON ONLY. No markdown fences. No commentary.` },
       { role: "user", content: userPrompt },
     ],
     { ...options, json: true },
@@ -177,25 +173,26 @@ IMPORTANT: Reply with VALID JSON ONLY. No markdown fences. No commentary.`,
   return parsed;
 }
 
-/** Lightweight reachability + model probe used by the admin AI settings page. */
+/** Reachability + model probe. Cloud: /api/tags with Bearer token. */
 export async function ollamaHealth() {
   const base = ollamaBaseUrl();
   const model = ollamaModel();
+  const cloud = isCloud();
+  const apiKeySet = !!Deno.env.get("OLLAMA_API_KEY");
+  if (cloud && !apiKeySet) {
+    return { provider: "ollama", ok: false, model, baseUrl: base, apiKeySet, message: "OLLAMA_API_KEY is not set for Ollama Cloud." };
+  }
   try {
-    const res = await fetch(`${base}/v1/models`, { headers: headers() });
-    if (!res.ok) {
-      return { provider: "ollama", ok: false, model, baseUrl: base, message: `Endpoint returned ${res.status}.` };
-    }
+    const res = await fetch(`${base}${cloud ? "/api/tags" : "/v1/models"}`, { headers: headers() });
     const raw = await res.text();
-    if (looksLikeHtml(raw)) {
-      return { provider: "ollama", ok: false, model, baseUrl: base, message: `Could not reach Ollama: ${describeBadBody(res.status, raw)}.` };
+    if (!res.ok || looksLikeHtml(raw)) {
+      return { provider: "ollama", ok: false, model, baseUrl: base, apiKeySet, message: `Could not reach Ollama: ${describeBadBody(res.status, raw)}.` };
     }
     let data: any = null;
     try { data = JSON.parse(raw); } catch { /* tolerate */ }
-    const models: string[] = Array.isArray(data?.data)
-      ? data.data.map((m: any) => String(m?.id ?? "")).filter(Boolean)
-      : [];
-    const modelAvailable = models.length === 0 ? true : models.includes(model);
+    const list = Array.isArray(data?.models) ? data.models : Array.isArray(data?.data) ? data.data : [];
+    const models: string[] = list.map((m: any) => String(m?.name ?? m?.model ?? m?.id ?? "")).filter(Boolean);
+    const modelAvailable = models.length === 0 || models.includes(model) || models.some((m) => m.startsWith(model));
     return {
       provider: "ollama",
       ok: true,
@@ -203,8 +200,10 @@ export async function ollamaHealth() {
       models,
       modelAvailable,
       baseUrl: base,
-      apiKeySet: !!Deno.env.get("OLLAMA_API_KEY"),
-      message: modelAvailable ? `Connected. Model ${model} is available.` : `Connected, but ${model} is not pulled.`,
+      apiKeySet,
+      message: cloud
+        ? `Connected to Ollama Cloud. Model ${model}${modelAvailable ? " is available" : " not listed"}.`
+        : modelAvailable ? `Connected. Model ${model} is available.` : `Connected, but ${model} is not pulled.`,
     };
   } catch (e) {
     return {
@@ -212,6 +211,7 @@ export async function ollamaHealth() {
       ok: false,
       model,
       baseUrl: base,
+      apiKeySet,
       message: `Could not reach Ollama: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}`,
     };
   }

@@ -4,7 +4,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { AiError, clampTemperature, sanitizeMessages } from "../_shared/ai/provider.ts";
 import { getConfiguredProviderId, getProvider } from "../_shared/ai/registry.ts";
-import { ollamaBaseUrl, ollamaChat, ollamaHealth, ollamaModel } from "../_shared/ollama.ts";
+import { chatEndpoint, ollamaBaseUrl, ollamaChat, ollamaHealth, ollamaModel } from "../_shared/ollama.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -75,7 +75,7 @@ serve(async (req) => {
             provider: "ollama",
             model: out.model,
             baseUrl: ollamaBaseUrl(),
-            endpoint: `${ollamaBaseUrl()}/v1/chat/completions`,
+            endpoint: chatEndpoint(),
             apiKeySet: keySet,
             authHeaderSent: keySet ? "Bearer •••" : "none",
             headerSource: keySet ? "OLLAMA_API_KEY" : "none",
@@ -99,7 +99,7 @@ serve(async (req) => {
           },
           data: {
             baseUrl: ollamaBaseUrl(),
-            endpoint: `${ollamaBaseUrl()}/v1/chat/completions`,
+            endpoint: chatEndpoint(),
             model: ollamaModel(),
             apiKeySet: keySet,
             authHeaderSent: keySet ? "Bearer •••" : "none",
