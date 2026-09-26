@@ -145,7 +145,7 @@ const Index = () => {
 
     const { data: hist } = await supabase
       .from("answer_history")
-      .select("is_correct, feedback, points_awarded, subject_key, topic_id, created_at")
+      .select("is_correct, feedback, points_awarded, question_id, created_at")
       .eq("user_id", user.id)
       .eq("is_correct", false)
       .order("created_at", { ascending: false })
@@ -154,10 +154,25 @@ const Index = () => {
     let mistakeSubjectKey: string | undefined;
     if (hist && hist[0]) {
       const h: any = hist[0];
-      mistakeSubjectKey = h.subject_key;
-      const subjName = subjects[h.subject_key]?.name || "Recent question";
+      // answer_history has no subject/topic columns — derive them from the question
+      const { data: qRow } = await supabase
+        .from("zscribe_questions")
+        .select("subject, topic")
+        .eq("id", h.question_id)
+        .maybeSingle();
+      const qSubject = (qRow?.subject || "").toLowerCase();
+      const qTopic = qRow?.topic || "";
+      const matchKey = Object.keys(subjects).find(
+        (k) => k.toLowerCase() === qSubject || subjects[k].name.toLowerCase() === qSubject,
+      );
+      mistakeSubjectKey = matchKey;
+      const subjName = (matchKey && subjects[matchKey]?.name) || qRow?.subject || "Recent question";
       const topicName =
-        subjects[h.subject_key]?.topics.find((t) => t.id === h.topic_id)?.name || "Last question";
+        (matchKey &&
+          (subjects[matchKey]?.topics.find((t) => t.id === qTopic)?.name ||
+            subjects[matchKey]?.topics.find((t) => t.name === qTopic)?.name)) ||
+        qTopic ||
+        "Last question";
       const fb = (h.feedback as string) || "";
       setRecentMistake({
         subject: subjName,
