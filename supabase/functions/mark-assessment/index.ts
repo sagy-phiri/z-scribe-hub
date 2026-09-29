@@ -1,7 +1,9 @@
-// Lenient keyword-based marker for assessment_questions. No AI required.
+// Examiner-style marker for assessment_questions.
 // POST { assessmentId, answers: { [question_id]: string } }
-// Returns per-part { awarded, max, matched, missing, modelAnswer, mistakes }.
+// Primary: AI examiner (Ollama, OLLAMA_API_KEY_4) marks for meaning against the mark scheme.
+// Fallback: strict whole-word coverage check (no marks for blanks or single shared words).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { ollamaJson } from "../_shared/ollama.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,98 +12,115 @@ const corsHeaders = {
 const json = (s: number, b: unknown) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-const norm = (s: string) =>
-  (s || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+const STOP = new Set(("the a an and or of to in into on for with by from is are be it its this that these those as at "
+  + "can will which what when where why how their they them there than then also e g eg etc such food body").split(" "));
+const norm = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+const stem = (w: string) => w.replace(/(ing|ed|es|s)$/, "");
+const words = (s: string) => norm(s).split(" ").filter((w) => w.length >= 3 && !STOP.has(w)).map(stem);
 
-function tokenHit(haystack: string, needle: string): boolean {
-  const n = norm(needle);
-  if (!n) return false;
-  const h = ` ${norm(haystack)} `;
-  // whole-word-ish match
-  return h.includes(` ${n} `) || h.includes(n);
+function fallbackPoint(answer: string, point: string): boolean {
+  const ans = new Set(words(answer));
+  // Split alternatives like "picked up/brought" into options; any option satisfying coverage counts.
+  const key = words(point.replace(/\(.*?\)/g, " ").replace(/\//g, " "));
+  if (!key.length || !ans.size) return false;
+  const hit = key.filter((w) => ans.has(w)).length;
+  return hit >= Math.max(2, Math.ceil(key.length * 0.5));
 }
 
-// Score a single part against its accepted_keywords + mark_scheme points.
-function markPart(studentAnswer: string, part: any) {
-  const answer = studentAnswer || "";
-  const marks: number = Number(part.marks) || 1;
-  const scheme: string[] = Array.isArray(part.mark_scheme) ? part.mark_scheme : [];
-  const keywords: string[] = Array.isArray(part.accepted_keywords) ? part.accepted_keywords : [];
+type PartOut = {
+  awarded: number; max: number; status: string; matched: string[]; missing: string[];
+  modelAnswer: string | null; mistakes: string[]; feedback: string;
+};
 
-  // For each mark-scheme point, check whether ANY of: the point itself, or any
-  // keyword the point clearly references, is present in the answer.
-  const matched: string[] = [];
-  const missing: string[] = [];
-  const pool = scheme.length ? scheme : keywords.map((k) => k);
-
-  pool.forEach((point) => {
-    // pull salient words (>=4 chars) from the point + include all keywords
-    const salient = norm(point).split(" ").filter((w) => w.length >= 4);
-    const candidates = [point, ...salient, ...keywords];
-    const hit = candidates.some((c) => tokenHit(answer, c));
-    (hit ? matched : missing).push(point);
-  });
-
-  const total = Math.max(pool.length, 1);
-  const ratio = pool.length ? matched.length / total : (answer.trim() ? 0.5 : 0);
-  const awarded = Math.min(marks, Math.round(ratio * marks));
-  const status = awarded >= marks ? "correct" : awarded > 0 ? "partial" : "incorrect";
-
+function finish(part: any, matched: string[], missing: string[], awardedRaw: number, feedback?: string): PartOut {
+  const max = Number(part.marks) || 1;
+  const awarded = Math.max(0, Math.min(max, Math.round(awardedRaw)));
+  const status = awarded >= max ? "correct" : awarded > 0 ? "partial" : "incorrect";
   return {
-    awarded,
-    max: marks,
-    status,
-    matched,
-    missing,
+    awarded, max, status, matched, missing,
     modelAnswer: part.model_answer ?? null,
     mistakes: Array.isArray(part.common_mistakes) ? part.common_mistakes : [],
-    feedback:
-      status === "correct"
-        ? "Nailed it — all mark-scheme points covered."
-        : status === "partial"
-        ? `You picked up ${matched.length}/${total} mark-scheme points. Add the missing ones for full marks.`
-        : "Missed the key mark-scheme points. Study the model answer, then try again.",
+    feedback: feedback || (status === "correct"
+      ? "Full marks — every mark-scheme point is there."
+      : status === "partial"
+      ? `You earned ${awarded}/${max}. Add the missing points below.`
+      : "Not yet — compare your answer with the model answer and try again."),
   };
+}
+
+function fallbackMark(answer: string, part: any): PartOut {
+  const scheme: string[] = Array.isArray(part.mark_scheme) ? part.mark_scheme : [];
+  if (!answer.trim()) return finish(part, [], scheme, 0, "No answer given.");
+  const matched: string[] = [], missing: string[] = [];
+  scheme.forEach((p) => (fallbackPoint(answer, p) ? matched : missing).push(p));
+  const max = Number(part.marks) || 1;
+  const awarded = scheme.length ? Math.floor((matched.length / scheme.length) * max) : 0;
+  return finish(part, matched, missing, awarded);
+}
+
+async function aiMark(scenario: string, parts: any[], answers: Record<string, string>): Promise<Record<string, PartOut> | null> {
+  const toMark = parts.filter((p) => (answers[p.id] ?? "").trim());
+  if (!toMark.length) return {};
+  const payload = toMark.map((p, i) => ({
+    ref: i, command_word: p.command_word, question: p.question_text, marks: Number(p.marks) || 1,
+    mark_scheme: p.mark_scheme ?? [], model_answer: p.model_answer ?? "", student_answer: answers[p.id],
+  }));
+  const system = `You are a fair, experienced LGCSE examiner. Mark each student answer against its mark scheme.
+Rules:
+- Award a mark for each mark-scheme point the answer genuinely expresses, in any wording (credit meaning, synonyms, minor spelling errors).
+- Do NOT award marks for merely repeating words from the question, vague statements, or content that contradicts the science.
+- Respect the command word: "define" needs the precise meaning; "explain" needs a reason/because; "describe" needs the steps/features.
+- Never exceed the part's marks. Blank or irrelevant answers get 0.
+- Feedback: 1-2 short, encouraging sentences to the student saying what earned credit and exactly what to add.
+Return JSON: {"results":[{"ref":number,"awarded":number,"matched":[mark-scheme points credited, verbatim],"missing":[points not credited, verbatim],"feedback":string}]}`;
+  const user = `Scenario:\n${scenario || "(none)"}\n\nParts to mark:\n${JSON.stringify(payload, null, 2)}`;
+  try {
+    const out = await ollamaJson<{ results: any[] }>(system, user, { temperature: 0.1, timeoutMs: 45000, apiKeyEnv: "OLLAMA_API_KEY_4" });
+    const map: Record<string, PartOut> = {};
+    for (const r of out?.results ?? []) {
+      const p = toMark[Number(r.ref)];
+      if (!p) continue;
+      map[p.id] = finish(p, Array.isArray(r.matched) ? r.matched : [], Array.isArray(r.missing) ? r.missing : [],
+        Number(r.awarded) || 0, typeof r.feedback === "string" ? r.feedback : undefined);
+    }
+    return Object.keys(map).length === toMark.length ? map : null;
+  } catch (e) {
+    console.error("AI marking failed, using fallback", (e as Error).message);
+    return null;
+  }
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
-    const admin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-      { auth: { persistSession: false } },
-    );
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
     const body = await req.json().catch(() => ({}));
     const assessmentId: string = body.assessmentId;
     const answers: Record<string, string> = body.answers ?? {};
     if (!assessmentId) return json(400, { error: "assessmentId required" });
 
-    const { data: parts, error } = await admin
-      .from("assessment_questions")
-      .select("*")
-      .eq("assessment_id", assessmentId)
-      .order("order_index");
+    const [{ data: parts, error }, { data: ao }] = await Promise.all([
+      admin.from("assessment_questions").select("*").eq("assessment_id", assessmentId).order("order_index"),
+      admin.from("assessment_objects").select("scenario").eq("id", assessmentId).maybeSingle(),
+    ]);
     if (error) return json(500, { error: error.message });
     if (!parts?.length) return json(404, { error: "no questions" });
 
-    const results: Record<string, any> = {};
-    let awardedTotal = 0;
-    let maxTotal = 0;
+    const ai = await aiMark(ao?.scenario ?? "", parts, answers);
+    const results: Record<string, PartOut> = {};
+    let awardedTotal = 0, maxTotal = 0;
     for (const p of parts) {
-      const r = markPart(answers[p.id] ?? "", p);
+      const ans = answers[p.id] ?? "";
+      const r = !ans.trim()
+        ? finish(p, [], Array.isArray(p.mark_scheme) ? p.mark_scheme : [], 0, "No answer given.")
+        : ai?.[p.id] ?? fallbackMark(ans, p);
       results[p.id] = r;
       awardedTotal += r.awarded;
       maxTotal += r.max;
     }
     const percent = maxTotal ? Math.round((awardedTotal / maxTotal) * 100) : 0;
-
     return json(200, {
-      ok: true,
-      assessmentId,
-      awardedTotal,
-      maxTotal,
-      percent,
+      ok: true, assessmentId, awardedTotal, maxTotal, percent, markedBy: ai ? "ai" : "fallback",
       overallStatus: percent >= 80 ? "correct" : percent >= 40 ? "partial" : "incorrect",
       parts: results,
     });
