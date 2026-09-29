@@ -9,7 +9,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 
-const BATCH_SIZE = 2;
+const BATCH_SIZE = 1;
+const MAX_CHAIN = 200; // hops per chain; the 5-min scheduler restarts a finished chain
 const LEASE_MS = 5 * 60 * 1000;
 const BASE_URL = "https://ollama.com";
 const MODEL = (Deno.env.get("OLLAMA_MODEL") || "gpt-oss:120b").replace(/[-:]cloud$/i, "");
@@ -22,7 +23,7 @@ const Body = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.enum(["run", "pause", "resume"]), job_id: z.string().uuid() }),
 ]);
-const Tick = z.object({ action: z.literal("tick") });
+const Tick = z.object({ action: z.literal("tick"), depth: z.number().int().min(0).max(1000).optional() });
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -70,7 +71,7 @@ function parseJson(text: string): any {
   return null;
 }
 
-async function generate(subject: string, topic: string, subtopic: string) {
+async function generate(subject: string, topic: string, subtopic: string, onOutput?: (t: string) => void) {
   const key = Deno.env.get("OLLAMA_API_KEY_2");
   if (!key) throw new HaltError(401, "OLLAMA_API_KEY_2 is not configured.");
   const res = await fetch(`${BASE_URL}/api/chat`, {
@@ -91,7 +92,9 @@ async function generate(subject: string, topic: string, subtopic: string) {
   }
   if (!res.ok) throw new Error(`AI error ${res.status}: ${raw.slice(0, 200)}`);
   const data = parseJson(raw);
-  const out = parseJson(String(data?.message?.content ?? ""));
+  const content = String(data?.message?.content ?? "");
+  onOutput?.(content);
+  const out = parseJson(content);
   if (!out || !out.short_summary) throw new Error("AI returned an incomplete summary.");
   const row: Record<string, unknown> = {
     subject, topic, subtopic,
@@ -120,7 +123,7 @@ async function runJob(db: any, job: any) {
     const lease = (job.options as any)?.lease_until ? Date.parse((job.options as any).lease_until) : 0;
     if (lease > now) return { status: "busy", processed: 0 };
     const leaseOpts = { ...(job.options as any), lease_until: new Date(now + LEASE_MS).toISOString() };
-    const { data: got } = await db.from("batch_generation_jobs").update({ options: leaseOpts })
+    const { data: got } = await db.from("batch_generation_jobs").update({ options: leaseOpts, updated_at: new Date().toISOString() })
       .eq("id", job.id).eq("updated_at", job.updated_at).select("id");
     if (!got?.length) return { status: "busy", processed: 0 };
 
@@ -137,16 +140,25 @@ async function runJob(db: any, job: any) {
         await db.from("batch_generation_items").update({ status: "skipped" }).eq("id", item.id);
         continue;
       }
+      let output = "";
+      await db.from("batch_generation_items").update({
+        status: "running", started_at: new Date().toISOString(), output: null,
+        prompt: prompt(item.subject, item.topic, item.subtopic),
+      }).eq("id", item.id);
       try {
-        const row = await generate(item.subject, item.topic, item.subtopic);
-        const { error } = await db.from("zscribe_summaries").insert({ ...row, created_by: job.created_by });
+        const row = await generate(item.subject, item.topic, item.subtopic, (t) => { output = t; });
+        const { data: ins, error } = await db.from("zscribe_summaries").insert({ ...row, created_by: job.created_by }).select("id").single();
         if (error) throw new Error(error.message);
         generated++;
-        await db.from("batch_generation_items").update({ status: "completed", error_message: null }).eq("id", item.id);
+        await db.from("batch_generation_items").update({ status: "completed", error_message: null, output, summary_id: ins.id }).eq("id", item.id);
       } catch (e) {
-        if (e instanceof HaltError) { halt = e; break; }
+        if (e instanceof HaltError) {
+          halt = e;
+          await db.from("batch_generation_items").update({ status: "pending", output: output || null, error_message: e.message.slice(0, 500) }).eq("id", item.id);
+          break;
+        }
         failed++;
-        await db.from("batch_generation_items").update({ status: "failed", error_message: String((e as Error).message).slice(0, 500) }).eq("id", item.id);
+        await db.from("batch_generation_items").update({ status: "failed", output: output || null, error_message: String((e as Error).message).slice(0, 500) }).eq("id", item.id);
       }
     }
 
@@ -154,7 +166,7 @@ async function runJob(db: any, job: any) {
       .eq("job_id", job.id).eq("status", "pending");
     const status = halt ? "paused" : remaining ? "running" : "completed";
     await db.from("batch_generation_jobs").update({
-      status,
+      status, updated_at: new Date().toISOString(),
       generated_count: job.generated_count + generated,
       failed_count: job.failed_count + failed,
       skipped_count: job.skipped_count + skipped,
@@ -178,7 +190,34 @@ Deno.serve(async (req) => {
         .eq("job_type", "summaries").eq("status", "running")
         .order("updated_at", { ascending: true }).limit(1).maybeSingle();
       if (!job) return json(200, { status: "idle" });
-      return json(200, await runJob(db, job));
+      const depth0 = Tick.parse(raw).depth ?? 0;
+      if (depth0 === 0) {
+        // Scheduler tick: only (re)start a chain if none is alive (no item started in the last 3 min).
+        const { count: alive } = await db.from("batch_generation_items").select("id", { count: "exact", head: true })
+          .eq("item_type", "summary").gte("started_at", new Date(Date.now() - 180_000).toISOString());
+        if (alive) return json(200, { status: "chain_alive" });
+      }
+      const result: any = await runJob(db, job);
+      const depth = Tick.parse(raw).depth ?? 0;
+      // Continuous mode: chain the next tick (1s cooldown) while running jobs remain.
+      // Stops on halt, when idle, when busy (another chain owns the lease) or at MAX_CHAIN.
+      if (!result.paused_reason && result.status !== "busy" && depth < MAX_CHAIN) {
+        const next = (async () => {
+          await new Promise((r) => setTimeout(r, 1000));
+          const { count } = await db.from("batch_generation_jobs").select("id", { count: "exact", head: true })
+            .eq("job_type", "summaries").eq("status", "running");
+          if (!count) return;
+          const r = await fetch(`${url}/functions/v1/batch-generate-summaries`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_ANON_KEY")}` },
+            body: JSON.stringify({ action: "tick", depth: depth + 1 }),
+          });
+          if (!r.ok) console.error("summaries chain failed", r.status, await r.text());
+        })();
+        // deno-lint-ignore no-explicit-any
+        (globalThis as any).EdgeRuntime?.waitUntil?.(next);
+      }
+      return json(200, result);
     }
 
     const auth = req.headers.get("Authorization") ?? "";

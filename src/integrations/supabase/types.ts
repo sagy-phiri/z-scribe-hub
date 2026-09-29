@@ -785,9 +785,13 @@ export type Database = {
           id: string
           item_type: string
           job_id: string
+          output: string | null
+          prompt: string | null
+          started_at: string | null
           status: string
           subject: string
           subtopic: string
+          summary_id: string | null
           topic: string
           updated_at: string
         }
@@ -797,9 +801,13 @@ export type Database = {
           id?: string
           item_type: string
           job_id: string
+          output?: string | null
+          prompt?: string | null
+          started_at?: string | null
           status?: string
           subject: string
           subtopic: string
+          summary_id?: string | null
           topic: string
           updated_at?: string
         }
@@ -809,9 +817,13 @@ export type Database = {
           id?: string
           item_type?: string
           job_id?: string
+          output?: string | null
+          prompt?: string | null
+          started_at?: string | null
           status?: string
           subject?: string
           subtopic?: string
+          summary_id?: string | null
           topic?: string
           updated_at?: string
         }
