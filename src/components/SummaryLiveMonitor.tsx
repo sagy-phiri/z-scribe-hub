@@ -31,7 +31,6 @@ const parse = (t: string | null): any => {
   try { return a >= 0 ? JSON.parse(c.slice(a, b + 1)) : null; } catch { return null; }
 };
 
-const asText = (x: any) => typeof x === "string" ? x : Object.values(x ?? {}).join(" — ");
 
 export default function SummaryLiveMonitor() {
   const [items, setItems] = useState<Item[]>([]);
