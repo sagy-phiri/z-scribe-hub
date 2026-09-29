@@ -36,23 +36,8 @@ interface RouterArgs {
 
 /** Single typed entry point for all AI calls. Never throws — always returns a structured response. */
 export async function callAi<T = any>(args: RouterArgs): Promise<AiResponse<T>> {
-  const localSummary = async (): Promise<AiResponse<T> | null> => {
-    if (args.task_type !== "summary" || !args.subject || !args.topic || !args.subtopic) return null;
-    try {
-      const chapter = await loadUnifiedChapterByNames(args.subject, args.topic, args.subtopic);
-      const summary = buildLocalSummary(chapter);
-      if (!summary) return null;
-      return {
-        mode: "no_ai",
-        source: "fallback",
-        ok: false,
-        message: LOCAL_SUMMARY_FALLBACK,
-        data: { summary, source: "local" } as T,
-      };
-    } catch {
-      return null;
-    }
-  };
+  // Placeholder syllabus-copy summaries are no longer produced; missing summaries wait for the AI autopilot.
+  const localSummary = async (): Promise<AiResponse<T> | null> => null;
 
   try {
     const { data, error } = await supabase.functions.invoke("zscribe-ai-router", { body: args });

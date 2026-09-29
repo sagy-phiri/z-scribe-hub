@@ -14,7 +14,7 @@ import Seo from "@/components/Seo";
 const Subjects = () => {
   const { user } = useAuth();
   const { profile } = useProfile();
-  const [active, setActive] = useState<{ subjectKey: string; subjectName: string; topicId: string; topicName: string } | null>(null);
+  const [active, setActive] = useState<{ subjectKey: string; subjectName: string; topicId: string; topicName: string; subtopic: string } | null>(null);
   const [practiceInfo, setPracticeInfo] = useState<{ subjectKey: string; topicId: string; subtopic: string } | null>(null);
 
   const selectedKeys = profile?.selected_subjects || [];
@@ -36,11 +36,11 @@ const Subjects = () => {
     }
   };
 
-  const handleTopicClick = async (subjectName: string, topicName: string, topicId: string) => {
+  const handleTopicClick = async (subjectName: string, topicName: string, topicId: string, subtopic: string) => {
     const entry = Object.entries(subjects).find(([_, s]) => s.name === subjectName);
     if (!entry) return;
     const [subjectKey] = entry;
-    setActive({ subjectKey, subjectName, topicId, topicName });
+    setActive({ subjectKey, subjectName, topicId, topicName, subtopic });
     startTimeTracking(subjectKey);
   };
 
@@ -91,12 +91,12 @@ const Subjects = () => {
         <InteractiveSummary
           subject={active.subjectName}
           topic={active.topicName}
-          chapterName={active.topicName}
+          chapterName={active.subtopic}
           subjectKey={active.subjectKey}
           topicId={active.topicId}
           onClose={() => setActive(null)}
           onPractice={() => {
-            setPracticeInfo({ subjectKey: active.subjectKey, topicId: active.topicId, subtopic: active.topicName });
+            setPracticeInfo({ subjectKey: active.subjectKey, topicId: active.topicId, subtopic: active.subtopic });
             setActive(null);
           }}
         />
