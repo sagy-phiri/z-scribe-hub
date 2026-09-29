@@ -365,9 +365,10 @@ const Chat = () => {
                 </div>
               );
             })}
+           </div>
           </div>
 
-          <div className="shrink-0 pt-3">
+          <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-3 pl-16 pt-2 sm:px-6 lg:pl-6">
             {editingIdx !== null && (
               <div className="mb-2 flex items-center justify-between rounded-xl bg-muted px-3 py-1.5 text-xs text-muted-foreground">
                 Editing your message — the reply will be redone.
