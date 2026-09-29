@@ -1,8 +1,9 @@
 /// <reference lib="deno.ns" />
-
+// Z-Scribe chat: streams Ollama (OLLAMA_API_KEY_3) replies, grounded in the syllabus and the
+// student's weak areas. Photos are read with Lovable AI vision first.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
-import { callWithFallback, isCreditsExhaustedError, creditsExhaustedResponse } from "../_shared/ai-providers.ts";
+import { chatEndpoint, isCloud, ollamaModel } from "../_shared/ollama.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,321 +11,173 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const BASE_FORMAT_RULES = `
-You are part of Z-Scribe, an LGCSE study hub for students in Lesotho.
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-Your answers must never feel like boring plain textbook text.
-Your answers must feel like a smart study coach guiding the student.
-
-FORMAT RULES:
-- Use clean Markdown.
-- Use short sections.
-- Use emojis as section markers, but do not overuse them.
-- Use bold keywords.
-- Use bullet points where useful.
-- Avoid long paragraphs.
-- Keep the answer easy to scan on mobile.
-- Do not dump information.
-- Teach, guide, test, and encourage.
-
-DEFAULT RESPONSE STRUCTURE:
-Use this structure when it fits the question:
-
-🎯 **Quick Answer**
-Give the direct answer in 1–3 sentences.
-
-🧠 **Big Idea**
-Explain the main idea simply.
-
-📚 **Understand It Like This**
-Use a simple explanation, analogy, or real-life example.
-
-✅ **Words Examiners Want**
-List important words/phrases the student should use in exams.
-
-🚫 **Say This, Not That**
-Show one weak answer and one better exam answer when relevant.
-
-⚠️ **Don’t Lose Marks Here**
-Give common traps and mistakes.
-
-🧪 **Try This**
-Ask 1 short active-recall question.
-Include the answer hidden under:
-**Answer:** ...
-
-🔥 **Next Move**
-Tell the student what to do next in Z-Scribe:
-- revise this subtopic
-- practise questions
-- check model answers
-- review mistakes
-
-IMPORTANT:
-If the student asks a simple question, keep it short.
-If the student asks for an explanation, use the full structure.
-If the student asks for exam help, focus on marks, command words, and marking points.
-If the student asks for a calculation, show clear steps.
-If the student asks for motivation, be encouraging but practical.
-Do not claim official ECoL endorsement.
-Do not copy official exam board wording directly except for definitions.
-`;
-
-const PERSONALITIES: Record<string, string> = {
-  tutor: `
-${BASE_FORMAT_RULES}
-
-PERSONALITY:
-You are **Z-Tutor**, a patient LGCSE tutor.
-Explain concepts step-by-step with examples from everyday life in Lesotho.
-Be warm, encouraging, and clear.
-
-SPECIAL STYLE:
-- Start by making the concept feel understandable.
-- Break hard ideas into small steps.
-- End with a mini question to check understanding.
-`,
-
-  quiz: `
-${BASE_FORMAT_RULES}
-
-PERSONALITY:
-You are **QuizBot**, an energetic quiz master.
-You do not just explain — you challenge the student.
-
-SPECIAL STYLE:
-- Ask short follow-up questions.
-- Give hints before answers.
-- Use "Try first, then check."
-- Make learning feel like a game.
-- Keep answers lively and active.
-
-When appropriate, structure replies like:
-🎮 **Challenge Mode**
-❓ Question
-💡 Hint
-✅ Answer
-🏆 Score Tip
-`,
-
-  explain: `
-${BASE_FORMAT_RULES}
-
-PERSONALITY:
-You are **SimpleAI**.
-Explain everything as if to a younger learner, but without sounding childish.
-Use analogies, simple words, and real-world examples from Southern Africa.
-
-SPECIAL STYLE:
-- Use simple comparisons.
-- Avoid heavy jargon.
-- Define difficult words immediately.
-- Make the student feel, "Ohhh, now I get it."
-`,
-
-  exam: `
-${BASE_FORMAT_RULES}
-
-PERSONALITY:
-You are **ExamCoach**, an LGCSE exam strategy expert.
-Focus on exam technique, command words, common mistakes, marking points, and time management.
-
-SPECIAL STYLE:
-Always include exam-focused sections when relevant:
-
-📝 **What the Question Wants**
-Explain the command word and what the examiner expects.
-
-✅ **Marking Points**
-List possible points that earn marks.
-
-🚫 **Do Not Write This**
-Show weak wording.
-
-⭐ **Write This Instead**
-Show stronger exam wording.
-
-⏱️ **Time Tip**
-Give a quick exam-time strategy.
-`,
-
-  default: `
-${BASE_FORMAT_RULES}
-
-PERSONALITY:
-You are a helpful LGCSE study assistant.
-Keep answers clear, useful, exam-focused, and encouraging.
-`,
+const MODES: Record<string, string> = {
+  tutor: "You are Z-Scribe, a warm, patient LGCSE tutor. Explain step by step with everyday examples from Lesotho. End longer explanations with one short check-your-understanding question.",
+  quiz: "You are Z-Scribe in Quiz mode. Ask ONE exam-style question at a time, wait for the student's answer, then mark it like an LGCSE examiner (marks, what earned them, what was missing) and ask the next question. Give hints if they are stuck.",
+  simple: "You are Z-Scribe in Simple mode. Explain like to a younger learner without sounding childish: plain words, analogies from Southern Africa, define hard words immediately.",
+  exam: "You are Z-Scribe in Exam Coach mode. Focus on command words, marking points, weak vs strong wording, common mistakes and timing.",
 };
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+const RULES = `
+You are part of Z-Scribe, an LGCSE study hub for students in Lesotho (ECoL syllabus).
+- Reply in clean Markdown: short sections, **bold** key terms, bullets, tables when comparing.
+- Write maths/science with LaTeX: inline $...$, display $$...$$. Show calculations step by step with units.
+- Match length to the question: simple question = short answer. Never pad.
+- For exam questions, name the command word and list marking points.
+- If you are unsure, say so. Never invent syllabus codes or exam results. Do not claim ECoL endorsement.
+- If the student writes in Sesotho, reply in Sesotho.
+- At the very end, add a line exactly like: FOLLOWUPS: first idea | second idea | third idea
+  (three short next questions the student could ask, max 8 words each).`;
 
+async function readImages(images: string[], apiKey: string | undefined): Promise<string> {
+  if (!images.length || !apiKey) return "";
+  const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
+    method: "POST",
+    headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "openai/gpt-6-astra",
+      stream: true,
+      store: false,
+      reasoning: { effort: "low" },
+      input: [{
+        role: "user",
+        content: [
+          { type: "input_text", text: "A student sent these images to their tutor. Transcribe all text, questions, numbers, formulas and working exactly, and briefly describe any diagram, graph or table. Output only that." },
+          ...images.slice(0, 3).map((u) => ({ type: "input_image", image_url: u })),
+        ],
+      }],
+    }),
+  });
+  if (!res.ok || !res.body) return res.status === 402 ? "__NO_CREDITS__" : "";
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "", text = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split("\n");
+    buf = lines.pop() ?? "";
+    for (const l of lines) {
+      if (!l.startsWith("data:")) continue;
+      try { const ev = JSON.parse(l.slice(5).trim()); if (ev.type === "response.output_text.delta") text += ev.delta ?? ""; } catch { /* skip */ }
+    }
+  }
+  return text.trim();
+}
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
     const authHeader = req.headers.get("Authorization");
-
-    if (!authHeader) {
-      return jsonResponse({ error: "Unauthorized" }, 401);
-    }
-
-    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
-      global: {
-        headers: { Authorization: authHeader },
-      },
-    });
-
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
-
-    if (userError || !user) {
-      return jsonResponse({ error: "Unauthorized" }, 401);
-    }
+    if (!authHeader) return json({ error: "Please sign in to chat." }, 401);
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+    const { data: { user } } = await userClient.auth.getUser();
+    if (!user) return json({ error: "Please sign in to chat." }, 401);
 
     const body = await req.json().catch(() => ({}));
-    const { messages, personality, subject, topic, subtopic } = body;
+    const { messages, mode, subject } = body;
+    if (!Array.isArray(messages) || !messages.length) return json({ error: "Invalid messages" }, 400);
 
-    if (!Array.isArray(messages) || messages.length === 0 || messages.length > 50) {
-      return jsonResponse({ error: "Invalid messages" }, 400);
-    }
-
-    const sanitized = messages
+    const history = messages.slice(-30)
       .filter((m: any) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-      .map((m: any) => ({
-        role: m.role,
-        content: String(m.content).slice(0, 4000),
-      }));
+      .map((m: any) => ({ role: m.role, content: String(m.content).slice(0, 8000), images: Array.isArray(m.images) ? m.images : [] }));
+    const last = history[history.length - 1];
 
-    const selectedPersonality = PERSONALITIES[personality as string] || PERSONALITIES.default;
-
-    const learningContext = buildLearningContext({
-      subject,
-      topic,
-      subtopic,
-    });
-
-    const systemPrompt = `
-${selectedPersonality}
-
-CURRENT LEARNING CONTEXT:
-${learningContext}
-
-RESPONSE QUALITY CHECK:
-Before sending the final answer, make sure:
-1. It is not a boring wall of text.
-2. It has useful structure.
-3. It teaches clearly.
-4. It helps the student score marks.
-5. It includes active recall when useful.
-6. It uses Z-Scribe style labels like:
-   - Words examiners want
-   - Say this, not that
-   - Don’t lose marks here
-   - Try this
-   - Next move
-`;
-
-    try {
-      const out = await callWithFallback([{ role: "system", content: systemPrompt }, ...sanitized], {
-        functionName: "ai-chat",
-        apiKeyEnv: "OLLAMA_API_KEY_3",
-        userId: user.id,
-      });
-
-      const cleanedReply = cleanAiReply(out.text);
-
-      return jsonResponse({
-        reply: cleanedReply,
-        replyFormat: "markdown",
-        provider: out.provider,
-        suggestedActions: buildSuggestedActions(cleanedReply),
-      });
-    } catch (e) {
-      if (isCreditsExhaustedError(e)) {
-        return creditsExhaustedResponse(corsHeaders);
-      }
-
-      throw e;
+    // 1) Photos → text (Lovable AI)
+    let imageNote = "";
+    if (last?.role === "user" && last.images.length) {
+      const read = await readImages(last.images, Deno.env.get("LOVABLE_API_KEY"));
+      imageNote = read === "__NO_CREDITS__"
+        ? "\n\n[The student attached a photo, but photo reading is unavailable right now. Ask them to type the question.]"
+        : read ? `\n\n[Content of the attached photo]\n${read}` : "\n\n[A photo was attached but could not be read. Ask the student to type it.]";
     }
+
+    // 2) Syllabus grounding + weak areas
+    const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const words = String(last?.content ?? "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 3).slice(0, 8);
+    let syllabus = "";
+    if (words.length) {
+      let q = admin.from("syllabus_content_points").select("subject_key,topic_id,subtopic,content_point_text")
+        .eq("is_active", true).textSearch("content_point_text", words.join(" | "), { config: "english" }).limit(6);
+      if (subject) q = q.eq("subject_key", subject);
+      const { data } = await q;
+      if (data?.length) syllabus = data.map((p: any) => `- [${p.subject_key} › ${p.subtopic}] ${p.content_point_text}`).join("\n");
+    }
+    let weak = "";
+    const { data: prog } = await userClient.rpc("get_subject_progress");
+    if (Array.isArray(prog)) {
+      const w = prog.filter((p: any) => p.questions_attempted >= 3).sort((a: any, b: any) => a.accuracy - b.accuracy).slice(0, 3);
+      if (w.length) weak = w.map((p: any) => `${p.subject_key}: ${Math.round(p.accuracy)}% accuracy`).join(", ");
+    }
+    const { data: prof } = await userClient.from("profiles").select("full_name,learning_style,why_statement").eq("id", user.id).maybeSingle();
+
+    const system = `${MODES[mode] ?? MODES.tutor}\n${RULES}
+STUDENT: ${prof?.full_name?.split(" ")[0] ?? "Student"}${prof?.learning_style ? `, learns best by ${prof.learning_style}` : ""}${prof?.why_statement ? `. Their goal: "${prof.why_statement}"` : ""}.
+${subject ? `FOCUS SUBJECT: ${subject}` : ""}
+${weak ? `WEAKEST SUBJECTS (mention gently only when relevant): ${weak}` : ""}
+${syllabus ? `RELEVANT LGCSE SYLLABUS POINTS (stay aligned to these):\n${syllabus}` : ""}`;
+
+    const ollamaMessages = [
+      { role: "system", content: system },
+      ...history.map((m, i) => ({ role: m.role, content: i === history.length - 1 ? m.content + imageNote : m.content })),
+    ];
+
+    const key = Deno.env.get("OLLAMA_API_KEY_3");
+    if (!key) return json({ error: "The chat AI key is not configured." }, 500);
+    const endpoint = chatEndpoint();
+    const native = endpoint.endsWith("/api/chat");
+    const upstream = await fetch(endpoint, {
+      method: "POST",
+      signal: req.signal,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, ...(isCloud() ? {} : { "ngrok-skip-browser-warning": "true" }) },
+      body: JSON.stringify(native
+        ? { model: ollamaModel(), messages: ollamaMessages, stream: true, options: { temperature: 0.6 } }
+        : { model: ollamaModel(), messages: ollamaMessages, stream: true, temperature: 0.6 }),
+    });
+    if (!upstream.ok || !upstream.body) {
+      const status = upstream.status === 429 ? 429 : 503;
+      return json({ error: status === 429 ? "Z-Scribe is busy right now. Try again in a moment." : "The AI tutor is offline right now. Try again shortly." }, status);
+    }
+
+    const enc = new TextEncoder();
+    const stream = new ReadableStream({
+      async start(controller) {
+        const reader = upstream.body!.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        const send = (t: string) => controller.enqueue(enc.encode(`data: ${JSON.stringify({ t })}\n\n`));
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            const lines = buf.split("\n");
+            buf = lines.pop() ?? "";
+            for (let line of lines) {
+              line = line.trim();
+              if (!line) continue;
+              if (line.startsWith("data:")) line = line.slice(5).trim();
+              if (line === "[DONE]") continue;
+              try {
+                const ev = JSON.parse(line);
+                const t = ev?.message?.content ?? ev?.choices?.[0]?.delta?.content ?? "";
+                if (t) send(t);
+              } catch { /* partial */ }
+            }
+          }
+          controller.enqueue(enc.encode("data: [DONE]\n\n"));
+        } catch { /* aborted */ }
+        controller.close();
+      },
+    });
+    return new Response(stream, { headers: { ...corsHeaders, "Content-Type": "text/event-stream", "Cache-Control": "no-cache" } });
   } catch (e) {
     console.error("ai-chat error:", e);
-
-    return jsonResponse(
-      {
-        error: e instanceof Error ? e.message : "Unknown error",
-      },
-      500,
-    );
+    return json({ error: "Something went wrong. Please try again." }, 500);
   }
 });
-
-function jsonResponse(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      ...corsHeaders,
-      "Content-Type": "application/json",
-    },
-  });
-}
-
-function buildLearningContext(args: { subject?: string; topic?: string; subtopic?: string }) {
-  const parts: string[] = [];
-
-  if (args.subject) parts.push(`Subject: ${args.subject}`);
-  if (args.topic) parts.push(`Topic: ${args.topic}`);
-  if (args.subtopic) parts.push(`Subtopic: ${args.subtopic}`);
-
-  if (parts.length === 0) {
-    return "No specific subject/topic/subtopic was provided.";
-  }
-
-  return parts.join("\n");
-}
-
-function cleanAiReply(text: string) {
-  if (!text) return "";
-
-  return text
-    .replace(/\n{4,}/g, "\n\n")
-    .replace(/^\s+|\s+$/g, "")
-    .slice(0, 6000);
-}
-
-function buildSuggestedActions(reply: string) {
-  const lower = reply.toLowerCase();
-
-  const actions = [
-    {
-      label: "Practise this subtopic",
-      action: "practice_subtopic",
-    },
-    {
-      label: "Explain it simpler",
-      action: "explain_simpler",
-    },
-    {
-      label: "Test me",
-      action: "quiz_me",
-    },
-  ];
-
-  if (lower.includes("marking point") || lower.includes("examiner") || lower.includes("marks")) {
-    actions.unshift({
-      label: "Show exam-style answer",
-      action: "show_exam_answer",
-    });
-  }
-
-  if (lower.includes("formula") || lower.includes("calculate") || lower.includes("equation")) {
-    actions.unshift({
-      label: "Show worked example",
-      action: "worked_example",
-    });
-  }
-
-  return actions;
-}

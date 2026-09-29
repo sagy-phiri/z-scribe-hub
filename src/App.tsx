@@ -58,6 +58,7 @@ const App = () => (
             <Route path="/syllabi" element={<Syllabi />} />
             <Route path="/videos" element={<Videos />} />
             <Route path="/chat" element={<Chat />} />
+            <Route path="/chat/:threadId" element={<Chat />} />
             <Route path="/scanner" element={<Scanner />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/exam" element={<ExamSimulator />} />
