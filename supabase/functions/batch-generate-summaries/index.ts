@@ -1,0 +1,216 @@
+/// <reference lib="deno.ns" />
+// Batch summary dispatcher. Uses OLLAMA_API_KEY_2 (Ollama Cloud) and only fills
+// subtopics that have no row in zscribe_summaries yet.
+// Actions:
+//   start { subject, items: [{topic, subtopic}] } -> creates job, queues missing items
+//   run   { job_id }                              -> processes a bounded batch (BATCH_SIZE)
+//   pause / resume { job_id }
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { z } from "npm:zod@3";
+
+const BATCH_SIZE = 2;
+const LEASE_MS = 5 * 60 * 1000;
+const BASE_URL = "https://ollama.com";
+const MODEL = (Deno.env.get("OLLAMA_MODEL") || "gpt-oss:120b").replace(/[-:]cloud$/i, "");
+
+const Body = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("start"),
+    subject: z.string().min(1).max(100),
+    items: z.array(z.object({ topic: z.string().min(1).max(200), subtopic: z.string().min(1).max(300) })).min(1).max(500),
+  }),
+  z.object({ action: z.enum(["run", "pause", "resume"]), job_id: z.string().uuid() }),
+]);
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+class HaltError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+const ARRAY_FIELDS = [
+  "simple_explanation", "must_know_points", "key_definitions", "exam_keywords", "worked_examples",
+  "formulas", "equations", "common_mistakes", "exam_tips", "memory_tricks", "real_life_uses",
+  "career_connections", "say_this_not_that", "pros_cons", "active_recall", "mini_practice",
+  "quick_recap", "quick_revision_checklist",
+] as const;
+
+function prompt(subject: string, topic: string, subtopic: string) {
+  return `Write an LGCSE ${subject} revision summary for Topic "${topic}", Subtopic "${subtopic}".
+Return ONLY a JSON object with exactly these keys:
+{
+ "title": string, "hook": string (1-2 engaging sentences), "big_idea": string,
+ "short_summary": string (3-5 sentences),
+ "simple_explanation": [string] (3-6 short paragraphs),
+ "must_know_points": [string], "key_definitions": [{"term": string, "definition": string}],
+ "exam_keywords": [string], "worked_examples": [{"question": string, "solution": string}],
+ "formulas": [{"name": string, "formula": string, "meaning": string}] (empty if none),
+ "equations": [{"name": string, "equation": string}] (empty if none),
+ "common_mistakes": [{"mistake": string, "fix": string}], "exam_tips": [string],
+ "memory_tricks": [string], "real_life_uses": [string], "career_connections": [string],
+ "say_this_not_that": [{"say": string, "not": string}], "pros_cons": [{"pro": string, "con": string}] (empty if not relevant),
+ "active_recall": [{"question": string, "answer": string}],
+ "mini_practice": [{"question": string, "marks": number, "answer": string}],
+ "quick_recap": [string], "quick_revision_checklist": [string],
+ "listen_script": string (friendly spoken version, ~150 words),
+ "difficulty_level": "foundation" | "core" | "extended", "read_time_minutes": number,
+ "syllabus_alignment_notes": string
+}
+Use accurate ${subject} content at LGCSE level. Simple, clear language.`;
+}
+
+function parseJson(text: string): any {
+  const t = text.replace(/```json/gi, "").replace(/```/g, "").trim();
+  try { return JSON.parse(t); } catch { /* */ }
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch { /* */ } }
+  return null;
+}
+
+async function generate(subject: string, topic: string, subtopic: string) {
+  const key = Deno.env.get("OLLAMA_API_KEY_2");
+  if (!key) throw new HaltError(401, "OLLAMA_API_KEY_2 is not configured.");
+  const res = await fetch(`${BASE_URL}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    body: JSON.stringify({
+      model: MODEL, stream: false, format: "json",
+      messages: [
+        { role: "system", content: "You are an expert LGCSE teacher. Reply with valid JSON only." },
+        { role: "user", content: prompt(subject, topic, subtopic) },
+      ],
+      options: { temperature: 0.5 },
+    }),
+  });
+  const raw = await res.text();
+  if ([401, 402, 403, 429].includes(res.status) || res.status >= 500) {
+    throw new HaltError(res.status, `AI server responded ${res.status}: ${raw.slice(0, 200)}`);
+  }
+  if (!res.ok) throw new Error(`AI error ${res.status}: ${raw.slice(0, 200)}`);
+  const data = parseJson(raw);
+  const out = parseJson(String(data?.message?.content ?? ""));
+  if (!out || !out.short_summary) throw new Error("AI returned an incomplete summary.");
+  const row: Record<string, unknown> = {
+    subject, topic, subtopic,
+    title: String(out.title || subtopic),
+    hook: out.hook ?? null, big_idea: out.big_idea ?? null,
+    short_summary: String(out.short_summary),
+    listen_script: out.listen_script ?? null,
+    difficulty_level: out.difficulty_level ?? null,
+    read_time_minutes: Number.isFinite(Number(out.read_time_minutes)) ? Math.round(Number(out.read_time_minutes)) : null,
+    syllabus_alignment_notes: out.syllabus_alignment_notes ?? null,
+    status: "needs_review",
+    generated_by_provider: "ollama",
+    generated_by_model: MODEL,
+  };
+  for (const f of ARRAY_FIELDS) row[f] = Array.isArray(out[f]) ? out[f] : [];
+  return row;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  try {
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const auth = req.headers.get("Authorization") ?? "";
+    const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
+    const { data: { user } } = await userClient.auth.getUser(auth.replace("Bearer ", ""));
+    if (!user) return json(401, { error: "Please sign in again." });
+
+    const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const [{ data: sa }, { data: perm }] = await Promise.all([
+      db.rpc("is_super_admin", { _user_id: user.id }),
+      db.rpc("has_permission", { _user_id: user.id, _permission: "subject_builder.generate" }),
+    ]);
+    if (!sa && !perm) return json(403, { error: "You don't have permission to generate content." });
+
+    const parsed = Body.safeParse(await req.json().catch(() => ({})));
+    if (!parsed.success) return json(400, { error: "Invalid request.", details: parsed.error.flatten().fieldErrors });
+    const body = parsed.data;
+
+    if (body.action === "start") {
+      const { data: existing } = await db.from("zscribe_summaries").select("topic, subtopic").eq("subject", body.subject);
+      const have = new Set((existing ?? []).map((r: any) => `${r.topic}||${r.subtopic}`));
+      const uniq = new Map(body.items.map((i) => [`${i.topic}||${i.subtopic}`, i]));
+      const missing = [...uniq.entries()].filter(([k]) => !have.has(k)).map(([, v]) => v);
+      const skipped = uniq.size - missing.length;
+      if (!missing.length) return json(200, { job: null, message: "Every subtopic already has a summary." });
+
+      const { data: job, error } = await db.from("batch_generation_jobs").insert({
+        job_type: "summaries", subject: body.subject, created_by: user.id, status: "running",
+        total_count: uniq.size, skipped_count: skipped, options: { provider: "ollama", key: "OLLAMA_API_KEY_2" },
+      }).select().single();
+      if (error) throw error;
+      const { error: iErr } = await db.from("batch_generation_items").insert(
+        missing.map((m) => ({ job_id: job.id, item_type: "summary", subject: body.subject, topic: m.topic, subtopic: m.subtopic, status: "pending" })),
+      );
+      if (iErr) throw iErr;
+      return json(200, { job, queued: missing.length, skipped });
+    }
+
+    const { data: job } = await db.from("batch_generation_jobs").select("*").eq("id", body.job_id).maybeSingle();
+    if (!job) return json(404, { error: "Job not found." });
+
+    if (body.action === "pause" || body.action === "resume") {
+      const status = body.action === "pause" ? "paused" : "running";
+      const options = { ...(job.options as any), paused_reason: body.action === "pause" ? "Paused by admin" : null };
+      await db.from("batch_generation_jobs").update({ status, options }).eq("id", job.id);
+      return json(200, { status });
+    }
+
+    // run: paused-state guard
+    if (job.status !== "running") return json(200, { status: job.status, processed: 0 });
+
+    // single-flight lease on the job
+    const now = Date.now();
+    const lease = (job.options as any)?.lease_until ? Date.parse((job.options as any).lease_until) : 0;
+    if (lease > now) return json(200, { status: "busy", processed: 0 });
+    const leaseOpts = { ...(job.options as any), lease_until: new Date(now + LEASE_MS).toISOString() };
+    const { data: got } = await db.from("batch_generation_jobs").update({ options: leaseOpts })
+      .eq("id", job.id).eq("updated_at", job.updated_at).select("id");
+    if (!got?.length) return json(200, { status: "busy", processed: 0 });
+
+    const { data: batch } = await db.from("batch_generation_items").select("*")
+      .eq("job_id", job.id).eq("status", "pending").order("created_at").limit(BATCH_SIZE);
+
+    let generated = 0, failed = 0, skipped = 0;
+    let halt: HaltError | null = null;
+    for (const item of batch ?? []) {
+      const { data: exists } = await db.from("zscribe_summaries").select("id")
+        .eq("subject", item.subject).eq("topic", item.topic).eq("subtopic", item.subtopic).maybeSingle();
+      if (exists) {
+        skipped++;
+        await db.from("batch_generation_items").update({ status: "skipped" }).eq("id", item.id);
+        continue;
+      }
+      try {
+        const row = await generate(item.subject, item.topic, item.subtopic);
+        const { error } = await db.from("zscribe_summaries").insert({ ...row, created_by: user.id });
+        if (error) throw new Error(error.message);
+        generated++;
+        await db.from("batch_generation_items").update({ status: "completed", error_message: null }).eq("id", item.id);
+      } catch (e) {
+        if (e instanceof HaltError) { halt = e; break; }
+        failed++;
+        await db.from("batch_generation_items").update({ status: "failed", error_message: String((e as Error).message).slice(0, 500) }).eq("id", item.id);
+      }
+    }
+
+    const { count: remaining } = await db.from("batch_generation_items").select("id", { count: "exact", head: true })
+      .eq("job_id", job.id).eq("status", "pending");
+    const status = halt ? "paused" : remaining ? "running" : "completed";
+    await db.from("batch_generation_jobs").update({
+      status,
+      generated_count: job.generated_count + generated,
+      failed_count: job.failed_count + failed,
+      skipped_count: job.skipped_count + skipped,
+      options: { ...leaseOpts, lease_until: null, paused_reason: halt ? halt.message : null },
+    }).eq("id", job.id);
+
+    return json(200, { status, processed: generated + failed + skipped, remaining: remaining ?? 0, paused_reason: halt?.message ?? null });
+  } catch (e) {
+    console.error("batch-generate-summaries error", e);
+    return json(500, { error: "Something went wrong while generating summaries. Please try again." });
+  }
+});
