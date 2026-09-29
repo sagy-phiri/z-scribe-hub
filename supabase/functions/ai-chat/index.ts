@@ -230,6 +230,7 @@ Before sending the final answer, make sure:
     try {
       const out = await callWithFallback([{ role: "system", content: systemPrompt }, ...sanitized], {
         functionName: "ai-chat",
+        apiKeyEnv: "OLLAMA_API_KEY_3",
         userId: user.id,
       });
 

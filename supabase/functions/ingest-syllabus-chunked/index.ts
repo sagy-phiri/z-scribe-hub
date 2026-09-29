@@ -22,7 +22,7 @@ import { ollamaJson, ollamaModel } from "../_shared/ollama.ts";
 const MODEL = ollamaModel();
 
 async function callGemini(system: string, user: string): Promise<any> {
-  return await ollamaJson(system, user);
+  return await ollamaJson(system, user, { apiKeyEnv: "OLLAMA_API_KEY_3" });
 }
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");

@@ -29,10 +29,11 @@ export function ollamaModel(): string {
   return isCloud() ? m.replace(/[-:]cloud$/i, "") : m;
 }
 
-function headers(): Record<string, string> {
+function headers(apiKeyEnv = "OLLAMA_API_KEY"): Record<string, string> {
   const h: Record<string, string> = { "Content-Type": "application/json" };
   if (!isCloud()) h["ngrok-skip-browser-warning"] = "true";
-  const key = Deno.env.get("OLLAMA_API_KEY");
+  const key = Deno.env.get(apiKeyEnv);
+  if (apiKeyEnv !== "OLLAMA_API_KEY" && !key) throw new OllamaUnavailableError(`${apiKeyEnv} is not configured`);
   if (key) h["Authorization"] = `Bearer ${key}`;
   return h;
 }
@@ -64,6 +65,8 @@ export interface OllamaChatOptions {
   maxTokens?: number;
   json?: boolean;
   timeoutMs?: number;
+  /** Secret name holding the Ollama key for this feature (default OLLAMA_API_KEY). */
+  apiKeyEnv?: string;
 }
 
 export interface OllamaChatResult {
@@ -111,7 +114,7 @@ export async function ollamaChat(
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? TIMEOUT_MS);
 
   try {
-    const res = await fetch(url, { method: "POST", headers: headers(), signal: controller.signal, body: JSON.stringify(body) });
+    const res = await fetch(url, { method: "POST", headers: headers(options.apiKeyEnv), signal: controller.signal, body: JSON.stringify(body) });
     const raw = await res.text();
     if (!res.ok || looksLikeHtml(raw)) throw new OllamaUnavailableError(describeBadBody(res.status, raw));
 

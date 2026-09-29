@@ -455,7 +455,7 @@ serve(async (req) => {
           { role: "user", content: buildUserPrompt(q, studentAnswer, maxMarks, rule, derived) },
         ],
         {
-          functionName: "check-answer", userId: user.id, priority, allowLovable, enabledMap,
+          functionName: "check-answer", userId: user.id, apiKeyEnv: "OLLAMA_API_KEY_4", priority, allowLovable, enabledMap,
           recordStatus: (provider: string, success: boolean, error?: string) =>
             recordProviderStatus({ admin, provider, success, error }),
         },

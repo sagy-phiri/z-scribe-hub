@@ -922,22 +922,17 @@ async function generateWithLovable(prompt: string): Promise<ImageResult> {
     throw new Error("LOVABLE_API_KEY is not set.");
   }
 
-  const url = Deno.env.get("LOVABLE_IMAGE_URL") || "https://ai.gateway.lovable.dev/v1/images/generations";
-  const model = Deno.env.get("LOVABLE_IMAGE_MODEL") || "black-forest-labs/FLUX.1-schnell";
+  const url = "https://ai.gateway.lovable.dev/v1/images/generations";
+  const model = "openai/gpt-image-2.5-sunburst";
 
   const res = await fetch(url, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${apiKey}`,
+      "Lovable-API-Key": apiKey,
+      "X-Lovable-AIG-SDK": "fetch",
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      model,
-      prompt,
-      size: "1024x1024",
-      n: 1,
-      response_format: "b64_json",
-    }),
+    body: JSON.stringify({ model, prompt, size: "1024x1024", n: 1 }),
   });
 
   const data = await res.json().catch(() => ({}));
@@ -1221,8 +1216,8 @@ serve(async (req) => {
       }
     }
 
-    const priority = await getProviderPriority(admin);
-    const enabledMap = await getEnabledProviderMap(admin);
+    const priority = ["lovable"]; // Diagrams use Lovable AI only
+    const enabledMap = new Map<string, boolean>();
 
     const aiImage = await generateAiImage({
       prompt: finalPrompt,
