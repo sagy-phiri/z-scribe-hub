@@ -7,7 +7,8 @@ import { Progress } from "@/components/ui/progress";
 import FactLoadingScreen from "@/components/FactLoadingScreen";
 import { useAuth } from "@/hooks/useAuth";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
-import { formatQuestionText, getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
+import { getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
+import StudentText from "@/components/StudentText";
 import MultipartQuestionRenderer from "@/components/MultipartQuestionRenderer";
 import AssessmentSession from "@/components/AssessmentSession";
 import { hasParts, detectInlineParts, cleanQuestionText } from "@/lib/questionParse";
@@ -352,9 +353,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                       className={`bg-card/80 backdrop-blur-xl rounded-2xl px-3 sm:px-5 py-3 sm:py-5 border border-border/30 ${isLongQuestion(cleaned.text) ? "max-h-72 overflow-y-auto" : ""}`}
                       layoutId={`question-${currentIdx}`}
                     >
-                      <p className={`text-card-foreground font-medium whitespace-pre-wrap ${getQuestionTextClass(cleaned.text)}`}>
-                        {formatQuestionText(cleaned.text)}
-                      </p>
+                      <StudentText className={`text-card-foreground font-medium ${getQuestionTextClass(cleaned.text)}`}>{cleaned.text}</StudentText>
                     </motion.div>
                   );
                 })()}
@@ -421,7 +420,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                           {feedback.teacherExplanation && (
                             <div className="flex gap-2">
                               <Heart className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                              <p className="text-sm text-card-foreground leading-relaxed">{feedback.teacherExplanation}</p>
+                               <StudentText className="text-sm text-card-foreground leading-relaxed">{feedback.teacherExplanation}</StudentText>
                             </div>
                           )}
 
@@ -431,9 +430,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                               <p className="text-[11px] font-semibold uppercase tracking-wide text-primary mb-1.5 flex items-center gap-1">
                                 <BookOpen className="h-3.5 w-3.5" /> Correct answer
                               </p>
-                              <p className="text-sm text-card-foreground bg-primary/5 border border-primary/20 rounded-xl px-3 py-2">
-                                {feedback.modelAnswer}
-                              </p>
+                               <StudentText className="text-sm text-card-foreground bg-primary/5 border border-primary/20 rounded-xl px-3 py-2">{feedback.modelAnswer}</StudentText>
                             </div>
                           )}
 
@@ -443,7 +440,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                               <Lightbulb className="h-4 w-4 text-stat-blue shrink-0 mt-0.5" />
                               <div>
                                 <p className="text-[11px] font-semibold uppercase tracking-wide text-stat-blue mb-0.5">Next time</p>
-                                <p className="text-sm text-card-foreground">{feedback.improvementTip}</p>
+                                 <StudentText className="text-sm text-card-foreground">{feedback.improvementTip}</StudentText>
                               </div>
                             </div>
                           )}
@@ -473,7 +470,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                                     </p>
                                     <ul className="space-y-1">
                                       {feedback.gotRight.map((g, i) => (
-                                        <li key={i} className="text-sm text-card-foreground flex gap-2"><span className="text-stat-green">✓</span><span>{g}</span></li>
+                                         <li key={i} className="text-sm text-card-foreground flex gap-2"><span className="text-stat-green">✓</span><StudentText inline>{g}</StudentText></li>
                                       ))}
                                     </ul>
                                   </div>
@@ -485,7 +482,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                                     </p>
                                     <ul className="space-y-1">
                                       {feedback.lostMarks.map((l, i) => (
-                                        <li key={i} className="text-sm text-card-foreground flex gap-2"><span className="text-destructive">✗</span><span>{l}</span></li>
+                                         <li key={i} className="text-sm text-card-foreground flex gap-2"><span className="text-destructive">✗</span><StudentText inline>{l}</StudentText></li>
                                       ))}
                                     </ul>
                                   </div>

@@ -16,6 +16,7 @@ import SubtopicVideoRow from "@/components/SubtopicVideoRow";
 import { toast } from "sonner";
 import { loadUnifiedTopic } from "@/lib/syllabusChapters";
 import { buildLocalSummary } from "@/lib/localSummaryEngine";
+import StudentText from "@/components/StudentText";
 
 interface Props {
   subject: string;        // subject NAME (e.g. "Biology")
@@ -25,6 +26,7 @@ interface Props {
   topicId: string;
   onClose: () => void;
   onPractice: () => void;
+  embedded?: boolean;
 }
 
 interface SummaryRow {
@@ -126,10 +128,6 @@ const Reveal = ({ label, children }: { label: string; children: React.ReactNode 
   );
 };
 
-const bold = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((p, i) =>
-  p.startsWith("**") ? <strong key={i} className="text-primary font-semibold">{p.slice(2, -2)}</strong> : <span key={i}>{p}</span>
-);
-
 // Make any stored summary (manual or autopilot, old or new layout) safe to render.
 const str = (x: any): string => typeof x === "string" ? x : x == null ? "" : typeof x === "object" ? Object.values(x).filter((v) => typeof v === "string").join(" — ") : String(x);
 const arr = (x: any): any[] => Array.isArray(x) ? x : [];
@@ -150,7 +148,7 @@ export const normalizeSummary = (d: any) => ({
   quick_revision_checklist: arr(d.quick_revision_checklist).map(str),
 });
 
-const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, onClose, onPractice }: Props) => {
+const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, onClose, onPractice, embedded = false }: Props) => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<SummaryRow | null>(null);
@@ -226,12 +224,20 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
     }, { onConflict: "user_id,summary_id" });
   };
 
-  const totalSections = SECTION_DEFS.length + (summary?.mini_practice?.length ? 1 : 0);
+  const availableSectionIds = summary ? [
+    summary.hook && "hook", summary.big_idea && "big_idea", summary.simple_explanation?.length && "simple_explanation",
+    visuals.length && "visuals", summary.key_definitions?.length && "key_definitions", summary.real_life_uses?.length && "real_life_uses",
+    summary.career_connections?.length && "career_connections", summary.exam_keywords?.length && "exam_keywords",
+    summary.say_this_not_that?.length && "say_this_not_that", summary.common_mistakes?.length && "common_mistakes",
+    summary.memory_tricks?.length && "memory_tricks", summary.active_recall?.length && "active_recall",
+    summary.mini_practice?.length && "mini_practice", summary.quick_recap && "quick_recap",
+  ].filter(Boolean) as string[] : [];
+  const totalSections = Math.max(availableSectionIds.length, 1);
   const progressPct = Math.round((completed.length / totalSections) * 100);
 
   if (loading) {
     return (
-      <div className="fixed inset-0 bg-foreground/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className={embedded ? "rounded-2xl border bg-card p-6" : "fixed inset-0 bg-foreground/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"}>
         <div className="bg-card rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden">
           <FactLoadingScreen mode="summary" subjectKey={subjectKey} topicId={topicId} subtopic={chapterName} />
         </div>
@@ -241,7 +247,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
 
   if (!summary) {
     return (
-      <div className="fixed inset-0 bg-foreground/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className={embedded ? "rounded-2xl border bg-card p-6" : "fixed inset-0 bg-foreground/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"}>
         <div className="bg-card rounded-2xl max-w-md w-full p-6 text-center space-y-3 border border-border">
           <div className="bg-primary/10 rounded-full h-14 w-14 flex items-center justify-center mx-auto">
             <Sparkles className="h-7 w-7 text-primary" />
@@ -263,9 +269,9 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
     <>
       <AnimatePresence>
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-foreground/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4">
+          className={embedded ? "w-full" : "fixed inset-0 bg-foreground/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4"}>
           <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
-            className="bg-background rounded-t-3xl sm:rounded-2xl w-full sm:max-w-2xl max-h-[92vh] flex flex-col border border-border shadow-2xl">
+            className={embedded ? "bg-background rounded-2xl w-full max-h-[72vh] flex flex-col border border-border" : "bg-background rounded-t-3xl sm:rounded-2xl w-full sm:max-w-2xl max-h-[92vh] flex flex-col border border-border shadow-2xl"}>
 
             {/* Sticky header + progress */}
             <header className="px-4 py-3 border-b border-border bg-card/80 backdrop-blur sticky top-0 z-10">
@@ -276,9 +282,9 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
                     <Sparkles className="h-3 w-3" /> {summary.read_time_minutes || 5} min read · {progressPct}% complete
                   </p>
                 </div>
-                <button onClick={onClose} className="p-2 rounded-lg hover:bg-secondary text-muted-foreground hover:text-foreground shrink-0">
+                {!embedded && <button onClick={onClose} className="p-2 rounded-lg hover:bg-secondary text-muted-foreground hover:text-foreground shrink-0">
                   <X className="h-5 w-5" />
-                </button>
+                </button>}
               </div>
               <div className="mt-2 h-1.5 bg-secondary rounded-full overflow-hidden">
                 <motion.div className="h-full bg-gradient-to-r from-primary to-primary/60"
@@ -328,13 +334,13 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
             {/* Content */}
             <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
               {/* Videos */}
-              <SubtopicVideoRow subjectKey={subjectKey} topicId={topicId} subtopic={chapterName} />
+              {!embedded && <SubtopicVideoRow subjectKey={subjectKey} topicId={topicId} subtopic={chapterName} />}
 
               {/* HOOK */}
               {summary.hook && (
                 <SectionShell id="hook" label="Hook" Icon={Sparkles} color="from-pink-500/20 to-rose-500/10"
                   completed={completed.includes("hook")} onMark={() => persistProgress("hook")}>
-                  <p className="text-base font-medium leading-snug">{summary.hook}</p>
+                  <StudentText className="text-base font-medium leading-snug">{summary.hook}</StudentText>
                 </SectionShell>
               )}
 
@@ -342,7 +348,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
               {summary.big_idea && (
                 <SectionShell id="big_idea" label="Big Idea" Icon={Lightbulb} color="from-amber-500/20 to-yellow-500/10"
                   completed={completed.includes("big_idea")} onMark={() => persistProgress("big_idea")}>
-                  <p className="text-[14px] font-medium">{summary.big_idea}</p>
+                  <StudentText className="text-[14px] font-medium">{summary.big_idea}</StudentText>
                 </SectionShell>
               )}
 
@@ -353,7 +359,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
                   {summary.simple_explanation.map((s, i) => (
                     <div key={i} className="space-y-1">
                       <h4 className="font-semibold text-foreground text-[13px]">{s.heading}</h4>
-                      <p>{bold(s.body)}</p>
+                      <StudentText>{s.body}</StudentText>
                     </div>
                   ))}
                 </SectionShell>
@@ -381,7 +387,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
                 <SectionShell id="key_definitions" label="Key Definitions" Icon={BookOpen} color="from-indigo-500/20 to-blue-500/10"
                   completed={completed.includes("key_definitions")} onMark={() => persistProgress("key_definitions")}>
                   {summary.key_definitions.map((d, i) => (
-                    <Reveal key={i} label={d.term}>{d.definition}</Reveal>
+                    <Reveal key={i} label={d.term}><StudentText>{d.definition}</StudentText></Reveal>
                   ))}
                 </SectionShell>
               )}
@@ -393,7 +399,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
                   {summary.real_life_uses.map((u, i) => (
                     <div key={i} className="rounded-xl bg-card/60 border border-border p-3">
                       <p className="font-semibold text-[13px] mb-0.5">{u.title}</p>
-                      <p className="text-[12px] text-muted-foreground">{u.description}</p>
+                      <StudentText className="text-[12px] text-muted-foreground">{u.description}</StudentText>
                     </div>
                   ))}
                 </SectionShell>
@@ -407,7 +413,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
                     {summary.career_connections.map((c, i) => (
                       <div key={i} className="rounded-lg bg-card border border-border px-2.5 py-1.5">
                         <p className="text-[12px] font-semibold">{c.career}</p>
-                        <p className="text-[10.5px] text-muted-foreground">{c.why}</p>
+                         <StudentText className="text-[10.5px] text-muted-foreground">{c.why}</StudentText>
                       </div>
                     ))}
                   </div>
@@ -434,14 +440,14 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
                     <div key={i} className="rounded-xl border border-border bg-card overflow-hidden">
                       <div className="px-3 py-2 bg-destructive/10 border-b border-destructive/20">
                         <p className="text-[10px] uppercase tracking-wide text-destructive font-bold">Don't say</p>
-                        <p className="text-[12.5px] line-through opacity-70">{s.dont_say}</p>
+                         <StudentText className="text-[12.5px] line-through opacity-70">{s.dont_say}</StudentText>
                       </div>
                       <div className="px-3 py-2 bg-emerald-500/10">
                         <p className="text-[10px] uppercase tracking-wide text-emerald-600 dark:text-emerald-400 font-bold">Say instead</p>
-                        <p className="text-[12.5px] font-medium">{s.say_instead}</p>
+                         <StudentText className="text-[12.5px] font-medium">{s.say_instead}</StudentText>
                       </div>
                       <div className="px-3 py-2 text-[11px] text-muted-foreground border-t border-border">
-                        💡 {s.why_it_scores}
+                         💡 <StudentText inline>{s.why_it_scores}</StudentText>
                       </div>
                     </div>
                   ))}
@@ -455,7 +461,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
                   {summary.common_mistakes.map((m, i) => (
                     <div key={i} className="rounded-xl bg-destructive/5 border border-destructive/30 p-3 flex gap-2">
                       <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
-                      <p className="text-[12.5px]"><strong className="text-destructive">Trap:</strong> {m}</p>
+                       <div className="text-[12.5px]"><strong className="text-destructive">Trap:</strong> <StudentText inline>{m}</StudentText></div>
                     </div>
                   ))}
                 </SectionShell>
@@ -468,8 +474,8 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
                   {summary.memory_tricks.map((m, i) => (
                     <div key={i} className="rounded-xl bg-card/60 border border-border p-3">
                       <Badge variant="outline" className="text-[10px] mb-1.5 uppercase">{m.type}</Badge>
-                      <p className="font-semibold text-[13px]">{m.trick}</p>
-                      <p className="text-[11.5px] text-muted-foreground mt-1">{m.explanation}</p>
+                       <StudentText className="font-semibold text-[13px]">{m.trick}</StudentText>
+                       <StudentText className="text-[11.5px] text-muted-foreground mt-1">{m.explanation}</StudentText>
                     </div>
                   ))}
                 </SectionShell>
@@ -480,7 +486,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
                 <SectionShell id="active_recall" label="Active Recall" Icon={Zap} color="from-yellow-500/20 to-amber-500/10"
                   completed={completed.includes("active_recall")} onMark={() => persistProgress("active_recall")}>
                   {summary.active_recall.map((r, i) => (
-                    <Reveal key={i} label={`❓ ${r.prompt}`}>{r.answer}</Reveal>
+                    <Reveal key={i} label={`❓ ${r.prompt}`}><StudentText>{r.answer}</StudentText></Reveal>
                   ))}
                 </SectionShell>
               )}
@@ -492,7 +498,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
                   {summary.mini_practice.map((q, i) => (
                     <div key={i} className="rounded-xl border border-border bg-card p-3 space-y-2">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="text-[13px] font-medium">{q.question}</p>
+                         <StudentText className="text-[13px] font-medium">{q.question}</StudentText>
                         <Badge variant="outline" className="text-[10px] shrink-0">[{q.marks}m]</Badge>
                       </div>
                       <textarea
@@ -509,10 +515,10 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
                       ) : (
                         <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-2.5 space-y-1.5">
                           <p className="text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400">Model answer</p>
-                          <p className="text-[12px]">{q.model_answer}</p>
+                           <StudentText className="text-[12px]">{q.model_answer}</StudentText>
                           {q.marking_points?.length > 0 && (
                             <ul className="text-[11px] text-muted-foreground space-y-0.5 mt-1">
-                              {q.marking_points.map((p, j) => <li key={j}>✓ {p}</li>)}
+                               {q.marking_points.map((p, j) => <li key={j} className="flex gap-1"><span>✓</span><StudentText inline>{p}</StudentText></li>)}
                             </ul>
                           )}
                         </div>
@@ -529,7 +535,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
                   {summary.quick_recap.remember?.length ? (
                     <div>
                       <p className="text-[11px] uppercase font-bold text-primary mb-1">Remember</p>
-                      <ul className="text-[12.5px] space-y-0.5">{summary.quick_recap.remember.map((r, i) => <li key={i}>✓ {r}</li>)}</ul>
+                       <ul className="text-[12.5px] space-y-0.5">{summary.quick_recap.remember.map((r, i) => <li key={i} className="flex gap-1"><span>✓</span><StudentText inline>{r}</StudentText></li>)}</ul>
                     </div>
                   ) : null}
                   {summary.quick_recap.use_these_words?.length ? (
@@ -543,7 +549,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
                   {summary.quick_recap.avoid && (
                     <div className="mt-2 rounded-lg bg-destructive/5 border border-destructive/30 p-2">
                       <p className="text-[11px] uppercase font-bold text-destructive mb-0.5">Avoid</p>
-                      <p className="text-[12px]">{summary.quick_recap.avoid}</p>
+                       <StudentText className="text-[12px]">{summary.quick_recap.avoid}</StudentText>
                     </div>
                   )}
                 </SectionShell>
@@ -551,14 +557,14 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
             </div>
 
             {/* Sticky footer */}
-            <footer className="border-t border-border bg-card px-3 py-2.5 flex gap-2 shrink-0">
+            {!embedded && <footer className="border-t border-border bg-card px-3 py-2.5 flex gap-2 shrink-0">
               <Button onClick={onPractice} className="flex-1 h-10 gap-1.5 font-bold">
                 <Brain className="h-4 w-4" /> Practise this subtopic
               </Button>
               <Button variant="outline" onClick={() => setShowNotes(true)} className="h-10 gap-1.5">
                 <PenLine className="h-4 w-4" /> Notes
               </Button>
-            </footer>
+            </footer>}
           </motion.div>
         </motion.div>
       </AnimatePresence>

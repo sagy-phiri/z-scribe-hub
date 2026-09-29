@@ -5,10 +5,7 @@ import ZScribeLogo from "@/components/ZScribeLogo";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { Send, User, Loader2, ShieldCheck } from "lucide-react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import katex from "katex";
-import "katex/dist/katex.min.css";
+import StudentText from "@/components/StudentText";
 import { toast } from "sonner";
 import { humanizeAiError } from "@/lib/aiErrors";
 
@@ -17,64 +14,8 @@ interface Message {
   content: string;
 }
 
-const renderMathInline = (text: string): React.ReactNode[] => {
-  const parts: React.ReactNode[] = [];
-  let remaining = text;
-  let key = 0;
-  while (remaining.length > 0) {
-    const displayMatch = remaining.match(/\$\$(.*?)\$\$/s);
-    const inlineMatch = remaining.match(/\$(.*?)\$/);
-    const match = displayMatch && inlineMatch
-      ? (displayMatch.index! <= inlineMatch.index! ? displayMatch : inlineMatch)
-      : displayMatch || inlineMatch;
-    if (!match || match.index === undefined) {
-      parts.push(<span key={key++}>{remaining}</span>);
-      break;
-    }
-    if (match.index > 0) parts.push(<span key={key++}>{remaining.slice(0, match.index)}</span>);
-    const isDisplay = match[0].startsWith("$$");
-    try {
-      const html = katex.renderToString(match[1], { throwOnError: false, displayMode: isDisplay });
-      parts.push(<span key={key++} className={isDisplay ? "block my-2 text-center" : "inline"} dangerouslySetInnerHTML={{ __html: html }} />);
-    } catch {
-      parts.push(<code key={key++}>{match[1]}</code>);
-    }
-    remaining = remaining.slice(match.index + match[0].length);
-  }
-  return parts;
-};
-
 const ChatMessage = ({ content }: { content: string }) => (
-  <div className="prose prose-sm dark:prose-invert max-w-none text-card-foreground prose-p:my-2 prose-p:leading-7 prose-li:my-1 prose-li:leading-6 prose-headings:font-heading prose-headings:font-bold prose-headings:text-foreground prose-headings:tracking-normal prose-h2:mt-5 prose-h2:mb-2 prose-h2:text-base prose-h3:mt-4 prose-h3:mb-1.5 prose-h3:text-sm prose-strong:text-foreground prose-a:text-primary prose-a:no-underline hover:prose-a:underline prose-hr:my-4 prose-hr:border-border prose-blockquote:border-l-primary prose-blockquote:bg-primary/5 prose-blockquote:px-4 prose-blockquote:py-1 prose-blockquote:not-italic prose-table:my-3 prose-th:bg-secondary/70 prose-th:px-3 prose-th:py-2 prose-th:text-left prose-th:font-bold prose-td:border-border prose-td:px-3 prose-td:py-2 prose-td:align-top prose-tr:border-border">
-    <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      components={{
-        p: ({ children }) => {
-          const text = typeof children === "string" ? children : null;
-          if (text && text.includes("$")) {
-            return <p>{renderMathInline(text)}</p>;
-          }
-          return <p>{children}</p>;
-        },
-        code: ({ children, className }) => {
-          const isBlock = className?.includes("language-");
-          if (isBlock) {
-            return <pre className="my-3 overflow-x-auto rounded-lg border border-border bg-secondary/50 p-3 text-xs leading-5"><code>{children}</code></pre>;
-          }
-          return <code className="rounded bg-secondary/60 px-1.5 py-0.5 font-mono text-xs">{children}</code>;
-        },
-        table: ({ children }) => (
-          <div className="my-3 overflow-x-auto rounded-lg border border-border">
-            <table className="m-0 min-w-full border-collapse text-xs">{children}</table>
-          </div>
-        ),
-        th: ({ children }) => <th className="border-b border-border bg-secondary/70 px-3 py-2 text-left font-bold">{children}</th>,
-        td: ({ children }) => <td className="border-b border-border px-3 py-2 align-top last:border-b-0">{children}</td>,
-      }}
-    >
-      {content}
-    </ReactMarkdown>
-  </div>
+  <StudentText className="prose prose-sm dark:prose-invert max-w-none text-card-foreground prose-p:my-2 prose-p:leading-7 prose-li:my-1 prose-li:leading-6">{content}</StudentText>
 );
 
 const Chat = () => {

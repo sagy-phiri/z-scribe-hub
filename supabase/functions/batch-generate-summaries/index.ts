@@ -10,7 +10,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 
 const BATCH_SIZE = 1;
-const MAX_CHAIN = 200; // hops per chain; the 5-min scheduler restarts a finished chain
+const MAX_CHAIN = 5000; // enough for a full all-subject pass at one summary per second
 const LEASE_MS = 5 * 60 * 1000;
 const BASE_URL = "https://ollama.com";
 const MODEL = (Deno.env.get("OLLAMA_MODEL") || "gpt-oss:120b").replace(/[-:]cloud$/i, "");
@@ -19,11 +19,12 @@ const Body = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("start"),
     subject: z.string().min(1).max(100),
+    subject_key: z.string().min(1).max(100),
     items: z.array(z.object({ topic: z.string().min(1).max(200), subtopic: z.string().min(1).max(300) })).min(1).max(500),
   }),
   z.object({ action: z.enum(["run", "pause", "resume"]), job_id: z.string().uuid() }),
 ]);
-const Tick = z.object({ action: z.literal("tick"), depth: z.number().int().min(0).max(1000).optional() });
+const Tick = z.object({ action: z.literal("tick"), depth: z.number().int().min(0).max(5000).optional() });
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -39,12 +40,15 @@ const ARRAY_FIELDS = [
   "quick_recap", "quick_revision_checklist",
 ] as const;
 
-function prompt(subject: string, topic: string, subtopic: string) {
+function prompt(subject: string, topic: string, subtopic: string, syllabusPoints: string[]) {
   return `Hi! Please write a revision summary for LGCSE students.
 
 Subject: ${subject}
 Topic: ${topic}
 Subtopic: ${subtopic}
+
+Official syllabus content points to cover:
+${syllabusPoints.length ? syllabusPoints.map((point, index) => `${index + 1}. ${point}`).join("\n") : "Use the official LGCSE scope for this named subtopic."}
 
 Write it like a friendly, expert teacher. Use simple, clear language at LGCSE level and make sure every fact is accurate for ${subject}.
 
@@ -106,7 +110,7 @@ function parseJson(text: string): any {
   return null;
 }
 
-async function generate(subject: string, topic: string, subtopic: string, onOutput?: (t: string) => void) {
+async function generate(subject: string, topic: string, subtopic: string, syllabusPoints: string[], onOutput?: (t: string) => void) {
   const key = Deno.env.get("OLLAMA_API_KEY_2");
   if (!key) throw new HaltError(401, "OLLAMA_API_KEY_2 is not configured.");
   const res = await fetch(`${BASE_URL}/api/chat`, {
@@ -115,8 +119,8 @@ async function generate(subject: string, topic: string, subtopic: string, onOutp
     body: JSON.stringify({
       model: MODEL, stream: false, format: "json",
       messages: [
-        { role: "system", content: "You are an expert LGCSE teacher. Reply with valid JSON only." },
-        { role: "user", content: prompt(subject, topic, subtopic) },
+         { role: "system", content: "You are an expert LGCSE teacher. Reply with valid JSON only. Write mathematical and scientific notation in clear LaTeX wrapped in $...$, and never use programming notation for student formulas." },
+        { role: "user", content: prompt(subject, topic, subtopic, syllabusPoints) },
       ],
       options: { temperature: 0.5 },
     }),
@@ -176,13 +180,20 @@ async function runJob(db: any, job: any) {
         await db.from("batch_generation_items").update({ status: "skipped" }).eq("id", item.id);
         continue;
       }
+      const subjectKey = String(job.options?.subject_key || "");
+      const { data: syllabusRows } = subjectKey ? await db.from("syllabus_content_points")
+        .select("content_point_text").eq("subject_key", subjectKey).eq("is_active", true).eq("subtopic", item.subtopic)
+        .order("sort_order").limit(30) : { data: [] };
+      const syllabusPoints = (syllabusRows ?? []).map((row: any) => String(row.content_point_text || "").trim()).filter(Boolean);
+      const humanPrompt = prompt(item.subject, item.topic, item.subtopic, syllabusPoints);
       let output = "";
-      await db.from("batch_generation_items").update({
-        status: "running", started_at: new Date().toISOString(), output: null,
-        prompt: prompt(item.subject, item.topic, item.subtopic),
+       await db.from("batch_generation_items").update({
+         status: "running", started_at: new Date().toISOString(), output: null,
+         attempts: Number(item.attempts || 0) + 1,
+         prompt: humanPrompt,
       }).eq("id", item.id);
       try {
-        const row = await generate(item.subject, item.topic, item.subtopic, (t) => { output = t; });
+        const row = await generate(item.subject, item.topic, item.subtopic, syllabusPoints, (t) => { output = t; });
         const { data: ins, error } = await db.from("zscribe_summaries").insert({ ...row, created_by: job.created_by }).select("id").single();
         if (error) throw new Error(error.message);
         generated++;
@@ -193,14 +204,18 @@ async function runJob(db: any, job: any) {
           await db.from("batch_generation_items").update({ status: "pending", output: output || null, error_message: e.message.slice(0, 500) }).eq("id", item.id);
           break;
         }
-        failed++;
-        await db.from("batch_generation_items").update({ status: "failed", output: output || null, error_message: String((e as Error).message).slice(0, 500) }).eq("id", item.id);
+         const attempts = Number(item.attempts || 0) + 1;
+         const retry = attempts < 3;
+         if (!retry) failed++;
+         await db.from("batch_generation_items").update({ status: retry ? "pending" : "failed", output: output || null, error_message: String((e as Error).message).slice(0, 500) }).eq("id", item.id);
       }
     }
 
     const { count: remaining } = await db.from("batch_generation_items").select("id", { count: "exact", head: true })
       .eq("job_id", job.id).eq("status", "pending");
-    const status = halt ? "paused" : remaining ? "running" : "completed";
+     const { count: terminalFailures } = await db.from("batch_generation_items").select("id", { count: "exact", head: true })
+       .eq("job_id", job.id).eq("status", "failed");
+     const status = halt ? "paused" : remaining ? "running" : terminalFailures ? "completed_with_failures" : "completed";
     await db.from("batch_generation_jobs").update({
       status, updated_at: new Date().toISOString(),
       generated_count: job.generated_count + generated,
@@ -230,7 +245,7 @@ Deno.serve(async (req) => {
       if (depth0 === 0) {
         // Scheduler tick: only (re)start a chain if none is alive (no item started in the last 3 min).
         const { count: alive } = await db.from("batch_generation_items").select("id", { count: "exact", head: true })
-          .eq("item_type", "summary").gte("started_at", new Date(Date.now() - 180_000).toISOString());
+           .eq("item_type", "summary").eq("status", "running").gte("started_at", new Date(Date.now() - 180_000).toISOString());
         if (alive) return json(200, { status: "chain_alive" });
       }
       const result: any = await runJob(db, job);
@@ -280,9 +295,13 @@ Deno.serve(async (req) => {
       const skipped = uniq.size - missing.length;
       if (!missing.length) return json(200, { job: null, message: "Every subtopic already has a summary." });
 
+      // Old terminal failures must not remain visible after replacement work is queued.
+      await db.from("batch_generation_items").update({ status: "superseded" })
+        .eq("item_type", "summary").eq("subject", body.subject).eq("status", "failed");
+
       const { data: job, error } = await db.from("batch_generation_jobs").insert({
         job_type: "summaries", subject: body.subject, created_by: user.id, status: "running",
-        total_count: uniq.size, skipped_count: skipped, options: { provider: "ollama", key: "OLLAMA_API_KEY_2" },
+        total_count: uniq.size, skipped_count: skipped, options: { provider: "ollama", key: "OLLAMA_API_KEY_2", subject_key: body.subject_key },
       }).select().single();
       if (error) throw error;
       const { error: iErr } = await db.from("batch_generation_items").insert(

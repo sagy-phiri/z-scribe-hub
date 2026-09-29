@@ -12,7 +12,7 @@ import { Progress } from "@/components/ui/progress";
 import { Clock, AlertTriangle, ChevronLeft, ChevronRight, FileText, Award, Target, RotateCcw, Sparkles, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import FactLoadingScreen from "@/components/FactLoadingScreen";
-import ReactMarkdown from "react-markdown";
+import StudentText from "@/components/StudentText";
 import ShareCard from "@/components/ShareCard";
 import DiagramImage from "@/components/DiagramImage";
 import { toPng } from "html-to-image";
@@ -371,9 +371,7 @@ const ExamSimulator = () => {
                           {part.letter && (
                             <span className="font-bold text-foreground shrink-0">({part.letter})</span>
                           )}
-                          <div className="prose prose-sm dark:prose-invert max-w-none flex-1">
-                            <ReactMarkdown>{part.text}</ReactMarkdown>
-                          </div>
+                          <StudentText className="text-sm flex-1">{part.text}</StudentText>
                         </div>
                         {(part.letter || parts.length === 1) && (
                           <textarea
@@ -483,7 +481,7 @@ const ExamSimulator = () => {
                     <div>
                       <div className="text-[10px] font-bold uppercase tracking-wider text-stat-green mb-1">Worked solution</div>
                       <div className="bg-stat-green/5 border border-stat-green/20 rounded-lg p-2 text-xs prose prose-sm dark:prose-invert max-w-none">
-                        <ReactMarkdown>{b.worked_solution}</ReactMarkdown>
+                        <StudentText>{b.worked_solution}</StudentText>
                       </div>
                     </div>
                   </div>

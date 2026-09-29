@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { cleanQuestionText, hasParts, detectInlineParts } from "@/lib/questionParse";
-import { formatQuestionText, getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
+import { getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
+import StudentText from "@/components/StudentText";
 import TableRenderer from "@/components/TableRenderer";
 import VisualRenderer from "@/components/VisualRenderer";
 
@@ -244,9 +245,7 @@ const MultipartQuestionRenderer = ({ question, answers, onAnswerChange, onSubmit
                     isLongQuestion(stem) ? "max-h-[40vh] overflow-y-auto" : ""
                   }`}
                 >
-                  <p className={`whitespace-pre-wrap text-foreground/90 ${getQuestionTextClass(stem)}`}>
-                    {formatQuestionText(stem)}
-                  </p>
+                  <StudentText className={`text-foreground/90 ${getQuestionTextClass(stem)}`}>{stem}</StudentText>
                 </div>
               )}
 
@@ -287,9 +286,7 @@ const MultipartQuestionRenderer = ({ question, answers, onAnswerChange, onSubmit
                   isLongQuestion(part.question_text) ? "max-h-[35vh] overflow-y-auto" : ""
                 }`}
               >
-                <p className={`whitespace-pre-wrap text-foreground font-medium ${getQuestionTextClass(part.question_text)}`}>
-                  {formatQuestionText(part.question_text)}
-                </p>
+                <StudentText className={`text-foreground font-medium ${getQuestionTextClass(part.question_text)}`}>{part.question_text}</StudentText>
               </div>
 
               {renderAnswerBox(part)}
