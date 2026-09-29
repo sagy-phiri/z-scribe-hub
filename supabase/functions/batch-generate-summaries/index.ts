@@ -22,6 +22,7 @@ const Body = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.enum(["run", "pause", "resume"]), job_id: z.string().uuid() }),
 ]);
+const Tick = z.object({ action: z.literal("tick") });
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -109,10 +110,77 @@ async function generate(subject: string, topic: string, subtopic: string) {
   return row;
 }
 
+// deno-lint-ignore no-explicit-any
+async function runJob(db: any, job: any) {
+    // run: paused-state guard
+    if (job.status !== "running") return { status: job.status, processed: 0 };
+
+    // single-flight lease on the job
+    const now = Date.now();
+    const lease = (job.options as any)?.lease_until ? Date.parse((job.options as any).lease_until) : 0;
+    if (lease > now) return { status: "busy", processed: 0 };
+    const leaseOpts = { ...(job.options as any), lease_until: new Date(now + LEASE_MS).toISOString() };
+    const { data: got } = await db.from("batch_generation_jobs").update({ options: leaseOpts })
+      .eq("id", job.id).eq("updated_at", job.updated_at).select("id");
+    if (!got?.length) return { status: "busy", processed: 0 };
+
+    const { data: batch } = await db.from("batch_generation_items").select("*")
+      .eq("job_id", job.id).eq("status", "pending").order("created_at").limit(BATCH_SIZE);
+
+    let generated = 0, failed = 0, skipped = 0;
+    let halt: HaltError | null = null;
+    for (const item of batch ?? []) {
+      const { data: exists } = await db.from("zscribe_summaries").select("id")
+        .eq("subject", item.subject).eq("topic", item.topic).eq("subtopic", item.subtopic).maybeSingle();
+      if (exists) {
+        skipped++;
+        await db.from("batch_generation_items").update({ status: "skipped" }).eq("id", item.id);
+        continue;
+      }
+      try {
+        const row = await generate(item.subject, item.topic, item.subtopic);
+        const { error } = await db.from("zscribe_summaries").insert({ ...row, created_by: job.created_by });
+        if (error) throw new Error(error.message);
+        generated++;
+        await db.from("batch_generation_items").update({ status: "completed", error_message: null }).eq("id", item.id);
+      } catch (e) {
+        if (e instanceof HaltError) { halt = e; break; }
+        failed++;
+        await db.from("batch_generation_items").update({ status: "failed", error_message: String((e as Error).message).slice(0, 500) }).eq("id", item.id);
+      }
+    }
+
+    const { count: remaining } = await db.from("batch_generation_items").select("id", { count: "exact", head: true })
+      .eq("job_id", job.id).eq("status", "pending");
+    const status = halt ? "paused" : remaining ? "running" : "completed";
+    await db.from("batch_generation_jobs").update({
+      status,
+      generated_count: job.generated_count + generated,
+      failed_count: job.failed_count + failed,
+      skipped_count: job.skipped_count + skipped,
+      options: { ...leaseOpts, lease_until: null, paused_reason: halt ? halt.message : null },
+    }).eq("id", job.id);
+
+    return { job_id: job.id, subject: job.subject, status, processed: generated + failed + skipped, remaining: remaining ?? 0, paused_reason: halt?.message ?? null };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
     const url = Deno.env.get("SUPABASE_URL")!;
+    const raw = await req.json().catch(() => ({}));
+
+    // Autopilot tick (called by the scheduler every few minutes): advances ONE
+    // running summaries job by a bounded batch. Paused jobs are never touched.
+    if (Tick.safeParse(raw).success) {
+      const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const { data: job } = await db.from("batch_generation_jobs").select("*")
+        .eq("job_type", "summaries").eq("status", "running")
+        .order("updated_at", { ascending: true }).limit(1).maybeSingle();
+      if (!job) return json(200, { status: "idle" });
+      return json(200, await runJob(db, job));
+    }
+
     const auth = req.headers.get("Authorization") ?? "";
     const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
     const { data: { user } } = await userClient.auth.getUser(auth.replace("Bearer ", ""));
@@ -125,7 +193,7 @@ Deno.serve(async (req) => {
     ]);
     if (!sa && !perm) return json(403, { error: "You don't have permission to generate content." });
 
-    const parsed = Body.safeParse(await req.json().catch(() => ({})));
+    const parsed = Body.safeParse(raw);
     if (!parsed.success) return json(400, { error: "Invalid request.", details: parsed.error.flatten().fieldErrors });
     const body = parsed.data;
 
@@ -159,56 +227,7 @@ Deno.serve(async (req) => {
       return json(200, { status });
     }
 
-    // run: paused-state guard
-    if (job.status !== "running") return json(200, { status: job.status, processed: 0 });
-
-    // single-flight lease on the job
-    const now = Date.now();
-    const lease = (job.options as any)?.lease_until ? Date.parse((job.options as any).lease_until) : 0;
-    if (lease > now) return json(200, { status: "busy", processed: 0 });
-    const leaseOpts = { ...(job.options as any), lease_until: new Date(now + LEASE_MS).toISOString() };
-    const { data: got } = await db.from("batch_generation_jobs").update({ options: leaseOpts })
-      .eq("id", job.id).eq("updated_at", job.updated_at).select("id");
-    if (!got?.length) return json(200, { status: "busy", processed: 0 });
-
-    const { data: batch } = await db.from("batch_generation_items").select("*")
-      .eq("job_id", job.id).eq("status", "pending").order("created_at").limit(BATCH_SIZE);
-
-    let generated = 0, failed = 0, skipped = 0;
-    let halt: HaltError | null = null;
-    for (const item of batch ?? []) {
-      const { data: exists } = await db.from("zscribe_summaries").select("id")
-        .eq("subject", item.subject).eq("topic", item.topic).eq("subtopic", item.subtopic).maybeSingle();
-      if (exists) {
-        skipped++;
-        await db.from("batch_generation_items").update({ status: "skipped" }).eq("id", item.id);
-        continue;
-      }
-      try {
-        const row = await generate(item.subject, item.topic, item.subtopic);
-        const { error } = await db.from("zscribe_summaries").insert({ ...row, created_by: user.id });
-        if (error) throw new Error(error.message);
-        generated++;
-        await db.from("batch_generation_items").update({ status: "completed", error_message: null }).eq("id", item.id);
-      } catch (e) {
-        if (e instanceof HaltError) { halt = e; break; }
-        failed++;
-        await db.from("batch_generation_items").update({ status: "failed", error_message: String((e as Error).message).slice(0, 500) }).eq("id", item.id);
-      }
-    }
-
-    const { count: remaining } = await db.from("batch_generation_items").select("id", { count: "exact", head: true })
-      .eq("job_id", job.id).eq("status", "pending");
-    const status = halt ? "paused" : remaining ? "running" : "completed";
-    await db.from("batch_generation_jobs").update({
-      status,
-      generated_count: job.generated_count + generated,
-      failed_count: job.failed_count + failed,
-      skipped_count: job.skipped_count + skipped,
-      options: { ...leaseOpts, lease_until: null, paused_reason: halt ? halt.message : null },
-    }).eq("id", job.id);
-
-    return json(200, { status, processed: generated + failed + skipped, remaining: remaining ?? 0, paused_reason: halt?.message ?? null });
+    return json(200, await runJob(db, job));
   } catch (e) {
     console.error("batch-generate-summaries error", e);
     return json(500, { error: "Something went wrong while generating summaries. Please try again." });
