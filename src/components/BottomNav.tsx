@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { useNavigate, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
@@ -58,6 +58,16 @@ const BottomNav = () => {
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const { isSuperAdmin } = useAdminAccess();
+  const isHome = pathname === "/dashboard" || pathname === "/";
+  const closeTimer = useRef<number | null>(null);
+  const hoverOpen = () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    if (window.matchMedia("(hover: hover)").matches) setMenuOpen(true);
+  };
+  const hoverClose = () => {
+    if (!window.matchMedia("(hover: hover)").matches) return;
+    closeTimer.current = window.setTimeout(() => setMenuOpen(false), 220);
+  };
 
   const go = (path: string) => {
     if (path === "__menu__") {
@@ -93,7 +103,11 @@ const BottomNav = () => {
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 16, opacity: 0, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 320, damping: 28 }}
-            className="fixed left-1/2 -translate-x-1/2 bottom-[88px] z-50 w-[calc(100%-1.5rem)] max-w-xl md:max-w-2xl"
+            onMouseEnter={isHome ? undefined : hoverOpen}
+            onMouseLeave={isHome ? undefined : hoverClose}
+            className={isHome
+              ? "fixed left-1/2 -translate-x-1/2 bottom-[88px] z-50 w-[calc(100%-1.5rem)] max-w-xl md:max-w-2xl"
+              : "fixed left-3 bottom-[80px] z-50 w-[calc(100%-1.5rem)] max-w-md"}
           >
             <div className="rounded-3xl bg-white/85 backdrop-blur-2xl border border-white/60 shadow-[0_30px_60px_-20px_rgba(30,41,99,0.25)] p-4">
               <div className="flex items-center justify-between px-1 pb-3">
@@ -152,7 +166,21 @@ const BottomNav = () => {
         )}
       </AnimatePresence>
 
-      <nav
+      {!isHome && (
+        <button
+          onClick={() => setMenuOpen((v) => !v)}
+          onMouseEnter={hoverOpen}
+          onMouseLeave={hoverClose}
+          aria-label="Open menu"
+          aria-expanded={menuOpen}
+          className={`fixed bottom-4 left-4 z-50 flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-lg shadow-blue-500/30 transition-transform mb-[env(safe-area-inset-bottom)] ${menuOpen ? "scale-95" : "hover:scale-105"}`}
+          style={{ background: "linear-gradient(135deg, #3b82f6 0%, #06b6d4 50%, #a855f7 100%)" }}
+        >
+          <LayoutGrid className="h-[22px] w-[22px]" strokeWidth={2.25} />
+        </button>
+      )}
+
+      {isHome && <nav
         className="fixed bottom-0 inset-x-0 z-50 pb-[env(safe-area-inset-bottom)]"
         aria-label="Primary"
       >
@@ -201,7 +229,7 @@ const BottomNav = () => {
             })}
           </ul>
         </div>
-      </nav>
+      </nav>}
     </>
   );
 };
