@@ -40,7 +40,7 @@ serve(async (req) => {
 
 Return JSON with EXACTLY this shape:
 { "entries": [ { "day_of_week": number (0=Sunday..6=Saturday), "start_time": "HH:MM", "end_time": "HH:MM", "subject_key": string, "notes": string } ] }`,
-        { functionName: "generate-timetable", userId },
+        { functionName: "generate-timetable", userId, apiKeyEnv: "OLLAMA_API_KEY_3" },
       );
     } catch (e) {
       if (isCreditsExhaustedError(e)) return creditsExhaustedResponse(corsHeaders);

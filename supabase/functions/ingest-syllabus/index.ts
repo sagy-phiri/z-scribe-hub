@@ -74,7 +74,7 @@ ${md}
 }
 
 async function callGemini(prompt: string): Promise<any> {
-  return await ollamaJson(SYSTEM, prompt);
+  return await ollamaJson(SYSTEM, prompt, { apiKeyEnv: "OLLAMA_API_KEY_3" });
 }
 
 Deno.serve(async (req) => {

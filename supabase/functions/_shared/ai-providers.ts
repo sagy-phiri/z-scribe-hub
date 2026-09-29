@@ -830,6 +830,7 @@ export async function callWithFallback(
     maxTokens?: number;
     model?: string;
     json?: boolean;
+    apiKeyEnv?: string;
   } = {},
 ): Promise<ProviderResult> {
   try {
@@ -838,6 +839,7 @@ export async function callWithFallback(
       temperature: opts.temperature,
       maxTokens: opts.maxTokens,
       json: opts.json,
+      apiKeyEnv: opts.apiKeyEnv,
     });
     opts.recordStatus?.("ollama", true);
     console.log(`[ai] ollama ok fn=${opts.functionName ?? "-"} model=${out.model} ms=${out.latencyMs}`);
@@ -856,7 +858,7 @@ export async function callWithFallback(
 export async function callJsonWithFallback<T = any>(
   systemPrompt: string,
   userPrompt: string,
-  opts: { functionName?: string; userId?: string; priority?: string[]; model?: string } = {},
+  opts: { functionName?: string; userId?: string; priority?: string[]; model?: string; apiKeyEnv?: string } = {},
 ): Promise<T> {
   const out = await callWithFallback(
     [

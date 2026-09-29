@@ -2,7 +2,6 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { X, BookOpen, Brain, Sparkles, ChevronRight, Volume2, VolumeX, PenLine, Lightbulb, Target, CheckCircle2, FlaskConical, AlertTriangle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import ActiveNotes from "@/components/ActiveNotes";
 import SubtopicVideoRow from "@/components/SubtopicVideoRow";
 import FactLoadingScreen from "@/components/FactLoadingScreen";
 import DiagramRenderer, { tryParseDiagram, type DiagramSpec } from "@/components/DiagramRenderer";
@@ -259,11 +258,9 @@ const SectionCard = ({ section, index }: { section: ParsedSection; index: number
 const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicName, subjectKey, topicId, learningStyle = "mixed" }: SummaryModalProps) => {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speechRate, setSpeechRate] = useState(1);
-  const [showNotes, setShowNotes] = useState(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   const showAudio = learningStyle === "auditory" || learningStyle === "mixed";
-  const showNotesPrompt = learningStyle === "reading" || learningStyle === "mixed";
 
   const handleSpeak = useCallback(() => {
     if (isSpeaking) {
@@ -383,12 +380,6 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
                       <Brain className="h-4 w-4" />
                       Practice Questions
                     </Button>
-                    {showNotesPrompt && subjectKey && topicId && subtopicName && (
-                      <Button variant="outline" onClick={() => setShowNotes(true)} className="gap-1.5 h-9 text-sm">
-                        <PenLine className="h-3.5 w-3.5" />
-                        Notes
-                      </Button>
-                    )}
                     <Button variant="outline" onClick={onClose} className="h-9 text-sm">Close</Button>
                   </div>
                   <p className="text-[10px] text-muted-foreground text-center mt-2">
@@ -400,9 +391,6 @@ const SummaryModal = ({ summary, loading, error, onClose, onPractice, subtopicNa
         </motion.div>
       </AnimatePresence>
 
-      {showNotes && subjectKey && topicId && subtopicName && (
-        <ActiveNotes subjectKey={subjectKey} topicId={topicId} subtopic={subtopicName} onClose={() => setShowNotes(false)} />
-      )}
     </>
   );
 };

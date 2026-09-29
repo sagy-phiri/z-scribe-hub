@@ -75,7 +75,7 @@ Return JSON with EXACTLY this shape:
 
     let args: any;
     try {
-      args = await callJsonWithFallback(systemPrompt, userPrompt, { functionName: "generate-exam-paper", userId: user.id });
+      args = await callJsonWithFallback(systemPrompt, userPrompt, { functionName: "generate-exam-paper", userId: user.id, apiKeyEnv: "OLLAMA_API_KEY_5" });
     } catch (e) {
       if (isCreditsExhaustedError(e)) return creditsExhaustedResponse(corsHeaders);
       throw e;
