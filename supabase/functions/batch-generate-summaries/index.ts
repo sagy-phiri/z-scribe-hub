@@ -40,27 +40,62 @@ const ARRAY_FIELDS = [
 ] as const;
 
 function prompt(subject: string, topic: string, subtopic: string) {
-  return `Write an LGCSE ${subject} revision summary for Topic "${topic}", Subtopic "${subtopic}".
-Return ONLY a JSON object with exactly these keys:
+  return `Hi! Please write a revision summary for LGCSE students.
+
+Subject: ${subject}
+Topic: ${topic}
+Subtopic: ${subtopic}
+
+Write it like a friendly, expert teacher. Use simple, clear language at LGCSE level and make sure every fact is accurate for ${subject}.
+
+Please include these sections, in this order:
+
+1. Title – a short, clear title for the subtopic.
+2. Hook – 1 or 2 exciting sentences that make the student want to read on.
+3. Big Idea – the one main thing to understand, in a single sentence.
+4. Short Summary – 3 to 5 sentences covering the whole subtopic.
+5. Simple Explanation – 3 to 6 short parts, each with a heading and a paragraph. You may use **bold** for key words.
+6. Must-Know Points – the key facts a student must remember.
+7. Key Definitions – important terms with their meanings.
+8. Real-Life Uses – where this shows up in everyday life (a title and a description each).
+9. Career Connections – jobs that use this, and why.
+10. Exam Keywords – the words examiners love to see.
+11. Say This, Not That – a weak phrase, the better phrase, and why the better one scores marks.
+12. Common Mistakes – mistakes students often make.
+13. Memory Tricks – mnemonics or tricks, with a short explanation.
+14. Active Recall – quick questions with answers.
+15. Mini Practice – 2 or 3 exam-style questions with marks, a model answer and marking points.
+16. Quick Recap – things to remember, words to use, and one thing to avoid.
+17. Exam Tips and a Quick Revision Checklist.
+18. Formulas, Equations and Worked Examples – only if this subtopic has them.
+19. Listen Script – a friendly spoken version of about 150 words.
+
+Reply with ONLY a JSON object using exactly this layout:
 {
- "title": string, "hook": string (1-2 engaging sentences), "big_idea": string,
- "short_summary": string (3-5 sentences),
- "simple_explanation": [string] (3-6 short paragraphs),
- "must_know_points": [string], "key_definitions": [{"term": string, "definition": string}],
- "exam_keywords": [string], "worked_examples": [{"question": string, "solution": string}],
- "formulas": [{"name": string, "formula": string, "meaning": string}] (empty if none),
- "equations": [{"name": string, "equation": string}] (empty if none),
- "common_mistakes": [{"mistake": string, "fix": string}], "exam_tips": [string],
- "memory_tricks": [string], "real_life_uses": [string], "career_connections": [string],
- "say_this_not_that": [{"say": string, "not": string}], "pros_cons": [{"pro": string, "con": string}] (empty if not relevant),
- "active_recall": [{"question": string, "answer": string}],
- "mini_practice": [{"question": string, "marks": number, "answer": string}],
- "quick_recap": [string], "quick_revision_checklist": [string],
- "listen_script": string (friendly spoken version, ~150 words),
- "difficulty_level": "foundation" | "core" | "extended", "read_time_minutes": number,
- "syllabus_alignment_notes": string
+ "title": "", "hook": "", "big_idea": "", "short_summary": "",
+ "simple_explanation": [{"heading": "", "body": ""}],
+ "must_know_points": [""],
+ "key_definitions": [{"term": "", "definition": ""}],
+ "real_life_uses": [{"title": "", "description": ""}],
+ "career_connections": [{"career": "", "why": ""}],
+ "exam_keywords": [""],
+ "say_this_not_that": [{"dont_say": "", "say_instead": "", "why_it_scores": ""}],
+ "common_mistakes": [""],
+ "memory_tricks": [{"type": "mnemonic", "trick": "", "explanation": ""}],
+ "active_recall": [{"prompt": "", "answer": ""}],
+ "mini_practice": [{"question": "", "marks": 2, "model_answer": "", "marking_points": [""]}],
+ "quick_recap": {"remember": [""], "use_these_words": [""], "avoid": ""},
+ "exam_tips": [""], "quick_revision_checklist": [""],
+ "formulas": [{"name": "", "formula": "", "meaning": ""}],
+ "equations": [{"name": "", "equation": ""}],
+ "worked_examples": [{"question": "", "solution": ""}],
+ "pros_cons": [],
+ "listen_script": "",
+ "difficulty_level": "core", "read_time_minutes": 5,
+ "syllabus_alignment_notes": ""
 }
-Use accurate ${subject} content at LGCSE level. Simple, clear language.`;
+
+Thank you!`;
 }
 
 function parseJson(text: string): any {
@@ -110,6 +145,7 @@ async function generate(subject: string, topic: string, subtopic: string, onOutp
     generated_by_model: MODEL,
   };
   for (const f of ARRAY_FIELDS) row[f] = Array.isArray(out[f]) ? out[f] : [];
+  if (out.quick_recap && typeof out.quick_recap === "object") row.quick_recap = out.quick_recap;
   return row;
 }
 

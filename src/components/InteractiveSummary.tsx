@@ -130,6 +130,26 @@ const bold = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((p, i) =>
   p.startsWith("**") ? <strong key={i} className="text-primary font-semibold">{p.slice(2, -2)}</strong> : <span key={i}>{p}</span>
 );
 
+// Make any stored summary (manual or autopilot, old or new layout) safe to render.
+const str = (x: any): string => typeof x === "string" ? x : x == null ? "" : typeof x === "object" ? Object.values(x).filter((v) => typeof v === "string").join(" — ") : String(x);
+const arr = (x: any): any[] => Array.isArray(x) ? x : [];
+export const normalizeSummary = (d: any) => ({
+  ...d,
+  simple_explanation: arr(d.simple_explanation).map((s: any, i: number) => typeof s === "string" ? { heading: `Part ${i + 1}`, body: s } : { heading: str(s?.heading ?? s?.title), body: str(s?.body ?? s?.text ?? s?.content) }),
+  key_definitions: arr(d.key_definitions).map((k: any) => ({ term: str(k?.term), definition: str(k?.definition ?? k?.meaning) })),
+  real_life_uses: arr(d.real_life_uses).map((u: any) => typeof u === "string" ? { title: u, description: "" } : { title: str(u?.title), description: str(u?.description) }),
+  career_connections: arr(d.career_connections).map((c: any) => typeof c === "string" ? { career: c, why: "" } : { career: str(c?.career), why: str(c?.why) }),
+  exam_keywords: arr(d.exam_keywords).map(str),
+  say_this_not_that: arr(d.say_this_not_that).map((s: any) => ({ dont_say: str(s?.dont_say ?? s?.not), say_instead: str(s?.say_instead ?? s?.say), why_it_scores: str(s?.why_it_scores) })),
+  common_mistakes: arr(d.common_mistakes).map((m: any) => typeof m === "string" ? m : [m?.mistake, m?.fix].filter(Boolean).join(" → ")),
+  memory_tricks: arr(d.memory_tricks).map((m: any) => typeof m === "string" ? { type: "tip", trick: m, explanation: "" } : { type: str(m?.type) || "tip", trick: str(m?.trick), explanation: str(m?.explanation) }),
+  active_recall: arr(d.active_recall).map((a: any) => ({ prompt: str(a?.prompt ?? a?.question), answer: str(a?.answer) })),
+  mini_practice: arr(d.mini_practice).map((q: any) => ({ question: str(q?.question), marks: Number(q?.marks) || 1, model_answer: str(q?.model_answer ?? q?.answer), marking_points: arr(q?.marking_points).map(str) })),
+  quick_recap: Array.isArray(d.quick_recap) ? { remember: d.quick_recap.map(str) } : (d.quick_recap ?? {}),
+  exam_tips: arr(d.exam_tips).map(str),
+  quick_revision_checklist: arr(d.quick_revision_checklist).map(str),
+});
+
 const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, onClose, onPractice }: Props) => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
