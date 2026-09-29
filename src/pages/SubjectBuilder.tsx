@@ -102,7 +102,7 @@ const SubjectBuilder = () => {
     if (!missing.length) { toast.success("Every subtopic already has a summary."); return; }
     setGenerating(true);
     const { data, error } = await supabase.functions.invoke("batch-generate-summaries", {
-      body: { action: "start", subject: subject.name, items: missing },
+      body: { action: "start", subject: subject.name, subject_key: subjectKey, items: missing },
     });
     setGenerating(false);
     if (error || data?.error) { toast.error(data?.error ?? "Couldn't start generation. Please try again."); return; }

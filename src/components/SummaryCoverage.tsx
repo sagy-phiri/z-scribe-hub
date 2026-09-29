@@ -71,17 +71,21 @@ export default function SummaryCoverage({ selectedKey }: { selectedKey?: string 
 
   const startAutopilot = async () => {
     setBusy(true);
-    let count = 0, failed = 0;
-    for (const s of stats) {
+    const requests = stats.map(async (s) => {
       const items = s.topics.flatMap((t) => t.subs.filter((x) => !x.status).map((x) => ({ topic: t.name, subtopic: x.name })));
-       if (!items.length || pending[s.name]) continue;
-       const { data, error } = await supabase.functions.invoke("batch-generate-summaries", { body: { action: "start", subject: s.name, subject_key: s.key, items: items.slice(0, 500) } });
-      if (error || data?.error) failed++; else count += data?.queued ?? 0;
-    }
+      if (!items.length || pending[s.name]) return { queued: 0, failed: false };
+      const { data, error } = await supabase.functions.invoke("batch-generate-summaries", {
+        body: { action: "start", subject: s.name, subject_key: s.key, items: items.slice(0, 500) },
+      });
+      return { queued: error || data?.error ? 0 : Number(data?.queued ?? 0), failed: Boolean(error || data?.error) };
+    });
+    const results = await Promise.all(requests);
+    const count = results.reduce((sum, result) => sum + result.queued, 0);
+    const failedCount = results.filter((result) => result.failed).length;
     // Kick the continuous writer immediately instead of waiting for the scheduler.
-    supabase.functions.invoke("batch-generate-summaries", { body: { action: "tick" } });
+    await supabase.functions.invoke("batch-generate-summaries", { body: { action: "tick" } });
     setBusy(false);
-    if (failed) toast.error(`${failed} subject(s) couldn't be queued. Please try again.`);
+    if (failedCount) toast.error(`${failedCount} subject(s) couldn't be queued. Please try again.`);
     toast.success(count ? `Autopilot on: ${count} summaries queued.` : "Nothing new to queue — autopilot is already covering everything.");
     load();
   };
