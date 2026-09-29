@@ -1,0 +1,1 @@
+ALTER TABLE public.batch_generation_items ADD COLUMN IF NOT EXISTS prompt text, ADD COLUMN IF NOT EXISTS output text, ADD COLUMN IF NOT EXISTS summary_id uuid, ADD COLUMN IF NOT EXISTS started_at timestamptz;
