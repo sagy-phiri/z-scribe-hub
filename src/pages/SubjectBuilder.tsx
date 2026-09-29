@@ -111,27 +111,6 @@ const SubjectBuilder = () => {
     setActiveJob(data.job);
     setItems([]);
   };
-  const startAutopilot = async () => {
-    setGenerating(true);
-    let queued = 0, failedSubjects = 0;
-    const keys = Array.from(new Set(syllabusProviders.flatMap((p) => p.subjectKeys)));
-    for (const k of keys) {
-      const s = SUBJECTS_DATA[k];
-      if (!s) continue;
-      const { data: existing } = await supabase.from("zscribe_summaries").select("topic, subtopic").eq("subject", s.name);
-      const have = new Set((existing ?? []).map((r) => `${r.topic}||${r.subtopic}`));
-      const items = s.topics.flatMap((t) => t.subtopics.map((st) => ({ topic: t.name, subtopic: st })))
-        .filter((i) => !have.has(`${i.topic}||${i.subtopic}`)).slice(0, 500);
-      if (!items.length) continue;
-      const { data, error } = await supabase.functions.invoke("batch-generate-summaries", { body: { action: "start", subject: s.name, items } });
-      if (error || data?.error) failedSubjects++; else queued += data?.queued ?? 0;
-    }
-    setGenerating(false);
-    if (failedSubjects) toast.error(`${failedSubjects} subject(s) couldn't be queued. Please try again.`);
-    toast.success(queued ? `Autopilot on: ${queued} summaries queued across all subjects.` : "Every subject already has its summaries.");
-  };
-
-
   if (aLoading) return null;
   if (!isSuperAdmin && !hasPermission("subject_builder.view")) return <Navigate to="/" replace />;
 
@@ -154,13 +133,6 @@ const SubjectBuilder = () => {
           </Select>
         </div>
 
-        <Card><CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="font-semibold flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" /> Autopilot for every subject</div>
-            <p className="text-xs text-muted-foreground mt-1">Queues every missing summary in all subjects. It keeps writing on its own every few minutes, even when this page is closed.</p>
-          </div>
-          <Button size="sm" disabled={!canGenerate || generating} onClick={startAutopilot}>Start autopilot</Button>
-        </CardContent></Card>
 
 
         <div className="grid md:grid-cols-3 gap-4">
