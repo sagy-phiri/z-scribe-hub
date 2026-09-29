@@ -123,7 +123,7 @@ async function runJob(db: any, job: any) {
     const lease = (job.options as any)?.lease_until ? Date.parse((job.options as any).lease_until) : 0;
     if (lease > now) return { status: "busy", processed: 0 };
     const leaseOpts = { ...(job.options as any), lease_until: new Date(now + LEASE_MS).toISOString() };
-    const { data: got } = await db.from("batch_generation_jobs").update({ options: leaseOpts })
+    const { data: got } = await db.from("batch_generation_jobs").update({ options: leaseOpts, updated_at: new Date().toISOString() })
       .eq("id", job.id).eq("updated_at", job.updated_at).select("id");
     if (!got?.length) return { status: "busy", processed: 0 };
 
@@ -166,7 +166,7 @@ async function runJob(db: any, job: any) {
       .eq("job_id", job.id).eq("status", "pending");
     const status = halt ? "paused" : remaining ? "running" : "completed";
     await db.from("batch_generation_jobs").update({
-      status,
+      status, updated_at: new Date().toISOString(),
       generated_count: job.generated_count + generated,
       failed_count: job.failed_count + failed,
       skipped_count: job.skipped_count + skipped,
