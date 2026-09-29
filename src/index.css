@@ -119,3 +119,14 @@
     @apply hover:bg-card/90 hover:border-primary/30 hover:glow-primary transition-all duration-300;
   }
 }
+
+/* Chat: single scrollbar, no inner horizontal scrollbars for maths/tables */
+@layer components {
+  .chat-scroll .katex-display { overflow: hidden; max-width: 100%; }
+  .chat-scroll .katex-display > .katex { white-space: normal; font-size: clamp(0.85em, 2.6vw, 1.1em); }
+  .chat-scroll .katex { max-width: 100%; }
+  .chat-scroll pre { white-space: pre-wrap; word-break: break-word; overflow: visible; }
+  .chat-scroll table { width: 100%; table-layout: fixed; }
+  .chat-scroll th, .chat-scroll td { word-break: break-word; overflow-wrap: anywhere; }
+  .chat-scroll .overflow-x-auto { overflow-x: visible !important; }
+}

@@ -5,27 +5,28 @@ import AiStatusBanner from "@/components/AiStatusBanner";
 import { useDailyTheme } from "@/hooks/useDailyTheme";
 import PageTransition from "@/components/PageTransition";
 
-const LivingLayout = ({ children }: { children: ReactNode }) => {
+const LivingLayout = ({ children, fullBleed = false }: { children: ReactNode; fullBleed?: boolean }) => {
   useDailyTheme();
+
+  if (fullBleed) {
+    return (
+      <div className="relative h-[100dvh] overflow-hidden bg-background">
+        <AnimatedBackground />
+        <AiStatusBanner />
+        <BottomNav />
+        <main className="relative z-10 h-full w-full">{children}</main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background relative overflow-hidden">
       <AnimatedBackground />
       <AiStatusBanner />
       <BottomNav />
-
-      {/* Main content */}
       <main className="relative z-10 min-h-screen w-full mx-auto max-w-7xl px-3 pb-24 sm:px-6 lg:px-8">
-        <PageTransition>
-          {children}
-        </PageTransition>
+        <PageTransition>{children}</PageTransition>
       </main>
-
-      {/* Tiny footer */}
-      <footer className="relative z-10 text-center py-3">
-        <p className="text-[10px] text-muted-foreground/50">
-        </p>
-      </footer>
     </div>
   );
 };
