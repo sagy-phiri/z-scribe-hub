@@ -16,7 +16,6 @@ import { toast } from "sonner";
 import { Sparkles, RefreshCcw, Save, Eye, CheckCircle2, Shield, Image as ImageIcon, Plus, Trash2 } from "lucide-react";
 import { loadUnifiedChapter } from "@/lib/syllabusChapters";
 import { buildLocalSummary } from "@/lib/localSummaryEngine";
-import { syllabusProviders } from "@/data/syllabusProviders";
 import SummaryCoverage from "@/components/SummaryCoverage";
 import SummaryLiveMonitor from "@/components/SummaryLiveMonitor";
 
@@ -215,10 +214,9 @@ const SummaryStudio = () => {
             <Select value={subjectKey} onValueChange={setSubjectKey}>
               <SelectTrigger><SelectValue placeholder="Subject" /></SelectTrigger>
               <SelectContent>
-                {syllabusProviders.flatMap((provider) => provider.subjectKeys.map((k) => {
-                  const s = SUBJECTS_DATA[k];
-                  return <SelectItem key={k} value={k}>{provider.name}: {s.name}</SelectItem>;
-                }))}
+                 {Object.entries(SUBJECTS_DATA).map(([key, item]) => (
+                   <SelectItem key={key} value={key}>{item.icon} {item.name}</SelectItem>
+                 ))}
               </SelectContent>
             </Select>
             <Select value={topicId} onValueChange={setTopicId} disabled={!subject}>

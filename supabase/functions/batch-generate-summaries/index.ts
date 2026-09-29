@@ -10,7 +10,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 
 const BATCH_SIZE = 1;
-const MAX_CHAIN = 200; // hops per chain; the 5-min scheduler restarts a finished chain
+const MAX_CHAIN = 5000; // enough for a full all-subject pass at one summary per second
 const LEASE_MS = 5 * 60 * 1000;
 const BASE_URL = "https://ollama.com";
 const MODEL = (Deno.env.get("OLLAMA_MODEL") || "gpt-oss:120b").replace(/[-:]cloud$/i, "");
@@ -23,7 +23,7 @@ const Body = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.enum(["run", "pause", "resume"]), job_id: z.string().uuid() }),
 ]);
-const Tick = z.object({ action: z.literal("tick"), depth: z.number().int().min(0).max(1000).optional() });
+const Tick = z.object({ action: z.literal("tick"), depth: z.number().int().min(0).max(5000).optional() });
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -115,7 +115,7 @@ async function generate(subject: string, topic: string, subtopic: string, onOutp
     body: JSON.stringify({
       model: MODEL, stream: false, format: "json",
       messages: [
-        { role: "system", content: "You are an expert LGCSE teacher. Reply with valid JSON only." },
+         { role: "system", content: "You are an expert LGCSE teacher. Reply with valid JSON only. Write mathematical and scientific notation in clear LaTeX wrapped in $...$, and never use programming notation for student formulas." },
         { role: "user", content: prompt(subject, topic, subtopic) },
       ],
       options: { temperature: 0.5 },
@@ -177,8 +177,9 @@ async function runJob(db: any, job: any) {
         continue;
       }
       let output = "";
-      await db.from("batch_generation_items").update({
-        status: "running", started_at: new Date().toISOString(), output: null,
+       await db.from("batch_generation_items").update({
+         status: "running", started_at: new Date().toISOString(), output: null,
+         attempts: Number(item.attempts || 0) + 1,
         prompt: prompt(item.subject, item.topic, item.subtopic),
       }).eq("id", item.id);
       try {
@@ -193,14 +194,18 @@ async function runJob(db: any, job: any) {
           await db.from("batch_generation_items").update({ status: "pending", output: output || null, error_message: e.message.slice(0, 500) }).eq("id", item.id);
           break;
         }
-        failed++;
-        await db.from("batch_generation_items").update({ status: "failed", output: output || null, error_message: String((e as Error).message).slice(0, 500) }).eq("id", item.id);
+         const attempts = Number(item.attempts || 0) + 1;
+         const retry = attempts < 3;
+         if (!retry) failed++;
+         await db.from("batch_generation_items").update({ status: retry ? "pending" : "failed", output: output || null, error_message: String((e as Error).message).slice(0, 500) }).eq("id", item.id);
       }
     }
 
     const { count: remaining } = await db.from("batch_generation_items").select("id", { count: "exact", head: true })
       .eq("job_id", job.id).eq("status", "pending");
-    const status = halt ? "paused" : remaining ? "running" : "completed";
+     const { count: terminalFailures } = await db.from("batch_generation_items").select("id", { count: "exact", head: true })
+       .eq("job_id", job.id).eq("status", "failed");
+     const status = halt ? "paused" : remaining ? "running" : terminalFailures ? "completed_with_failures" : "completed";
     await db.from("batch_generation_jobs").update({
       status, updated_at: new Date().toISOString(),
       generated_count: job.generated_count + generated,
@@ -230,7 +235,7 @@ Deno.serve(async (req) => {
       if (depth0 === 0) {
         // Scheduler tick: only (re)start a chain if none is alive (no item started in the last 3 min).
         const { count: alive } = await db.from("batch_generation_items").select("id", { count: "exact", head: true })
-          .eq("item_type", "summary").gte("started_at", new Date(Date.now() - 180_000).toISOString());
+           .eq("item_type", "summary").eq("status", "running").gte("started_at", new Date(Date.now() - 180_000).toISOString());
         if (alive) return json(200, { status: "chain_alive" });
       }
       const result: any = await runJob(db, job);

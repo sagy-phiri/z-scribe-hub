@@ -18,6 +18,7 @@ export default function SummaryCoverage({ selectedKey }: { selectedKey?: string 
   const [rows, setRows] = useState<SummaryRow[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [pending, setPending] = useState<Record<string, number>>({});
+  const [failed, setFailed] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(selectedKey ?? null);
 
@@ -25,13 +26,17 @@ export default function SummaryCoverage({ selectedKey }: { selectedKey?: string 
     const [{ data: s }, { data: j }, { data: items }] = await Promise.all([
       supabase.from("zscribe_summaries").select("subject, topic, subtopic, status").limit(10000),
       supabase.from("batch_generation_jobs").select("*").eq("job_type", "summaries").order("updated_at", { ascending: false }).limit(100),
-      supabase.from("batch_generation_items").select("subject").eq("item_type", "summary").eq("status", "pending").limit(10000),
+       supabase.from("batch_generation_items").select("subject, status").eq("item_type", "summary").in("status", ["pending", "running", "failed"]).limit(10000),
     ]);
     setRows((s ?? []) as SummaryRow[]);
     setJobs((j ?? []) as Job[]);
-    const p: Record<string, number> = {};
-    (items ?? []).forEach((i: any) => { p[i.subject] = (p[i.subject] ?? 0) + 1; });
+    const p: Record<string, number> = {}, f: Record<string, number> = {};
+    (items ?? []).forEach((i: any) => {
+      const target = i.status === "failed" ? f : p;
+      target[i.subject] = (target[i.subject] ?? 0) + 1;
+    });
     setPending(p);
+    setFailed(f);
   }, []);
 
   useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t); }, [load]);
@@ -39,7 +44,8 @@ export default function SummaryCoverage({ selectedKey }: { selectedKey?: string 
 
   const stats = useMemo(() => {
     const have = new Map<string, string>();
-    rows.forEach((r) => have.set(`${r.subject}||${r.topic}||${r.subtopic}`, r.status));
+    rows.filter((r) => ["needs_review", "approved", "published", "ai_generated"].includes(r.status))
+      .forEach((r) => have.set(`${r.subject}||${r.topic}||${r.subtopic}`, r.status));
     return SUBJECT_KEYS.map((k) => {
       const s = SUBJECTS_DATA[k];
       let total = 0, done = 0, approved = 0;
@@ -61,13 +67,14 @@ export default function SummaryCoverage({ selectedKey }: { selectedKey?: string 
   const pauseReason = paused.find((j) => j.options?.paused_reason)?.options?.paused_reason;
   const lastActivity = jobs[0]?.updated_at ? new Date(jobs[0].updated_at).toLocaleTimeString() : "—";
   const queued = Object.values(pending).reduce((a, b) => a + b, 0);
+  const failedTotal = Object.values(failed).reduce((a, b) => a + b, 0);
 
   const startAutopilot = async () => {
     setBusy(true);
     let count = 0, failed = 0;
     for (const s of stats) {
       const items = s.topics.flatMap((t) => t.subs.filter((x) => !x.status).map((x) => ({ topic: t.name, subtopic: x.name })));
-      if (!items.length || pending[s.name]) continue;
+       if (!items.length || pending[s.name]) continue;
       const { data, error } = await supabase.functions.invoke("batch-generate-summaries", { body: { action: "start", subject: s.name, items: items.slice(0, 500) } });
       if (error || data?.error) failed++; else count += data?.queued ?? 0;
     }
@@ -107,7 +114,7 @@ export default function SummaryCoverage({ selectedKey }: { selectedKey?: string 
             ["Written", `${overall.done}/${overall.total}`],
             ["Coverage", `${overall.total ? Math.round((overall.done / overall.total) * 100) : 0}%`],
             ["In queue", String(queued)],
-            ["Last activity", lastActivity],
+             [failedTotal ? "Needs retry" : "Last activity", failedTotal ? String(failedTotal) : lastActivity],
           ].map(([l, v]) => (
             <div key={l} className="rounded-xl bg-muted/50 p-2">
               <div className="text-lg font-bold">{v}</div>
@@ -132,7 +139,7 @@ export default function SummaryCoverage({ selectedKey }: { selectedKey?: string 
                   <div className="flex items-center justify-between text-sm gap-2">
                     <span className="truncate">{s.icon} {s.name}</span>
                     <span className="text-xs text-muted-foreground shrink-0">
-                      {pending[s.name] ? `${pending[s.name]} queued · ` : ""}{s.done}/{s.total} · {pct}%
+                       {pending[s.name] ? `${pending[s.name]} queued · ` : ""}{failed[s.name] ? `${failed[s.name]} retry · ` : ""}{s.done}/{s.total} · {pct}%
                     </span>
                   </div>
                   <Progress value={pct} className="h-1.5 mt-1" />

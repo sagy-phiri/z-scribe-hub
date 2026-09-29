@@ -18,9 +18,7 @@ const provider = (key: string, name: string, subjectKeys: string[]): SyllabusPro
 });
 
 export const syllabusProviders: SyllabusProvider[] = [
-  provider("biology", "LGCSE Biology", ["biology"]),
-  provider("physical-science", "Physical Science", ["LGCSE Physical Science (0181)"]),
-  provider("mathematics", "LGCSE Mathematics", ["mathematics"]),
+  provider("all-lgcse-subjects", "LGCSE", Object.keys(subjects)),
 ];
 
 export const getSyllabusProvider = (key: string) => syllabusProviders.find((item) => item.key === key);

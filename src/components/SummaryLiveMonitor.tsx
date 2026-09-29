@@ -3,10 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { subjects as SUBJECTS_DATA } from "@/data/subjects";
 import InteractiveSummary from "@/components/InteractiveSummary";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Radio, Eye, Loader2 } from "lucide-react";
+import { Radio, Loader2 } from "lucide-react";
 
 type Item = {
   id: string; subject: string; topic: string; subtopic: string; status: string;
@@ -35,7 +34,6 @@ const parse = (t: string | null): any => {
 export default function SummaryLiveMonitor() {
   const [items, setItems] = useState<Item[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [preview, setPreview] = useState<Item | null>(null);
   const [, tick] = useState(0);
 
   useEffect(() => {
@@ -93,14 +91,12 @@ export default function SummaryLiveMonitor() {
                   </div>
                 ) : !out ? (
                   <p className="text-sm text-muted-foreground">No readable reply for this one.</p>
-                ) : (
-                  <div className="rounded-2xl border bg-card p-5 space-y-3 text-center">
-                    <h3 className="text-lg font-heading font-bold">{out.title || current.subtopic}</h3>
-                    {out.hook && <p className="text-sm text-muted-foreground">{out.hook}</p>}
-                    {current.status === "completed" ? (
-                      <Button onClick={() => setPreview(current)}><Eye className="h-4 w-4 mr-1" /> Open student view (exactly as students see it)</Button>
-                    ) : <p className="text-xs text-muted-foreground">Only saved summaries can be opened in the student view.</p>}
-                  </div>
+                ) : current.status === "completed" ? (() => {
+                  const k = findKeys(current.subject, current.topic);
+                  return <InteractiveSummary embedded subject={current.subject} topic={current.topic} chapterName={current.subtopic}
+                    subjectKey={k.subjectKey} topicId={k.topicId} onClose={() => undefined} onPractice={() => undefined} />;
+                })() : (
+                  <p className="text-sm text-muted-foreground">This summary was not saved, so there is no student view yet.</p>
                 )}
               </TabsContent>
               <TabsContent value="prompt" className="mt-3">
@@ -133,13 +129,6 @@ export default function SummaryLiveMonitor() {
           </>
         )}
       </CardContent>
-      {preview && (() => {
-        const k = findKeys(preview.subject, preview.topic);
-        return (
-          <InteractiveSummary subject={preview.subject} topic={preview.topic} chapterName={preview.subtopic}
-            subjectKey={k.subjectKey} topicId={k.topicId} onClose={() => setPreview(null)} onPractice={() => setPreview(null)} />
-        );
-      })()}
     </Card>
   );
 }
