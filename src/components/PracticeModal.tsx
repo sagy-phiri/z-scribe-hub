@@ -82,15 +82,21 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
       answeredIds = (history || []).map(h => h.question_id);
     }
 
-    // 1. Prefer approved assessment_objects (examiner-engine output) for this subtopic.
+    // Match either the exact subtopic or the whole topic (the Subjects page opens
+    // practice at topic level), always scoped to this subject (case-insensitive).
+    const esc = (v: string) => `"${v.replace(/"/g, '\\"')}"`;
+    const matchFilter = `subtopic.ilike.${esc(subtopic)},topic.eq.${esc(topicId)},topic.ilike.${esc(subtopic)}`;
+
+    // 1. Prefer approved assessment_objects (examiner-engine output).
     const { data: aoRows } = await supabase
       .from("assessment_objects")
       .select("id, title, scenario, difficulty, total_marks, revision_advice, subtopic")
-      .ilike("subtopic", subtopic)
+      .ilike("subject", subjectKey)
+      .or(matchFilter)
       .in("status", ["approved", "published"])
       .is("retired_at", null)
       .order("created_at", { ascending: false })
-      .limit(20);
+      .limit(40);
 
     if (aoRows && aoRows.length > 0) {
       setAssessments(aoRows);
@@ -100,12 +106,12 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
     }
     setAssessments([]);
 
-    // Single source of truth: zscribe_questions (published only).
-    // Match by exact subtopic name — the only stable key shared by admin + learner UI.
     const { data, error } = await supabase
       .from("zscribe_questions")
       .select("id, question_text, question_stem, marks, marking_points, explanation, difficulty, image_url, visual_image_url, image_alt_text, visual_title")
-      .ilike("subtopic", subtopic).eq("status", "published")
+      .ilike("subject", subjectKey)
+      .or(matchFilter)
+      .in("status", ["published", "approved"])
       .order("published_at", { ascending: false });
 
     if (error) {
