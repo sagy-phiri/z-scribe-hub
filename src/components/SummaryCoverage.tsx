@@ -75,7 +75,7 @@ export default function SummaryCoverage({ selectedKey }: { selectedKey?: string 
     for (const s of stats) {
       const items = s.topics.flatMap((t) => t.subs.filter((x) => !x.status).map((x) => ({ topic: t.name, subtopic: x.name })));
        if (!items.length || pending[s.name]) continue;
-      const { data, error } = await supabase.functions.invoke("batch-generate-summaries", { body: { action: "start", subject: s.name, items: items.slice(0, 500) } });
+       const { data, error } = await supabase.functions.invoke("batch-generate-summaries", { body: { action: "start", subject: s.name, subject_key: s.key, items: items.slice(0, 500) } });
       if (error || data?.error) failed++; else count += data?.queued ?? 0;
     }
     // Kick the continuous writer immediately instead of waiting for the scheduler.

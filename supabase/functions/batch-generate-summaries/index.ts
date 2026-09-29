@@ -19,6 +19,7 @@ const Body = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("start"),
     subject: z.string().min(1).max(100),
+    subject_key: z.string().min(1).max(100),
     items: z.array(z.object({ topic: z.string().min(1).max(200), subtopic: z.string().min(1).max(300) })).min(1).max(500),
   }),
   z.object({ action: z.enum(["run", "pause", "resume"]), job_id: z.string().uuid() }),
@@ -39,12 +40,15 @@ const ARRAY_FIELDS = [
   "quick_recap", "quick_revision_checklist",
 ] as const;
 
-function prompt(subject: string, topic: string, subtopic: string) {
+function prompt(subject: string, topic: string, subtopic: string, syllabusPoints: string[]) {
   return `Hi! Please write a revision summary for LGCSE students.
 
 Subject: ${subject}
 Topic: ${topic}
 Subtopic: ${subtopic}
+
+Official syllabus content points to cover:
+${syllabusPoints.length ? syllabusPoints.map((point, index) => `${index + 1}. ${point}`).join("\n") : "Use the official LGCSE scope for this named subtopic."}
 
 Write it like a friendly, expert teacher. Use simple, clear language at LGCSE level and make sure every fact is accurate for ${subject}.
 
@@ -106,7 +110,7 @@ function parseJson(text: string): any {
   return null;
 }
 
-async function generate(subject: string, topic: string, subtopic: string, onOutput?: (t: string) => void) {
+async function generate(subject: string, topic: string, subtopic: string, syllabusPoints: string[], onOutput?: (t: string) => void) {
   const key = Deno.env.get("OLLAMA_API_KEY_2");
   if (!key) throw new HaltError(401, "OLLAMA_API_KEY_2 is not configured.");
   const res = await fetch(`${BASE_URL}/api/chat`, {
@@ -116,7 +120,7 @@ async function generate(subject: string, topic: string, subtopic: string, onOutp
       model: MODEL, stream: false, format: "json",
       messages: [
          { role: "system", content: "You are an expert LGCSE teacher. Reply with valid JSON only. Write mathematical and scientific notation in clear LaTeX wrapped in $...$, and never use programming notation for student formulas." },
-        { role: "user", content: prompt(subject, topic, subtopic) },
+        { role: "user", content: prompt(subject, topic, subtopic, syllabusPoints) },
       ],
       options: { temperature: 0.5 },
     }),
@@ -176,14 +180,20 @@ async function runJob(db: any, job: any) {
         await db.from("batch_generation_items").update({ status: "skipped" }).eq("id", item.id);
         continue;
       }
+      const subjectKey = String(job.options?.subject_key || "");
+      const { data: syllabusRows } = subjectKey ? await db.from("syllabus_content_points")
+        .select("content_point_text").eq("subject_key", subjectKey).eq("is_active", true).eq("subtopic", item.subtopic)
+        .order("sort_order").limit(30) : { data: [] };
+      const syllabusPoints = (syllabusRows ?? []).map((row: any) => String(row.content_point_text || "").trim()).filter(Boolean);
+      const humanPrompt = prompt(item.subject, item.topic, item.subtopic, syllabusPoints);
       let output = "";
        await db.from("batch_generation_items").update({
          status: "running", started_at: new Date().toISOString(), output: null,
          attempts: Number(item.attempts || 0) + 1,
-        prompt: prompt(item.subject, item.topic, item.subtopic),
+         prompt: humanPrompt,
       }).eq("id", item.id);
       try {
-        const row = await generate(item.subject, item.topic, item.subtopic, (t) => { output = t; });
+        const row = await generate(item.subject, item.topic, item.subtopic, syllabusPoints, (t) => { output = t; });
         const { data: ins, error } = await db.from("zscribe_summaries").insert({ ...row, created_by: job.created_by }).select("id").single();
         if (error) throw new Error(error.message);
         generated++;
@@ -285,9 +295,13 @@ Deno.serve(async (req) => {
       const skipped = uniq.size - missing.length;
       if (!missing.length) return json(200, { job: null, message: "Every subtopic already has a summary." });
 
+      // Old terminal failures must not remain visible after replacement work is queued.
+      await db.from("batch_generation_items").update({ status: "superseded" })
+        .eq("item_type", "summary").eq("subject", body.subject).eq("status", "failed");
+
       const { data: job, error } = await db.from("batch_generation_jobs").insert({
         job_type: "summaries", subject: body.subject, created_by: user.id, status: "running",
-        total_count: uniq.size, skipped_count: skipped, options: { provider: "ollama", key: "OLLAMA_API_KEY_2" },
+        total_count: uniq.size, skipped_count: skipped, options: { provider: "ollama", key: "OLLAMA_API_KEY_2", subject_key: body.subject_key },
       }).select().single();
       if (error) throw error;
       const { error: iErr } = await db.from("batch_generation_items").insert(
