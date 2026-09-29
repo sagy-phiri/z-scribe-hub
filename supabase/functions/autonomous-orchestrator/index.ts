@@ -34,6 +34,16 @@ Deno.serve(async (req) => {
     const requestedTopic = typeof body.topic === "string" ? body.topic.trim() : "";
     const manual = Boolean(requestedTopic || body.force);
     const { data: state } = await admin.from("autonomous_engine_state").select("*").eq("id", 1).single();
+
+    // Summaries autopilot rides on the scheduled tick (not self-chained hops). It uses its
+    // own key and only advances running summary jobs, so it runs even if questions are paused.
+    if (!body.chained && !requestedTopic) {
+      const sum = call("batch-generate-summaries", { action: "tick" })
+        .catch((e) => console.error("summaries tick failed", e));
+      // deno-lint-ignore no-explicit-any
+      (globalThis as any).EdgeRuntime?.waitUntil?.(sum);
+    }
+
     if (!state?.running && !manual) return json(200, { ok: true, skipped: "paused", reason: state?.paused_reason });
 
     const health = await ollamaHealth();
