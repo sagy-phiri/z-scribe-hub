@@ -268,16 +268,22 @@ const Chat = () => {
   const lastIdx = messages.length - 1;
 
   return (
-    <LivingLayout>
+    <LivingLayout fullBleed>
       <Seo title="AI Study Tutor Chat — Z-Scribe" description="Ask an AI tutor about any LGCSE topic and get clear, step-by-step explanations." path="/chat" />
-      <div className="mx-auto flex h-[calc(100vh-7rem)] max-w-6xl gap-4 py-4">
-        <aside className="hidden w-64 shrink-0 rounded-2xl border border-border/60 bg-card/70 p-3 backdrop-blur-xl lg:block">{threadList}</aside>
+      <div className="flex h-[100dvh] w-full overflow-hidden">
+        {/* Hover edge: reveals chat history on desktop */}
+        <div className="group/history fixed left-0 top-0 z-40 hidden h-full lg:block">
+          <div className="h-full w-3" aria-hidden />
+          <aside className="absolute left-0 top-0 h-full w-72 -translate-x-full border-r border-border/60 bg-card/95 p-3 pt-4 shadow-2xl backdrop-blur-2xl transition-transform duration-300 ease-out group-hover/history:translate-x-0">
+            {threadList}
+          </aside>
+        </div>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border/60 bg-card/80 px-3 py-2 backdrop-blur-xl">
+          <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border/60 bg-card/80 px-3 py-2 backdrop-blur-xl sm:px-5">
             <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Your chats"><MessagesSquare className="h-5 w-5" strokeWidth={1.75} /></Button>
+                <Button variant="ghost" size="icon" aria-label="Your chats"><MessagesSquare className="h-5 w-5" strokeWidth={1.75} /></Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-72 p-4">{threadList}</SheetContent>
             </Sheet>
@@ -300,7 +306,8 @@ const Chat = () => {
             </div>
           </header>
 
-          <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto rounded-2xl border border-border/60 bg-card/45 px-3 py-5 sm:px-6">
+          <div ref={scrollRef} className="chat-scroll flex-1 overflow-y-auto overflow-x-hidden">
+           <div className="mx-auto h-full max-w-3xl space-y-5 px-3 py-5 sm:px-6">
             {!messages.length && (
               <div className="flex h-full flex-col items-center justify-center text-center">
                 <ZScribeLogo size={72} className="mb-4" />
