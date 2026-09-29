@@ -31,7 +31,6 @@ const parse = (t: string | null): any => {
   try { return a >= 0 ? JSON.parse(c.slice(a, b + 1)) : null; } catch { return null; }
 };
 
-const asText = (x: any) => typeof x === "string" ? x : Object.values(x ?? {}).join(" — ");
 
 export default function SummaryLiveMonitor() {
   const [items, setItems] = useState<Item[]>([]);
@@ -95,27 +94,23 @@ export default function SummaryLiveMonitor() {
                 ) : !out ? (
                   <p className="text-sm text-muted-foreground">No readable reply for this one.</p>
                 ) : (
-                  <div className="rounded-2xl border bg-card p-4 space-y-3">
-                    <h3 className="text-lg font-heading font-bold">{out.title}</h3>
-                    {out.hook && <p className="text-sm italic text-primary">{out.hook}</p>}
-                    {out.big_idea && <div className="rounded-xl bg-primary/10 p-3 text-sm"><b>Big idea:</b> {out.big_idea}</div>}
-                    <p className="text-sm">{out.short_summary}</p>
-                    {Array.isArray(out.must_know_points) && out.must_know_points.length > 0 && (
-                      <div><div className="text-xs font-semibold mb-1">Must know</div>
-                        <ul className="list-disc pl-5 text-sm space-y-0.5">{out.must_know_points.map((p: any, i: number) => <li key={i}>{asText(p)}</li>)}</ul></div>
-                    )}
-                    {Array.isArray(out.key_definitions) && out.key_definitions.length > 0 && (
-                      <div className="grid sm:grid-cols-2 gap-2">{out.key_definitions.map((d: any, i: number) => (
-                        <div key={i} className="rounded-xl bg-muted/50 p-2 text-xs"><b>{d.term}</b>: {d.definition}</div>))}</div>
-                    )}
-                    {current.status === "completed" && (
-                      <Button size="sm" onClick={() => setPreview(current)}><Eye className="h-3.5 w-3.5 mr-1" /> Open full student view</Button>
-                    )}
+                  <div className="rounded-2xl border bg-card p-5 space-y-3 text-center">
+                    <h3 className="text-lg font-heading font-bold">{out.title || current.subtopic}</h3>
+                    {out.hook && <p className="text-sm text-muted-foreground">{out.hook}</p>}
+                    {current.status === "completed" ? (
+                      <Button onClick={() => setPreview(current)}><Eye className="h-4 w-4 mr-1" /> Open student view (exactly as students see it)</Button>
+                    ) : <p className="text-xs text-muted-foreground">Only saved summaries can be opened in the student view.</p>}
                   </div>
                 )}
               </TabsContent>
               <TabsContent value="prompt" className="mt-3">
-                <pre className="text-xs whitespace-pre-wrap rounded-xl bg-muted/50 p-3 max-h-96 overflow-auto">{current.prompt}</pre>
+                <div className="rounded-xl bg-muted/50 p-4 max-h-[28rem] overflow-auto text-sm leading-relaxed whitespace-pre-wrap font-sans">
+                  {(current.prompt ?? "").split("Reply with ONLY a JSON object")[0].trim() || "No prompt recorded."}
+                  {current.prompt?.includes("Reply with ONLY") && (
+                    <details className="mt-3 text-xs text-muted-foreground"><summary className="cursor-pointer">Show the answer layout the AI must follow</summary>
+                      <pre className="mt-2 whitespace-pre-wrap">{"Reply with ONLY a JSON object" + current.prompt.split("Reply with ONLY a JSON object")[1]}</pre></details>
+                  )}
+                </div>
               </TabsContent>
               <TabsContent value="raw" className="mt-3">
                 <pre className="text-xs whitespace-pre-wrap rounded-xl bg-muted/50 p-3 max-h-96 overflow-auto">
