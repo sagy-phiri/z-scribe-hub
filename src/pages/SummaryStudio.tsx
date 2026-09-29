@@ -17,6 +17,7 @@ import { Sparkles, RefreshCcw, Save, Eye, CheckCircle2, Shield, Image as ImageIc
 import { loadUnifiedChapter } from "@/lib/syllabusChapters";
 import { buildLocalSummary } from "@/lib/localSummaryEngine";
 import { syllabusProviders } from "@/data/syllabusProviders";
+import SummaryCoverage from "@/components/SummaryCoverage";
 
 type SectionKey =
   | "hook" | "big_idea" | "simple_explanation" | "key_definitions"
@@ -202,6 +203,9 @@ const SummaryStudio = () => {
           </div>
           <Link to="/admin/ai"><Button variant="outline" size="sm">Admin AI</Button></Link>
         </header>
+
+        <SummaryCoverage selectedKey={subjectKey} />
+
 
         {/* Selector */}
         <Card>
