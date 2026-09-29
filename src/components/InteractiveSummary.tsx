@@ -11,7 +11,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useListenMode } from "@/hooks/useListenMode";
 import FactLoadingScreen from "@/components/FactLoadingScreen";
-import ActiveNotes from "@/components/ActiveNotes";
 import SubtopicVideoRow from "@/components/SubtopicVideoRow";
 import { toast } from "sonner";
 import { loadUnifiedTopic } from "@/lib/syllabusChapters";
@@ -154,7 +153,6 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
   const [summary, setSummary] = useState<SummaryRow | null>(null);
   const [visuals, setVisuals] = useState<VisualRow[]>([]);
   const [completed, setCompleted] = useState<string[]>([]);
-  const [showNotes, setShowNotes] = useState(false);
   const [tryAnswers, setTryAnswers] = useState<Record<number, string>>({});
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
 
@@ -561,17 +559,11 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
               <Button onClick={onPractice} className="flex-1 h-10 gap-1.5 font-bold">
                 <Brain className="h-4 w-4" /> Practise this subtopic
               </Button>
-              <Button variant="outline" onClick={() => setShowNotes(true)} className="h-10 gap-1.5">
-                <PenLine className="h-4 w-4" /> Notes
-              </Button>
             </footer>}
           </motion.div>
         </motion.div>
       </AnimatePresence>
 
-      {showNotes && (
-        <ActiveNotes subjectKey={subjectKey} topicId={topicId} subtopic={chapterName} onClose={() => setShowNotes(false)} />
-      )}
     </>
   );
 };
