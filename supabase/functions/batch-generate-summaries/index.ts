@@ -190,6 +190,13 @@ Deno.serve(async (req) => {
         .eq("job_type", "summaries").eq("status", "running")
         .order("updated_at", { ascending: true }).limit(1).maybeSingle();
       if (!job) return json(200, { status: "idle" });
+      const depth0 = Tick.parse(raw).depth ?? 0;
+      if (depth0 === 0) {
+        // Scheduler tick: only (re)start a chain if none is alive (no item started in the last 3 min).
+        const { count: alive } = await db.from("batch_generation_items").select("id", { count: "exact", head: true })
+          .eq("item_type", "summary").gte("started_at", new Date(Date.now() - 180_000).toISOString());
+        if (alive) return json(200, { status: "chain_alive" });
+      }
       const result: any = await runJob(db, job);
       const depth = Tick.parse(raw).depth ?? 0;
       // Continuous mode: chain the next tick (1s cooldown) while running jobs remain.
