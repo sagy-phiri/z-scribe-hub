@@ -18,6 +18,7 @@ import { loadUnifiedChapter } from "@/lib/syllabusChapters";
 import { buildLocalSummary } from "@/lib/localSummaryEngine";
 import { syllabusProviders } from "@/data/syllabusProviders";
 import SummaryCoverage from "@/components/SummaryCoverage";
+import SummaryLiveMonitor from "@/components/SummaryLiveMonitor";
 
 type SectionKey =
   | "hook" | "big_idea" | "simple_explanation" | "key_definitions"
@@ -204,6 +205,7 @@ const SummaryStudio = () => {
           <Link to="/admin/ai"><Button variant="outline" size="sm">Admin AI</Button></Link>
         </header>
 
+        <SummaryLiveMonitor />
         <SummaryCoverage selectedKey={subjectKey} />
 
 

@@ -71,6 +71,8 @@ export default function SummaryCoverage({ selectedKey }: { selectedKey?: string 
       const { data, error } = await supabase.functions.invoke("batch-generate-summaries", { body: { action: "start", subject: s.name, items: items.slice(0, 500) } });
       if (error || data?.error) failed++; else count += data?.queued ?? 0;
     }
+    // Kick the continuous writer immediately instead of waiting for the scheduler.
+    supabase.functions.invoke("batch-generate-summaries", { body: { action: "tick" } });
     setBusy(false);
     if (failed) toast.error(`${failed} subject(s) couldn't be queued. Please try again.`);
     toast.success(count ? `Autopilot on: ${count} summaries queued.` : "Nothing new to queue — autopilot is already covering everything.");
@@ -81,6 +83,7 @@ export default function SummaryCoverage({ selectedKey }: { selectedKey?: string 
     setBusy(true);
     const list = action === "pause" ? running : paused;
     for (const j of list) await supabase.functions.invoke("batch-generate-summaries", { body: { action, job_id: j.id } });
+    if (action === "resume") supabase.functions.invoke("batch-generate-summaries", { body: { action: "tick" } });
     setBusy(false);
     toast.success(action === "pause" ? "Autopilot paused." : "Autopilot resumed.");
     load();
