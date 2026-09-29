@@ -195,7 +195,8 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
         loadUnifiedTopic(subjectKey, topicId, topic).catch(() => null),
       ]);
       if (cancelled) return;
-      setSummary((sum as any) || (chapter ? buildLocalSummary(chapter) : null));
+      const s: any = (sum as any) || (chapter ? buildLocalSummary(chapter) : null);
+      setSummary(s ? (normalizeSummary(s) as any) : null);
       setVisuals((vis as any) || []);
 
       // Load student progress
