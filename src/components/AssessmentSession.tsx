@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
+import StudentText from "@/components/StudentText";
 
 interface AssessmentSessionProps {
   subjectKey: string;
@@ -169,9 +170,7 @@ const AssessmentSession = ({ subjectKey, topicId, subtopic, assessments, onExit 
               Scenario
             </span>
           </div>
-          <p className="text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
-            {assessment.scenario}
-          </p>
+          <StudentText className="text-sm text-foreground/90 leading-relaxed">{assessment.scenario}</StudentText>
         </div>
       )}
 
@@ -207,9 +206,7 @@ const AssessmentSession = ({ subjectKey, topicId, subtopic, assessments, onExit 
                 </Badge>
               </div>
 
-              <p className="text-sm text-foreground font-medium whitespace-pre-wrap">
-                {p.question_text}
-              </p>
+              <StudentText className="text-sm text-foreground font-medium">{p.question_text}</StudentText>
 
               <Textarea
                 value={answers[p.id] || ""}
@@ -229,7 +226,7 @@ const AssessmentSession = ({ subjectKey, topicId, subtopic, assessments, onExit 
                       {r.awarded}/{r.max}
                     </span>
                   </div>
-                  <p className="text-muted-foreground">{r.feedback}</p>
+                  <StudentText className="text-muted-foreground">{r.feedback}</StudentText>
                   {r.matched.length > 0 && (
                     <div>
                       <div className="font-semibold text-stat-green mb-0.5">You got:</div>
@@ -261,9 +258,7 @@ const AssessmentSession = ({ subjectKey, topicId, subtopic, assessments, onExit 
                         {showModelFor[p.id] ? "Hide" : "Show"} model answer
                       </button>
                       {showModelFor[p.id] && (
-                        <p className="mt-1 rounded-lg bg-secondary/60 p-2 whitespace-pre-wrap">
-                          {r.modelAnswer}
-                        </p>
+                        <StudentText className="mt-1 rounded-lg bg-secondary/60 p-2">{r.modelAnswer}</StudentText>
                       )}
                     </div>
                   )}
