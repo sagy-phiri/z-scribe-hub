@@ -70,17 +70,46 @@ const SubjectBuilder = () => {
 
   const refreshJob = async () => {
     if (!activeJob) return;
+    if (activeJob.job_type === "summaries" && activeJob.status === "running") {
+      await supabase.functions.invoke("batch-generate-summaries", { body: { action: "run", job_id: activeJob.id } });
+    }
     const { data: job } = await supabase.from("batch_generation_jobs").select("*").eq("id", activeJob.id).maybeSingle();
     const { data: its } = await supabase.from("batch_generation_items").select("*").eq("job_id", activeJob.id).order("created_at");
     setActiveJob(job);
     setItems(its ?? []);
-    if (job?.status === "completed" || job?.status === "failed") {
+    if (job?.status === "paused" && (job.options as any)?.paused_reason) {
+      toast.warning(`Generation paused: ${(job.options as any).paused_reason}`);
+    }
+    if (job?.status === "completed" || job?.status === "failed" || job?.status === "paused") {
       loadContent();
     }
   };
 
-  const startBatch = async (_jobType: "summaries" | "visuals" | "questions") => {
-    toast.info("Bulk generation is disabled. Generate content one subtopic at a time in Summary Studio or Questions Studio.");
+  const toggleJob = async () => {
+    if (!activeJob) return;
+    const action = activeJob.status === "running" ? "pause" : "resume";
+    await supabase.functions.invoke("batch-generate-summaries", { body: { action, job_id: activeJob.id } });
+    setActiveJob({ ...activeJob, status: action === "pause" ? "paused" : "running" });
+  };
+
+  const startBatch = async (jobType: "summaries" | "visuals" | "questions") => {
+    if (jobType !== "summaries") {
+      toast.info("Bulk generation is only available for summaries right now.");
+      return;
+    }
+    const missing = subject.topics.flatMap((t) =>
+      t.subtopics.filter((st) => !summaries[`${t.name}||${st}`]).map((st) => ({ topic: t.name, subtopic: st })));
+    if (!missing.length) { toast.success("Every subtopic already has a summary."); return; }
+    setGenerating(true);
+    const { data, error } = await supabase.functions.invoke("batch-generate-summaries", {
+      body: { action: "start", subject: subject.name, items: missing },
+    });
+    setGenerating(false);
+    if (error || data?.error) { toast.error(data?.error ?? "Couldn't start generation. Please try again."); return; }
+    if (!data?.job) { toast.success(data?.message ?? "Nothing to generate."); return; }
+    toast.success(`Queued ${data.queued} missing summaries.`);
+    setActiveJob(data.job);
+    setItems([]);
   };
 
 
@@ -155,7 +184,13 @@ const SubjectBuilder = () => {
                   </div>
                 ))}
               </div>
-              <Button size="sm" variant="outline" onClick={refreshJob} className="mt-3"><RefreshCcw className="h-3 w-3 mr-1" /> Refresh</Button>
+              {activeJob.options?.paused_reason && <p className="text-xs text-destructive mt-2">{activeJob.options.paused_reason}</p>}
+              <div className="flex gap-2 mt-3">
+                <Button size="sm" variant="outline" onClick={refreshJob}><RefreshCcw className="h-3 w-3 mr-1" /> Refresh</Button>
+                {activeJob.job_type === "summaries" && ["running", "paused"].includes(activeJob.status) && (
+                  <Button size="sm" variant="outline" onClick={toggleJob}>{activeJob.status === "running" ? "Pause" : "Resume"}</Button>
+                )}
+              </div>
             </CardContent>
           </Card>
         )}
