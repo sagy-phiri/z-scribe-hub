@@ -780,6 +780,7 @@ export type Database = {
       }
       batch_generation_items: {
         Row: {
+          attempts: number
           created_at: string
           error_message: string | null
           id: string
@@ -796,6 +797,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          attempts?: number
           created_at?: string
           error_message?: string | null
           id?: string
@@ -812,6 +814,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          attempts?: number
           created_at?: string
           error_message?: string | null
           id?: string
