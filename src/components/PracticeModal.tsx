@@ -1,6 +1,17 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, ChevronRight, Award, AlertCircle, CheckCircle2, Zap, Flame, RotateCcw, Sparkles, BookOpen, Target, Lightbulb, Heart } from "lucide-react";
+import { X, ChevronRight, ChevronLeft, SkipForward, Award, AlertCircle, CheckCircle2, Zap, Flame, RotateCcw, Sparkles, BookOpen, Target, Lightbulb, Heart } from "lucide-react";
+
+/** Students get small sets (not the whole bank) — shuffled, 5 at a time. */
+const SET_SIZE = 5;
+function pickSet<T>(rows: T[]): T[] {
+  const a = [...rows];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a.slice(0, SET_SIZE);
+}
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -99,7 +110,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
       .limit(40);
 
     if (aoRows && aoRows.length > 0) {
-      setAssessments(aoRows);
+      setAssessments(pickSet(aoRows));
       setQuestions([]);
       setLoading(false);
       return;
@@ -138,7 +149,9 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
       toast.info("You've answered all questions! Showing them again.");
     }
 
-    setQuestions(available);
+    setQuestions(pickSet(available));
+    setAnswer("");
+    setFeedback(null);
     setCurrentIdx(0);
     setLoading(false);
   };
@@ -205,10 +218,19 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
   };
 
   const nextQuestion = () => {
-    if (currentIdx >= questions.length - 1) { toast.success("🎉 Set complete!"); loadQuestions(); return; }
+    if (currentIdx >= questions.length - 1) { toast.success("🎉 Set complete! Here's a fresh set."); loadQuestions(); return; }
     setCurrentIdx(prev => prev + 1);
     setAnswer("");
     setFeedback(null);
+    setEmotionalState("idle");
+  };
+
+  const prevQuestion = () => {
+    if (currentIdx === 0) return;
+    setCurrentIdx(prev => prev - 1);
+    setAnswer("");
+    setFeedback(null);
+    setEmotionalState("idle");
   };
 
   const resetQuestions = async () => {
@@ -313,7 +335,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
               topicId={topicId}
               subtopic={subtopic}
               assessments={assessments}
-              onExit={onClose}
+              onExit={loadQuestions}
             />
           )}
 
@@ -372,6 +394,16 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                   disabled={!!feedback}
                 />
 
+                {!feedback && (
+                  <div className="flex items-center justify-between gap-2">
+                    <Button variant="outline" size="sm" onClick={prevQuestion} disabled={currentIdx === 0} className="gap-1">
+                      <ChevronLeft className="h-4 w-4" /> Previous
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={nextQuestion} className="gap-1 text-muted-foreground">
+                      {currentIdx >= questions.length - 1 ? "New set" : "Skip"} <SkipForward className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
                 {!feedback ? (
                   <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
                     <Button onClick={checkAnswer} disabled={checking || !answer.trim()} className="w-full gap-2">
