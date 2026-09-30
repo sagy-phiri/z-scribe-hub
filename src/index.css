@@ -130,3 +130,14 @@
   .chat-scroll th, .chat-scroll td { word-break: break-word; overflow-wrap: anywhere; }
   .chat-scroll .overflow-x-auto { overflow-x: visible !important; }
 }
+
+/* Student formulas: never scroll, always fully visible */
+@layer components {
+  .student-text .katex { white-space: normal; max-width: 100%; }
+  .student-text .katex .base { white-space: nowrap; max-width: 100%; }
+  .student-math .katex { font-size: 1.05em; }
+  .student-display-math .katex-display { margin: 0; overflow: visible; }
+  .student-display-math .katex-display > .katex { white-space: normal; font-size: clamp(0.8em, 3.2vw, 1.15em); }
+  .student-display-math .katex-display > .katex > .katex-html { display: flex; flex-wrap: wrap; justify-content: center; row-gap: 0.4em; }
+  .student-display-math .katex-display > .katex > .katex-html > .base { white-space: nowrap; }
+}

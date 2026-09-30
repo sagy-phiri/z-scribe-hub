@@ -67,7 +67,7 @@ const DisplayMath = ({ value }: { value: string }) => {
   const html = katex.renderToString(normalizeLatex(formula), { throwOnError: false, strict: false, trust: false, output: "html", displayMode: true });
   return (
     <span
-      className="student-display-math my-4 block max-w-full overflow-x-auto rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 text-center text-[1.15em]"
+      className="student-display-math my-4 block max-w-full overflow-hidden rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 text-center text-[1.15em]"
       aria-label={formula}
       dangerouslySetInnerHTML={{ __html: html }}
     />
@@ -84,7 +84,7 @@ const MathCode = ({ value }: { value: string }) => {
   });
   return (
     <span
-      className="student-math inline-block max-w-full overflow-x-auto align-middle"
+      className="student-math inline max-w-full align-baseline"
       aria-label={formula}
       dangerouslySetInnerHTML={{ __html: html }}
     />

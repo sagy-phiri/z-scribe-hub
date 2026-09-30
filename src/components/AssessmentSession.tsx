@@ -232,7 +232,7 @@ const AssessmentSession = ({ subjectKey, topicId, subtopic, assessments, onExit 
                       <div className="font-semibold text-stat-green mb-0.5">You got:</div>
                       <ul className="list-disc pl-4 space-y-0.5">
                         {r.matched.map((m, i) => (
-                          <li key={i}>{m}</li>
+                          <li key={i}><StudentText inline>{m}</StudentText></li>
                         ))}
                       </ul>
                     </div>
@@ -242,7 +242,7 @@ const AssessmentSession = ({ subjectKey, topicId, subtopic, assessments, onExit 
                       <div className="font-semibold text-destructive mb-0.5">Missing:</div>
                       <ul className="list-disc pl-4 space-y-0.5">
                         {r.missing.map((m, i) => (
-                          <li key={i}>{m}</li>
+                          <li key={i}><StudentText inline>{m}</StudentText></li>
                         ))}
                       </ul>
                     </div>

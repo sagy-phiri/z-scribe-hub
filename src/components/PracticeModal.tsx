@@ -498,7 +498,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                                     <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">Also accepted</p>
                                     <ul className="space-y-1">
                                       {feedback.acceptedAnswers.map((a, i) => (
-                                        <li key={i} className="text-sm text-muted-foreground flex gap-2"><span>•</span><span>{a}</span></li>
+                                        <li key={i} className="text-sm text-muted-foreground flex gap-2"><span>•</span><StudentText inline>{a}</StudentText></li>
                                       ))}
                                     </ul>
                                   </div>
@@ -514,7 +514,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                               <summary className="cursor-pointer hover:text-foreground font-medium px-3 py-2 flex items-center gap-1.5">
                                 <Sparkles className="h-3.5 w-3.5" /> Examiner note
                               </summary>
-                              <p className="px-3 pb-3 leading-relaxed">{feedback.examinerNote}</p>
+                              <StudentText className="px-3 pb-3 leading-relaxed">{feedback.examinerNote}</StudentText>
                             </details>
                           )}
 
