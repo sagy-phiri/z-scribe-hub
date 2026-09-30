@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle2, AlertCircle, Award, ChevronRight, Sparkles } from "lucide-react";
+import { CheckCircle2, AlertCircle, Award, ChevronRight, ChevronLeft, SkipForward, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -128,7 +128,7 @@ const AssessmentSession = ({ subjectKey, topicId, subtopic, assessments, onExit 
 
   const nextAssessment = () => {
     if (idx >= assessments.length - 1) {
-      toast.success("🎉 Session complete!");
+      toast.success("🎉 Set complete! Here's a fresh set.");
       onExit();
       return;
     }
@@ -141,6 +141,15 @@ const AssessmentSession = ({ subjectKey, topicId, subtopic, assessments, onExit 
 
   return (
     <div className="space-y-4">
+      {/* Prev / Skip navigation */}
+      <div className="flex items-center justify-between gap-2">
+        <Button variant="outline" size="sm" disabled={idx === 0} onClick={() => setIdx((n) => Math.max(0, n - 1))} className="gap-1">
+          <ChevronLeft className="h-4 w-4" /> Previous
+        </Button>
+        <Button variant="ghost" size="sm" onClick={nextAssessment} className="gap-1 text-muted-foreground">
+          {idx >= assessments.length - 1 ? "Finish set" : "Skip"} <SkipForward className="h-4 w-4" />
+        </Button>
+      </div>
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div>
