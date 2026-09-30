@@ -119,7 +119,9 @@ Deno.serve(async (req) => {
     // 2) Coverage top-up: weighted prioritisation — pick objectives with the lowest
     //    coverage_score first, then lowest approved_count, then oldest updated coverage.
     //    Priority score inversely proportional to coverage so scarce topics jump the queue.
-    const { data: needy } = await admin.rpc("compute_ai_mode");
+    // Skip the expensive top-up scan when the queue already has plenty of work.
+    const queueFull = (pendingJobs?.length ?? 0) >= 30 && !requestedTopic;
+    const { data: needy } = queueFull ? { data: "skip" } : await admin.rpc("compute_ai_mode");
     if (needy === "full" && (continuous || processed < state.daily_job_budget)) {
       let cpQuery = admin
         .from("syllabus_content_points")
@@ -127,18 +129,17 @@ Deno.serve(async (req) => {
         .eq("is_active", true);
       if (subject) cpQuery = cpQuery.eq("subject_key", subject);
       if (requestedTopic) cpQuery = cpQuery.eq("topic_id", requestedTopic);
-      const { data: lowCov } = await cpQuery.limit(2000);
+      const { data: lowCov } = await cpQuery.limit(400);
 
       // Skip objectives that already have an open job.
       const ids = (lowCov ?? []).map((r: any) => r.id);
       const openSet = new Set<string>();
-      for (let i = 0; i < ids.length; i += 300) {
+      for (let i = 0; i < ids.length; i += 200) {
         const { data: open } = await admin.from("question_generation_jobs")
-          .select("content_point_id").in("content_point_id", ids.slice(i, i + 300)).in("status", ["pending", "running"]);
+          .select("content_point_id").in("content_point_id", ids.slice(i, i + 200)).in("status", ["pending", "running", "processing"]);
         (open ?? []).forEach((o: any) => openSet.add(o.content_point_id));
       }
 
-      // Group eligible objectives by topic, lowest coverage first within each topic.
       const byTopic = new Map<string, any[]>();
       for (const r of lowCov ?? []) {
         const cov = Array.isArray(r.syllabus_coverage) ? r.syllabus_coverage[0] : r.syllabus_coverage;
@@ -154,10 +155,8 @@ Deno.serve(async (req) => {
       }
       const topicQueues = Array.from(byTopic.values()).map((arr) =>
         arr.sort((a, b) => b.weight - a.weight || a.approved - b.approved));
-      // Topics with the neediest objective start first; random tiebreak prevents always starting on the same topic.
       topicQueues.sort((a, b) => b[0].weight - a[0].weight || Math.random() - 0.5);
 
-      // Round-robin across topics.
       const picks: any[] = [];
       const want = requestedTopic ? 3 : 6;
       while (picks.length < want && topicQueues.some((q) => q.length)) {
@@ -167,58 +166,49 @@ Deno.serve(async (req) => {
           if (next) picks.push(next);
         }
       }
-      // Higher priority number = more urgent (assessment-engine sorts DESC).
-      for (const cp of picks) {
-        await admin.from("question_generation_jobs").insert({
+      if (picks.length) {
+        await admin.from("question_generation_jobs").insert(picks.map((cp) => ({
           content_point_id: cp.id, subject: cp.subject_key, topic: cp.topic_id,
           subtopic: cp.subtopic, target_count: 1, stage: "blueprint",
           priority: Math.min(100, Math.max(1, Math.round(cp.weight / 2))) + (requestedTopic ? 50 : 0),
-        });
+        })));
       }
       results.push({ enqueued: picks.map((p) => `${p.topic_id}/${p.subtopic}`) });
     }
 
-    // 3) Assessment engine tick — process up to 2 jobs per tick (each Gemini call takes seconds)
-    const eng = await call("assessment-engine", { limit: 2, ...(subject ? { subject } : {}), ...(requestedTopic ? { topic: requestedTopic } : {}) });
-    results.push({ engine: eng.body });
-    processed += 2;
-
-    // 4) Self-improvement tick — revise flagged assessments (data-driven + AI)
-    if (continuous || processed < state.daily_job_budget) {
-      const imp = await call("assessment-improve", { limit: 1 });
-      results.push({ improve: imp.body });
-      processed += 1;
-    }
-
     await admin.from("autonomous_engine_state").update({
       last_tick_at: new Date().toISOString(),
-      jobs_processed_today: processed,
+      jobs_processed_today: processed + 1,
       rotation_index: rotationIndex,
-      current_stage: "idle",
       updated_at: new Date().toISOString(),
     }).eq("id", 1);
 
-    // Self-chaining: in continuous mode, immediately trigger the next cycle (after a
-    // 1s throttle) instead of waiting for the 5-minute cron. Cron remains the
-    // reconnect watcher if Ollama goes down (health check above stops the chain).
+    // Heavy AI work runs in the background so callers get an immediate response
+    // (no 504s). One job per tick; the chain only continues after it finishes,
+    // so ticks never overlap and pile up on the database or Ollama.
     const chain = continuous && state.running && !requestedTopic;
-    if (chain) {
-      const next = (async () => {
-        await new Promise((r) => setTimeout(r, 1000));
-        const { data: s2 } = await admin.from("autonomous_engine_state").select("running, continuous_generation").eq("id", 1).single();
-        if (!s2?.running || !s2?.continuous_generation) return;
-        await fetch(`${SUPABASE_URL}/functions/v1/autonomous-orchestrator`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_KEY}` },
-          body: JSON.stringify({ chained: true }),
-        }).catch((e) => console.error("chain failed", e));
-      })();
-      // deno-lint-ignore no-explicit-any
-      const er = (globalThis as any).EdgeRuntime;
-      if (er?.waitUntil) er.waitUntil(next);
-    }
+    const background = (async () => {
+      const eng = await call("assessment-engine", { limit: 1, ...(subject ? { subject } : {}), ...(requestedTopic ? { topic: requestedTopic } : {}) })
+        .catch((e) => ({ status: 0, body: String(e) }));
+      if (!chain) return;
+      if (continuous && Math.random() < 0.2) {
+        await call("assessment-improve", { limit: 1 }).catch(() => {});
+      }
+      // Back off harder after a failure (timeout / rate limit).
+      const failed = eng.status !== 200;
+      await new Promise((r) => setTimeout(r, failed ? 30000 : 5000));
+      const { data: s2 } = await admin.from("autonomous_engine_state").select("running, continuous_generation").eq("id", 1).single();
+      if (!s2?.running || !s2?.continuous_generation) return;
+      await fetch(`${SUPABASE_URL}/functions/v1/autonomous-orchestrator`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_KEY}` },
+        body: JSON.stringify({ chained: true }),
+      }).catch((e) => console.error("chain failed", e));
+    })();
+    // deno-lint-ignore no-explicit-any
+    (globalThis as any).EdgeRuntime?.waitUntil?.(background);
 
-    return json(200, { ok: true, subject: subject || "all", processed, chained: chain, results });
+    return json(200, { ok: true, subject: subject || "all", processed: processed + 1, chained: chain, queued: true, results });
 
   } catch (e) {
     console.error(e);
