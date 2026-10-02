@@ -48,6 +48,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
   const [questions, setQuestions] = useState<Question[]>([]);
   const [assessments, setAssessments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [setNumber, setSetNumber] = useState(0);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState<{
@@ -111,6 +112,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
 
     if (aoRows && aoRows.length > 0) {
       setAssessments(pickSet(aoRows));
+      setSetNumber((n) => n + 1);
       setQuestions([]);
       setLoading(false);
       return;
@@ -331,6 +333,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
 
           {!loading && assessments.length > 0 && (
             <AssessmentSession
+              key={setNumber}
               subjectKey={subjectKey}
               topicId={topicId}
               subtopic={subtopic}
