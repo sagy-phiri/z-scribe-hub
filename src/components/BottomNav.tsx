@@ -30,6 +30,7 @@ const primary = [
 ];
 
 const menuItems = [
+  { label: "Hub", icon: Home, path: "/dashboard" },
   { label: "Subjects", icon: BookOpen, path: "/subjects" },
   { label: "Exam Sim", icon: GraduationCap, path: "/exam" },
   { label: "Timetable", icon: Calendar, path: "/timetable" },
@@ -109,7 +110,7 @@ const BottomNav = () => {
               ? "fixed left-1/2 -translate-x-1/2 bottom-[88px] z-50 w-[calc(100%-1.5rem)] max-w-xl md:max-w-2xl"
               : "fixed left-3 bottom-[80px] z-50 w-[calc(100%-1.5rem)] max-w-md"}
           >
-            <div className="rounded-3xl bg-white/85 backdrop-blur-2xl border border-white/60 shadow-[0_30px_60px_-20px_rgba(30,41,99,0.25)] p-4">
+            <div className="rounded-3xl bg-white/85 backdrop-blur-2xl border border-white/60 shadow-[0_30px_60px_-20px_rgba(30,41,99,0.25)] p-4 max-h-[calc(100dvh-110px)] overflow-y-auto overscroll-contain">
               <div className="flex items-center justify-between px-1 pb-3">
                 <p className="text-[13px] font-semibold text-slate-900">Quick menu</p>
                 <button
