@@ -1,21 +1,22 @@
 import Seo from "@/components/Seo";
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import ZScribeLogo from "@/components/ZScribeLogo";
 import ThemeToggle from "@/components/ThemeToggle";
+import PasskeyManager from "@/components/PasskeyManager";
 import BottomNav from "@/components/BottomNav";
 import { subjects } from "@/data/subjects";
 import { toast } from "sonner";
 import {
   ShieldCheck, Building2, GraduationCap, User, BookMarked, CircleCheck, Target,
-  Lock, HelpCircle, LogOut, ChevronDown, CheckCircle2, Brain, Mail,
+  Lock, HelpCircle, Fingerprint, LogOut, ChevronDown, CheckCircle2, Brain, Mail,
 } from "lucide-react";
 
-type Section = "personal" | "school" | "subjects" | "goal" | "style" | "security" | "help";
+type Section = "personal" | "school" | "subjects" | "goal" | "style" | "passkeys" | "security" | "help";
 
 const LEARNING_STYLES = [
   { key: "visual", label: "Visual", desc: "Diagrams & pictures" },
@@ -31,7 +32,8 @@ const Settings = () => {
   const { user, signOut } = useAuth();
   const { profile, refetch } = useProfile();
 
-  const [open, setOpen] = useState<Section | null>(null);
+  const [params] = useSearchParams();
+  const [open, setOpen] = useState<Section | null>((params.get("open") as Section) || null);
   const [saving, setSaving] = useState(false);
   const [fullName, setFullName] = useState("");
   const [school, setSchool] = useState("");
@@ -172,6 +174,10 @@ const Settings = () => {
           <SaveBtn disabled={!style} onClick={() => save({ learning_style: style }, "Learning style updated")} />
         </div>
       ),
+    },
+    passkeys: {
+      icon: Fingerprint, label: "Passkeys", desc: "Sign in with Face ID, fingerprint or PIN",
+      body: <PasskeyManager />,
     },
     security: {
       icon: Lock, label: "Password & security", desc: "Change your password",

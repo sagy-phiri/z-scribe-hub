@@ -13,8 +13,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { GraduationCap, Mail, AlertCircle, CheckCircle2, HelpCircle, Eye, EyeOff } from "lucide-react";
+import { Fingerprint, GraduationCap, Mail, AlertCircle, CheckCircle2, HelpCircle, Eye, EyeOff } from "lucide-react";
 import Seo from "@/components/Seo";
+import { signInWithPasskey, passkeysSupported } from "@/hooks/usePasskeys";
 
 const friendlyError = (raw: string): string => {
   const m = raw.toLowerCase();
@@ -43,6 +44,21 @@ const Auth = () => {
   const [helpOpen, setHelpOpen] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const canPasskey = passkeysSupported();
+
+  const handlePasskey = async () => {
+    setPasskeyLoading(true);
+    try {
+      localStorage.setItem("zscribe_remember", "1");
+      const ok = await signInWithPasskey();
+      if (ok) { toast.success("Welcome back!"); navigate(safeNext ?? "/dashboard"); }
+    } catch (e: any) {
+      toast.error(e.message || "Passkey sign-in failed. Use email instead.");
+    } finally {
+      setPasskeyLoading(false);
+    }
+  };
   const navigate = useNavigate();
   const rawNext = params.get("next");
   const safeNext = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
@@ -140,6 +156,14 @@ const Auth = () => {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         toast.success("Welcome back!");
+        if (canPasskey && !localStorage.getItem("zscribe_passkey_prompt_dismissed")) {
+          localStorage.setItem("zscribe_passkey_prompt_dismissed", "1");
+          toast("Sign in faster next time", {
+            description: "Set up a passkey to use Face ID, fingerprint or your PIN.",
+            action: { label: "Set up", onClick: () => navigate("/settings?open=passkeys") },
+            duration: 10000,
+          });
+        }
         const pending = sessionStorage.getItem("pending_buddy_code");
         if (safeNext) navigate(safeNext);
         else if (pending) { sessionStorage.removeItem("pending_buddy_code"); navigate(`/buddy/${pending}`); }
@@ -248,6 +272,17 @@ const Auth = () => {
             </div>
           )}
 
+          {isLogin && canPasskey && (
+            <Button
+              type="button"
+              className="w-full mb-3 h-11 gap-2"
+              onClick={handlePasskey}
+              disabled={passkeyLoading || loading}
+            >
+              <Fingerprint className="h-5 w-5" />
+              {passkeyLoading ? "Waiting for your device..." : "Sign in with a passkey"}
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
