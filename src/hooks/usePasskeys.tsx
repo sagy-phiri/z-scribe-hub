@@ -24,6 +24,20 @@ const call = async (body: Record<string, unknown>) => {
 
 const isCancel = (e: any) => e?.name === "NotAllowedError" || e?.name === "AbortError";
 
+const QUICK_KEY = "zscribe_quick_user";
+export type QuickUser = { name: string; email: string };
+export const getQuickUser = (): QuickUser | null => {
+  try { return JSON.parse(localStorage.getItem(QUICK_KEY) || "null"); } catch { return null; }
+};
+export const forgetQuickUser = () => localStorage.removeItem(QUICK_KEY);
+const rememberQuickUser = async () => {
+  const { data } = await supabase.auth.getUser();
+  const u = data.user;
+  if (!u?.email) return;
+  const name = ((u.user_metadata?.full_name as string) || "").split(" ")[0] || "Student";
+  localStorage.setItem(QUICK_KEY, JSON.stringify({ name, email: u.email }));
+};
+
 export const passkeysSupported = () => typeof window !== "undefined" && browserSupportsWebAuthn();
 
 export function guessDeviceName() {
@@ -49,6 +63,7 @@ export async function signInWithPasskey(): Promise<boolean> {
   const { tokenHash } = await call({ action: "login-verify", challengeId, response });
   const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" });
   if (error) throw new Error("Couldn't finish signing in. Please try again.");
+  await rememberQuickUser();
   return true;
 }
 
@@ -80,6 +95,7 @@ export function usePasskeys() {
       throw new Error("Your device couldn't create a passkey.");
     }
     await call({ action: "register-verify", challengeId, response, deviceName });
+    await rememberQuickUser();
     await refresh();
     return true;
   };

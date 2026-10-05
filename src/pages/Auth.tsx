@@ -15,7 +15,7 @@ import {
 import { toast } from "sonner";
 import { Fingerprint, GraduationCap, Mail, AlertCircle, CheckCircle2, HelpCircle, Eye, EyeOff } from "lucide-react";
 import Seo from "@/components/Seo";
-import { signInWithPasskey, passkeysSupported } from "@/hooks/usePasskeys";
+import { signInWithPasskey, passkeysSupported, getQuickUser, forgetQuickUser } from "@/hooks/usePasskeys";
 
 const friendlyError = (raw: string): string => {
   const m = raw.toLowerCase();
@@ -46,6 +46,15 @@ const Auth = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const canPasskey = passkeysSupported();
+  const [quickUser, setQuickUser] = useState(() => (canPasskey ? getQuickUser() : null));
+  const [quickMode, setQuickMode] = useState(() => !!(canPasskey && getQuickUser()) && params.get("mode") !== "signup");
+
+  const switchToEmail = (msg?: string) => {
+    if (msg) toast.error(msg);
+    if (quickUser) setEmail(quickUser.email);
+    setIsLogin(true);
+    setQuickMode(false);
+  };
 
   const handlePasskey = async () => {
     setPasskeyLoading(true);
@@ -54,7 +63,8 @@ const Auth = () => {
       const ok = await signInWithPasskey();
       if (ok) { toast.success("Welcome back!"); navigate(safeNext ?? "/dashboard"); }
     } catch (e: any) {
-      toast.error(e.message || "Passkey sign-in failed. Use email instead.");
+      if (quickMode) switchToEmail((e.message || "That didn't work.") + " Sign in with email instead.");
+      else toast.error(e.message || "Passkey sign-in failed. Use email instead.");
     } finally {
       setPasskeyLoading(false);
     }
@@ -236,6 +246,43 @@ const Auth = () => {
             <p className="text-[11px] text-muted-foreground text-center mt-5">
               If you used the wrong email address, go back and sign up again with the correct email.
             </p>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (quickMode && quickUser) {
+    return (
+      <main className="min-h-[100dvh] bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        <Seo title="Sign in to Z-Scribe Study Hub" description="Sign in to continue your LGCSE study journey on Z-Scribe Study Hub." path="/auth" />
+        <div className="w-full max-w-sm text-center">
+          <h1 className="text-2xl font-heading font-bold text-foreground">Welcome back, {quickUser.name}</h1>
+          <p className="text-sm text-muted-foreground mt-1 break-all">{quickUser.email}</p>
+
+          <button
+            onClick={handlePasskey}
+            disabled={passkeyLoading}
+            aria-label="Unlock with Face ID, fingerprint or PIN"
+            className="mx-auto mt-10 flex h-32 w-32 items-center justify-center rounded-full bg-primary/10 border-2 border-primary/30 text-primary shadow-lg transition-transform hover:scale-105 active:scale-95 disabled:opacity-70"
+          >
+            <Fingerprint className={`h-16 w-16 ${passkeyLoading ? "animate-pulse" : ""}`} strokeWidth={1.5} />
+          </button>
+          <p className="mt-4 text-sm font-semibold text-foreground">
+            {passkeyLoading ? "Check your device…" : "Tap to unlock"}
+          </p>
+          <p className="text-xs text-muted-foreground mt-1">Face ID, fingerprint or your device PIN</p>
+
+          <div className="mt-10 space-y-2">
+            <Button variant="outline" className="w-full" onClick={() => switchToEmail()}>
+              Use email and password instead
+            </Button>
+            <button
+              onClick={() => { forgetQuickUser(); setQuickUser(null); setQuickMode(false); }}
+              className="text-xs text-muted-foreground hover:text-foreground"
+            >
+              Not you? Use another account
+            </button>
           </div>
         </div>
       </main>
