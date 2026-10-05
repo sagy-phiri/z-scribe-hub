@@ -49,7 +49,7 @@ const Auth = () => {
   const [quickUser, setQuickUser] = useState(() => (canPasskey ? getQuickUser() : null));
   const [quickMode, setQuickMode] = useState(() => !!(canPasskey && getQuickUser()) && params.get("mode") !== "signup");
 
-  const useEmailInstead = (msg?: string) => {
+  const switchToEmail = (msg?: string) => {
     if (msg) toast.error(msg);
     if (quickUser) setEmail(quickUser.email);
     setIsLogin(true);
@@ -63,7 +63,7 @@ const Auth = () => {
       const ok = await signInWithPasskey();
       if (ok) { toast.success("Welcome back!"); navigate(safeNext ?? "/dashboard"); }
     } catch (e: any) {
-      if (quickMode) useEmailInstead((e.message || "That didn't work.") + " Sign in with email instead.");
+      if (quickMode) switchToEmail((e.message || "That didn't work.") + " Sign in with email instead.");
       else toast.error(e.message || "Passkey sign-in failed. Use email instead.");
     } finally {
       setPasskeyLoading(false);
@@ -274,7 +274,7 @@ const Auth = () => {
           <p className="text-xs text-muted-foreground mt-1">Face ID, fingerprint or your device PIN</p>
 
           <div className="mt-10 space-y-2">
-            <Button variant="outline" className="w-full" onClick={() => useEmailInstead()}>
+            <Button variant="outline" className="w-full" onClick={() => switchToEmail()}>
               Use email and password instead
             </Button>
             <button
