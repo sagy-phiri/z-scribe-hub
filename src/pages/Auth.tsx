@@ -47,7 +47,7 @@ const Auth = () => {
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const canPasskey = passkeysSupported();
   const [quickUser, setQuickUser] = useState(() => (canPasskey ? getQuickUser() : null));
-  const [quickMode, setQuickMode] = useState(() => !!(canPasskey && getQuickUser()) && params.get("mode") !== "signup");
+  const [quickMode, setQuickMode] = useState(() => canPasskey && params.get("mode") !== "signup");
 
   const switchToEmail = (msg?: string) => {
     if (msg) toast.error(msg);
@@ -247,13 +247,13 @@ const Auth = () => {
   const unlockKind = canPasskey ? deviceUnlockKind() : "pin";
   const UnlockIcon = unlockKind === "face" ? ScanFace : unlockKind === "fingerprint" ? Fingerprint : KeyRound;
 
-  if (quickMode && quickUser) {
+  if (quickMode) {
     return (
       <main className="min-h-[100dvh] bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
         <Seo title="Sign in to Z-Scribe Study Hub" description="Sign in to continue your LGCSE study journey on Z-Scribe Study Hub." path="/auth" />
         <div className="w-full max-w-sm text-center">
-          <h1 className="text-2xl font-heading font-bold text-foreground">Welcome back, {quickUser.name}</h1>
-          <p className="text-sm text-muted-foreground mt-1 break-all">{quickUser.email}</p>
+          <h1 className="text-2xl font-heading font-bold text-foreground">{quickUser ? `Welcome back, ${quickUser.name}` : "Welcome to Z-Scribe"}</h1>
+          <p className="text-sm text-muted-foreground mt-1 break-all">{quickUser ? quickUser.email : "Unlock to continue studying"}</p>
 
           <button
             onClick={handlePasskey}
@@ -272,12 +272,12 @@ const Auth = () => {
             <Button variant="outline" className="w-full" onClick={() => switchToEmail()}>
               Use email and password instead
             </Button>
-            <button
+            {quickUser && <button
               onClick={() => { forgetQuickUser(); setQuickUser(null); setQuickMode(false); }}
               className="text-xs text-muted-foreground hover:text-foreground"
             >
               Not you? Use another account
-            </button>
+            </button>}
           </div>
         </div>
       </main>
