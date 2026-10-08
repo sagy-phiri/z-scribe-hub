@@ -34,6 +34,8 @@ import VisualsStudio from "./pages/VisualsStudio.tsx";
 import UsersRoles from "./pages/UsersRoles.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import OAuthConsent from "./pages/OAuthConsent.tsx";
+import SetupPasskey from "./pages/SetupPasskey.tsx";
+import PasskeyGate from "./components/PasskeyGate.tsx";
 
 const queryClient = new QueryClient();
 
@@ -44,12 +46,14 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <PasskeyGate>
           <Routes>
             <Route path="/" element={<RootRedirect />} />
             <Route path="/landing" element={<Landing />} />
             <Route path="/dashboard" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/setup-passkey" element={<SetupPasskey />} />
             <Route path="/onboarding" element={<Onboarding />} />
             <Route path="/subjects" element={<Subjects />} />
             <Route path="/progress" element={<Progress />} />
@@ -78,6 +82,7 @@ const App = () => (
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </PasskeyGate>
         </BrowserRouter>
       </TooltipProvider>
     </AuthProvider>

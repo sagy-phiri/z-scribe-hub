@@ -40,6 +40,22 @@ const rememberQuickUser = async () => {
 
 export const passkeysSupported = () => typeof window !== "undefined" && browserSupportsWebAuthn();
 
+/** What the device's own unlock prompt is most likely called. */
+export function deviceUnlockKind(): "face" | "fingerprint" | "pin" {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad/.test(ua)) return "face";
+  if (/Android|Macintosh|Mac OS/.test(ua)) return "fingerprint";
+  if (/Windows/.test(ua)) return "face";
+  return "pin";
+}
+export const UNLOCK_LABEL = { face: "Face ID / face unlock", fingerprint: "fingerprint", pin: "device PIN" } as const;
+
+/** Relying-party ID the passkey function uses for this site. */
+export const currentRpId = () => {
+  const h = window.location.hostname;
+  return h === "zscribe.app" || h === "www.zscribe.app" ? "zscribe.app" : h;
+};
+
 export function guessDeviceName() {
   const ua = navigator.userAgent;
   if (/iPhone/.test(ua)) return "iPhone";
@@ -65,6 +81,12 @@ export async function signInWithPasskey(): Promise<boolean> {
   if (error) throw new Error("Couldn't finish signing in. Please try again.");
   await rememberQuickUser();
   return true;
+}
+
+export async function hasPasskeyHere(): Promise<boolean> {
+  const { count } = await (supabase.from as any)("user_passkeys")
+    .select("id", { count: "exact", head: true }).eq("rp_id", currentRpId());
+  return (count ?? 0) > 0;
 }
 
 export function usePasskeys() {

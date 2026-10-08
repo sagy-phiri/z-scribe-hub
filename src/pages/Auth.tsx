@@ -13,9 +13,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Fingerprint, GraduationCap, Mail, AlertCircle, CheckCircle2, HelpCircle, Eye, EyeOff } from "lucide-react";
+import { Fingerprint, ScanFace, KeyRound, GraduationCap, Mail, AlertCircle, CheckCircle2, HelpCircle, Eye, EyeOff } from "lucide-react";
 import Seo from "@/components/Seo";
-import { signInWithPasskey, passkeysSupported, getQuickUser, forgetQuickUser } from "@/hooks/usePasskeys";
+import { signInWithPasskey, passkeysSupported, getQuickUser, forgetQuickUser, deviceUnlockKind, UNLOCK_LABEL } from "@/hooks/usePasskeys";
 
 const friendlyError = (raw: string): string => {
   const m = raw.toLowerCase();
@@ -35,7 +35,7 @@ const Auth = () => {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [schoolName, setSchoolName] = useState("");
-  const [rememberMe, setRememberMe] = useState(true);
+  const rememberMe = true; // stay signed in on this device (30 days)
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [microsoftLoading, setMicrosoftLoading] = useState(false);
@@ -166,14 +166,6 @@ const Auth = () => {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         toast.success("Welcome back!");
-        if (canPasskey && !localStorage.getItem("zscribe_passkey_prompt_dismissed")) {
-          localStorage.setItem("zscribe_passkey_prompt_dismissed", "1");
-          toast("Sign in faster next time", {
-            description: "Set up a passkey to use Face ID, fingerprint or your PIN.",
-            action: { label: "Set up", onClick: () => navigate("/settings?open=passkeys") },
-            duration: 10000,
-          });
-        }
         const pending = sessionStorage.getItem("pending_buddy_code");
         if (safeNext) navigate(safeNext);
         else if (pending) { sessionStorage.removeItem("pending_buddy_code"); navigate(`/buddy/${pending}`); }
@@ -252,6 +244,9 @@ const Auth = () => {
     );
   }
 
+  const unlockKind = canPasskey ? deviceUnlockKind() : "pin";
+  const UnlockIcon = unlockKind === "face" ? ScanFace : unlockKind === "fingerprint" ? Fingerprint : KeyRound;
+
   if (quickMode && quickUser) {
     return (
       <main className="min-h-[100dvh] bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
@@ -266,12 +261,12 @@ const Auth = () => {
             aria-label="Unlock with Face ID, fingerprint or PIN"
             className="mx-auto mt-10 flex h-32 w-32 items-center justify-center rounded-full bg-primary/10 border-2 border-primary/30 text-primary shadow-lg transition-transform hover:scale-105 active:scale-95 disabled:opacity-70"
           >
-            <Fingerprint className={`h-16 w-16 ${passkeyLoading ? "animate-pulse" : ""}`} strokeWidth={1.5} />
+            <UnlockIcon className={`h-16 w-16 ${passkeyLoading ? "animate-pulse" : ""}`} strokeWidth={1.5} />
           </button>
           <p className="mt-4 text-sm font-semibold text-foreground">
             {passkeyLoading ? "Check your device…" : "Tap to unlock"}
           </p>
-          <p className="text-xs text-muted-foreground mt-1">Face ID, fingerprint or your device PIN</p>
+          <p className="text-xs text-muted-foreground mt-1">Use your {UNLOCK_LABEL[unlockKind]}</p>
 
           <div className="mt-10 space-y-2">
             <Button variant="outline" className="w-full" onClick={() => switchToEmail()}>
@@ -308,10 +303,6 @@ const Auth = () => {
         </div>
 
         <div className="bg-card rounded-2xl border border-border shadow-sm p-5 md:p-6">
-          <div className="flex gap-2 mb-5">
-            <Button variant={isLogin ? "default" : "outline"} className="flex-1" onClick={() => setIsLogin(true)}>Sign In</Button>
-            <Button variant={!isLogin ? "default" : "outline"} className="flex-1" onClick={() => setIsLogin(false)}>Sign Up</Button>
-          </div>
 
           {!isLogin && (
             <div className="text-xs text-muted-foreground bg-primary/5 border border-primary/15 rounded-lg p-3 mb-4">
@@ -419,23 +410,23 @@ const Auth = () => {
 
             {isLogin && (
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
-                  <Checkbox checked={rememberMe} onCheckedChange={(v) => setRememberMe(v === true)} />
-                  Remember me on this device
-                </label>
                 <button type="button" onClick={handleForgotPassword} className="text-xs text-primary hover:underline">
                   Forgot password?
                 </button>
               </div>
-            )}
-            {isLogin && (
-              <p className="text-[10px] text-muted-foreground -mt-1">Only tick this on your own phone.</p>
             )}
 
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? "Please wait..." : isLogin ? "Sign In" : "Create Account"}
             </Button>
           </form>
+
+          <p className="mt-4 text-center text-xs text-muted-foreground">
+            {isLogin ? "New to Z-Scribe? " : "Already have an account? "}
+            <button type="button" onClick={() => setIsLogin(!isLogin)} className="font-semibold text-primary hover:underline">
+              {isLogin ? "Create an account" : "Sign in"}
+            </button>
+          </p>
 
           {isLogin && (
             <div className="mt-4 flex items-center justify-between text-xs">
