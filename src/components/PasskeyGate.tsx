@@ -25,6 +25,13 @@ const PasskeyGate = ({ children }: { children: React.ReactNode }) => {
     }
   }, [user, signOut]);
 
+  // Setup page announces success so we don't bounce back on stale state.
+  useEffect(() => {
+    const done = () => setNeedsSetup(false);
+    window.addEventListener("zscribe:passkey-added", done);
+    return () => window.removeEventListener("zscribe:passkey-added", done);
+  }, []);
+
   useEffect(() => {
     if (!user) { localStorage.removeItem(SESSION_START_KEY); return; }
     if (!passkeysSupported()) { setCheckedFor(user.id); return; }
@@ -32,7 +39,7 @@ const PasskeyGate = ({ children }: { children: React.ReactNode }) => {
       .then((has) => setNeedsSetup(!has))
       .catch(() => setNeedsSetup(false))
       .finally(() => setCheckedFor(user.id));
-  }, [user, pathname === "/setup-passkey"]);
+  }, [user]);
 
   if (loading || !user || OPEN_PATHS.includes(pathname)) return <>{children}</>;
   if (checkedFor !== user.id) return null;
