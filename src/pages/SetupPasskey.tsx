@@ -28,6 +28,7 @@ const SetupPasskey = () => {
     try {
       const ok = await add(guessDeviceName());
       if (ok) {
+        window.dispatchEvent(new Event("zscribe:passkey-added"));
         toast.success("All set! Next time just unlock with your device.");
         navigate(next, { replace: true });
       }
@@ -36,6 +37,9 @@ const SetupPasskey = () => {
         toast.error("Please sign in again to finish setting up.");
         await signOut();
         navigate("/auth", { replace: true });
+      } else if (/already has a passkey/i.test(e?.message || "")) {
+        window.dispatchEvent(new Event("zscribe:passkey-added"));
+        navigate(next, { replace: true });
       } else {
         toast.error(e.message || "Couldn't set up your passkey. Please try again.");
       }
