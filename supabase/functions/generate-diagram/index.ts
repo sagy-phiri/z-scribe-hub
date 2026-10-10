@@ -1143,6 +1143,10 @@ serve(async (req) => {
       if (!row) return json(404, { success: false, error: "Question not found." });
       const existing = row[cfg.imageCol] || row.image_url || row.stem_visual_image_url;
       if (existing) return json(200, { success: true, cached: true, imageUrl: existing });
+      const text0 = [row.title, row.scenario, row.question_stem, row.question_text].filter(Boolean).join(" ");
+      if (!/\b(fig\.?|figure|diagram|graph|drawing|illustration|photograph)\b/i.test(text0)) {
+        return json(400, { success: false, error: "This question doesn't refer to a figure." });
+      }
       const text = [row.title, row.scenario, row.question_stem, row.question_text].filter(Boolean).join("\n\n").slice(0, 2500);
       body = {
         prompt: row.visual_prompt || `Draw the figure this exam question refers to, as a clean LGCSE exam-paper diagram:\n${text}`,
