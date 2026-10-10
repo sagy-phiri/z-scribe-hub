@@ -1143,6 +1143,10 @@ serve(async (req) => {
       if (!row) return json(404, { success: false, error: "Question not found." });
       const existing = row[cfg.imageCol] || row.image_url || row.stem_visual_image_url;
       if (existing) return json(200, { success: true, cached: true, imageUrl: existing });
+      if (ft.table === "assessment_objects") {
+        const { data: qs } = await admin.from("assessment_questions").select("question_text").eq("assessment_id", ft.id).order("order_index");
+        row.question_text = (qs || []).map((q: any) => q.question_text).join("\n");
+      }
       const text0 = [row.title, row.scenario, row.question_stem, row.question_text].filter(Boolean).join(" ");
       if (!/\b(fig\.?|figure|diagram|graph|drawing|illustration|photograph)\b/i.test(text0)) {
         return json(400, { success: false, error: "This question doesn't refer to a figure." });
