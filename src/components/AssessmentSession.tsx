@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
+import QuestionFigure from "@/components/QuestionFigure";
 import StudentText from "@/components/StudentText";
 
 interface AssessmentSessionProps {
@@ -169,6 +170,16 @@ const AssessmentSession = ({ subjectKey, topicId, subtopic, assessments, onExit 
           </Badge>
         </div>
       </div>
+
+      {assessment && (
+        <QuestionFigure
+          key={assessment.id}
+          table="assessment_objects"
+          id={assessment.id}
+          text={[assessment.scenario, ...parts.map((p) => p.question_text)].join(" ")}
+          existingUrl={(assessment as any).figure_image_url}
+        />
+      )}
 
       {/* Scenario stem */}
       {assessment?.scenario && (

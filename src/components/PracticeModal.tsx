@@ -21,6 +21,7 @@ import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { getQuestionTextClass, isLongQuestion } from "@/lib/questionFormat";
 import StudentText from "@/components/StudentText";
 import MultipartQuestionRenderer from "@/components/MultipartQuestionRenderer";
+import QuestionFigure from "@/components/QuestionFigure";
 import AssessmentSession from "@/components/AssessmentSession";
 import { hasParts, detectInlineParts, cleanQuestionText } from "@/lib/questionParse";
 import { toast } from "sonner";
@@ -102,7 +103,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
     // 1. Prefer approved assessment_objects (examiner-engine output).
     const { data: aoRows } = await supabase
       .from("assessment_objects")
-      .select("id, title, scenario, difficulty, total_marks, revision_advice, subtopic")
+      .select("id, title, scenario, difficulty, total_marks, revision_advice, subtopic, figure_image_url")
       .ilike("subject", subjectKey)
       .or(matchFilter)
       .in("status", ["approved", "published"])
@@ -370,11 +371,7 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
                   </div>
                 </div>
 
-                {q.paper_reference && (
-                  <div className="bg-stat-blue/10 border border-stat-blue/20 rounded-lg px-3 py-2">
-                    <p className="text-xs text-stat-blue font-medium">📄 {q.paper_reference}</p>
-                  </div>
-                )}
+                <QuestionFigure table="zscribe_questions" id={q.id} text={q.question_text} existingUrl={q.paper_reference} />
 
                 {/* Focus tunnel — cleaned question display (image markdown / base64 stripped) */}
                 {(() => {
