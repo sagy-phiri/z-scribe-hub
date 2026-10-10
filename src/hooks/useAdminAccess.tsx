@@ -37,8 +37,7 @@ export const useAdminAccess = (): AdminAccess => {
       ]);
       if (!alive) return;
       const roleSet = new Set((roles ?? []).map((r: any) => r.role));
-      const isDesignatedOwner = user.email?.toLowerCase() === "saggyphiri@outlook.com";
-      setIsSuperAdmin(isDesignatedOwner || roleSet.has("super_admin") || roleSet.has("admin"));
+      setIsSuperAdmin(roleSet.has("super_admin") || roleSet.has("admin"));
       setPermissions(new Set((perms ?? []).map((p: any) => p.permission_key)));
       setLoading(false);
     })();

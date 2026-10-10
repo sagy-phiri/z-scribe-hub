@@ -437,7 +437,6 @@ async function isVisualEditor(admin: any, user: any) {
   const roles = new Set((roleRows || []).map((r: any) => r.role));
 
   const allowed =
-    email === SUPER_ADMIN_EMAIL ||
     profile?.role === "admin" ||
     profile?.role === "super_admin" ||
     profile?.role === "content_editor" ||
