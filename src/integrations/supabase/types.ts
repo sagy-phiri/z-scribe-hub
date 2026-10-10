@@ -468,6 +468,7 @@ export type Database = {
           created_at: string
           difficulty: string
           examiner_notes: string | null
+          figure_image_url: string | null
           generated_by_model: string | null
           id: string
           last_revised_at: string | null
@@ -502,6 +503,7 @@ export type Database = {
           created_at?: string
           difficulty?: string
           examiner_notes?: string | null
+          figure_image_url?: string | null
           generated_by_model?: string | null
           id?: string
           last_revised_at?: string | null
@@ -536,6 +538,7 @@ export type Database = {
           created_at?: string
           difficulty?: string
           examiner_notes?: string | null
+          figure_image_url?: string | null
           generated_by_model?: string | null
           id?: string
           last_revised_at?: string | null

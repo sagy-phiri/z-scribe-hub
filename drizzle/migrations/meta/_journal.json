@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1791610941793,
+      "tag": "0000_add_figure_image_url",
+      "breakpoints": true
+    }
+  ]
+}

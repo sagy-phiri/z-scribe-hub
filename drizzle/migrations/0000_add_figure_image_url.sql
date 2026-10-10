@@ -1,0 +1,1 @@
+ALTER TABLE public.assessment_objects ADD COLUMN IF NOT EXISTS figure_image_url text;
