@@ -34,6 +34,13 @@ type RequestBody = {
   forceRegenerate?: boolean;
   force?: boolean;
   saveToVisuals?: boolean;
+  /** Student-safe mode: draw the missing figure for one stored question. */
+  figureFor?: { table?: string; id?: string };
+};
+
+const FIGURE_TABLES: Record<string, { textCols: string; imageCol: string }> = {
+  assessment_objects: { textCols: "subject, topic, subtopic, title, scenario, figure_image_url", imageCol: "figure_image_url" },
+  zscribe_questions: { textCols: "subject, topic, subtopic, question_stem, question_text, visual_prompt, visual_image_url, image_url, stem_visual_image_url", imageCol: "visual_image_url" },
 };
 
 function clean(value: unknown) {
@@ -975,9 +982,6 @@ async function generateAiImage(args: {
 }): Promise<ImageResult> {
   // AI image generation is disabled: Z-Scribe now runs on Ollama text models only.
   // All cloud image providers were removed. Cached diagrams still work.
-  throw new Error("AI image generation is disabled — Z-Scribe runs on the local Ollama text model only.");
-
-  // deno-lint-ignore no-unreachable
   const errors: string[] = [];
 
   const recordSuccess = (p: string) => {
@@ -1127,7 +1131,28 @@ serve(async (req) => {
       });
     }
 
-    const permission = await isVisualEditor(admin, user);
+    let body = (await req.json().catch(() => ({}))) as RequestBody;
+
+    // Figure mode: any signed-in student may fill a missing figure, but the prompt
+    // comes from the stored question, never from the client, and is saved once.
+    let figureTarget: { table: string; id: string; imageCol: string } | null = null;
+    const ft = body.figureFor;
+    if (ft?.table && ft?.id && FIGURE_TABLES[ft.table]) {
+      const cfg = FIGURE_TABLES[ft.table];
+      const { data: row } = await admin.from(ft.table).select(cfg.textCols).eq("id", ft.id).maybeSingle();
+      if (!row) return json(404, { success: false, error: "Question not found." });
+      const existing = row[cfg.imageCol] || row.image_url || row.stem_visual_image_url;
+      if (existing) return json(200, { success: true, cached: true, imageUrl: existing });
+      const text = [row.title, row.scenario, row.question_stem, row.question_text].filter(Boolean).join("\n\n").slice(0, 2500);
+      body = {
+        prompt: row.visual_prompt || `Draw the figure this exam question refers to, as a clean LGCSE exam-paper diagram:\n${text}`,
+        subject: row.subject, topic: row.topic, subtopic: row.subtopic,
+        questionText: text, saveToVisuals: false,
+      };
+      figureTarget = { table: ft.table, id: ft.id, imageCol: cfg.imageCol };
+    }
+
+    const permission = figureTarget ? { allowed: true, email: "", profileRole: null } : await isVisualEditor(admin, user);
 
     if (!permission.allowed) {
       return json(403, {
@@ -1137,8 +1162,6 @@ serve(async (req) => {
         profile_role: permission.profileRole,
       });
     }
-
-    const body = (await req.json().catch(() => ({}))) as RequestBody;
 
     const prompt = clean(body.prompt);
     const subject = clean(body.subject) || null;
@@ -1196,6 +1219,9 @@ serve(async (req) => {
         !cached?.svg_code &&
         !isBadImageUrl(cached.image_url)
       ) {
+        if (figureTarget) {
+          await admin.from(figureTarget.table).update({ [figureTarget.imageCol]: cached.image_url }).eq("id", figureTarget.id);
+        }
         return json(200, {
           success: true,
           cached: true,
@@ -1271,6 +1297,10 @@ serve(async (req) => {
       },
       { onConflict: "prompt_hash" },
     );
+
+    if (figureTarget) {
+      await admin.from(figureTarget.table).update({ [figureTarget.imageCol]: imageUrl }).eq("id", figureTarget.id);
+    }
 
     if (saveToVisuals && subject && topic && subtopic) {
       await admin
