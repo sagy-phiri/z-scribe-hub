@@ -44,6 +44,7 @@ const menuItems = [
 ];
 
 const adminItems = [
+  { label: "Admin Dashboard", icon: LayoutGrid, path: "/admin" },
   { label: "Summary Studio", icon: FileText, path: "/admin/summary-studio" },
   { label: "Questions Studio", icon: ClipboardList, path: "/admin/questions-studio" },
   { label: "Visuals Studio", icon: LayoutGrid, path: "/admin/visuals-studio" },

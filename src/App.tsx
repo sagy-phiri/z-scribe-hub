@@ -34,6 +34,7 @@ import VisualsStudio from "./pages/VisualsStudio.tsx";
 import UsersRoles from "./pages/UsersRoles.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import OAuthConsent from "./pages/OAuthConsent.tsx";
+import AdminDashboard from "./pages/AdminDashboard.tsx";
 import SetupPasskey from "./pages/SetupPasskey.tsx";
 import PasskeyGate from "./components/PasskeyGate.tsx";
 
@@ -70,6 +71,7 @@ const App = () => (
             <Route path="/buddies" element={<Buddies />} />
             <Route path="/buddy/:code" element={<BuddyInvite />} />
             <Route path="/pilot" element={<Pilot />} />
+            <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/videos" element={<AdminVideos />} />
             <Route path="/admin/ai" element={<AdminAI />} />
             <Route path="/admin/examiner" element={<AdminExaminer />} />
