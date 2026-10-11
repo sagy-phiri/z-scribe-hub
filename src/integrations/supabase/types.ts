@@ -1201,6 +1201,7 @@ export type Database = {
           author: string
           category: string | null
           created_at: string
+          featured_on: string | null
           id: string
           quote: string
         }
@@ -1208,6 +1209,7 @@ export type Database = {
           author: string
           category?: string | null
           created_at?: string
+          featured_on?: string | null
           id?: string
           quote: string
         }
@@ -1215,6 +1217,7 @@ export type Database = {
           author?: string
           category?: string | null
           created_at?: string
+          featured_on?: string | null
           id?: string
           quote?: string
         }
