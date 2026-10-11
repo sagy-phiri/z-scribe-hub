@@ -81,7 +81,9 @@ const Index = () => {
   }, []);
 
   const loadQuote = async () => {
-    const { data } = await supabase.from("daily_quotes").select("quote, author");
+    const { data } = await (supabase.from("daily_quotes") as any).select("quote, author, featured_on").order("created_at");
+    const picked = data?.find((q: any) => q.featured_on === new Date().toISOString().slice(0, 10));
+    if (picked) { setQuote(picked as Quote); return; }
     if (data && data.length) {
       // Deterministic per day so it rotates daily but stays stable through the day
       const dayIndex = Math.floor(Date.now() / 86400000);

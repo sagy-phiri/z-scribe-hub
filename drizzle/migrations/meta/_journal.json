@@ -8,6 +8,13 @@
       "when": 1791610941793,
       "tag": "0000_add_figure_image_url",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791709889078,
+      "tag": "0001_admin_dashboard",
+      "breakpoints": true
     }
   ]
 }
