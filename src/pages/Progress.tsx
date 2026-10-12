@@ -6,6 +6,7 @@ import NextBestAssessments from "@/components/NextBestAssessments";
 import ReadinessCard from "@/components/progress/ReadinessCard";
 import ActivityStrip from "@/components/progress/ActivityStrip";
 import SubjectBreakdown from "@/components/progress/SubjectBreakdown";
+import CoachInsights from "@/components/progress/CoachInsights";
 import { useProgressData } from "@/hooks/useProgressData";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
@@ -61,12 +62,19 @@ const Progress = () => {
               <ReadinessCard o={overview} />
             </motion.div>
 
+            <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.03 }}>
+              <CoachInsights o={overview} rows={subjectRows} />
+            </motion.div>
+
             <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
               <ActivityStrip days={activity} />
             </motion.div>
 
             <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-              <SubjectBreakdown rows={subjectRows} />
+              <SubjectBreakdown
+                rows={[...subjectRows].sort((a, b) =>
+                  (a.questions_attempted === 0 ? 101 : a.accuracy) - (b.questions_attempted === 0 ? 101 : b.accuracy))}
+              />
             </motion.div>
           </>
         )}
