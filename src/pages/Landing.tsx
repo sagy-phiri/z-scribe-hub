@@ -2,257 +2,235 @@ import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import Seo from "@/components/Seo";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import AnimatedBackground from "@/components/AnimatedBackground";
+import ZScribeLogo from "@/components/ZScribeLogo";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import {
-  MessageSquare,
-  BookOpen,
-  Camera,
-  BookMarked,
-  FileText,
-  Calendar,
-  BarChart3,
-  Sparkles,
-  Heart,
-  Flame,
-  GraduationCap,
-  ArrowRight,
-  CheckCircle2,
-  Target,
-  Mail,
-  Search,
-  Inbox,
-  MousePointerClick,
-  RotateCcw,
-  AlertTriangle,
+  MessageSquare, Camera, BarChart3, Sparkles, Flame, ArrowRight, CheckCircle2, Target,
+  BookOpen, FileText, Zap, Quote, AlertTriangle,
 } from "lucide-react";
 import { subjects } from "@/data/subjects";
 import { syllabi } from "@/data/syllabi";
 
-const features = [
-  { icon: Sparkles, title: "Smart summaries", desc: "Short syllabus-aligned notes that focus on what matters most." },
-  { icon: CheckCircle2, title: "Practice questions", desc: "Original exam-style questions arranged by subject, topic, and subtopic." },
-  { icon: Target, title: "Instant feedback", desc: "See model answers, marking points, and common mistakes." },
-  { icon: BarChart3, title: "Progress tracking", desc: "Know your strong topics, weak areas, and improvement over time." },
-  { icon: MessageSquare, title: "AI help", desc: "Ask for hints and explanations when you are stuck." },
-  { icon: Flame, title: "Study flow", desc: "Learn → Practice → Review → Improve." },
-];
+const fade = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true } };
 
 const method = [
-  { n: "1", title: "Choose a topic", desc: "Pick the subtopic you want to master today." },
-  { n: "2", title: "Learn the key points", desc: "Short syllabus-aligned notes — only what you need." },
-  { n: "3", title: "Practise exam-style questions", desc: "Original Z-Scribe questions that mirror the LGCSE pattern." },
-  { n: "4", title: "Review mistakes and repeat", desc: "Marking points, model answers, and common mistakes — every time." },
+  { icon: BookOpen, title: "Learn", desc: "Short, syllabus-aligned notes with only what the examiner wants." },
+  { icon: Target, title: "Practise", desc: "Original LGCSE-style questions for every subtopic, in sets of five." },
+  { icon: CheckCircle2, title: "Get marked", desc: "Examiner-style marking that credits meaning, not memorised wording." },
+  { icon: Flame, title: "Improve", desc: "Weak spots resurface until they become strengths." },
 ];
 
 const signupSteps = [
-  { icon: MousePointerClick, title: "Click \"Create Account\"", desc: "Enter your full name, school name, email and password. Tap Create Account." },
-  { icon: Mail, title: "Open your email app", desc: "Go to Gmail, Outlook, Yahoo Mail, or whichever email app you used." },
-  { icon: Inbox, title: "Check your inbox", desc: "Look for an email from Z-Scribe asking you to confirm your email." },
-  { icon: Search, title: "Check Spam or Junk", desc: "If you don't see it, open Spam, Junk, Promotions or Other." },
-  { icon: CheckCircle2, title: "Tap the confirmation link", desc: "Open the email and tap the confirm/verify link." },
-  { icon: RotateCcw, title: "Return to Z-Scribe", desc: "Come back, tap Sign In, enter your email and password, and continue studying." },
+  ["Create your account", "Enter your name, school, email and password, then tap Create Account."],
+  ["Open your email", "Look for a Z-Scribe confirmation email — check Spam, Junk or Promotions too."],
+  ["Tap the link", "Open the email and tap the confirm link."],
+  ["Sign in & set up your device", "Come back, sign in, and set up fingerprint/Face ID for one-tap sign-in."],
 ];
+
+const HeroMockup = () => (
+  <motion.div
+    initial={{ opacity: 0, y: 30, rotate: -2 }}
+    animate={{ opacity: 1, y: 0, rotate: 0 }}
+    transition={{ duration: 0.8, delay: 0.2 }}
+    className="relative mx-auto w-full max-w-sm"
+  >
+    <div className="absolute -inset-6 rounded-[2.5rem] bg-gradient-to-br from-primary/30 to-glow-accent/20 blur-3xl" />
+    <div className="relative space-y-3 rounded-3xl border border-border/50 bg-card/80 p-5 shadow-2xl backdrop-blur-xl">
+      <div className="flex items-center gap-4">
+        <div className="relative h-20 w-20">
+          <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+            <circle cx="60" cy="60" r="50" fill="none" strokeWidth="12" className="stroke-secondary" />
+            <motion.circle cx="60" cy="60" r="50" fill="none" strokeWidth="12" strokeLinecap="round"
+              className="stroke-primary" strokeDasharray={314}
+              initial={{ strokeDashoffset: 314 }} animate={{ strokeDashoffset: 314 * 0.26 }}
+              transition={{ duration: 1.4, delay: 0.6 }} />
+          </svg>
+          <span className="absolute inset-0 flex items-center justify-center font-heading text-xl font-bold">74</span>
+        </div>
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">Exam readiness</p>
+          <p className="text-sm font-semibold">On track for a B</p>
+          <p className="text-[11px] text-stat-green">+12 this week</p>
+        </div>
+      </div>
+      <div className="rounded-2xl bg-secondary/50 p-3">
+        <p className="text-[11px] text-muted-foreground">Biology · Animal Nutrition</p>
+        <p className="mt-1 text-sm">Define <b>digestion</b>.</p>
+        <div className="mt-2 flex items-start gap-2 rounded-xl bg-stat-green/10 p-2 text-[11px] text-stat-green">
+          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          2/2 — you explained breakdown into small, soluble molecules. Nice.
+        </div>
+      </div>
+      <div className="flex items-center gap-2 rounded-2xl bg-primary/10 p-3 text-xs text-primary">
+        <Zap className="h-4 w-4" /> Next move: 5 questions on Enzymes
+      </div>
+    </div>
+  </motion.div>
+);
 
 const Landing = () => {
   const navigate = useNavigate();
-  const subjectCount = Object.keys(subjects).length;
-  const syllabusCount = syllabi.length;
+  const subjectList = Object.values(subjects);
+  const go = () => navigate("/auth");
 
   return (
-    <div className="min-h-screen bg-background relative overflow-x-hidden pb-[env(safe-area-inset-bottom)]">
+    <div className="relative min-h-screen overflow-x-hidden bg-background pb-[env(safe-area-inset-bottom)]">
       <Seo
         title="Z-Scribe Study Hub — LGCSE topic-by-topic mastery"
-        description="Master LGCSE topic by topic with syllabus-aligned notes, original exam-style practice and progress tracking. Built for Basotho students."
+        description="Master LGCSE topic by topic with syllabus-aligned notes, original exam-style practice, examiner-style marking and progress tracking. Built for Basotho students."
         path="/landing"
-        jsonLd={[
-          {
-            "@context": "https://schema.org",
-            "@type": "HowTo",
-            name: "How to create a Z-Scribe account",
-            description: "Sign up for Z-Scribe Study Hub and verify your email to start studying LGCSE topics.",
-            step: [
-              { "@type": "HowToStep", position: 1, name: "Click Create Account", text: "Enter your full name, school name, email and password. Tap Create Account." },
-              { "@type": "HowToStep", position: 2, name: "Open your email app", text: "Go to Gmail, Outlook, Yahoo Mail, or whichever email app you used." },
-              { "@type": "HowToStep", position: 3, name: "Check your inbox", text: "Look for an email from Z-Scribe asking you to confirm your email." },
-              { "@type": "HowToStep", position: 4, name: "Check Spam or Junk", text: "If you don't see it, open Spam, Junk, Promotions or Other." },
-              { "@type": "HowToStep", position: 5, name: "Tap the confirmation link", text: "Open the email and tap the confirm or verify link." },
-              { "@type": "HowToStep", position: 6, name: "Return to Z-Scribe", text: "Come back, tap Sign In, enter your email and password, and continue studying." },
-            ],
-          },
-        ]}
       />
       <AnimatedBackground />
 
       <main className="relative z-10">
-        <header className="px-5 py-4 flex items-center justify-between max-w-6xl mx-auto">
+        <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
+          <ZScribeLogo size={32} withWordmark />
           <div className="flex items-center gap-2">
-            <span className="text-lg font-heading font-bold bg-gradient-to-r from-primary to-glow-accent bg-clip-text text-transparent">
-              Z-Scribe Study Hub
-            </span>
-            <span className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">LGCSE</span>
+            <Button size="sm" variant="ghost" onClick={go}>Sign in</Button>
+            <Button size="sm" onClick={go} className="hidden sm:inline-flex">Start free</Button>
           </div>
-          <Button size="sm" variant="ghost" onClick={() => navigate("/auth")}>Sign in</Button>
         </header>
 
         {/* HERO */}
-        <section className="px-5 pt-8 pb-16 max-w-6xl mx-auto text-center">
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium mb-6">
+        <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-8 lg:grid-cols-2 lg:pt-16">
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}
+            className="text-center lg:text-left">
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
               <Sparkles className="h-3 w-3" /> Built for LGCSE students in Lesotho
             </div>
-            <h1 className="text-4xl md:text-6xl font-heading font-bold leading-tight mb-5">
-              Master LGCSE{" "}
+            <h1 className="mb-5 font-heading text-4xl font-bold leading-[1.05] tracking-tight md:text-6xl">
+              Stop guessing.
+              <br />
               <span className="bg-gradient-to-r from-primary to-glow-accent bg-clip-text text-transparent">
-                topic by topic.
+                Know you're ready.
               </span>
             </h1>
-            <p className="text-base md:text-xl text-muted-foreground max-w-2xl mx-auto mb-8">
-              Z-Scribe turns the study method used by top achievers into a smart learning hub: learn the topic,
-              practise exam-style questions, review mistakes, and improve every day.
+            <p className="mx-auto mb-8 max-w-xl text-base text-muted-foreground md:text-lg lg:mx-0">
+              Z-Scribe learns where you lose marks, then gives you the exact notes, questions and
+              examiner feedback to fix it — one subtopic at a time.
             </p>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center items-stretch sm:items-center max-w-md mx-auto">
-              <Button size="lg" className="w-full sm:w-auto" onClick={() => navigate("/auth")}>
-                Start studying free <ArrowRight className="h-4 w-4" />
-              </Button>
-              <Button size="lg" variant="outline" className="w-full sm:w-auto"
+            <div className="mx-auto flex max-w-md flex-col gap-3 sm:flex-row lg:mx-0">
+              <Button size="lg" onClick={go}>Start studying free <ArrowRight className="h-4 w-4" /></Button>
+              <Button size="lg" variant="outline"
                 onClick={() => document.getElementById("method")?.scrollIntoView({ behavior: "smooth" })}>
                 See how it works
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground mt-6">Built by a Mosotho student, for Basotho students.</p>
-            <div className="flex flex-wrap items-center justify-center gap-4 md:gap-8 mt-8 text-xs text-muted-foreground">
-              <div><span className="text-foreground font-bold text-lg">{subjectCount}</span> subjects</div>
-              <div className="h-4 w-px bg-border" />
-              <div><span className="text-foreground font-bold text-lg">{syllabusCount}</span> syllabi</div>
-              <div className="h-4 w-px bg-border" />
-              <div><span className="text-foreground font-bold text-lg">24/7</span> AI help</div>
+            <div className="mt-8 flex items-center justify-center gap-6 text-xs text-muted-foreground lg:justify-start">
+              <div><span className="block font-heading text-2xl font-bold text-foreground">{subjectList.length}</span>subjects</div>
+              <div><span className="block font-heading text-2xl font-bold text-foreground">{syllabi.length}</span>official syllabi</div>
+              <div><span className="block font-heading text-2xl font-bold text-foreground">24/7</span>AI tutor</div>
             </div>
+          </motion.div>
+          <HeroMockup />
+        </section>
+
+        {/* SUBJECT MARQUEE */}
+        <section className="overflow-hidden border-y border-border/40 bg-card/40 py-4 backdrop-blur">
+          <motion.div className="flex w-max gap-3" animate={{ x: ["0%", "-50%"] }}
+            transition={{ duration: 40, repeat: Infinity, ease: "linear" }}>
+            {[...subjectList, ...subjectList].map((s, i) => (
+              <span key={i} className="whitespace-nowrap rounded-full border border-border/50 bg-background/60 px-4 py-1.5 text-sm">
+                {s.icon} {s.name}
+              </span>
+            ))}
           </motion.div>
         </section>
 
-        {/* FOUNDER STORY */}
-        <section className="px-5 py-12 max-w-4xl mx-auto">
-          <div className="text-center mb-8">
-            <h2 className="text-2xl md:text-4xl font-heading font-bold mb-3">Why Z-Scribe exists</h2>
-          </div>
-          <Card className="p-6 md:p-8 bg-card/60 backdrop-blur border-border/50">
-            <p className="text-base md:text-lg text-muted-foreground leading-relaxed mb-5">
-              "I built Z-Scribe after discovering that top achievers do not just read notes — they practise
-              questions topic by topic until the exam pattern becomes familiar. I tested this with friends:
-              we'd pick one topic, find related questions, practise, correct our mistakes, and repeat until
-              mastery. It worked — but it was slow and tiring to do manually. Z-Scribe was created to make
-              that system easier for every LGCSE student."
-            </p>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              {["From research", "to practice", "to proof", "to Z-Scribe"].map((step, i) => (
-                <span key={step} className="inline-flex items-center gap-2">
-                  <span className="px-3 py-1.5 rounded-full bg-primary/10 text-primary font-medium">{step}</span>
-                  {i < 3 && <ArrowRight className="h-3 w-3 text-muted-foreground" />}
-                </span>
-              ))}
-            </div>
-          </Card>
-        </section>
-
         {/* METHOD */}
-        <section id="method" className="px-5 py-12 max-w-6xl mx-auto">
-          <div className="text-center mb-10">
-            <h2 className="text-2xl md:text-4xl font-heading font-bold mb-3">The Z-Scribe method</h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto">
-              Instead of jumping between PDFs, notes, textbooks, and random questions, Z-Scribe guides
-              you through one focused study flow.
-            </p>
-          </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <section id="method" className="mx-auto max-w-6xl px-5 py-20">
+          <motion.div {...fade} className="mb-12 text-center">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-primary">The method</p>
+            <h2 className="font-heading text-3xl font-bold md:text-5xl">How top students study.<br />Now automatic.</h2>
+          </motion.div>
+          <div className="relative grid gap-4 md:grid-cols-4">
+            <div className="absolute left-0 right-0 top-8 hidden h-px bg-gradient-to-r from-transparent via-primary/40 to-transparent md:block" />
             {method.map((m, i) => (
-              <motion.div key={m.n} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }} transition={{ delay: i * 0.08 }}>
-                <Card className="p-6 h-full bg-card/60 backdrop-blur border-border/50">
-                  <div className="text-3xl font-heading font-bold text-primary/40 mb-2">{m.n}</div>
-                  <h3 className="font-heading font-bold mb-2">{m.title}</h3>
-                  <p className="text-sm text-muted-foreground">{m.desc}</p>
-                </Card>
+              <motion.div key={m.title} {...fade} transition={{ delay: i * 0.1 }} className="relative text-center">
+                <div className="relative mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/20 bg-card shadow-lg">
+                  <m.icon className="h-6 w-6 text-primary" strokeWidth={1.75} />
+                  <span className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">{i + 1}</span>
+                </div>
+                <h3 className="mb-1 font-heading text-lg font-bold">{m.title}</h3>
+                <p className="mx-auto max-w-[220px] text-sm text-muted-foreground">{m.desc}</p>
               </motion.div>
             ))}
           </div>
         </section>
 
-        {/* FEATURES */}
-        <section className="px-5 py-12 max-w-6xl mx-auto">
-          <div className="text-center mb-10">
-            <h2 className="text-2xl md:text-4xl font-heading font-bold mb-3">Everything you need in one app</h2>
-            <p className="text-muted-foreground">No more juggling 6 tabs and a textbook.</p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {features.map((f, i) => (
-              <motion.div key={f.title} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }} transition={{ delay: i * 0.05 }}>
-                <Card className="p-5 h-full bg-card/60 backdrop-blur border-border/50 hover:border-primary/40 transition-colors">
-                  <f.icon className="h-6 w-6 text-primary mb-3" />
-                  <h3 className="font-semibold mb-1">{f.title}</h3>
-                  <p className="text-xs text-muted-foreground">{f.desc}</p>
-                </Card>
+        {/* BENTO */}
+        <section className="mx-auto max-w-6xl px-5 pb-20">
+          <motion.h2 {...fade} className="mb-10 text-center font-heading text-3xl font-bold md:text-4xl">
+            One app. Every tool you need.
+          </motion.h2>
+          <div className="grid auto-rows-[minmax(160px,auto)] gap-4 md:grid-cols-3">
+            <motion.div {...fade} className="rounded-3xl border border-border/50 bg-gradient-to-br from-primary/15 to-card/60 p-6 backdrop-blur md:col-span-2 md:row-span-2">
+              <MessageSquare className="mb-4 h-8 w-8 text-primary" strokeWidth={1.75} />
+              <h3 className="mb-2 font-heading text-2xl font-bold">An AI tutor that knows your syllabus</h3>
+              <p className="max-w-md text-muted-foreground">
+                Ask anything, any time. It explains step by step, quizzes you, and knows which topics you find hard.
+              </p>
+              <div className="mt-6 max-w-md space-y-2 text-sm">
+                <div className="ml-auto w-fit rounded-2xl rounded-br-sm bg-primary px-4 py-2 text-primary-foreground">Why does a leaf need stomata?</div>
+                <div className="w-fit rounded-2xl rounded-bl-sm bg-secondary px-4 py-2">They let CO₂ in for photosynthesis and let O₂ and water vapour out. Want a quick question on it?</div>
+              </div>
+            </motion.div>
+            {[
+              { icon: Camera, t: "Snap & solve", d: "Photograph any question for a worked solution." },
+              { icon: BarChart3, t: "Exam readiness score", d: "See exactly how ready you are, subject by subject." },
+              { icon: FileText, t: "Mock exam papers", d: "Full timed papers, marked like the real thing." },
+              { icon: Sparkles, t: "Smart summaries", d: "Every subtopic, with a hook, key ideas and exam tips." },
+            ].map((f, i) => (
+              <motion.div key={f.t} {...fade} transition={{ delay: i * 0.06 }}
+                className="rounded-3xl border border-border/50 bg-card/60 p-6 backdrop-blur transition-all hover:-translate-y-1 hover:border-primary/40">
+                <f.icon className="mb-3 h-6 w-6 text-primary" strokeWidth={1.75} />
+                <h3 className="mb-1 font-semibold">{f.t}</h3>
+                <p className="text-sm text-muted-foreground">{f.d}</p>
               </motion.div>
             ))}
           </div>
         </section>
 
-        {/* PILOT / TRUST */}
-        <section className="px-5 py-12 max-w-4xl mx-auto">
-          <Card className="p-6 md:p-8 bg-gradient-to-br from-primary/10 to-transparent border-primary/20">
-            <h2 className="text-2xl md:text-3xl font-heading font-bold mb-3">Built from a real student problem</h2>
-            <p className="text-muted-foreground leading-relaxed">
-              Z-Scribe is starting with LGCSE learners because students need a faster way to revise, practise,
-              and understand where they lose marks. The goal is simple: help students study with direction,
-              not confusion.
-            </p>
-          </Card>
+        {/* FOUNDER */}
+        <section className="mx-auto max-w-4xl px-5 pb-20">
+          <motion.figure {...fade} className="relative rounded-3xl border border-border/50 bg-card/60 p-8 backdrop-blur md:p-12">
+            <Quote className="absolute -top-5 left-8 h-10 w-10 rounded-xl bg-primary p-2 text-primary-foreground" />
+            <blockquote className="font-heading text-xl leading-relaxed md:text-2xl">
+              "Top achievers don't just read notes — they practise topic by topic until the exam pattern feels
+              familiar. I did it by hand with friends and it worked, but it was slow. Z-Scribe makes it easy for every LGCSE student."
+            </blockquote>
+            <figcaption className="mt-6 text-sm text-muted-foreground">
+              <span className="font-semibold text-foreground">Rethabile Phiri</span> · Founder, a Mosotho student
+            </figcaption>
+          </motion.figure>
         </section>
 
         {/* SIGN-UP HELP */}
-        <section className="px-5 py-12 max-w-5xl mx-auto">
-          <div className="text-center mb-8">
-            <h2 className="text-2xl md:text-4xl font-heading font-bold mb-3">Having trouble signing up?</h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto">
-              After creating your account, Z-Scribe may send a verification email. You need to open that
-              email and confirm your account before signing in.
-            </p>
-          </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
-            {signupSteps.map((s, i) => (
-              <Card key={s.title} className="p-5 bg-card/60 backdrop-blur border-border/50">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                    <s.icon className="h-4 w-4" />
-                  </div>
-                  <span className="text-xs font-bold text-primary">STEP {i + 1}</span>
-                </div>
-                <h3 className="font-semibold mb-1 text-sm">{s.title}</h3>
-                <p className="text-xs text-muted-foreground">{s.desc}</p>
-              </Card>
+        <section className="mx-auto max-w-3xl px-5 pb-20">
+          <h2 className="mb-6 text-center font-heading text-2xl font-bold md:text-3xl">Need help signing up?</h2>
+          <Accordion type="single" collapsible className="rounded-2xl border border-border/50 bg-card/60 px-5 backdrop-blur">
+            {signupSteps.map(([t, d], i) => (
+              <AccordionItem key={t} value={t} className={i === signupSteps.length - 1 ? "border-b-0" : ""}>
+                <AccordionTrigger className="text-left text-sm">
+                  <span><span className="mr-2 text-primary">{i + 1}.</span>{t}</span>
+                </AccordionTrigger>
+                <AccordionContent className="text-sm text-muted-foreground">{d}</AccordionContent>
+              </AccordionItem>
             ))}
-          </div>
-          <Card className="p-4 bg-destructive/10 border-destructive/30 flex items-start gap-3 mb-6">
-            <AlertTriangle className="h-5 w-5 text-destructive flex-shrink-0 mt-0.5" />
-            <p className="text-sm">
-              <span className="font-semibold">Use a real email address you can open.</span>{" "}
-              If you type the wrong email, you will not receive the verification link.
-            </p>
-          </Card>
-          <div className="text-center">
-            <Button size="lg" onClick={() => navigate("/auth")}>Go to Sign Up <ArrowRight className="h-4 w-4" /></Button>
-          </div>
+          </Accordion>
+          <p className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <AlertTriangle className="h-3.5 w-3.5 text-destructive" /> Use a real email you can open, or the link won't reach you.
+          </p>
         </section>
 
         {/* FINAL CTA */}
-        <section className="px-5 py-16 max-w-4xl mx-auto text-center">
-          <motion.div initial={{ opacity: 0, scale: 0.95 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }}>
-            <h2 className="text-3xl md:text-5xl font-heading font-bold mb-4">Your LGCSE starts now.</h2>
-            <p className="text-muted-foreground mb-8 max-w-xl mx-auto">
-              Start with one topic. Practise. Review. Improve. Repeat until you are ready.
-            </p>
-            <Button size="lg" className="px-10" onClick={() => navigate("/auth")}>
+        <section className="mx-auto max-w-5xl px-5 pb-20">
+          <motion.div {...fade}
+            className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-primary to-glow-accent p-10 text-center text-primary-foreground md:p-16">
+            <h2 className="mb-4 font-heading text-3xl font-bold md:text-5xl">Your LGCSE starts today.</h2>
+            <p className="mx-auto mb-8 max-w-xl opacity-90">One topic. Five questions. Real feedback. Repeat until you're ready.</p>
+            <Button size="lg" variant="secondary" className="px-10" onClick={go}>
               Join Z-Scribe free <ArrowRight className="h-4 w-4" />
             </Button>
           </motion.div>
@@ -260,7 +238,7 @@ const Landing = () => {
       </main>
 
       <footer className="relative z-10 border-t border-border/50 px-5 py-6 text-center">
-        <p className="text-[10px] text-muted-foreground tracking-widest">
+        <p className="text-[10px] tracking-widest text-muted-foreground">
           BY <span className="font-semibold text-foreground">RETHABILE PHIRI</span> • Z-Scribe LGCSE Study Hub
         </p>
       </footer>
