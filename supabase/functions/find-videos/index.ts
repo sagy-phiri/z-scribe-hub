@@ -46,15 +46,34 @@ Deno.serve(async (req) => {
     if (!auth) return json({ error: "Please sign in again." }, 401);
     const url = Deno.env.get("SUPABASE_URL")!;
     const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
-    const { data: u } = await userClient.auth.getUser();
-    if (!u?.user) return json({ error: "Please sign in again." }, 401);
-    const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { data: isAdmin } = await admin.rpc("is_super_admin", { _user_id: u.user.id });
-    if (!isAdmin) return json({ error: "Only admins can add videos." }, 403);
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const admin = createClient(url, serviceKey);
+    const isService = auth === `Bearer ${serviceKey}`;
+    if (!isService) {
+      const { data: u } = await userClient.auth.getUser();
+      if (!u?.user) return json({ error: "Please sign in again." }, 401);
+      const { data: isAdmin } = await admin.rpc("is_super_admin", { _user_id: u.user.id });
+      if (!isAdmin) return json({ error: "Only admins can add videos." }, 403);
+    }
 
     const body = await req.json().catch(() => ({}));
-    const subjectKey: string = body.subject_key;
-    const subjectName: string = body.subject_name || subjectKey;
+    let subjectKey: string = body.subject_key;
+    if (body.action === "tick") {
+      // Autonomous mode: rotate to a random subject that has syllabus points, weighted to ones with few videos.
+      const { data: pts } = await admin.from("syllabus_content_points").select("subject_key").eq("is_active", true).limit(5000);
+      const { data: all } = await admin.from("subtopic_videos").select("subject_key").limit(10000);
+      const counts = new Map<string, number>();
+      for (const p of pts ?? []) {
+        const k = ["physics", "chemistry"].includes(p.subject_key) ? "physicalScience" : p.subject_key;
+        if (!counts.has(k)) counts.set(k, 0);
+      }
+      for (const v of all ?? []) if (counts.has(v.subject_key)) counts.set(v.subject_key, counts.get(v.subject_key)! + 1);
+      const sorted = [...counts.entries()].sort((a, b) => a[1] - b[1]).slice(0, 5);
+      if (!sorted.length) return json({ added: 0, processed: [], remaining: 0 });
+      subjectKey = sorted[Math.floor(Math.random() * sorted.length)][0];
+      body.batch = 3;
+    }
+    const subjectName: string = body.subject_name || subjectKey.replace(/([a-z])([A-Z])/g, "$1 $2");
     const perSubtopic = Math.min(Math.max(Number(body.per_subtopic) || 3, 1), 5);
     const batch = Math.min(Math.max(Number(body.batch) || 4, 1), 8);
     if (!subjectKey) return json({ error: "Pick a subject first." }, 400);
@@ -117,7 +136,7 @@ Deno.serve(async (req) => {
       }
       done.push({ subtopic: w.subtopic, added: n });
     }
-    return json({ added, processed: done, remaining: Math.max(needy.length - work.length, 0) });
+    return json({ subject: subjectKey, added, processed: done, remaining: Math.max(needy.length - work.length, 0) });
   } catch (e) {
     console.error("find-videos", e);
     return json({ error: "Video search failed. Please try again in a moment." }, 500);
