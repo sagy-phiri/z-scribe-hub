@@ -388,6 +388,9 @@ const AdminVideos = () => {
           </div>
         </div>
 
+        <AutoVideoFinder onDone={() => window.location.reload()} />
+
+
         {playingVideo && (
           <div className="rounded-3xl border border-border bg-card/80 p-4 shadow-lg space-y-3">
             <div className="flex items-start justify-between gap-3">
