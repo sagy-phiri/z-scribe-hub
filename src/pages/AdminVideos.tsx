@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Loader2, Plus, Save, Trash2, ShieldCheck, RefreshCw, ExternalLink, PlayCircle, X } from "lucide-react";
 import { subjects } from "@/data/subjects";
+import AutoVideoFinder from "@/components/AutoVideoFinder";
 
 type Video = {
   id: string;
@@ -387,6 +388,9 @@ const AdminVideos = () => {
             </Button>
           </div>
         </div>
+
+        <AutoVideoFinder onDone={() => window.location.reload()} />
+
 
         {playingVideo && (
           <div className="rounded-3xl border border-border bg-card/80 p-4 shadow-lg space-y-3">
