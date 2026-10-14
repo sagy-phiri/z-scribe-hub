@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Loader2, Plus, Save, Trash2, ShieldCheck, RefreshCw, ExternalLink, PlayCircle, X } from "lucide-react";
 import { subjects } from "@/data/subjects";
+import AutoVideoFinder from "@/components/AutoVideoFinder";
 
 type Video = {
   id: string;
