@@ -40,8 +40,10 @@ Deno.serve(async (req) => {
     if (!body.chained && !requestedTopic) {
       const sum = call("batch-generate-summaries", { action: "tick" })
         .catch((e) => console.error("summaries tick failed", e));
+      const vids = call("find-videos", { action: "tick" })
+        .catch((e) => console.error("videos tick failed", e));
       // deno-lint-ignore no-explicit-any
-      (globalThis as any).EdgeRuntime?.waitUntil?.(sum);
+      (globalThis as any).EdgeRuntime?.waitUntil?.(Promise.all([sum, vids]));
     }
 
     if (!state?.running && !manual) return json(200, { ok: true, skipped: "paused", reason: state?.paused_reason });
