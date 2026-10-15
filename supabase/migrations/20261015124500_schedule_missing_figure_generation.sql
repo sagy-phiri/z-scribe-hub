@@ -1,9 +1,6 @@
 -- Generate missing question figures on a schedule, without requiring the
--- Visuals Studio page to stay open. Store the service-role key in Vault as
--- `image_autogeneration_service_role_key` before enabling this job.
--- Provision it from the Supabase SQL Editor with:
--- SELECT vault.create_secret('<service_role_key>', 'image_autogeneration_service_role_key', 'Image generation scheduler');
--- Never commit the actual service-role key.
+-- Visuals Studio page to stay open. Reuse the service-role key already stored
+-- in Vault for the email queue as `email_queue_service_role_key`.
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -20,12 +17,12 @@ BEGIN
             'Authorization', 'Bearer ' || (
               SELECT decrypted_secret
               FROM vault.decrypted_secrets
-              WHERE name = 'image_autogeneration_service_role_key'
+              WHERE name = 'email_queue_service_role_key'
             ),
             'apikey', (
               SELECT decrypted_secret
               FROM vault.decrypted_secrets
-              WHERE name = 'image_autogeneration_service_role_key'
+              WHERE name = 'email_queue_service_role_key'
             )
           ),
           body := '{"batchMissingFigures":true,"limit":10}'::jsonb,
@@ -34,7 +31,7 @@ BEGIN
         WHERE EXISTS (
           SELECT 1
           FROM vault.decrypted_secrets
-          WHERE name = 'image_autogeneration_service_role_key'
+          WHERE name = 'email_queue_service_role_key'
         );
       $cron$
     );
