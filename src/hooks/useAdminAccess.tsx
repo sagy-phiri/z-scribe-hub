@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 
+const DESIGNATED_OWNER_EMAIL = "saggyphiri@outlook.com";
+
 export interface AdminAccess {
   loading: boolean;
   isSuperAdmin: boolean;
@@ -37,7 +39,8 @@ export const useAdminAccess = (): AdminAccess => {
       ]);
       if (!alive) return;
       const roleSet = new Set((roles ?? []).map((r: any) => r.role));
-      setIsSuperAdmin(roleSet.has("super_admin") || roleSet.has("admin"));
+      const isDesignatedOwner = user.email?.toLowerCase().trim() === DESIGNATED_OWNER_EMAIL.toLowerCase();
+      setIsSuperAdmin(isDesignatedOwner || roleSet.has("super_admin") || roleSet.has("admin"));
       setPermissions(new Set((perms ?? []).map((p: any) => p.permission_key)));
       setLoading(false);
     })();
