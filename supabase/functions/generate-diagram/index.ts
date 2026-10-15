@@ -430,23 +430,25 @@ async function getCurrentUser(admin: any, authHeader: string) {
   return user;
 }
 
-async function isVisualEditor(admin: any, user: any) {
+async function isVisualEditor(admin: any, user: any, requiredPermissions: string[] = ["visuals_studio.generate", "visuals_studio.edit"]) {
   const email = (user.email || "").toLowerCase().trim();
   if (email && email === SUPER_ADMIN_EMAIL.toLowerCase().trim()) {
     return { allowed: true, email, profileRole: "super_admin" };
   }
 
-  const { data: roleRows } = await admin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", user.id);
+  const [{ data: roleRows }, { data: permissionRows }] = await Promise.all([
+    admin.from("user_roles").select("role").eq("user_id", user.id),
+    admin.from("user_permissions").select("permission_key").eq("user_id", user.id).eq("active", true),
+  ]);
 
   const roles = new Set((roleRows || []).map((r: any) => r.role));
-  const allowed =
+  const permissions = new Set((permissionRows || []).map((permission: any) => permission.permission_key));
+  const allowedByRole =
     roles.has("admin") ||
     roles.has("super_admin") ||
     roles.has("content_editor") ||
     roles.has("visuals_editor");
+  const allowed = allowedByRole || requiredPermissions.some((permission) => permissions.has(permission));
 
   return {
     allowed,
@@ -1398,9 +1400,12 @@ serve(async (req) => {
       figureTarget = { table: ft.table, id: ft.id, imageCol: cfg.imageCol };
     }
 
+    const requiredPermissions = body.monitorFigures
+      ? ["visuals_studio.view"]
+      : ["visuals_studio.generate", "visuals_studio.edit"];
     const permission = figureTarget && !forceRegenerate
       ? { allowed: true, email: "", profileRole: null }
-      : await isVisualEditor(admin, user);
+      : await isVisualEditor(admin, user, requiredPermissions);
 
     if (!permission.allowed) {
       return json(403, {

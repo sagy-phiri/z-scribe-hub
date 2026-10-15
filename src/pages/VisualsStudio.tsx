@@ -39,6 +39,16 @@ const EMPTY_MONITOR: MonitorData = {
   pending: [],
 };
 
+async function invocationErrorMessage(error: unknown, fallback: string) {
+  const message = error instanceof Error ? error.message : fallback;
+  const context = error && typeof error === "object" ? (error as { context?: unknown }).context : null;
+  if (context instanceof Response) {
+    const body = await context.clone().json().catch(() => null);
+    if (typeof body?.error === "string") return body.error;
+  }
+  return message || fallback;
+}
+
 const VisualsStudio = () => {
   const { isSuperAdmin, hasPermission, loading: accessLoading } = useAdminAccess();
   const [monitor, setMonitor] = useState<MonitorData>(EMPTY_MONITOR);
@@ -54,7 +64,7 @@ const VisualsStudio = () => {
     try {
       const { data, error } = await supabase.functions.invoke("generate-diagram", { body: { monitorFigures: true } });
       if (error) {
-        if (showError) toast.error(error.message || "Could not load visuals monitor");
+        if (showError) toast.error(await invocationErrorMessage(error, "Could not load visuals monitor"));
         setMonitor(EMPTY_MONITOR);
         return null;
       }
@@ -120,7 +130,7 @@ const VisualsStudio = () => {
           body: { batchMissingFigures: true, limit: 1, excludeIds: [...failedIds] },
         });
         if (error || !data) {
-          toast.error(error?.message || "Batch generation failed");
+          toast.error(error ? await invocationErrorMessage(error, "Batch generation failed") : "Batch generation failed");
           break;
         }
         const item = data.items?.[0];
@@ -162,7 +172,8 @@ const VisualsStudio = () => {
       const { data, error } = await supabase.functions.invoke("generate-diagram", {
         body: { figureFor: { table: item.table, id: item.id }, forceRegenerate: regenerate },
       });
-      if (error || !data?.success) throw new Error(error?.message || data?.error || "Figure generation failed");
+      if (error) throw new Error(await invocationErrorMessage(error, "Figure generation failed"));
+      if (!data?.success) throw new Error(data?.error || "Figure generation failed");
       toast.success(regenerate ? "Figure regenerated" : "Figure generated");
       await loadMonitor(false);
     } catch (error) {
@@ -179,6 +190,7 @@ const VisualsStudio = () => {
   }
   if (!isSuperAdmin && !hasPermission("visuals_studio.view")) return <Navigate to="/" replace />;
 
+  const canGenerate = isSuperAdmin || hasPermission("visuals_studio.generate") || hasPermission("visuals_studio.edit");
   const progressValue = progress.total ? Math.round((progress.completed / progress.total) * 100) : 0;
   const metrics = [
     { label: "Need figures", value: monitor.metrics.needingFigures, detail: "Questions matching figure references", icon: ImageIcon },
@@ -200,15 +212,15 @@ const VisualsStudio = () => {
             <p className="mt-1 text-sm text-muted-foreground">Question figures across assessment objects and practice questions.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2">
+            {canGenerate && <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2">
               <span className="text-sm font-medium">Auto-Pilot</span>
               <Switch checked={autoPilot} onCheckedChange={toggleAutoPilot} aria-label="Toggle Auto-Pilot" />
-            </div>
+            </div>}
             <Button variant="outline" onClick={() => void loadMonitor()} disabled={running} aria-label="Refresh monitor"><RefreshCw className="h-4 w-4" /></Button>
-            <Button onClick={() => void runSequence(false)} disabled={running || monitor.metrics.pending === 0}>
+            {canGenerate && <Button onClick={() => void runSequence(false)} disabled={running || monitor.metrics.pending === 0}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
               Generate Next Batch
-            </Button>
+            </Button>}
           </div>
         </header>
 
@@ -242,7 +254,7 @@ const VisualsStudio = () => {
             <TabsTrigger value="pending" className="rounded-none border-b-2 border-transparent px-4 py-3 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none">Pending <span className="ml-2 tabular-nums text-muted-foreground">{monitor.metrics.pending}</span></TabsTrigger>
           </TabsList>
           <TabsContent value="generated">
-            {monitor.generated.length === 0 ? <EmptyState text="No generated figures yet." /> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{monitor.generated.map((item) => <GeneratedCard key={`${item.table}-${item.id}`} item={item} busy={running} onRegenerate={() => void generateOne(item, true)} />)}</div>}
+            {monitor.generated.length === 0 ? <EmptyState text="No generated figures yet." /> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{monitor.generated.map((item) => <GeneratedCard key={`${item.table}-${item.id}`} item={item} busy={running} canGenerate={canGenerate} onRegenerate={() => void generateOne(item, true)} />)}</div>}
           </TabsContent>
           <TabsContent value="progress">
             {active ? <Card className="rounded-md"><CardContent className="flex gap-4 p-4"><Loader2 className="mt-1 h-5 w-5 shrink-0 animate-spin text-primary" /><div className="min-w-0 space-y-2"><div className="flex flex-wrap items-center gap-2"><h2 className="font-heading font-semibold">{active.title}</h2><Badge variant="secondary">{active.subject || "Unspecified subject"}</Badge></div><p className="text-xs text-muted-foreground">{[active.topic, active.subtopic].filter(Boolean).join(" / ")}</p><p className="whitespace-pre-wrap text-sm text-muted-foreground">{active.prompt}</p></div></CardContent></Card> : <EmptyState text="No figure is being generated right now." />}
@@ -251,7 +263,7 @@ const VisualsStudio = () => {
             {monitor.pending.length === 0 ? <EmptyState text="All matching questions have an active figure." /> : (
               <div className="overflow-hidden rounded-md border border-border bg-card/80">
                 <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto] gap-4 border-b border-border bg-muted/40 px-4 py-2 text-[11px] font-semibold uppercase text-muted-foreground md:grid"><span>Question</span><span>Subject / topic</span><span>Action</span></div>
-                {monitor.pending.map((item) => <div key={`${item.table}-${item.id}`} className="grid gap-3 border-b border-border/70 px-4 py-3 last:border-0 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto] md:items-center md:gap-4"><div className="min-w-0"><h3 className="truncate text-sm font-medium">{item.title}</h3><p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.prompt}</p></div><div className="text-xs text-muted-foreground">{item.subject || "Unspecified subject"}<span className="mt-1 block">{[item.topic, item.subtopic].filter(Boolean).join(" / ")}</span></div><Button size="sm" variant="outline" onClick={() => void generateOne(item)} disabled={running}><Sparkles className="h-4 w-4" /> Generate Now</Button></div>)}
+                {monitor.pending.map((item) => <div key={`${item.table}-${item.id}`} className="grid gap-3 border-b border-border/70 px-4 py-3 last:border-0 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto] md:items-center md:gap-4"><div className="min-w-0"><h3 className="truncate text-sm font-medium">{item.title}</h3><p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.prompt}</p></div><div className="text-xs text-muted-foreground">{item.subject || "Unspecified subject"}<span className="mt-1 block">{[item.topic, item.subtopic].filter(Boolean).join(" / ")}</span></div>{canGenerate && <Button size="sm" variant="outline" onClick={() => void generateOne(item)} disabled={running}><Sparkles className="h-4 w-4" /> Generate Now</Button>}</div>)}
               </div>
             )}
           </TabsContent>
@@ -261,7 +273,7 @@ const VisualsStudio = () => {
   );
 };
 
-function GeneratedCard({ item, busy, onRegenerate }: { item: FigureItem; busy: boolean; onRegenerate: () => void }) {
+function GeneratedCard({ item, busy, canGenerate, onRegenerate }: { item: FigureItem; busy: boolean; canGenerate: boolean; onRegenerate: () => void }) {
   const provider = item.provider === "cloudflare" ? "Cloudflare" : item.provider;
   return (
     <Card className="overflow-hidden rounded-md border-border/80 bg-card/85">
@@ -270,7 +282,7 @@ function GeneratedCard({ item, busy, onRegenerate }: { item: FigureItem; busy: b
         <Badge variant="secondary" className="absolute left-2 top-2">{provider}</Badge>
         {item.imageUrl && <a href={item.imageUrl} target="_blank" rel="noreferrer" aria-label={`View full-size image: ${item.title}`} className="absolute right-2 top-2 rounded-md border bg-background/90 p-2 text-foreground hover:bg-background"><ExternalLink className="h-4 w-4" /></a>}
       </div>
-      <CardContent className="space-y-3 p-4"><div className="min-w-0"><h3 className="truncate font-heading text-sm font-semibold">{item.title}</h3><p className="mt-1 truncate text-xs text-muted-foreground">{[item.subject, item.subtopic].filter(Boolean).join(" · ")}</p></div><p className="line-clamp-3 min-h-12 text-xs text-muted-foreground">{item.prompt}</p><Button size="sm" variant="outline" onClick={onRegenerate} disabled={busy}><RefreshCw className="h-4 w-4" /> Regenerate</Button></CardContent>
+      <CardContent className="space-y-3 p-4"><div className="min-w-0"><h3 className="truncate font-heading text-sm font-semibold">{item.title}</h3><p className="mt-1 truncate text-xs text-muted-foreground">{[item.subject, item.subtopic].filter(Boolean).join(" · ")}</p></div><p className="line-clamp-3 min-h-12 text-xs text-muted-foreground">{item.prompt}</p>{canGenerate && <Button size="sm" variant="outline" onClick={onRegenerate} disabled={busy}><RefreshCw className="h-4 w-4" /> Regenerate</Button>}</CardContent>
     </Card>
   );
 }
