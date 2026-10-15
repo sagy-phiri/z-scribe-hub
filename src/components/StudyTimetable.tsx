@@ -1,12 +1,17 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { subjects } from "@/data/subjects";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { BookOpen, CalendarCheck2, Clock3, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const COLORS = ["#f97316", "#3b82f6", "#8b5cf6", "#10b981", "#ef4444", "#ec4899", "#06b6d4", "#eab308"];
+const COLORS = ["#e66a3c", "#3977a8", "#51876c", "#bd8b36", "#9b5c79", "#517c91", "#8b674c", "#6170a3"];
 
 interface TimetableEntry {
   id: string;
@@ -24,6 +29,7 @@ const StudyTimetable = () => {
   const [entries, setEntries] = useState<TimetableEntry[]>([]);
   const [showAdd, setShowAdd] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [newEntry, setNewEntry] = useState({
     day_of_week: 1,
     start_time: "16:00",
@@ -32,41 +38,55 @@ const StudyTimetable = () => {
     notes: "",
   });
 
-  useEffect(() => {
-    if (user) loadEntries();
-  }, [user]);
-
-  const loadEntries = async () => {
+  const loadEntries = useCallback(async () => {
     if (!user) return;
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("study_timetable")
       .select("*")
       .eq("user_id", user.id)
       .order("day_of_week")
       .order("start_time");
-    if (data) setEntries(data);
-  };
+    if (error) {
+      toast.error("Could not load your timetable");
+      return;
+    }
+    setEntries(data || []);
+  }, [user]);
+
+  useEffect(() => {
+    if (user) void loadEntries();
+  }, [user, loadEntries]);
 
   const addEntry = async () => {
     if (!user) return;
-    const color = COLORS[Object.keys(subjects).indexOf(newEntry.subject_key) % COLORS.length];
-    const { error } = await supabase.from("study_timetable").insert({
-      user_id: user.id,
-      ...newEntry,
-      color,
-    });
-    if (error) {
-      toast.error("Failed to add entry");
+    if (newEntry.start_time >= newEntry.end_time) {
+      toast.error("End time must be after start time");
       return;
     }
-    toast.success("Study block added!");
-    setShowAdd(false);
-    loadEntries();
+    setSaving(true);
+    try {
+      const subjectIndex = Math.max(0, Object.keys(subjects).indexOf(newEntry.subject_key));
+      const color = COLORS[subjectIndex % COLORS.length];
+      const { error } = await supabase.from("study_timetable").insert({ user_id: user.id, ...newEntry, color });
+      if (error) throw error;
+      toast.success("Study block added");
+      setShowAdd(false);
+      await loadEntries();
+    } catch {
+      toast.error("Failed to add study block");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const deleteEntry = async (id: string) => {
-    await supabase.from("study_timetable").delete().eq("id", id);
-    loadEntries();
+    const { error } = await supabase.from("study_timetable").delete().eq("id", id);
+    if (error) {
+      toast.error("Could not remove that study block");
+      return;
+    }
+    setEntries((current) => current.filter((entry) => entry.id !== id));
+    toast.success("Study block removed");
   };
 
   const generateAiTimetable = async () => {
@@ -78,7 +98,7 @@ const StudyTimetable = () => {
       });
       if (error) throw error;
       toast.success("AI timetable generated!");
-      loadEntries();
+      await loadEntries();
     } catch {
       toast.error("Failed to generate timetable");
     } finally {
@@ -86,104 +106,181 @@ const StudyTimetable = () => {
     }
   };
 
+  const today = new Date().getDay();
+  const now = new Date();
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const totalMinutes = entries.reduce((total, entry) => {
+    const [startHour, startMinute] = entry.start_time.split(":").map(Number);
+    const [endHour, endMinute] = entry.end_time.split(":").map(Number);
+    return total + Math.max(0, endHour * 60 + endMinute - startHour * 60 - startMinute);
+  }, 0);
+  const studyDays = new Set(entries.map((entry) => entry.day_of_week)).size;
+  const upcomingEntries = entries
+    .map((entry) => ({ ...entry, dayOffset: (entry.day_of_week - today + 7) % 7, startMinutes: Number(entry.start_time.slice(0, 2)) * 60 + Number(entry.start_time.slice(3, 5)) }))
+    .filter((entry) => entry.dayOffset > 0 || entry.startMinutes > currentMinutes)
+    .sort((a, b) => a.dayOffset - b.dayOffset || a.startMinutes - b.startMinutes);
+  const scheduledEntries = [...entries].sort((a, b) => a.day_of_week - b.day_of_week || a.start_time.localeCompare(b.start_time));
+  const nextEntry = upcomingEntries[0] || scheduledEntries[0] || null;
+  const nextSubject = nextEntry ? subjects[nextEntry.subject_key] : null;
+  const formatTime = (time: string) => {
+    const [hourText, minuteText] = time.split(":");
+    const hour = Number(hourText);
+    return `${hour % 12 || 12}:${minuteText} ${hour >= 12 ? "PM" : "AM"}`;
+  };
+
   return (
-    <div className="bg-card rounded-xl border border-border shadow-sm p-6">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-heading font-semibold text-card-foreground flex items-center gap-2">
-          📅 Study Timetable
-        </h3>
-        <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={generateAiTimetable} disabled={generating}>
-            {generating ? "Generating..." : "🤖 AI Generate"}
-          </Button>
-          <Button size="sm" onClick={() => setShowAdd(!showAdd)}>+ Add</Button>
-        </div>
-      </div>
-
-      {showAdd && (
-        <div className="bg-secondary/50 p-4 rounded-lg mb-4 space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <select
-              value={newEntry.day_of_week}
-              onChange={(e) => setNewEntry({ ...newEntry, day_of_week: Number(e.target.value) })}
-              className="p-2 rounded-lg border border-input bg-background text-foreground text-sm"
-            >
-              {DAYS.map((d, i) => <option key={i} value={i}>{d}</option>)}
-            </select>
-            <select
-              value={newEntry.subject_key}
-              onChange={(e) => setNewEntry({ ...newEntry, subject_key: e.target.value })}
-              className="p-2 rounded-lg border border-input bg-background text-foreground text-sm"
-            >
-              {Object.entries(subjects).map(([key, s]) => (
-                <option key={key} value={key}>{s.icon} {s.name}</option>
-              ))}
-            </select>
-            <input
-              type="time"
-              value={newEntry.start_time}
-              onChange={(e) => setNewEntry({ ...newEntry, start_time: e.target.value })}
-              className="p-2 rounded-lg border border-input bg-background text-foreground text-sm"
-            />
-            <input
-              type="time"
-              value={newEntry.end_time}
-              onChange={(e) => setNewEntry({ ...newEntry, end_time: e.target.value })}
-              className="p-2 rounded-lg border border-input bg-background text-foreground text-sm"
-            />
+    <div className="space-y-6">
+      <header className="relative overflow-hidden border-y border-border bg-card/65 px-5 py-6 sm:px-8 sm:py-8">
+        <div className="absolute bottom-0 left-0 top-0 w-1 bg-primary" />
+        <div className="flex flex-wrap items-end justify-between gap-5">
+          <div className="max-w-2xl">
+            <p className="text-[11px] font-semibold uppercase text-primary">Your weekly rhythm</p>
+            <h1 className="mt-2 font-heading text-3xl font-bold text-foreground sm:text-4xl">Make room for the hard stuff.</h1>
+            <p className="mt-2 max-w-xl text-sm text-muted-foreground">A clear view of the study time you have set aside this week.</p>
           </div>
-          <input
-            type="text"
-            value={newEntry.notes || ""}
-            onChange={(e) => setNewEntry({ ...newEntry, notes: e.target.value })}
-            placeholder="Notes (optional)"
-            className="w-full p-2 rounded-lg border border-input bg-background text-foreground text-sm"
-          />
-          <Button size="sm" onClick={addEntry} className="w-full">Add Study Block</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={generateAiTimetable} disabled={generating}>
+              {generating ? <Loader2 className="animate-spin" /> : <Sparkles />}
+              {generating ? "Building your week" : "Build with AI"}
+            </Button>
+            <Button onClick={() => setShowAdd(true)}><Plus /> Add study block</Button>
+          </div>
         </div>
-      )}
+      </header>
 
-      <div className="space-y-1">
-        {DAYS.map((day, dayIdx) => {
-          const dayEntries = entries.filter((e) => e.day_of_week === dayIdx);
-          if (dayEntries.length === 0) return null;
-          return (
-            <div key={dayIdx}>
-              <p className="text-xs font-heading font-semibold text-muted-foreground uppercase tracking-wide mb-1">{day}</p>
-              <div className="space-y-1 mb-3">
-                {dayEntries.map((entry) => {
-                  const subj = subjects[entry.subject_key];
-                  return (
-                    <div
-                      key={entry.id}
-                      className="flex items-center justify-between p-2 rounded-lg text-sm"
-                      style={{ backgroundColor: entry.color + "15", borderLeft: `3px solid ${entry.color}` }}
-                    >
-                      <div>
-                        <span className="font-medium text-card-foreground">
-                          {subj?.icon} {subj?.name || entry.subject_key}
-                        </span>
-                        <span className="text-muted-foreground ml-2">
-                          {entry.start_time.slice(0, 5)} - {entry.end_time.slice(0, 5)}
-                        </span>
-                        {entry.notes && <span className="text-muted-foreground ml-2 italic">• {entry.notes}</span>}
-                      </div>
-                      <button onClick={() => deleteEntry(entry.id)} className="text-muted-foreground hover:text-destructive text-xs">✕</button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-        {entries.length === 0 && (
-          <p className="text-sm text-muted-foreground text-center py-4">
-            No study blocks yet. Add manually or let AI generate one!
-          </p>
-        )}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <SummaryMetric icon={Clock3} label="Planned study" value={`${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`} />
+        <SummaryMetric icon={CalendarCheck2} label="Days in rhythm" value={`${studyDays} of 7`} />
+        <SummaryMetric icon={BookOpen} label="Study blocks" value={String(entries.length)} />
       </div>
+
+      <div className="grid gap-7 xl:grid-cols-[minmax(0,1fr)_17rem]">
+        <section className="min-w-0" aria-label="Weekly study timetable">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase text-muted-foreground">Week view</p>
+              <h2 className="mt-1 font-heading text-lg font-bold">Seven days, one plan</h2>
+            </div>
+            <span className="text-xs text-muted-foreground">{entries.length} {entries.length === 1 ? "session" : "sessions"}</span>
+          </div>
+          <div className="overflow-x-auto border-y border-border pb-2">
+            <div className="grid min-w-[1050px] grid-cols-7 divide-x divide-border">
+              {DAYS.map((day, dayIndex) => {
+                const dayEntries = entries.filter((entry) => entry.day_of_week === dayIndex);
+                return (
+                  <section key={day} className={`min-h-[320px] px-2.5 py-3 ${dayIndex === today ? "bg-primary/[0.04]" : ""}`}>
+                    <div className="mb-3 flex min-h-12 items-start justify-between gap-1">
+                      <div>
+                        <p className={`text-xs font-bold ${dayIndex === today ? "text-primary" : "text-foreground"}`}>{day.slice(0, 3)}</p>
+                        <p className="mt-1 text-[10px] text-muted-foreground">{dayEntries.length ? `${dayEntries.length} ${dayEntries.length === 1 ? "block" : "blocks"}` : "Open day"}</p>
+                      </div>
+                      {dayIndex === today && <span className="rounded-sm bg-primary px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary-foreground">Today</span>}
+                    </div>
+                    <div className="space-y-2">
+                      {dayEntries.map((entry) => {
+                        const subject = subjects[entry.subject_key];
+                        return (
+                          <article key={entry.id} className="group relative border-l-2 px-2 py-2" style={{ borderColor: entry.color, backgroundColor: `${entry.color}12` }}>
+                            <p className="text-[10px] font-semibold tabular-nums text-muted-foreground">{formatTime(entry.start_time)}–{formatTime(entry.end_time)}</p>
+                            <p className="mt-1 text-xs font-semibold leading-snug text-foreground">{subject?.name || entry.subject_key}</p>
+                            {entry.notes && <p className="mt-1 line-clamp-3 text-[10px] leading-snug text-muted-foreground">{entry.notes}</p>}
+                            <button onClick={() => void deleteEntry(entry.id)} aria-label={`Remove ${subject?.name || entry.subject_key} block`} title="Remove block" className="absolute right-1 top-1 hidden rounded-sm bg-background/80 p-1 text-muted-foreground hover:text-destructive group-hover:block focus:block">
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </article>
+                        );
+                      })}
+                      <button
+                        onClick={() => { setNewEntry((current) => ({ ...current, day_of_week: dayIndex })); setShowAdd(true); }}
+                        className="flex min-h-9 w-full items-center justify-center gap-1 border border-dashed border-border text-[10px] text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary"
+                        aria-label={`Add study block on ${day}`}
+                      >
+                        <Plus className="h-3 w-3" /> Add
+                      </button>
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <aside className="space-y-6 border-t border-border pt-5 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
+          <div>
+            <p className="text-[11px] font-semibold uppercase text-muted-foreground">Coming up</p>
+            {nextEntry && nextSubject ? (
+              <div className="mt-3 border-l-2 border-primary pl-3">
+                <p className="text-xs font-semibold text-primary">{DAYS[nextEntry.day_of_week]} · {formatTime(nextEntry.start_time)}</p>
+                <h3 className="mt-1 font-heading text-lg font-bold">{nextSubject.name}</h3>
+                <p className="mt-1 text-xs text-muted-foreground">Until {formatTime(nextEntry.end_time)}</p>
+                {nextEntry.notes && <p className="mt-3 text-sm text-muted-foreground">{nextEntry.notes}</p>}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-muted-foreground">No sessions planned yet. Add a block or build a week with AI.</p>
+            )}
+          </div>
+          <div className="border-t border-border pt-5">
+            <p className="text-[11px] font-semibold uppercase text-muted-foreground">A good rhythm</p>
+            <p className="mt-2 text-sm leading-relaxed text-foreground">Short, regular sessions leave more room to revisit the topics that need another pass.</p>
+          </div>
+        </aside>
+      </div>
+
+      <Dialog open={showAdd} onOpenChange={setShowAdd}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add a study block</DialogTitle>
+            <DialogDescription>Choose a day, subject and time for this session.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="timetable-day">Day</Label>
+              <select id="timetable-day" value={newEntry.day_of_week} onChange={(event) => setNewEntry({ ...newEntry, day_of_week: Number(event.target.value) })} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground">
+                {DAYS.map((day, index) => <option key={day} value={index}>{day}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="timetable-subject">Subject</Label>
+              <select id="timetable-subject" value={newEntry.subject_key} onChange={(event) => setNewEntry({ ...newEntry, subject_key: event.target.value })} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground">
+                {Object.entries(subjects).map(([key, subject]) => <option key={key} value={key}>{subject.name}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="timetable-start">Starts</Label>
+              <Input id="timetable-start" type="time" value={newEntry.start_time} onChange={(event) => setNewEntry({ ...newEntry, start_time: event.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="timetable-end">Ends</Label>
+              <Input id="timetable-end" type="time" value={newEntry.end_time} onChange={(event) => setNewEntry({ ...newEntry, end_time: event.target.value })} />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="timetable-notes">Focus note <span className="font-normal text-muted-foreground">(optional)</span></Label>
+              <Textarea id="timetable-notes" rows={3} value={newEntry.notes} onChange={(event) => setNewEntry({ ...newEntry, notes: event.target.value })} placeholder="What will you work on?" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAdd(false)}>Cancel</Button>
+            <Button onClick={() => void addEntry()} disabled={saving}>{saving && <Loader2 className="animate-spin" />}Add block</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
+
+function formatTime(time: string) {
+  const [hourText, minuteText] = time.split(":");
+  const hour = Number(hourText);
+  return `${hour % 12 || 12}:${minuteText} ${hour >= 12 ? "PM" : "AM"}`;
+}
+
+function SummaryMetric({ icon: Icon, label, value }: { icon: typeof Clock3; label: string; value: string }) {
+  return (
+    <div className="flex items-center gap-3 border-b border-border pb-3 sm:border-b-0 sm:border-r sm:pb-0">
+      <Icon className="h-4 w-4 text-primary" />
+      <div><p className="text-[11px] font-medium text-muted-foreground">{label}</p><p className="mt-0.5 text-lg font-heading font-bold tabular-nums">{value}</p></div>
+    </div>
+  );
+}
 
 export default StudyTimetable;
