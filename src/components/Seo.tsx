@@ -1,6 +1,6 @@
 import { Helmet } from "react-helmet-async";
 
-const SITE_URL = "https://z-scribe-hub.lovable.app";
+const SITE_URL = "https://zscribe.app";
 
 interface SeoProps {
   title: string;
