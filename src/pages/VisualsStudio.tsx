@@ -63,8 +63,18 @@ const VisualsStudio = () => {
         setMonitor(EMPTY_MONITOR);
         return null;
       }
-      setMonitor(data as MonitorData);
-      return data as MonitorData;
+      const normalized: MonitorData = {
+        metrics: {
+          needingFigures: Number(data.metrics.needingFigures) || 0,
+          generated: Number(data.metrics.generated) || 0,
+          pending: Number(data.metrics.pending) || 0,
+          generating: Number(data.metrics.generating) || 0,
+        },
+        generated: Array.isArray(data.generated) ? data.generated : [],
+        pending: Array.isArray(data.pending) ? data.pending : [],
+      };
+      setMonitor(normalized);
+      return normalized;
     } catch (err) {
       if (showError) toast.error(err instanceof Error ? err.message : "Failed to connect to visuals monitor");
       setMonitor(EMPTY_MONITOR);
