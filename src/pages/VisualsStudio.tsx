@@ -64,6 +64,8 @@ const VisualsStudio = () => {
   const [progress, setProgress] = useState<RunProgress>({ completed: 0, total: 0 });
   const runnerActive = useRef(false);
   const autoPilotActive = useRef(false);
+  const autoStarted = useRef(false);
+  const canGenerate = isSuperAdmin || hasPermission("visuals_studio.generate") || hasPermission("visuals_studio.edit");
 
   const loadMonitor = useCallback(async (showError = true) => {
     try {
@@ -162,6 +164,14 @@ const VisualsStudio = () => {
     }
   }, [loadMonitor]);
 
+  useEffect(() => {
+    if (accessLoading || loading || !canGenerate || autoStarted.current || monitor.metrics.pending === 0) return;
+    autoStarted.current = true;
+    autoPilotActive.current = true;
+    setAutoPilot(true);
+    void runSequence(true);
+  }, [accessLoading, canGenerate, loading, monitor.metrics.pending, runSequence]);
+
   const toggleAutoPilot = (enabled: boolean) => {
     autoPilotActive.current = enabled;
     setAutoPilot(enabled);
@@ -195,7 +205,6 @@ const VisualsStudio = () => {
   }
   if (!isSuperAdmin && !hasPermission("visuals_studio.view")) return <Navigate to="/" replace />;
 
-  const canGenerate = isSuperAdmin || hasPermission("visuals_studio.generate") || hasPermission("visuals_studio.edit");
   const progressValue = progress.total ? Math.round((progress.completed / progress.total) * 100) : 0;
   const metrics = [
     { label: "Need figures", value: monitor.metrics.needingFigures, detail: "Questions matching figure references", icon: ImageIcon },
@@ -215,10 +224,15 @@ const VisualsStudio = () => {
             </div>
             <h1 className="text-2xl font-heading font-bold text-foreground">Visuals Monitor</h1>
             <p className="mt-1 text-sm text-muted-foreground">Question figures across assessment objects and practice questions.</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Badge variant="secondary">Automatic provider failover</Badge>
+              <Badge variant="outline">Cloudflare AI</Badge>
+              <Badge variant="outline">Lovable AI</Badge>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {canGenerate && <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2">
-              <span className="text-sm font-medium">Auto-Pilot</span>
+              <span className="text-sm font-medium">{autoPilot ? "Auto-Pilot active" : "Auto-Pilot"}</span>
               <Switch checked={autoPilot} onCheckedChange={toggleAutoPilot} aria-label="Toggle Auto-Pilot" />
             </div>}
             <Button variant="outline" onClick={() => void loadMonitor()} disabled={running} aria-label="Refresh monitor"><RefreshCw className="h-4 w-4" /></Button>
