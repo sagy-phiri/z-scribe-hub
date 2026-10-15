@@ -5,9 +5,10 @@ import { hasPasskeyHere, passkeysSupported } from "@/hooks/usePasskeys";
 
 const OPEN_PATHS = ["/", "/landing", "/auth", "/reset-password", "/setup-passkey", "/.lovable/oauth/consent"];
 const SESSION_START_KEY = "zscribe_session_started";
+const PASSKEY_SKIPPED_KEY = "zscribe_passkey_skipped:";
 const MAX_SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** Forces passkey enrolment after sign-in and caps device sessions at 30 days. */
+/** Offers passkey enrolment after sign-in and caps device sessions at 30 days. */
 const PasskeyGate = ({ children }: { children: React.ReactNode }) => {
   const { user, loading, signOut } = useAuth();
   const { pathname } = useLocation();
@@ -34,6 +35,11 @@ const PasskeyGate = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     if (!user) { localStorage.removeItem(SESSION_START_KEY); return; }
+    if (localStorage.getItem(`${PASSKEY_SKIPPED_KEY}${user.id}`) === "1") {
+      setNeedsSetup(false);
+      setCheckedFor(user.id);
+      return;
+    }
     if (!passkeysSupported()) { setCheckedFor(user.id); return; }
     hasPasskeyHere()
       .then((has) => setNeedsSetup(!has))

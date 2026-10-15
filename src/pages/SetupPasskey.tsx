@@ -7,6 +7,8 @@ import Seo from "@/components/Seo";
 import { useAuth } from "@/hooks/useAuth";
 import { usePasskeys, guessDeviceName, deviceUnlockKind, UNLOCK_LABEL, passkeysSupported } from "@/hooks/usePasskeys";
 
+const PASSKEY_SKIPPED_KEY = "zscribe_passkey_skipped:";
+
 const SetupPasskey = () => {
   const { user, loading, signOut } = useAuth();
   const navigate = useNavigate();
@@ -28,6 +30,7 @@ const SetupPasskey = () => {
     try {
       const ok = await add(guessDeviceName());
       if (ok) {
+        localStorage.removeItem(`${PASSKEY_SKIPPED_KEY}${user.id}`);
         window.dispatchEvent(new Event("zscribe:passkey-added"));
         toast.success("All set! Next time just unlock with your device.");
         navigate(next, { replace: true });
@@ -38,6 +41,7 @@ const SetupPasskey = () => {
         await signOut();
         navigate("/auth", { replace: true });
       } else if (/already has a passkey/i.test(e?.message || "")) {
+        localStorage.removeItem(`${PASSKEY_SKIPPED_KEY}${user.id}`);
         window.dispatchEvent(new Event("zscribe:passkey-added"));
         navigate(next, { replace: true });
       } else {
@@ -75,8 +79,19 @@ const SetupPasskey = () => {
         </p>
 
         <button
+          onClick={() => {
+            localStorage.setItem(`${PASSKEY_SKIPPED_KEY}${user.id}`, "1");
+            navigate(next, { replace: true });
+          }}
+          disabled={busy}
+          className="mt-6 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+        >
+          Skip for now
+        </button>
+
+        <button
           onClick={async () => { await signOut(); navigate("/auth", { replace: true }); }}
-          className="mt-6 text-xs text-muted-foreground hover:text-foreground"
+          className="mt-4 block w-full text-xs text-muted-foreground hover:text-foreground"
         >
           Sign out
         </button>
