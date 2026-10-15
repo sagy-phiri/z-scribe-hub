@@ -90,14 +90,40 @@ const Settings = () => {
   const firstName = profile?.full_name?.split(" ")[0] || "Student";
   const initials = firstName[0]?.toUpperCase() || "Z";
   const subjectCount = profile?.selected_subjects?.length || 0;
+  const selectedMatchesSaved = selectedSubjects.length === subjectCount && selectedSubjects.every((key) => profile?.selected_subjects?.includes(key));
+  const isDirty = open === "personal" ? fullName !== (profile?.full_name || "")
+    : open === "school" ? school !== (profile?.school_name || "")
+      : open === "subjects" ? !selectedMatchesSaved
+        : open === "goal" ? why !== (profile?.why_statement || "")
+          : open === "style" ? style !== (profile?.learning_style || "")
+            : false;
+
+  const discardChanges = () => {
+    if (open === "personal") setFullName(profile?.full_name || "");
+    if (open === "school") setSchool(profile?.school_name || "");
+    if (open === "subjects") setSelectedSubjects(profile?.selected_subjects || []);
+    if (open === "goal") setWhy(profile?.why_statement || "");
+    if (open === "style") setStyle(profile?.learning_style || "");
+  };
+
   const SaveBtn = ({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) => (
-    <button
-      onClick={onClick}
-      disabled={saving || disabled}
-      className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
-    >
-      {saving ? "Saving changes..." : <><Check className="h-4 w-4" /> Save changes</>}
-    </button>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+      <p className={`text-[11px] ${isDirty ? "text-primary" : "text-muted-foreground"}`} aria-live="polite">
+        {isDirty ? "Unsaved changes" : "Up to date"}
+      </p>
+      <div className="flex gap-2">
+        <button onClick={discardChanges} disabled={saving || !isDirty} className="min-h-10 rounded-md px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40">
+          Discard
+        </button>
+        <button
+          onClick={onClick}
+          disabled={saving || disabled || !isDirty}
+          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+        >
+          {saving ? "Saving..." : <><Check className="h-4 w-4" /> Save changes</>}
+        </button>
+      </div>
+    </div>
   );
 
   const panels: Record<Section, { icon: LucideIcon; label: string; desc: string; detail: string; body: ReactNode }> = {
@@ -105,8 +131,8 @@ const Settings = () => {
       icon: User, label: "Personal details", desc: profile?.full_name || "Add your name", detail: "Keep your account profile up to date.",
       body: (
         <div className="space-y-3">
-          <label className="text-[11px] font-medium text-muted-foreground">Full name</label>
-          <input className={inputCls} value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={80} />
+          <label htmlFor="settings-full-name" className="block text-[11px] font-medium text-muted-foreground">Full name</label>
+          <input id="settings-full-name" autoComplete="name" className={inputCls} value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={80} />
           <p className="text-[11px] text-muted-foreground flex items-center gap-1.5"><Mail className="h-3 w-3" /> {user?.email}</p>
           <SaveBtn disabled={!fullName.trim()} onClick={() => save({ full_name: fullName.trim() }, "Name updated")} />
         </div>
@@ -116,7 +142,8 @@ const Settings = () => {
       icon: Building2, label: "School", desc: profile?.school_name || "Add your school", detail: "Used to personalize your study experience.",
       body: (
         <div className="space-y-3">
-          <input className={inputCls} placeholder="e.g. Maseru High School" value={school} onChange={(e) => setSchool(e.target.value)} maxLength={120} />
+          <label htmlFor="settings-school" className="block text-[11px] font-medium text-muted-foreground">School name</label>
+          <input id="settings-school" autoComplete="organization" className={inputCls} placeholder="e.g. Maseru High School" value={school} onChange={(e) => setSchool(e.target.value)} maxLength={120} />
           <SaveBtn onClick={() => save({ school_name: school.trim() || null }, "School updated")} />
         </div>
       ),
@@ -132,6 +159,7 @@ const Settings = () => {
                 <button
                   key={key}
                   onClick={() => toggleSubject(key)}
+                  aria-pressed={active}
                   className={`flex items-center justify-between gap-2 rounded-xl border-2 px-3 py-2.5 text-left transition-all ${
                     active ? "border-primary bg-primary/5" : "border-border bg-background"
                   }`}
@@ -145,6 +173,7 @@ const Settings = () => {
               );
             })}
           </div>
+          <p className="text-[11px] text-muted-foreground">{selectedSubjects.length} selected. Choose the subjects you want reflected across your study plan.</p>
           <SaveBtn
             disabled={selectedSubjects.length === 0}
             onClick={() => save({ selected_subjects: selectedSubjects }, "Subjects updated")}
@@ -156,7 +185,9 @@ const Settings = () => {
       icon: Target, label: "My Why", desc: profile?.why_statement || "Why are you studying?", detail: "A reminder of what you are working toward.",
       body: (
         <div className="space-y-3">
-          <textarea className={`${inputCls} min-h-[90px] resize-y`} placeholder="e.g. I want to become a doctor and make my family proud." value={why} onChange={(e) => setWhy(e.target.value)} maxLength={300} />
+          <label htmlFor="settings-why" className="block text-[11px] font-medium text-muted-foreground">Your reason for studying</label>
+          <textarea id="settings-why" className={`${inputCls} min-h-[90px] resize-y`} placeholder="What are you working toward?" value={why} onChange={(e) => setWhy(e.target.value)} maxLength={300} />
+          <p className="text-right text-[10px] text-muted-foreground">{why.length}/300</p>
           <SaveBtn onClick={() => save({ why_statement: why.trim() || null }, "Your Why is saved")} />
         </div>
       ),
@@ -170,6 +201,7 @@ const Settings = () => {
               <button
                 key={l.key}
                 onClick={() => setStyle(l.key)}
+                aria-pressed={style === l.key}
                 className={`rounded-xl border-2 px-2 py-3 text-center transition-all ${style === l.key ? "border-primary bg-primary/5" : "border-border bg-background"}`}
               >
                 <p className="text-[12px] font-semibold text-foreground">{l.label}</p>
