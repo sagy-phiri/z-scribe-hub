@@ -100,6 +100,7 @@ function normalizeProviderName(provider: string) {
   if (["stability", "stability_ai", "stability-ai"].includes(p)) return "stability";
   if (["replicate"].includes(p)) return "replicate";
   if (["together", "together_ai", "together-ai"].includes(p)) return "together";
+  if (["cloudflare", "cf", "workers_ai", "cloudflare_ai"].includes(p)) return "cloudflare";
   if (["huggingface", "hugging_face", "hf"].includes(p)) return "huggingface";
   if (["lovable"].includes(p)) return "lovable";
 
@@ -107,7 +108,7 @@ function normalizeProviderName(provider: string) {
 }
 
 function isImageProvider(provider: string) {
-  return ["ai_api", "openai", "gemini", "stability", "replicate", "together", "huggingface", "lovable"].includes(
+  return ["ai_api", "openai", "gemini", "stability", "replicate", "together", "cloudflare", "huggingface", "lovable"].includes(
     normalizeProviderName(provider),
   );
 }
@@ -130,14 +131,14 @@ async function getProviderPriority(admin: any) {
         ? dbImagePriority
         : dbDefaultPriority.length > 0
           ? ["ai_api", ...dbDefaultPriority]
-          : ["ai_api", "openai", "gemini", "replicate", "together", "huggingface", "lovable"];
+          : ["ai_api", "cloudflare", "openai", "gemini", "replicate", "together", "huggingface", "lovable"];
 
   const supported = raw.map(normalizeProviderName).filter(isImageProvider);
 
   const finalPriority =
     supported.length > 0
       ? supported
-      : ["ai_api", "openai", "gemini", "replicate", "together", "huggingface", "lovable"];
+      : ["ai_api", "cloudflare", "openai", "gemini", "replicate", "together", "huggingface", "lovable"];
 
   return [...new Set(finalPriority)];
 }
@@ -760,6 +761,69 @@ async function generateWithStability(prompt: string): Promise<ImageResult> {
   };
 }
 
+async function generateWithCloudflare(prompt: string): Promise<ImageResult> {
+  const accountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID");
+  const apiToken = Deno.env.get("CLOUDFLARE_AI_TOKEN");
+
+  if (!accountId || !apiToken) {
+    throw new Error("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN must be set.");
+  }
+
+  const model = "@cf/black-forest-labs/flux-1-schnell";
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ prompt, num_steps: 4 }),
+  });
+
+  const contentType = (res.headers.get("content-type") || "").toLowerCase();
+
+  if (!res.ok) {
+    const responseText = await res.text().catch(() => "");
+    let details = responseText;
+
+    if (contentType.includes("json")) {
+      try {
+        const data = JSON.parse(responseText);
+        details = data?.errors?.map((error: any) => error.message).filter(Boolean).join("; ") ||
+          data?.message || JSON.stringify(data);
+      } catch {
+        // Keep the original response text when the error body is malformed JSON.
+      }
+    }
+
+    throw new Error(`Cloudflare image generation failed ${res.status}: ${details || res.statusText}`);
+  }
+
+  if (contentType.startsWith("image/") || contentType.includes("application/octet-stream")) {
+    const arrayBuffer = await res.arrayBuffer();
+
+    return {
+      base64: bytesToBase64(new Uint8Array(arrayBuffer)),
+      mimeType: "image/jpeg",
+      provider: "cloudflare",
+      model,
+    };
+  }
+
+  if (contentType.includes("json")) {
+    const data = await res.json().catch(() => ({}));
+    const base64 = clean(data?.result?.image);
+
+    if (base64) {
+      return { base64, mimeType: "image/jpeg", provider: "cloudflare", model };
+    }
+
+    throw new Error(`Cloudflare returned no image data: ${JSON.stringify(data)}`);
+  }
+
+  const responseText = await res.text().catch(() => "");
+  throw new Error(`Cloudflare returned an unsupported response (${contentType || "unknown content type"}): ${responseText.slice(0, 300)}`);
+}
+
 async function generateWithReplicate(prompt: string): Promise<ImageResult> {
   const token = Deno.env.get("REPLICATE_API_TOKEN");
 
@@ -979,8 +1043,7 @@ async function generateAiImage(args: {
   labelLetters: string[];
   admin?: any;
 }): Promise<ImageResult> {
-  // AI image generation is disabled: Z-Scribe now runs on Ollama text models only.
-  // All cloud image providers were removed. Cached diagrams still work.
+  // Try configured image providers in priority order; cached diagrams are handled before this call.
   const errors: string[] = [];
 
   const recordSuccess = (p: string) => {
@@ -1048,6 +1111,8 @@ async function generateAiImage(args: {
         result = await generateWithGemini(args.prompt);
       } else if (provider === "stability") {
         result = await generateWithStability(args.prompt);
+      } else if (provider === "cloudflare") {
+        result = await generateWithCloudflare(args.prompt);
       } else if (provider === "replicate") {
         result = await generateWithReplicate(args.prompt);
       } else if (provider === "together") {
