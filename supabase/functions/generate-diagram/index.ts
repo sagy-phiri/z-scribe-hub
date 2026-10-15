@@ -36,6 +36,10 @@ type RequestBody = {
   saveToVisuals?: boolean;
   /** Student-safe mode: draw the missing figure for one stored question. */
   figureFor?: { table?: string; id?: string };
+  batchMissingFigures?: boolean;
+  monitorFigures?: boolean;
+  limit?: number;
+  excludeIds?: string[];
 };
 
 const FIGURE_TABLES: Record<string, { textCols: string; imageCol: string }> = {
@@ -131,14 +135,14 @@ async function getProviderPriority(admin: any) {
         ? dbImagePriority
         : dbDefaultPriority.length > 0
           ? ["ai_api", ...dbDefaultPriority]
-          : ["ai_api", "cloudflare", "openai", "gemini", "replicate", "together", "huggingface", "lovable"];
+          : ["cloudflare", "ai_api", "openai", "gemini", "replicate", "together", "huggingface", "lovable"];
 
   const supported = raw.map(normalizeProviderName).filter(isImageProvider);
 
   const finalPriority =
     supported.length > 0
       ? supported
-      : ["ai_api", "cloudflare", "openai", "gemini", "replicate", "together", "huggingface", "lovable"];
+      : ["cloudflare", "ai_api", "openai", "gemini", "replicate", "together", "huggingface", "lovable"];
 
   return [...new Set(finalPriority)];
 }
@@ -276,7 +280,7 @@ function buildExamImagePrompt(args: {
       : "Use labels only if the prompt needs them. Keep labels short and readable.";
 
   return `
-Create ONE clean LGCSE Biology exam diagram as a normal AI-generated image.
+Create ONE clean LGCSE ${args.subject || "school"} exam diagram as a normal AI-generated image.
 
 Subject: ${args.subject || "Biology"}
 Topic: ${args.topic || "Not specified"}
@@ -294,9 +298,7 @@ Hard requirements:
 - Do NOT generate SVG.
 - Do NOT generate code.
 - Do NOT make a reusable template.
-- Do NOT draw an animal cell unless the prompt specifically asks for an animal cell.
-- Do NOT draw a plant cell unless the prompt specifically asks for a plant cell.
-- Match the exact requested biology diagram.
+- Match the exact requested diagram.
 - White background.
 - Black or dark grey exam-paper line art.
 - Large centred diagram.
@@ -1157,6 +1159,178 @@ async function deleteStaleCachedDiagram(admin: any, promptHash: string) {
   }
 }
 
+type FigureCandidate = {
+  id: string;
+  table: "assessment_objects" | "zscribe_questions";
+  imageCol: "figure_image_url" | "visual_image_url";
+  title: string;
+  subject: string;
+  topic: string;
+  subtopic: string;
+  text: string;
+  imageUrl: string | null;
+  visualPrompt: string | null;
+  createdAt: string;
+};
+
+type AdminClient = ReturnType<typeof createClient>;
+type DiagramCacheRow = { image_url: string; prompt: string | null; provider: string | null };
+type BatchResultItem = {
+  id: string;
+  table: FigureCandidate["table"];
+  title: string;
+  subject: string;
+  subtopic: string;
+  status: "success" | "failed";
+  prompt: string;
+  imageUrl?: string;
+  provider?: string;
+  model?: string;
+  error?: string;
+};
+
+const FIGURE_REFERENCE_RE = /\b(fig\.?|figure|diagram|graph|drawing|illustration|photograph)\b/i;
+
+function toFigureCandidate(table: FigureCandidate["table"], row: Record<string, unknown>): FigureCandidate {
+  if (table === "assessment_objects") {
+    const text = [row.title, row.scenario].map(clean).filter(Boolean).join("\n\n");
+    return {
+      id: clean(row.id),
+      table,
+      imageCol: "figure_image_url",
+      title: clean(row.title) || clean(row.scenario).slice(0, 100) || "Assessment figure",
+      subject: clean(row.subject), topic: clean(row.topic), subtopic: clean(row.subtopic),
+      text,
+      imageUrl: clean(row.figure_image_url) || null,
+      visualPrompt: null,
+      createdAt: clean(row.created_at),
+    };
+  }
+
+  const text = [row.question_stem, row.question_text].map(clean).filter(Boolean).join("\n\n");
+  return {
+    id: clean(row.id),
+    table,
+    imageCol: "visual_image_url",
+    title: clean(row.question_title) || clean(row.question_stem).slice(0, 100) || "Question figure",
+    subject: clean(row.subject), topic: clean(row.topic), subtopic: clean(row.subtopic),
+    text,
+    imageUrl: clean(row.visual_image_url) || null,
+    visualPrompt: clean(row.visual_prompt || row.diagram_prompt) || null,
+    createdAt: clean(row.created_at),
+  };
+}
+
+async function readFigureCandidates(admin: AdminClient, missingOnly = false): Promise<FigureCandidate[]> {
+  const sources = [
+    {
+      table: "assessment_objects" as const,
+      select: "id,title,scenario,subject,topic,subtopic,figure_image_url,created_at",
+    },
+    {
+      table: "zscribe_questions" as const,
+      select: "id,question_title,question_stem,question_text,subject,topic,subtopic,visual_image_url,visual_prompt,diagram_prompt,created_at",
+    },
+  ];
+  const candidates: FigureCandidate[] = [];
+
+  for (const source of sources) {
+    const rows: Record<string, unknown>[] = [];
+    const imageCol = source.table === "assessment_objects" ? "figure_image_url" : "visual_image_url";
+    for (let offset = 0; ; offset += 500) {
+      let query = admin.from(source.table).select(source.select);
+      if (missingOnly) query = query.is(imageCol, null);
+      const { data, error } = await query.range(offset, offset + 499);
+      if (error) throw new Error(`Could not scan ${source.table}: ${error.message}`);
+      rows.push(...(data || []));
+      if (!data || data.length < 500) break;
+    }
+    for (const row of rows) {
+      const candidate = toFigureCandidate(source.table, row);
+      if (FIGURE_REFERENCE_RE.test(candidate.text)) candidates.push(candidate);
+    }
+  }
+
+  return candidates;
+}
+
+async function createStoredFigure(args: {
+  admin: AdminClient;
+  user: { id: string };
+  authHeader: string;
+  supabaseUrl: string;
+  serviceRoleKey: string;
+  priority: string[];
+  enabledMap: Map<string, boolean>;
+  candidate: FigureCandidate;
+}) {
+  const { candidate, admin } = args;
+  const prompt = candidate.visualPrompt || `Draw the figure this exam question refers to, as a clean LGCSE exam-paper diagram:\n${candidate.text.slice(0, 2500)}`;
+  const labelLetters = getFinalLabelLetters({ explicitLetters: [], prompt, questionText: candidate.text });
+  const finalPrompt = buildExamImagePrompt({
+    prompt,
+    subject: candidate.subject || null,
+    topic: candidate.topic || null,
+    subtopic: candidate.subtopic || null,
+    visualType: "ai_image",
+    questionText: candidate.text.slice(0, 2500),
+    labelLetters,
+  });
+  const hash = await sha256(`${candidate.subject}|${candidate.topic}|${candidate.subtopic}|ai_image|${finalPrompt}`.toLowerCase());
+  const { data: cached } = await admin
+    .from("diagram_images")
+    .select("image_url,provider")
+    .eq("prompt_hash", hash)
+    .maybeSingle();
+
+  let imageUrl = cached?.image_url && !isBadImageUrl(cached.image_url) ? cached.image_url : "";
+  let provider = cached?.provider || "cache";
+  let model = "";
+
+  if (!imageUrl) {
+    const image = await generateAiImage({
+      prompt: finalPrompt,
+      priority: args.priority,
+      enabledMap: args.enabledMap,
+      supabaseUrl: args.supabaseUrl,
+      serviceRoleKey: args.serviceRoleKey,
+      authHeader: args.authHeader,
+      subject: candidate.subject || null,
+      topic: candidate.topic || null,
+      subtopic: candidate.subtopic || null,
+      questionText: candidate.text,
+      labelLetters,
+      admin,
+    });
+    imageUrl = await uploadBase64Image({ supabase: admin, base64: image.base64, mimeType: image.mimeType, hash });
+    provider = image.provider;
+    model = image.model;
+
+    const { error: cacheError } = await admin.from("diagram_images").upsert({
+      prompt_hash: hash,
+      prompt,
+      image_url: imageUrl,
+      svg_code: "",
+      provider,
+      title: candidate.title,
+      description: prompt,
+      visual_type: "ai_image",
+      labels: labelLetters,
+      subject: candidate.subject || null,
+      topic: candidate.topic || null,
+      subtopic: candidate.subtopic || null,
+      created_by: args.user.id,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "prompt_hash" });
+    if (cacheError) throw new Error(`Could not save generated image cache: ${cacheError.message}`);
+  }
+
+  const { error: updateError } = await admin.from(candidate.table).update({ [candidate.imageCol]: imageUrl }).eq("id", candidate.id);
+  if (updateError) throw new Error(`Image generated but question update failed: ${updateError.message}`);
+
+  return { imageUrl, provider, model, prompt };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -1196,6 +1370,7 @@ serve(async (req) => {
     }
 
     let body = (await req.json().catch(() => ({}))) as RequestBody;
+    const forceRegenerate = Boolean(body.forceRegenerate ?? body.force ?? false);
 
     // Figure mode: any signed-in student may fill a missing figure, but the prompt
     // comes from the stored question, never from the client, and is saved once.
@@ -1206,7 +1381,7 @@ serve(async (req) => {
       const { data: row } = await admin.from(ft.table).select(cfg.textCols).eq("id", ft.id).maybeSingle();
       if (!row) return json(404, { success: false, error: "Question not found." });
       const existing = row[cfg.imageCol] || row.image_url || row.stem_visual_image_url;
-      if (existing) return json(200, { success: true, cached: true, imageUrl: existing });
+      if (existing && !forceRegenerate) return json(200, { success: true, cached: true, imageUrl: existing });
       if (ft.table === "assessment_objects") {
         const { data: qs } = await admin.from("assessment_questions").select("question_text").eq("assessment_id", ft.id).order("order_index");
         row.question_text = (qs || []).map((q: any) => q.question_text).join("\n");
@@ -1219,12 +1394,14 @@ serve(async (req) => {
       body = {
         prompt: row.visual_prompt || `Draw the figure this exam question refers to, as a clean LGCSE exam-paper diagram:\n${text}`,
         subject: row.subject, topic: row.topic, subtopic: row.subtopic,
-        questionText: text, saveToVisuals: false,
+        questionText: text, saveToVisuals: false, forceRegenerate,
       };
       figureTarget = { table: ft.table, id: ft.id, imageCol: cfg.imageCol };
     }
 
-    const permission = figureTarget ? { allowed: true, email: "", profileRole: null } : await isVisualEditor(admin, user);
+    const permission = figureTarget && !forceFigureRegenerate
+      ? { allowed: true, email: "", profileRole: null }
+      : await isVisualEditor(admin, user);
 
     if (!permission.allowed) {
       return json(403, {
@@ -1235,13 +1412,90 @@ serve(async (req) => {
       });
     }
 
+    if (body.monitorFigures) {
+      const candidates = (await readFigureCandidates(admin)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      const generatedRows = candidates.filter((item) => item.imageUrl && !isBadImageUrl(item.imageUrl));
+      const pendingRows = candidates.filter((item) => !item.imageUrl).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      const generatedSample = generatedRows.slice(0, 100);
+      const pendingSample = pendingRows.slice(0, 100);
+      const urls = generatedSample.map((item) => item.imageUrl).filter(Boolean);
+      const { data: cacheRows } = urls.length
+        ? await admin.from("diagram_images").select("image_url,prompt,provider").in("image_url", urls)
+        : { data: [] };
+      const cacheByUrl = new Map((cacheRows || []).map((row: any) => [row.image_url, row]));
+      const viewItem = (item: FigureCandidate) => {
+        const cache = item.imageUrl ? cacheByUrl.get(item.imageUrl) : null;
+        return {
+          id: item.id,
+          table: item.table,
+          title: item.title,
+          subject: item.subject,
+          topic: item.topic,
+          subtopic: item.subtopic,
+          prompt: cache?.prompt || item.visualPrompt || item.text,
+          provider: cache?.provider || "unknown",
+          imageUrl: item.imageUrl,
+          createdAt: item.createdAt,
+        };
+      };
+
+      return json(200, {
+        metrics: {
+          needingFigures: candidates.length,
+          generated: generatedRows.length,
+          pending: pendingRows.length,
+          generating: 0,
+        },
+        generated: generatedSample.map(viewItem),
+        pending: pendingSample.map(viewItem),
+      });
+    }
+
+    if (body.batchMissingFigures) {
+      const batchLimit = Math.max(1, Math.min(10, Math.floor(Number(body.limit) || 10)));
+      const excludedIds = new Set((body.excludeIds || []).map(clean));
+      const candidates = (await readFigureCandidates(admin, true))
+        .filter((item) => !item.imageUrl)
+        .filter((item) => !excludedIds.has(item.id) && !excludedIds.has(`${item.table}:${item.id}`))
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .slice(0, batchLimit);
+      const priority = await getProviderPriority(admin);
+      const enabledMap = await getEnabledProviderMap(admin);
+      const items: any[] = [];
+
+      for (const candidate of candidates) {
+        try {
+          const result = await createStoredFigure({
+            admin, user, authHeader, supabaseUrl, serviceRoleKey, priority, enabledMap, candidate,
+          });
+          items.push({
+            id: candidate.id, table: candidate.table, title: candidate.title, subject: candidate.subject,
+            subtopic: candidate.subtopic, status: "success", imageUrl: result.imageUrl, provider: result.provider,
+            prompt: result.prompt, model: result.model,
+          });
+        } catch (error) {
+          items.push({
+            id: candidate.id, table: candidate.table, title: candidate.title, subject: candidate.subject,
+            subtopic: candidate.subtopic, status: "failed", prompt: candidate.visualPrompt || candidate.text,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+
+      return json(200, {
+        processed: items.length,
+        success: items.filter((item) => item.status === "success").length,
+        failed: items.filter((item) => item.status === "failed").length,
+        items,
+      });
+    }
+
     const prompt = clean(body.prompt);
     const subject = clean(body.subject) || null;
     const topic = clean(body.topic) || null;
     const subtopic = clean(body.subtopic) || null;
     const visualType = clean(body.visualType || body.visual_type || "ai_image") || "ai_image";
     const questionText = clean(body.questionText || body.question_text);
-    const forceRegenerate = Boolean(body.forceRegenerate ?? body.force ?? false);
     const saveToVisuals = Boolean(body.saveToVisuals ?? true);
 
     if (!prompt || prompt.length < 3) {
@@ -1314,8 +1568,8 @@ serve(async (req) => {
       }
     }
 
-    const priority = ["lovable"]; // Diagrams use Lovable AI only
-    const enabledMap = new Map<string, boolean>();
+    const priority = await getProviderPriority(admin);
+    const enabledMap = await getEnabledProviderMap(admin);
 
     const aiImage = await generateAiImage({
       prompt: finalPrompt,
