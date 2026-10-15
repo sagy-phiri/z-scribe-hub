@@ -1358,7 +1358,10 @@ serve(async (req) => {
       auth: { persistSession: false },
     });
 
-    const user = await getCurrentUser(admin, authHeader);
+    const isScheduledServiceCall = authHeader === `Bearer ${serviceRoleKey}`;
+    const user = isScheduledServiceCall
+      ? { id: SUPER_ADMIN_USER_ID, email: SUPER_ADMIN_EMAIL }
+      : await getCurrentUser(admin, authHeader);
 
     if (!user) {
       return json(401, {
@@ -1368,6 +1371,9 @@ serve(async (req) => {
     }
 
     let body = (await req.json().catch(() => ({}))) as RequestBody;
+    if (isScheduledServiceCall && !body.batchMissingFigures) {
+      return json(403, { success: false, error: "Service-role calls are restricted to batch figure generation." });
+    }
     const forceRegenerate = Boolean(body.forceRegenerate ?? body.force ?? false);
 
     // Figure mode: any signed-in student may fill a missing figure, but the prompt
