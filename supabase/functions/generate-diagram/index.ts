@@ -13,6 +13,7 @@ const SUPER_ADMIN_EMAIL = "saggyphiri@outlook.com";
 const SUPER_ADMIN_USER_ID = "8da191ec-54c8-4d9d-a6fc-28bbd5c47a54";
 const BUCKET_NAME = "diagram-images";
 const AI_FOLDER = "ai-generated";
+const AUTO_IMAGE_PROVIDERS = ["cloudflare", "lovable"];
 
 type ImageResult = {
   base64: string;
@@ -136,16 +137,10 @@ async function getProviderPriority(admin: any) {
         ? dbImagePriority
         : dbDefaultPriority.length > 0
           ? ["ai_api", ...dbDefaultPriority]
-          : ["cloudflare", "ai_api", "openai", "gemini", "replicate", "together", "huggingface", "lovable"];
+          : ["cloudflare", "lovable", "ai_api", "openai", "gemini", "replicate", "together", "huggingface"];
 
   const supported = raw.map(normalizeProviderName).filter(isImageProvider);
-
-  const finalPriority =
-    supported.length > 0
-      ? supported
-      : ["cloudflare", "ai_api", "openai", "gemini", "replicate", "together", "huggingface", "lovable"];
-
-  return [...new Set(finalPriority)];
+    return [...new Set([...supported, ...AUTO_IMAGE_PROVIDERS])];
 }
 
 async function getEnabledProviderMap(admin: any) {
@@ -156,7 +151,8 @@ async function getEnabledProviderMap(admin: any) {
 
   (statusRows ?? []).forEach((r: any) => {
     const provider = normalizeProviderName(clean(r.provider));
-    const enabled = Boolean(r.enabled) && (!r.cooldown_until || new Date(r.cooldown_until).getTime() < now);
+    const coolingDown = Boolean(r.cooldown_until) && new Date(r.cooldown_until).getTime() >= now;
+    const enabled = !coolingDown && (AUTO_IMAGE_PROVIDERS.includes(provider) || Boolean(r.enabled));
     enabledMap.set(provider, enabled);
   });
 
