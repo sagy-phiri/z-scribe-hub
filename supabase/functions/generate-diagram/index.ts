@@ -431,19 +431,18 @@ async function getCurrentUser(admin: any, authHeader: string) {
 }
 
 async function isVisualEditor(admin: any, user: any) {
-  const email = user.email?.toLowerCase() || "";
+  const email = (user.email || "").toLowerCase().trim();
+  if (email && email === SUPER_ADMIN_EMAIL.toLowerCase().trim()) {
+    return { allowed: true, email, profileRole: "super_admin" };
+  }
 
-  const { data: profile } = await admin.from("profiles").select("role").eq("user_id", user.id).maybeSingle();
-
-  const { data: roleRows } = await admin.from("user_roles").select("role").eq("user_id", user.id);
+  const { data: roleRows } = await admin
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", user.id);
 
   const roles = new Set((roleRows || []).map((r: any) => r.role));
-
   const allowed =
-    profile?.role === "admin" ||
-    profile?.role === "super_admin" ||
-    profile?.role === "content_editor" ||
-    profile?.role === "visuals_editor" ||
     roles.has("admin") ||
     roles.has("super_admin") ||
     roles.has("content_editor") ||
@@ -452,7 +451,7 @@ async function isVisualEditor(admin: any, user: any) {
   return {
     allowed,
     email,
-    profileRole: profile?.role || null,
+    profileRole: roles.has("super_admin") ? "super_admin" : roles.has("admin") ? "admin" : null,
   };
 }
 

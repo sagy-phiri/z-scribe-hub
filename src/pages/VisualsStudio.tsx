@@ -51,17 +51,25 @@ const VisualsStudio = () => {
   const autoPilotActive = useRef(false);
 
   const loadMonitor = useCallback(async (showError = true) => {
-    const { data, error } = await supabase.functions.invoke("generate-diagram", { body: { monitorFigures: true } });
-    if (error) {
-      if (showError) toast.error(error.message || "Could not load visuals monitor");
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-diagram", { body: { monitorFigures: true } });
+      if (error) {
+        if (showError) toast.error(error.message || "Could not load visuals monitor");
+        setMonitor(EMPTY_MONITOR);
+        return null;
+      }
+      if (!data?.metrics) {
+        if (showError) toast.error(data?.error || "Could not load visuals monitor");
+        setMonitor(EMPTY_MONITOR);
+        return null;
+      }
+      setMonitor(data as MonitorData);
+      return data as MonitorData;
+    } catch (err) {
+      if (showError) toast.error(err instanceof Error ? err.message : "Failed to connect to visuals monitor");
+      setMonitor(EMPTY_MONITOR);
       return null;
     }
-    if (!data?.metrics) {
-      if (showError) toast.error(data?.error || "Could not load visuals monitor");
-      return null;
-    }
-    setMonitor(data as MonitorData);
-    return data as MonitorData;
   }, []);
 
   useEffect(() => {
@@ -210,7 +218,7 @@ const VisualsStudio = () => {
           {metrics.map(({ label, value, detail, icon: Icon }) => (
             <Card key={label} className="rounded-md border-border/80 bg-card/85 shadow-sm">
               <CardContent className="flex min-h-28 items-start justify-between gap-3 p-4">
-                <div className="min-w-0"><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-heading font-bold tabular-nums">{value.toLocaleString()}</p><p className="mt-1 truncate text-[11px] text-muted-foreground">{detail}</p></div>
+                <div className="min-w-0"><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-heading font-bold tabular-nums">{(value ?? 0).toLocaleString()}</p><p className="mt-1 truncate text-[11px] text-muted-foreground">{detail}</p></div>
                 <Icon className="mt-1 h-4 w-4 shrink-0 text-primary" />
               </CardContent>
             </Card>
