@@ -77,8 +77,8 @@ const Landing = () => {
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-background pb-[env(safe-area-inset-bottom)]">
       <Seo
-        title="Z-Scribe Study Hub — LGCSE topic-by-topic mastery"
-        description="Master LGCSE topic by topic with syllabus-aligned notes, original exam-style practice, examiner-style marking and progress tracking. Built for Basotho students."
+        title="Z-Scribe — Free LGCSE Practice Questions & AI Marking | Lesotho"
+        description="Free LGCSE study app for Lesotho students: practice questions for every subtopic, examiner-style AI marking, notes and mock exams. Get ready for your LGCSE exams."
         path="/landing"
       />
       <AnimatedBackground />
