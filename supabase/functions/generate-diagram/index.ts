@@ -1399,7 +1399,7 @@ serve(async (req) => {
       figureTarget = { table: ft.table, id: ft.id, imageCol: cfg.imageCol };
     }
 
-    const permission = figureTarget && !forceFigureRegenerate
+    const permission = figureTarget && !forceRegenerate
       ? { allowed: true, email: "", profileRole: null }
       : await isVisualEditor(admin, user);
 
