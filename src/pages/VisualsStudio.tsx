@@ -44,7 +44,12 @@ async function invocationErrorMessage(error: unknown, fallback: string) {
   const context = error && typeof error === "object" ? (error as { context?: unknown }).context : null;
   if (context instanceof Response) {
     const body = await context.clone().json().catch(() => null);
-    if (typeof body?.error === "string") return body.error;
+    if (typeof body?.error === "string") {
+      const identity = typeof body.email === "string" && body.email
+        ? ` (signed in as ${body.email}; role: ${body.profile_role || "none"})`
+        : "";
+      return `${body.error}${identity}`;
+    }
   }
   return message || fallback;
 }

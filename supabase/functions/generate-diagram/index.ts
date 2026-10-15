@@ -10,6 +10,7 @@ const corsHeaders = {
 };
 
 const SUPER_ADMIN_EMAIL = "saggyphiri@outlook.com";
+const SUPER_ADMIN_USER_ID = "8da191ec-54c8-4d9d-a6fc-28bbd5c47a54";
 const BUCKET_NAME = "diagram-images";
 const AI_FOLDER = "ai-generated";
 
@@ -432,7 +433,7 @@ async function getCurrentUser(admin: any, authHeader: string) {
 
 async function isVisualEditor(admin: any, user: any, requiredPermissions: string[] = ["visuals_studio.generate", "visuals_studio.edit"]) {
   const email = (user.email || "").toLowerCase().trim();
-  if (email && email === SUPER_ADMIN_EMAIL.toLowerCase().trim()) {
+  if (user.id === SUPER_ADMIN_USER_ID || (email && email === SUPER_ADMIN_EMAIL.toLowerCase().trim())) {
     return { allowed: true, email, profileRole: "super_admin" };
   }
 
