@@ -13,7 +13,7 @@ import { subjects } from "@/data/subjects";
 import { toast } from "sonner";
 import {
   ShieldCheck, Building2, GraduationCap, User, BookMarked, CircleCheck, Target,
-  Lock, HelpCircle, Fingerprint, LogOut, CheckCircle2, Brain, Mail, Check,
+  Lock, HelpCircle, Fingerprint, LogOut, CheckCircle2, Brain, Mail, Check, ChevronRight,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 

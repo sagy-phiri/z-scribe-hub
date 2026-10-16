@@ -1,7 +1,7 @@
 {
   "version": 1,
   "sdk_version": "3.0.4",
-  "path": "/functions/v1/mcp",
+  "path": "/mcp",
   "auth": {
     "type": "oauth",
     "issuer": "https://zcywcskomwhuqtmfvwmf.supabase.co/auth/v1",
