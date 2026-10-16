@@ -2967,6 +2967,14 @@ export type Database = {
           questions: number
         }[]
       }
+      get_buddy_profiles: {
+        Args: { p_user_ids: string[] }
+        Returns: {
+          handle: string
+          id: string
+          school_name: string
+        }[]
+      }
       get_coverage_heatmap: {
         Args: { p_subject?: string }
         Returns: {
@@ -3049,6 +3057,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_owner_account: { Args: { _user_id: string }; Returns: boolean }
       is_super_admin: { Args: { _user_id: string }; Returns: boolean }
       mark_summary_read: {
         Args: {
