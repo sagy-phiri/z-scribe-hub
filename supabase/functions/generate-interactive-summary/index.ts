@@ -362,14 +362,14 @@ Deno.serve(async (req) => {
       .select("role")
       .eq("user_id", userId)
       .in("role", ["admin", "super_admin", "content_editor", "summary_editor"])
-      .maybeSingle();
+      .limit(1);
 
     const isAdmin =
       email === SUPER_ADMIN_EMAIL ||
       profile?.role === "super_admin" ||
       profile?.role === "content_editor" ||
       profile?.role === "summary_editor" ||
-      Boolean(roleRow);
+      (roleRow ?? []).length > 0;
 
     if (!isAdmin) {
       return json(403, {
