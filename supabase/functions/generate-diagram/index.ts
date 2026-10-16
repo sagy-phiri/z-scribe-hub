@@ -152,7 +152,7 @@ async function getEnabledProviderMap(admin: any) {
   (statusRows ?? []).forEach((r: any) => {
     const provider = normalizeProviderName(clean(r.provider));
     const coolingDown = Boolean(r.cooldown_until) && new Date(r.cooldown_until).getTime() >= now;
-    const enabled = !coolingDown && (AUTO_IMAGE_PROVIDERS.includes(provider) || Boolean(r.enabled));
+    const enabled = AUTO_IMAGE_PROVIDERS.includes(provider) || (Boolean(r.enabled) && !coolingDown);
     enabledMap.set(provider, enabled);
   });
 
