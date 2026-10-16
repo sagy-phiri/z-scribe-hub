@@ -16,4 +16,4 @@ Disallow: /admin/
 Disallow: /buddy/
 Disallow: /.lovable/
 
-Sitemap: https://z-scribe-hub.lovable.app/sitemap.xml
+Sitemap: https://zscribe.app/sitemap.xml

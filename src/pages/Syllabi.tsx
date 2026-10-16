@@ -26,7 +26,7 @@ const Syllabi = () => {
           "@type": "CollectionPage",
           name: "LGCSE Syllabi",
           description: "Official LGCSE syllabus documents collected for Basotho students.",
-          isPartOf: { "@type": "WebSite", name: "Z-Scribe Study Hub", url: "https://z-scribe-hub.lovable.app" },
+          isPartOf: { "@type": "WebSite", name: "Z-Scribe Study Hub", url: "https://zscribe.app" },
           hasPart: syllabi.map((s) => ({
             "@type": "CreativeWork",
             name: `${s.subject_name} (${s.subject_code})`,

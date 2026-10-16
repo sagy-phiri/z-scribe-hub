@@ -284,7 +284,7 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
         model: Deno.env.get("OPENROUTER_MODEL") || "meta-llama/llama-3.1-8b-instruct:free",
         messages: m,
         extraHeaders: {
-          "HTTP-Referer": "https://z-scribe-hub.lovable.app",
+          "HTTP-Referer": "https://zscribe.app",
           "X-Title": "Z-Scribe",
         },
       }),

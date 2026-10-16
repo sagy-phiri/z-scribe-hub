@@ -35,7 +35,7 @@ const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
 
         <div className="flex items-center justify-between text-xs font-bold opacity-90">
           <span>{handle ? `— ${handle}` : "Powered by AI tutoring"}</span>
-          <span>z-scribe.lovable.app</span>
+          <span>zscribe.app</span>
         </div>
       </div>
     </div>
