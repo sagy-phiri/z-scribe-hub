@@ -42,8 +42,10 @@ Deno.serve(async (req) => {
         .catch((e) => console.error("summaries tick failed", e));
       const vids = call("find-videos", { action: "tick" })
         .catch((e) => console.error("videos tick failed", e));
+      const figs = call("generate-diagram", { batchMissingFigures: true, limit: 5 })
+        .catch((e) => console.error("figures tick failed", e));
       // deno-lint-ignore no-explicit-any
-      (globalThis as any).EdgeRuntime?.waitUntil?.(Promise.all([sum, vids]));
+      (globalThis as any).EdgeRuntime?.waitUntil?.(Promise.all([sum, vids, figs]));
     }
 
     if (!state?.running && !manual) return json(200, { ok: true, skipped: "paused", reason: state?.paused_reason });

@@ -1466,7 +1466,8 @@ serve(async (req) => {
         .filter((item) => !excludedIds.has(item.id) && !excludedIds.has(`${item.table}:${item.id}`))
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
         .slice(0, batchLimit);
-      const priority = await getProviderPriority(admin);
+      // Autonomous figure batches always try Cloudflare Workers AI first, then Lovable AI.
+      const priority = [...AUTO_IMAGE_PROVIDERS];
       const enabledMap = await getEnabledProviderMap(admin);
       const items: any[] = [];
 
