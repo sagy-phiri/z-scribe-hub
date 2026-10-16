@@ -762,66 +762,84 @@ async function generateWithStability(prompt: string): Promise<ImageResult> {
 }
 
 async function generateWithCloudflare(prompt: string): Promise<ImageResult> {
-  const accountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID");
-  const apiToken = Deno.env.get("CLOUDFLARE_AI_TOKEN");
+  type CloudflareCredential = { accountId: string; apiToken: string };
+  const credentials = [
+    {
+      accountId: Deno.env.get("CLOUDFLARE_ACCOUNT_ID"),
+      apiToken: Deno.env.get("CLOUDFLARE_AI_IMAGE_GENERATOR") || Deno.env.get("CLOUDFLARE_AI_TOKEN"),
+    },
+    {
+      accountId: Deno.env.get("CLOUDFLARE_ACCOUNT_ID2"),
+      apiToken: Deno.env.get("CLOUDFLARE_AI_IMAGE_GENERATOR2"),
+    },
+  ].filter((credential): credential is CloudflareCredential => Boolean(credential.accountId && credential.apiToken));
 
-  if (!accountId || !apiToken) {
-    throw new Error("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN must be set.");
+  if (credentials.length === 0) {
+    throw new Error(
+      "Cloudflare credentials missing. Expected CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_IMAGE_GENERATOR (or CLOUDFLARE_AI_TOKEN).",
+    );
   }
 
   const model = "@cf/black-forest-labs/flux-1-schnell";
-  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ prompt, num_steps: 4 }),
-  });
+  let lastError: Error | null = null;
 
-  const contentType = (res.headers.get("content-type") || "").toLowerCase();
+  for (let i = 0; i < credentials.length; i++) {
+    const { accountId, apiToken } = credentials[i];
+    try {
+      const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ prompt, num_steps: 4 }),
+      });
 
-  if (!res.ok) {
-    const responseText = await res.text().catch(() => "");
-    let details = responseText;
+      const contentType = (res.headers.get("content-type") || "").toLowerCase();
 
-    if (contentType.includes("json")) {
-      try {
-        const data = JSON.parse(responseText);
-        details = data?.errors?.map((error: any) => error.message).filter(Boolean).join("; ") ||
-          data?.message || JSON.stringify(data);
-      } catch {
-        // Keep the original response text when the error body is malformed JSON.
+      if (!res.ok) {
+        const responseText = await res.text().catch(() => "");
+        let details = responseText;
+        if (contentType.includes("json")) {
+          try {
+            const data = JSON.parse(responseText);
+            details = data?.errors?.map((error: any) => error.message).filter(Boolean).join("; ") ||
+              data?.message || JSON.stringify(data);
+          } catch {
+            // Keep the original response text when the error body is malformed JSON.
+          }
+        }
+        throw new Error(`Account ${i + 1} failed ${res.status}: ${details || res.statusText}`);
       }
+
+      if (contentType.startsWith("image/") || contentType.includes("application/octet-stream")) {
+        const arrayBuffer = await res.arrayBuffer();
+        return {
+          base64: bytesToBase64(new Uint8Array(arrayBuffer)),
+          mimeType: "image/jpeg",
+          provider: "cloudflare",
+          model,
+        };
+      }
+
+      if (contentType.includes("json")) {
+        const data = await res.json().catch(() => ({}));
+        const base64 = clean(data?.result?.image);
+        if (base64) {
+          return { base64, mimeType: "image/jpeg", provider: "cloudflare", model };
+        }
+        throw new Error(`Account ${i + 1} returned no image data: ${JSON.stringify(data)}`);
+      }
+
+      const responseText = await res.text().catch(() => "");
+      throw new Error(`Account ${i + 1} returned unsupported response (${contentType}): ${responseText.slice(0, 300)}`);
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error));
+      console.warn(`[Cloudflare] Account ${i + 1} failed, trying next available account:`, lastError.message);
     }
-
-    throw new Error(`Cloudflare image generation failed ${res.status}: ${details || res.statusText}`);
   }
 
-  if (contentType.startsWith("image/") || contentType.includes("application/octet-stream")) {
-    const arrayBuffer = await res.arrayBuffer();
-
-    return {
-      base64: bytesToBase64(new Uint8Array(arrayBuffer)),
-      mimeType: "image/jpeg",
-      provider: "cloudflare",
-      model,
-    };
-  }
-
-  if (contentType.includes("json")) {
-    const data = await res.json().catch(() => ({}));
-    const base64 = clean(data?.result?.image);
-
-    if (base64) {
-      return { base64, mimeType: "image/jpeg", provider: "cloudflare", model };
-    }
-
-    throw new Error(`Cloudflare returned no image data: ${JSON.stringify(data)}`);
-  }
-
-  const responseText = await res.text().catch(() => "");
-  throw new Error(`Cloudflare returned an unsupported response (${contentType || "unknown content type"}): ${responseText.slice(0, 300)}`);
+  throw lastError || new Error("All Cloudflare accounts failed to generate image.");
 }
 
 async function generateWithReplicate(prompt: string): Promise<ImageResult> {
