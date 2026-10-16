@@ -37,13 +37,14 @@ Deno.serve(async (req) => {
     const admin = createClient(supabaseUrl, serviceKey);
 
     // Admin role check
-    const { data: roleRow } = await admin
+    const isOwner = (user.email || "").toLowerCase() === "saggyphiri@outlook.com";
+    const { data: roleRows } = await admin
       .from("user_roles")
       .select("role")
       .eq("user_id", user.id)
-      .eq("role", "admin")
-      .maybeSingle();
-    if (!roleRow) {
+      .in("role", ["admin", "super_admin", "content_editor", "visuals_editor"])
+      .limit(1);
+    if (!isOwner && (roleRows ?? []).length === 0) {
       return new Response(JSON.stringify({ error: "Forbidden - admin only" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
