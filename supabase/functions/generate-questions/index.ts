@@ -1839,9 +1839,9 @@ async function isAdminUser(admin: ReturnType<typeof createClient>, user: any) {
     .select("role")
     .eq("user_id", user.id)
     .in("role", ["super_admin", "admin", "content_editor", "question_editor"])
-    .maybeSingle();
+    .limit(1);
 
-  return Boolean(roleRow);
+  return (roleRow ?? []).length > 0;
 }
 
 async function generateOne(args: {

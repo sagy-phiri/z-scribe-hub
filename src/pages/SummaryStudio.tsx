@@ -55,8 +55,10 @@ const SummaryStudio = () => {
   useEffect(() => {
     if (!user) return;
     (async () => {
-      const { data: r } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
-      setIsAdmin(!!r);
+      const isOwner = user.email?.toLowerCase().trim() === "saggyphiri@outlook.com";
+      const { data: r } = await supabase.from("user_roles").select("role").eq("user_id", user.id)
+        .in("role", ["admin", "super_admin", "content_editor", "summary_editor"]).limit(1);
+      setIsAdmin(isOwner || (r ?? []).length > 0);
     })();
   }, [user]);
 

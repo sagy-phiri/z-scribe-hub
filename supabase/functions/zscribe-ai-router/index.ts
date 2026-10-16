@@ -93,8 +93,10 @@ Deno.serve(async (req) => {
       const { data } = await admin.auth.getUser(authHeader.replace("Bearer ", ""));
       userId = data.user?.id ?? null;
       if (userId) {
-        const { data: r } = await admin.from("user_roles").select("role").eq("user_id", userId).eq("role", "admin").maybeSingle();
-        isAdmin = !!r;
+        const isOwner = (data.user?.email || "").toLowerCase() === "saggyphiri@outlook.com";
+        const { data: r } = await admin.from("user_roles").select("role").eq("user_id", userId)
+          .in("role", ["admin", "super_admin"]).limit(1);
+        isAdmin = isOwner || (r ?? []).length > 0;
       }
     }
 

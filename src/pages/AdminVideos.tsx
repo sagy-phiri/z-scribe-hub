@@ -93,14 +93,15 @@ const AdminVideos = () => {
     }
 
     (async () => {
+      const isOwner = user.email?.toLowerCase().trim() === "saggyphiri@outlook.com";
       const { data } = await supabase
         .from("user_roles")
         .select("role")
         .eq("user_id", user.id)
         .in("role", ["admin", "super_admin", "content_editor", "visuals_editor"])
-        .maybeSingle();
+        .limit(1);
 
-      setIsAdmin(!!data);
+      setIsAdmin(isOwner || (data ?? []).length > 0);
     })();
   }, [user, authLoading, navigate]);
 
