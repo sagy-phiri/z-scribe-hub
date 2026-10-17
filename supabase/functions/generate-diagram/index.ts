@@ -799,7 +799,7 @@ async function generateWithCloudflare(prompt: string): Promise<ImageResult> {
           Authorization: `Bearer ${apiToken}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ prompt, num_steps: 4 }),
+        body: JSON.stringify({ prompt, steps: 4 }),
       });
 
       const contentType = (res.headers.get("content-type") || "").toLowerCase();
@@ -831,7 +831,7 @@ async function generateWithCloudflare(prompt: string): Promise<ImageResult> {
 
       if (contentType.includes("json")) {
         const data = await res.json().catch(() => ({}));
-        const base64 = clean(data?.result?.image);
+        const base64 = clean(data?.result?.image || data?.image);
         if (base64) {
           return { base64, mimeType: "image/jpeg", provider: "cloudflare", model };
         }
