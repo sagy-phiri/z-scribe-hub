@@ -13,7 +13,12 @@ const SUPER_ADMIN_EMAIL = "saggyphiri@outlook.com";
 const SUPER_ADMIN_USER_ID = "8da191ec-54c8-4d9d-a6fc-28bbd5c47a54";
 const BUCKET_NAME = "diagram-images";
 const AI_FOLDER = "ai-generated";
-const AUTO_IMAGE_PROVIDERS = ["cloudflare", "lovable"];
+const AUTO_IMAGE_PROVIDERS = ["cloudflare"];
+const LOVABLE_IMAGE_PAUSED_UNTIL = Date.UTC(2026, 10, 1);
+
+function isLovableImagePaused() {
+  return Date.now() < LOVABLE_IMAGE_PAUSED_UNTIL;
+}
 
 type ImageResult = {
   base64: string;
@@ -140,7 +145,9 @@ async function getProviderPriority(admin: any) {
           : ["cloudflare", "lovable", "ai_api", "openai", "gemini", "replicate", "together", "huggingface"];
 
   const supported = raw.map(normalizeProviderName).filter(isImageProvider);
-    return [...new Set([...supported, ...AUTO_IMAGE_PROVIDERS])];
+  const available = supported.filter((provider) => provider !== "lovable" || !isLovableImagePaused());
+  if (!isLovableImagePaused()) available.push("lovable");
+  return [...new Set([...available, ...AUTO_IMAGE_PROVIDERS])];
 }
 
 async function getEnabledProviderMap(admin: any) {
