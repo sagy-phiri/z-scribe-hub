@@ -788,6 +788,7 @@ async function generateWithCloudflare(prompt: string): Promise<ImageResult> {
   }
 
   const model = "@cf/black-forest-labs/flux-1-schnell";
+  const trimmedPrompt = prompt.length > 2000 ? prompt.slice(0, 2000).trim() : prompt;
   let lastError: Error | null = null;
 
   for (let i = 0; i < credentials.length; i++) {
@@ -799,7 +800,7 @@ async function generateWithCloudflare(prompt: string): Promise<ImageResult> {
           Authorization: `Bearer ${apiToken}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ prompt, steps: 4 }),
+        body: JSON.stringify({ prompt: trimmedPrompt, steps: 4 }),
       });
 
       const contentType = (res.headers.get("content-type") || "").toLowerCase();
