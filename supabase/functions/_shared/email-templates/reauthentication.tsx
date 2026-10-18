@@ -52,7 +52,6 @@ const text = {
   margin: '0 0 25px',
 }
 const codeStyle = {
-  fontFamily: 'Courier, monospace',
   fontSize: '22px',
   fontWeight: 'bold' as const,
   fontFamily: "'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif",
