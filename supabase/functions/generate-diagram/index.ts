@@ -275,6 +275,10 @@ function buildExamImagePrompt(args: {
 }) {
   const basePrompt = normalizeReferenceText(args.prompt);
   const questionText = normalizeReferenceText(args.questionText);
+  const visualContext = `${args.topic || ""} ${args.subtopic || ""} ${args.visualType} ${basePrompt} ${questionText}`;
+  const useGeographicColor =
+    args.subject?.trim().toLowerCase() === "geography" ||
+    /\b(maps?|choropleth|topographic|weather map|location map)\b/i.test(visualContext);
 
   const labelRule =
     args.labelLetters.length > 0
@@ -282,6 +286,10 @@ function buildExamImagePrompt(args: {
           ", ",
         )}. Do NOT write the real names of those labelled parts next to the letters. The real names belong in the mark scheme only.`
       : "Use labels only if the prompt needs them. Keep labels short and readable.";
+
+  const colorRule = useGeographicColor
+    ? "Use restrained, exam-appropriate colour only where it helps distinguish geographic regions or map features. Keep outlines and labels black or dark grey, with a white background. Do not use decorative or poster-like colours."
+    : "Use strict black-and-white or grayscale only. Do NOT use colour anywhere; keep the background white and all line art, shading, and labels black or grey.";
 
   return `
 Create ONE clean LGCSE ${args.subject || "school"} exam diagram as a normal AI-generated image.
@@ -304,12 +312,12 @@ Hard requirements:
 - Do NOT make a reusable template.
 - Match the exact requested diagram.
 - White background.
-- Black or dark grey exam-paper line art.
+- ${colorRule}
 - Large centred diagram.
 - Readable on a phone screen.
 - Simple school-exam style.
 - Use clear arrows or leader lines where useful.
-- No colourful poster design.
+- No decorative poster design.
 - No 3D realistic photos.
 - No cartoons.
 - No watermark, logo, signature, border, or decoration.
