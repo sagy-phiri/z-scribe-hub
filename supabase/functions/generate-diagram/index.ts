@@ -2,6 +2,7 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { buildCloudflareDiagramPrompt } from "./cloudflare-prompt.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -796,22 +797,7 @@ async function generateWithCloudflare(prompt: string): Promise<ImageResult> {
   }
 
   const model = "@cf/black-forest-labs/flux-1-schnell";
-  const diagramRequest = prompt.match(/(?:^|\n)Diagram request:\s*([\s\S]*?)(?=\nHard requirements:|$)/i);
-  const cleanDescription = (
-    diagramRequest?.[1] ??
-    prompt
-      .replace(/^\s*Create ONE clean[^\n]*\n/i, "")
-      .replace(/(?:^|\n)Question text, if available:\s*[\s\S]*?(?=\nDiagram request:|$)/i, "\n")
-      .replace(/^\s*(?:Subject|Topic|Subtopic|Visual type):[^\n]*\n/gim, "")
-      .replace(/(?:^|\n)Hard requirements:\s*[\s\S]*$/i, "")
-      .replace(/(?:^|\n)Output one clean educational diagram only\.?\s*$/i, "")
-      .replace(/^\s*Diagram request:\s*/i, "")
-  ).trim();
-  const labelInstructions = prompt.match(/The question asks for letter labels\.[^\n]*/i)?.[0];
-  const descriptionWithLabels = [cleanDescription, labelInstructions].filter(Boolean).join(" ");
-  const examStyle =
-    "Black and white line art diagram on a pure solid white background. Cambridge IGCSE exam paper style, clean monochrome 2D black ink line drawing, minimalist scientific textbook illustration, high contrast solid black lines, no color, no 3D rendering, no shading, no gradient, no greyscale, vector line art style.";
-  const fluxPrompt = `${examStyle} Diagram showing: ${descriptionWithLabels}`.slice(0, 1800);
+  const fluxPrompt = buildCloudflareDiagramPrompt(prompt);
   let lastError: Error | null = null;
 
   for (let i = 0; i < credentials.length; i++) {
