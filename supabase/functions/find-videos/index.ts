@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { buildVideoCoverage } from "./coverage.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -62,12 +63,7 @@ Deno.serve(async (req) => {
       // Autonomous mode: rotate to a random subject that has syllabus points, weighted to ones with few videos.
       const { data: pts } = await admin.from("syllabus_content_points").select("subject_key").eq("is_active", true).limit(5000);
       const { data: all } = await admin.from("subtopic_videos").select("subject_key").limit(10000);
-      const counts = new Map<string, number>();
-      for (const p of pts ?? []) {
-        const k = ["physics", "chemistry"].includes(p.subject_key) ? "physicalScience" : p.subject_key;
-        if (!counts.has(k)) counts.set(k, 0);
-      }
-      for (const v of all ?? []) if (counts.has(v.subject_key)) counts.set(v.subject_key, counts.get(v.subject_key)! + 1);
+      const counts = buildVideoCoverage(pts ?? [], all ?? []);
       const sorted = [...counts.entries()].sort((a, b) => a[1] - b[1]).slice(0, 5);
       if (!sorted.length) return json({ added: 0, processed: [], remaining: 0 });
       subjectKey = sorted[Math.floor(Math.random() * sorted.length)][0];
@@ -78,11 +74,10 @@ Deno.serve(async (req) => {
     const batch = Math.min(Math.max(Number(body.batch) || 4, 1), 8);
     if (!subjectKey) return json({ error: "Pick a subject first." }, 400);
 
-    const keys = subjectKey === "physicalScience" ? ["physicalScience", "physics", "chemistry"] : [subjectKey];
     const { data: points } = await admin
       .from("syllabus_content_points")
       .select("topic_id, subtopic")
-      .in("subject_key", keys)
+      .eq("subject_key", subjectKey)
       .eq("is_active", true)
       .limit(2000);
     const { data: vids } = await admin
