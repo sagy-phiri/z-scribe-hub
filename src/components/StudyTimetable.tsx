@@ -184,9 +184,9 @@ const StudyTimetable = () => {
                             <p className="text-[10px] font-semibold tabular-nums text-muted-foreground">{formatTime(entry.start_time)}–{formatTime(entry.end_time)}</p>
                             <p className="mt-1 text-xs font-semibold leading-snug text-foreground">{subject?.name || entry.subject_key}</p>
                             {entry.notes && <p className="mt-1 line-clamp-3 text-[10px] leading-snug text-muted-foreground">{entry.notes}</p>}
-                            <button onClick={() => void deleteEntry(entry.id)} aria-label={`Remove ${subject?.name || entry.subject_key} block`} title="Remove block" className="absolute right-1 top-1 hidden rounded-sm bg-background/80 p-1 text-muted-foreground hover:text-destructive group-hover:block focus:block">
+                            <Button variant="ghost" size="icon" onClick={() => void deleteEntry(entry.id)} aria-label={`Remove ${subject?.name || entry.subject_key} block`} title="Remove block" className="mt-2 h-9 w-9 bg-background/80 text-muted-foreground hover:text-destructive">
                               <Trash2 className="h-3 w-3" />
-                            </button>
+                            </Button>
                           </article>
                         );
                       })}

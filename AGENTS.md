@@ -6,3 +6,4 @@
 - Passkey enrolment is optional: `PasskeyGate` offers setup after sign-in and honors a per-account skip choice, while capping device sessions at 30 days; keep auth/recovery routes in its open list.
 - Missing question figures are drawn once by `generate-diagram` figure mode (prompt built server-side from the stored question) and saved back onto the question row.
 - Cloudflare diagram prompts use the function-local pure prompt builder so physical-subject extraction and label-safe length limits can be tested without calling an image provider.
+- Autonomous video coverage preserves exact syllabus subject keys in its function-local helper so Physics and Chemistry libraries stay independent and testable.
