@@ -20,6 +20,17 @@ function section(prompt: string, name: string, next: string): string {
   return prompt.match(new RegExp(`(?:^|\\n)${name}:\\s*([\\s\\S]*?)(?=\\n${next}:|$)`, "i"))?.[1]?.trim() || "";
 }
 
+/** Remove narrative actors and answer tasks without losing the apparatus or experiment. */
+function physicalDescription(value: string): string {
+  return tidy(value
+    .replace(/(?:[,;:]\s*|\s+and\s+)(?:calculate|explain|state|describe|identify|suggest|answer)\b.*$/i, "")
+    .replace(/\s+(?:while|where|as)\s+(?:a |an |the )?(?:student|teacher|farmer|boy|girl)\b.*$/i, "")
+    .replace(/\b(?:a |an |the )?(?:student|teacher|farmer|boy|girl)\s+(?:used|uses|using)\s+to\b/gi, "used to")
+    .replace(/\s+by\s+(?:a |an |the )?(?:student|teacher|farmer|boy|girl)\b/gi, "")
+    .replace(/\b(?:a |an |the )?(?:student|teacher|farmer|boy|girl)\s+/gi, "")
+    .replace(/\s*\b(?:decorative background|background scenery|watermark|poster)\b.*$/i, ""));
+}
+
 /** Extract physical content only; question stories and mark-scheme prose are not image subjects. */
 export function extractCloudflareFigureSubject(prompt: string): string {
   const request = section(prompt, "Diagram request", "Hard requirements");
@@ -30,13 +41,13 @@ export function extractCloudflareFigureSubject(prompt: string): string {
   const descriptions = parts.flatMap((part) => {
     const match = part.match(DEPICTS) || part.match(DIRECT);
     if (!match?.[1]) return [];
-    const subject = tidy(match[1]).replace(/\s+(?:while|where|as)\s+(?:a |an |the )?(?:student|teacher|farmer|boy|girl)\b.*$/i, "");
-    return subject && !NARRATIVE.test(subject) ? [subject] : [];
+    const subject = physicalDescription(match[1]);
+    return subject ? [subject] : [];
   });
   const details = parts.filter((part) => !NARRATIVE.test(part) && PHYSICAL_DETAIL.test(part)
     && !DEPICTS.test(part) && !DIRECT.test(part)
     && !/^(?:Draw the figure this exam|Use labels only|The question asks|Put ONLY|Do NOT|Use clear)/i.test(part));
-  const fallback = sentences(source).filter((part) => !NARRATIVE.test(part)
+  const fallback = sentences(`${source}\n${question}`).filter((part) => !NARRATIVE.test(part)
     && !/^(?:Draw the figure this exam|No question text|Output one|Use labels only)/i.test(part));
   const selected = descriptions.length ? [...descriptions, ...details] : fallback;
   return [...new Set(selected)].join(" ").trim() || "the physical apparatus or structure referenced by the question, without any people or scenery";

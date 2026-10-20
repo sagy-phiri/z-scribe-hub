@@ -4,6 +4,18 @@ import { buildCloudflareDiagramPrompt, extractCloudflareFigureSubject, CLOUDFLAR
 const wrap = (question: string, request: string, labels = "") => `Question text, if available:\n${question}\nDiagram request:\n${request}\nHard requirements:\n${labels}`;
 
 describe("Cloudflare physical figure extraction", () => {
+  it.each([
+    ["Fig. 3.1 shows the apparatus a student used to investigate photosynthesis.", "apparatus used to investigate photosynthesis"],
+    ["The diagram shows apparatus used by a student to collect oxygen.", "apparatus used to collect oxygen"],
+    ["Fig. 1 shows a student heating a beaker over a Bunsen burner.", "heating a beaker over a Bunsen burner"],
+    ["The figure shows a circuit with a battery and resistor; identify the resistor.", "circuit with a battery and resistor"],
+    ["Fig. 2 shows a device used to identify gases.", "device used to identify gases"],
+  ])("keeps the actual physical subject from %s", (question, expected) => {
+    const result = extractCloudflareFigureSubject(wrap(question, "Draw the figure this exam question refers to."));
+    expect(result).toContain(expected);
+    expect(result).not.toMatch(/student|teacher|physical apparatus or structure referenced/);
+  });
+
   it("extracts the depicted cross-section without the character story or answer task", () => {
     const result = extractCloudflareFigureSubject(wrap(
       "Thabo is a student visiting a village. Fig. 2.1 shows a cross-section of a kidney. Identify the part labelled A.",
