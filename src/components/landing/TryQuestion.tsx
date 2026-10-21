@@ -63,7 +63,7 @@ const TryQuestion = ({ onStart }: { onStart: () => void }) => {
               <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /> <span><b>Missing:</b> {p}</span>
             </div>
           ))}
-          <div className="rounded-xl bg-primary/10 p-3 text-sm"><StudentText text={result.feedback} /></div>
+          <div className="rounded-xl bg-primary/10 p-3 text-sm"><StudentText>{result.feedback}</StudentText></div>
           {result.modelAnswer && <p className="text-xs text-muted-foreground"><b>Model answer:</b> {result.modelAnswer}</p>}
           <div className="flex flex-wrap gap-2">
             <Button onClick={onStart}>Practise this subtopic free</Button>
