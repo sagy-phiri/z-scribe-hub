@@ -37,6 +37,9 @@ const HeroMockup = () => (
   >
     <div className="absolute -inset-6 rounded-[2.5rem] bg-gradient-to-br from-primary/30 to-glow-accent/20 blur-3xl" />
     <div className="relative space-y-3 rounded-3xl border border-border/50 bg-card/80 p-5 shadow-2xl backdrop-blur-xl">
+      <span className="absolute -top-3 right-4 rounded-full border border-border/60 bg-background px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+        Example screen · sample data
+      </span>
       <div className="flex items-center gap-4">
         <div className="relative h-20 w-20">
           <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
@@ -49,9 +52,9 @@ const HeroMockup = () => (
           <span className="absolute inset-0 flex items-center justify-center font-heading text-xl font-bold">74</span>
         </div>
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">Exam readiness</p>
-          <p className="text-sm font-semibold">On track for a B</p>
-          <p className="text-[11px] text-stat-green">+12 this week</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">Exam readiness (example)</p>
+          <p className="text-sm font-semibold">Your score builds as you practise</p>
+          <p className="text-[11px] text-muted-foreground">Illustrative numbers, not a real student</p>
         </div>
       </div>
       <div className="rounded-2xl bg-secondary/50 p-3">
