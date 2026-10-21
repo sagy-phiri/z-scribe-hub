@@ -1223,6 +1223,24 @@ export type Database = {
         }
         Relationships: []
       }
+      demo_mark_attempts: {
+        Row: {
+          created_at: string
+          id: number
+          ip_hash: string
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          ip_hash: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          ip_hash?: string
+        }
+        Relationships: []
+      }
       diagram_images: {
         Row: {
           created_at: string
