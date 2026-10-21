@@ -7,3 +7,4 @@
 - Missing question figures are drawn once by `generate-diagram` figure mode (prompt built server-side from the stored question) and saved back onto the question row.
 - Cloudflare diagram prompts use the function-local pure prompt builder so physical-subject extraction and label-safe length limits can be tested without calling an image provider.
 - Autonomous video coverage preserves exact syllabus subject keys in its function-local helper so Physics and Chemistry libraries stay independent and testable.
+- The public landing demo is marked by `mark-assessment` demo mode: fixed server-side question, AI-only (no keyword fallback), hashed-IP rate limit, answers never stored.
