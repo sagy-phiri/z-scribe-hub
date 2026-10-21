@@ -90,11 +90,42 @@ Return JSON: {"results":[{"ref":number,"awarded":number,"matched":[mark-scheme p
   }
 }
 
+const DEMO_PART = {
+  id: "demo-digestion", command_word: "Define", question_text: "Define the term digestion.", marks: 2,
+  mark_scheme: [
+    "Breakdown of large, insoluble food molecules",
+    "into small, soluble molecules that can be absorbed",
+  ],
+  model_answer: "Digestion is the breakdown of large, insoluble food molecules into small, soluble molecules that can be absorbed into the blood.",
+  common_mistakes: ["Saying only 'breaking down food' without mentioning molecules becoming small and soluble"],
+};
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
     const body = await req.json().catch(() => ({}));
+
+    // Public landing-page demo: fixed server-side question, AI marking only, nothing about the answer is stored.
+    if (body.demo === true) {
+      const answer = String(body.answer ?? "").slice(0, 600);
+      if (answer.trim().length < 3) return json(400, { error: "Please type an answer first." });
+      const ip = (req.headers.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("zs-demo:" + ip));
+      const ipHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      const { count } = await admin.from("demo_mark_attempts").select("id", { count: "exact", head: true })
+        .eq("ip_hash", ipHash).gte("created_at", since);
+      if ((count ?? 0) >= 10) return json(429, { error: "You've tried the demo a lot this hour. Create a free account to keep practising." });
+      await admin.from("demo_mark_attempts").insert({ ip_hash: ipHash });
+      await admin.from("demo_mark_attempts").delete().lt("created_at", new Date(Date.now() - 86400000).toISOString());
+      const part = DEMO_PART;
+      const ai = await aiMark("", [part], { [part.id]: answer });
+      const r = ai?.[part.id];
+      if (!r) return json(503, { error: "The AI examiner is unavailable right now, so we couldn't mark this. Please try again in a minute." });
+      return json(200, { ok: true, markedBy: "ai", ...r });
+    }
+
     const assessmentId: string = body.assessmentId;
     const answers: Record<string, string> = body.answers ?? {};
     if (!assessmentId) return json(400, { error: "assessmentId required" });
