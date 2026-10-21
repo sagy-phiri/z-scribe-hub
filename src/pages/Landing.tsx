@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { subjects } from "@/data/subjects";
 import { syllabi } from "@/data/syllabi";
+import TryQuestion from "@/components/landing/TryQuestion";
 
 const fade = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true } };
 
@@ -37,6 +38,9 @@ const HeroMockup = () => (
   >
     <div className="absolute -inset-6 rounded-[2.5rem] bg-gradient-to-br from-primary/30 to-glow-accent/20 blur-3xl" />
     <div className="relative space-y-3 rounded-3xl border border-border/50 bg-card/80 p-5 shadow-2xl backdrop-blur-xl">
+      <span className="absolute -top-3 right-4 rounded-full border border-border/60 bg-background px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+        Example screen · sample data
+      </span>
       <div className="flex items-center gap-4">
         <div className="relative h-20 w-20">
           <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
@@ -49,9 +53,9 @@ const HeroMockup = () => (
           <span className="absolute inset-0 flex items-center justify-center font-heading text-xl font-bold">74</span>
         </div>
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">Exam readiness</p>
-          <p className="text-sm font-semibold">On track for a B</p>
-          <p className="text-[11px] text-stat-green">+12 this week</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">Exam readiness (example)</p>
+          <p className="text-sm font-semibold">Your score builds as you practise</p>
+          <p className="text-[11px] text-muted-foreground">Illustrative numbers, not a real student</p>
         </div>
       </div>
       <div className="rounded-2xl bg-secondary/50 p-3">
@@ -114,8 +118,8 @@ const Landing = () => {
             <div className="mx-auto flex max-w-md flex-col gap-3 sm:flex-row lg:mx-0">
               <Button size="lg" onClick={go}>Start studying free <ArrowRight className="h-4 w-4" /></Button>
               <Button size="lg" variant="outline"
-                onClick={() => document.getElementById("method")?.scrollIntoView({ behavior: "smooth" })}>
-                See how it works
+                onClick={() => document.getElementById("try")?.scrollIntoView({ behavior: "smooth" })}>
+                Try a question — no sign-up
               </Button>
             </div>
             <div className="mt-8 flex items-center justify-center gap-6 text-xs text-muted-foreground lg:justify-start">
@@ -139,11 +143,22 @@ const Landing = () => {
           </motion.div>
         </section>
 
+        {/* TRY IT */}
+        <section id="try" className="mx-auto max-w-3xl px-5 pt-20">
+          <motion.div {...fade} className="mb-8 text-center">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-primary">Try it now</p>
+            <h2 className="font-heading text-3xl font-bold md:text-4xl">Answer a real LGCSE-style question</h2>
+            <p className="mt-2 text-muted-foreground">No account needed. See how marks are awarded for meaning, not memorised wording.</p>
+          </motion.div>
+          <TryQuestion onStart={go} />
+        </section>
+
         {/* METHOD */}
         <section id="method" className="mx-auto max-w-6xl px-5 py-20">
           <motion.div {...fade} className="mb-12 text-center">
             <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-primary">The method</p>
-            <h2 className="font-heading text-3xl font-bold md:text-5xl">How top students study.<br />Now automatic.</h2>
+            <h2 className="font-heading text-3xl font-bold md:text-5xl">What you do inside Z-Scribe</h2>
+            <p className="mt-3 text-muted-foreground">Pick a subject → open a subtopic → read the summary → answer 5 questions → read the examiner feedback.</p>
           </motion.div>
           <div className="relative grid gap-4 md:grid-cols-4">
             <div className="absolute left-0 right-0 top-8 hidden h-px bg-gradient-to-r from-transparent via-primary/40 to-transparent md:block" />
@@ -175,11 +190,12 @@ const Landing = () => {
               <div className="mt-6 max-w-md space-y-2 text-sm">
                 <div className="ml-auto w-fit rounded-2xl rounded-br-sm bg-primary px-4 py-2 text-primary-foreground">Why does a leaf need stomata?</div>
                 <div className="w-fit rounded-2xl rounded-bl-sm bg-secondary px-4 py-2">They let CO₂ in for photosynthesis and let O₂ and water vapour out. Want a quick question on it?</div>
+                <p className="text-[11px] text-muted-foreground">Example conversation</p>
               </div>
             </motion.div>
             {[
               { icon: Camera, t: "Snap & solve", d: "Photograph any question for a worked solution." },
-              { icon: BarChart3, t: "Exam readiness score", d: "See exactly how ready you are, subject by subject." },
+              { icon: BarChart3, t: "Progress tracking", d: "See your accuracy and weak subtopics, subject by subject." },
               { icon: FileText, t: "Mock exam papers", d: "Full timed papers, marked like the real thing." },
               { icon: Sparkles, t: "Smart summaries", d: "Every subtopic, with a hook, key ideas and exam tips." },
             ].map((f, i) => (
@@ -205,6 +221,18 @@ const Landing = () => {
               <span className="font-semibold text-foreground">Rethabile Phiri</span> · Founder, a Mosotho student
             </figcaption>
           </motion.figure>
+        </section>
+
+        {/* STUDENT STORIES */}
+        <section className="mx-auto max-w-3xl px-5 pb-20 text-center">
+          <h2 className="mb-3 font-heading text-2xl font-bold md:text-3xl">Student stories</h2>
+          <p className="mx-auto max-w-xl text-sm text-muted-foreground">
+            Z-Scribe is new, so we only share real stories from students who agree to be featured — no made-up reviews.
+            Using Z-Scribe? We'd love to hear how it's helping you.
+          </p>
+          <Button variant="outline" className="mt-5" asChild>
+            <a href="mailto:saggyphiri@outlook.com?subject=My%20Z-Scribe%20story">Share your story</a>
+          </Button>
         </section>
 
         {/* SIGN-UP HELP */}
