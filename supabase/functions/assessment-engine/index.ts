@@ -15,6 +15,7 @@ const json = (s: number, b: unknown) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 import { ollamaJson, ollamaModel } from "../_shared/ollama.ts";
+import { geminiAvailable, geminiJson } from "../_shared/gemini.ts";
 const MODEL = ollamaModel();
 
 // Live pipeline monitor context (set per job).
@@ -35,17 +36,33 @@ function subjectRules(subject: string): string {
   return "Use the precise terminology and conventions of this subject's LGCSE syllabus.";
 }
 
+const LAST_AI = { provider: "ollama", model: MODEL };
+
 async function ai(system: string, user: string): Promise<any> {
   const sys = `${system}\nSubject conventions: ${subjectRules(LIVE?.job?.subject ?? "")}`;
   await live({ current_stage: "waiting_for_ollama", current_prompt: `SYSTEM:\n${sys}\n\nUSER:\n${user}`, current_output: null });
+  let out: any;
   try {
-    const out = await ollamaJson(sys, user);
-    await live({ current_stage: "evaluating", current_output: JSON.stringify(out, null, 2).slice(0, 20000) });
-    return out;
+    out = await ollamaJson(sys, user);
+    LAST_AI.provider = "ollama"; LAST_AI.model = MODEL;
   } catch (e) {
-    await live({ current_stage: "error", current_output: `Error: ${(e as Error).message}` });
-    throw e;
+    if (!geminiAvailable()) {
+      await live({ current_stage: "error", current_output: `Error: ${(e as Error).message}` });
+      throw e;
+    }
+    console.warn("Ollama failed, falling back to Gemini:", (e as Error).message);
+    await live({ current_stage: "waiting_for_gemini", current_output: null });
+    try {
+      const g = await geminiJson(sys, user);
+      out = g.data;
+      LAST_AI.provider = "gemini"; LAST_AI.model = g.model;
+    } catch (ge) {
+      await live({ current_stage: "error", current_output: `Error: ${(ge as Error).message}` });
+      throw ge;
+    }
   }
+  await live({ current_stage: "evaluating", current_output: JSON.stringify(out, null, 2).slice(0, 20000) });
+  return out;
 }
 
 // --- BLUEPRINT ---
@@ -152,9 +169,9 @@ Return JSON:
     examiner_notes: ax.examiner_notes ?? null,
     common_misconceptions: bp.common_misconceptions ?? [],
     revision_advice: ax.revision_advice ?? null,
-    metadata: { blueprint_id: bp.id },
+    metadata: { blueprint_id: bp.id, provider: LAST_AI.provider, model: LAST_AI.model },
     status: "pending_qa",
-    generated_by_model: MODEL,
+    generated_by_model: `${LAST_AI.provider}:${LAST_AI.model}`,
   }).select().single();
   if (error) throw error;
 

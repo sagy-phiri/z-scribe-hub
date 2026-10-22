@@ -1,0 +1,66 @@
+// Gemini backup provider: rotates through all configured keys on 429/quota/auth errors.
+import { parseJson } from "./ollama.ts";
+
+const KEY_NAMES = [
+  "GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3",
+  "Gemini_API_Key", "Gemini_API_Key_2", "Gemini_API_Key_3",
+  "Gemini_API_KEY", "Gemini_API_KEY_2", "Gemini_API_KEY_3",
+  "GERMINI_API_KEY", "GERMINI_API_KEY_2", "GERMINI_API_KEY_3",
+  "Germini_API_KEY", "Germini_API_KEY_2", "Germini_API_KEY_3",
+  "GOOGLE_API_KEY",
+];
+export const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
+
+export function geminiKeys(): string[] {
+  const out: string[] = [];
+  for (const n of KEY_NAMES) {
+    const v = Deno.env.get(n)?.trim();
+    if (v && !out.includes(v)) out.push(v);
+  }
+  return out;
+}
+export const geminiAvailable = () => geminiKeys().length > 0;
+
+export async function geminiJson<T = any>(system: string, user: string): Promise<{ data: T; model: string }> {
+  const keys = geminiKeys();
+  if (!keys.length) throw new Error("No Gemini API key configured");
+  let lastErr = "";
+  for (const model of GEMINI_MODELS) {
+    for (let i = 0; i < keys.length; i++) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 90_000);
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(keys[i])}`,
+          {
+            method: "POST",
+            signal: ctrl.signal,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: `${system}\n\nReply with VALID JSON ONLY.` }] },
+              contents: [{ role: "user", parts: [{ text: user }] }],
+              generationConfig: { responseMimeType: "application/json", temperature: 0.6 },
+            }),
+          },
+        );
+        const raw = await res.text();
+        if (!res.ok) {
+          lastErr = `Gemini ${model} key#${i + 1}: ${res.status} ${raw.slice(0, 160)}`;
+          console.warn(lastErr);
+          if (res.status === 404) break; // model unavailable → next model
+          continue; // 429/403/401/5xx → next key
+        }
+        const body = JSON.parse(raw);
+        const text = body?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "";
+        const data = parseJson<T>(text);
+        if (data === null) { lastErr = `Gemini ${model}: invalid JSON`; continue; }
+        return { data, model };
+      } catch (e) {
+        lastErr = `Gemini ${model} key#${i + 1}: ${(e as Error).message}`;
+      } finally {
+        clearTimeout(t);
+      }
+    }
+  }
+  throw new Error(`All Gemini keys failed — ${lastErr}`);
+}
