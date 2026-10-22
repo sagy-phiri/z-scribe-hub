@@ -25,6 +25,8 @@ type LiveState = {
 const STAGE_LABEL: Record<string, string> = {
   preparing_prompt: "Preparing prompt",
   waiting_for_ollama: "Waiting for Ollama",
+  waiting_for_gemini: "Generating via Gemini (Ollama backup)",
+  gemini_backup: "Gemini active (Ollama backup)",
   evaluating: "Evaluating",
   saving: "Saving",
   idle: "Idle",
@@ -58,7 +60,7 @@ export default function PipelineMonitor() {
   };
 
   const stage = s?.current_stage ?? "idle";
-  const active = !!s?.running && ["preparing_prompt", "waiting_for_ollama", "evaluating", "saving"].includes(stage);
+  const active = !!s?.running && ["preparing_prompt", "waiting_for_ollama", "waiting_for_gemini", "gemini_backup", "evaluating", "saving"].includes(stage);
   const offline = stage === "waiting_for_ollama_connection" || stage === "error";
 
   return (
