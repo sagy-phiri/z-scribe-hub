@@ -788,6 +788,22 @@ async function generateWithCloudflare(prompt: string): Promise<ImageResult> {
       accountId: Deno.env.get("CLOUDFLARE_ACCOUNT_ID2"),
       apiToken: Deno.env.get("CLOUDFLARE_AI_IMAGE_GENERATOR2"),
     },
+    {
+      accountId: Deno.env.get("CLOUDFLARE_ID3"),
+      apiToken: Deno.env.get("CLOUDFLARE_IMAGE_GENERATOR_API_3"),
+    },
+    {
+      accountId: Deno.env.get("CLOUDFLARE_ID4"),
+      apiToken: Deno.env.get("CLOUDFLARE_IMAGE_GENERATOR_API_4"),
+    },
+    {
+      accountId: Deno.env.get("CLOUDFLARE_ID5"),
+      apiToken: Deno.env.get("CLOUDFLARE_IMAGE_GENERATOR_API_5"),
+    },
+    {
+      accountId: Deno.env.get("CLOUDFLARE_ID6"),
+      apiToken: Deno.env.get("CLOUDFLARE_IMAGE_GENERATOR_API_6"),
+    },
   ].filter((credential): credential is CloudflareCredential => Boolean(credential.accountId && credential.apiToken));
 
   if (credentials.length === 0) {
