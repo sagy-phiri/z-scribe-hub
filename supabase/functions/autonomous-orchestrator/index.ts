@@ -44,6 +44,13 @@ Deno.serve(async (req) => {
       const vids = call("find-videos", { action: "tick" })
         .catch((e) => console.error("videos tick failed", e));
       const figs = call("generate-diagram", { batchMissingFigures: true, limit: 5 })
+        .then(async (res: any) => {
+          // Once no figures are missing, re-review existing ones and regenerate the bad ones.
+          if (res?.processed === 0) {
+            await call("generate-diagram", { reviewExistingFigures: true, limit: 3 })
+              .catch((e) => console.error("figure review tick failed", e));
+          }
+        })
         .catch((e) => console.error("figures tick failed", e));
       // deno-lint-ignore no-explicit-any
       (globalThis as any).EdgeRuntime?.waitUntil?.(Promise.all([sum, vids, figs]));
