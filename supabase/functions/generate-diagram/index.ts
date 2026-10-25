@@ -46,6 +46,8 @@ type RequestBody = {
   /** Student-safe mode: draw the missing figure for one stored question. */
   figureFor?: { table?: string; id?: string };
   batchMissingFigures?: boolean;
+  /** Re-check existing figures with Gemini vision and regenerate the ones that don't fit. */
+  reviewExistingFigures?: boolean;
   monitorFigures?: boolean;
   limit?: number;
   excludeIds?: string[];
@@ -1573,6 +1575,50 @@ serve(async (req) => {
         },
         generated: generatedSample.map(viewItem),
         pending: pendingSample.map(viewItem),
+      });
+    }
+
+    if (body.reviewExistingFigures) {
+      const batchLimit = Math.max(1, Math.min(5, Math.floor(Number(body.limit) || 3)));
+      const withImages = (await readFigureCandidates(admin))
+        .filter((item) => item.imageUrl && !isBadImageUrl(item.imageUrl))
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .slice(0, batchLimit);
+      const priority = [...AUTO_IMAGE_PROVIDERS];
+      const enabledMap = await getEnabledProviderMap(admin);
+      const items: any[] = [];
+
+      for (const candidate of withImages) {
+        try {
+          const res = await fetch(candidate.imageUrl!);
+          if (!res.ok) throw new Error(`Could not download existing figure: ${res.status}`);
+          const mimeType = res.headers.get("content-type") || "image/jpeg";
+          const base64 = bytesToBase64(new Uint8Array(await res.arrayBuffer()));
+          const labelLetters = getFinalLabelLetters({ explicitLetters: [], prompt: candidate.visualPrompt || "", questionText: candidate.text });
+          const verdict = await verifyDiagramFit({ imageBase64: base64, mimeType, candidate, labelLetters });
+
+          if (verdict.suitable) {
+            items.push({ id: candidate.id, table: candidate.table, title: candidate.title, subject: candidate.subject, status: "kept", reason: verdict.reason });
+            continue;
+          }
+
+          const result = await createStoredFigure({ admin, user, authHeader, supabaseUrl, serviceRoleKey, priority, enabledMap, candidate });
+          items.push({
+            id: candidate.id, table: candidate.table, title: candidate.title, subject: candidate.subject,
+            status: "regenerated", rejectedBecause: verdict.reason, imageUrl: result.imageUrl,
+            provider: result.provider, attempts: result.attempts,
+          });
+        } catch (error) {
+          items.push({ id: candidate.id, table: candidate.table, title: candidate.title, status: "failed", error: error instanceof Error ? error.message : String(error) });
+        }
+      }
+
+      return json(200, {
+        reviewed: items.length,
+        kept: items.filter((i) => i.status === "kept").length,
+        regenerated: items.filter((i) => i.status === "regenerated").length,
+        failed: items.filter((i) => i.status === "failed").length,
+        items,
       });
     }
 
