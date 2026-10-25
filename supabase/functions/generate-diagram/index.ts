@@ -1584,10 +1584,21 @@ serve(async (req) => {
 
     if (body.reviewExistingFigures) {
       const batchLimit = Math.max(1, Math.min(5, Math.floor(Number(body.limit) || 3)));
-      const withImages = (await readFigureCandidates(admin))
-        .filter((item) => item.imageUrl && !isBadImageUrl(item.imageUrl))
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-        .slice(0, batchLimit);
+      const existing = (await readFigureCandidates(admin))
+        .filter((item) => item.imageUrl && !isBadImageUrl(item.imageUrl));
+      // Rotate through the catalogue hourly so every figure gets reviewed over time,
+      // instead of re-checking the same oldest few on every tick.
+      const hourSeed = Math.floor(Date.now() / 3_600_000);
+      const spin = (s: string) => {
+        let h = 0;
+        for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+        return h;
+      };
+      const withImages = existing
+        .map((item) => ({ item, k: spin(`${item.id}:${hourSeed}`) }))
+        .sort((a, b) => a.k - b.k)
+        .slice(0, batchLimit)
+        .map((x) => x.item);
       const priority = [...AUTO_IMAGE_PROVIDERS];
       const enabledMap = await getEnabledProviderMap(admin);
       const items: any[] = [];
