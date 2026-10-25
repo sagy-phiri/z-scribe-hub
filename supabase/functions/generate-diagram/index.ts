@@ -1344,6 +1344,8 @@ async function createStoredFigure(args: {
   priority: string[];
   enabledMap: Map<string, boolean>;
   candidate: FigureCandidate;
+  /** Skip the diagram cache (used when re-reviewing an existing bad figure). */
+  skipCache?: boolean;
 }) {
   const { candidate, admin } = args;
   const prompt = candidate.visualPrompt || `Draw the figure this exam question refers to, as a clean LGCSE exam-paper diagram:\n${candidate.text.slice(0, 2500)}`;
@@ -1358,11 +1360,13 @@ async function createStoredFigure(args: {
     labelLetters,
   });
   const hash = await sha256(`${candidate.subject}|${candidate.topic}|${candidate.subtopic}|ai_image|${finalPrompt}`.toLowerCase());
-  const { data: cached } = await admin
-    .from("diagram_images")
-    .select("image_url,provider")
-    .eq("prompt_hash", hash)
-    .maybeSingle();
+  const { data: cached } = args.skipCache
+    ? { data: null }
+    : await admin
+      .from("diagram_images")
+      .select("image_url,provider")
+      .eq("prompt_hash", hash)
+      .maybeSingle();
 
   let imageUrl = cached?.image_url && !isBadImageUrl(cached.image_url) ? cached.image_url : "";
   let provider = cached?.provider || "cache";
@@ -1602,7 +1606,7 @@ serve(async (req) => {
             continue;
           }
 
-          const result = await createStoredFigure({ admin, user, authHeader, supabaseUrl, serviceRoleKey, priority, enabledMap, candidate });
+          const result = await createStoredFigure({ admin, user, authHeader, supabaseUrl, serviceRoleKey, priority, enabledMap, candidate, skipCache: true });
           items.push({
             id: candidate.id, table: candidate.table, title: candidate.title, subject: candidate.subject,
             status: "regenerated", rejectedBecause: verdict.reason, imageUrl: result.imageUrl,
