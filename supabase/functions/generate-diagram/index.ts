@@ -1304,6 +1304,35 @@ async function readFigureCandidates(admin: AdminClient, missingOnly = false): Pr
   return candidates;
 }
 
+type DiagramVerdict = { suitable: boolean; reason: string };
+
+// Gemini vision check: does the generated diagram actually match the question?
+async function verifyDiagramFit(args: {
+  imageBase64: string;
+  mimeType: string;
+  candidate: FigureCandidate;
+  labelLetters: string[];
+}): Promise<DiagramVerdict> {
+  if (!geminiAvailable()) return { suitable: true, reason: "no verifier configured" };
+  try {
+    const labelNote = args.labelLetters.length
+      ? `The diagram must show ONLY the letter labels ${args.labelLetters.join(", ")} pointing at the correct parts.`
+      : "Any labels must be correct and relevant.";
+    const { data } = await geminiImageJson<DiagramVerdict>(
+      "You are a strict LGCSE exam-paper diagram reviewer. Decide whether a generated diagram is good enough to print in an exam paper for the given question.",
+      `Subject: ${args.candidate.subject || "unknown"}\nTopic: ${args.candidate.topic || "unknown"}\n\nQuestion text:\n${args.candidate.text.slice(0, 1500)}\n\n${labelNote}\n\nReject the image if it: shows the wrong subject matter or apparatus, is a generic/decorative picture unrelated to the question, contains people or scenery, has garbled or wrong labels, is a photo/3D render instead of a clean line diagram, or is blank/unreadable. Approve only if a student could genuinely answer the question using this figure.\n\nReply JSON: {"suitable": true|false, "reason": "one short sentence"}`,
+      args.imageBase64,
+      args.mimeType,
+    );
+    return { suitable: Boolean(data?.suitable), reason: clean(data?.reason) || "no reason given" };
+  } catch (e) {
+    console.warn("Diagram verification failed, accepting image:", e instanceof Error ? e.message : e);
+    return { suitable: true, reason: "verifier unavailable" };
+  }
+}
+
+const MAX_FIGURE_ATTEMPTS = 3;
+
 async function createStoredFigure(args: {
   admin: AdminClient;
   user: { id: string };
@@ -1336,25 +1365,62 @@ async function createStoredFigure(args: {
   let imageUrl = cached?.image_url && !isBadImageUrl(cached.image_url) ? cached.image_url : "";
   let provider = cached?.provider || "cache";
   let model = "";
+  let attempts = 0;
+  let verdict: DiagramVerdict | null = null;
 
   if (!imageUrl) {
-    const image = await generateAiImage({
-      prompt: finalPrompt,
-      priority: args.priority,
-      enabledMap: args.enabledMap,
-      supabaseUrl: args.supabaseUrl,
-      serviceRoleKey: args.serviceRoleKey,
-      authHeader: args.authHeader,
-      subject: candidate.subject || null,
-      topic: candidate.topic || null,
-      subtopic: candidate.subtopic || null,
-      questionText: candidate.text,
-      labelLetters,
-      admin,
+    // Generate → verify with Gemini vision → retry with feedback until it fits the question.
+    let best: { image: ImageResult; verdict: DiagramVerdict } | null = null;
+    let lastRejection = "";
+
+    for (let attempt = 1; attempt <= MAX_FIGURE_ATTEMPTS; attempt++) {
+      attempts = attempt;
+      const attemptPrompt = lastRejection
+        ? `${finalPrompt}\n\nA previous version of this diagram was rejected because: ${lastRejection}. Draw it again and fix exactly that problem.`
+        : finalPrompt;
+
+      const image = await generateAiImage({
+        prompt: attemptPrompt,
+        priority: args.priority,
+        enabledMap: args.enabledMap,
+        supabaseUrl: args.supabaseUrl,
+        serviceRoleKey: args.serviceRoleKey,
+        authHeader: args.authHeader,
+        subject: candidate.subject || null,
+        topic: candidate.topic || null,
+        subtopic: candidate.subtopic || null,
+        questionText: candidate.text,
+        labelLetters,
+        admin,
+      });
+
+      const check = await verifyDiagramFit({
+        imageBase64: image.base64,
+        mimeType: image.mimeType,
+        candidate,
+        labelLetters,
+      });
+
+      if (check.suitable) {
+        best = { image, verdict: check };
+        break;
+      }
+
+      console.warn(`Figure attempt ${attempt} rejected for ${candidate.id}: ${check.reason}`);
+      lastRejection = check.reason;
+      if (!best) best = { image, verdict: check };
+    }
+
+    if (!best) throw new Error("Image generation produced no result.");
+    verdict = best.verdict;
+    imageUrl = await uploadBase64Image({
+      supabase: admin,
+      base64: best.image.base64,
+      mimeType: best.image.mimeType,
+      hash: attempts > 1 ? `${hash}-a${attempts}` : hash,
     });
-    imageUrl = await uploadBase64Image({ supabase: admin, base64: image.base64, mimeType: image.mimeType, hash });
-    provider = image.provider;
-    model = image.model;
+    provider = best.image.provider;
+    model = best.image.model;
 
     const { error: cacheError } = await admin.from("diagram_images").upsert({
       prompt_hash: hash,
@@ -1378,7 +1444,7 @@ async function createStoredFigure(args: {
   const { error: updateError } = await admin.from(candidate.table).update({ [candidate.imageCol]: imageUrl }).eq("id", candidate.id);
   if (updateError) throw new Error(`Image generated but question update failed: ${updateError.message}`);
 
-  return { imageUrl, provider, model, prompt };
+  return { imageUrl, provider, model, prompt, attempts, verdict };
 }
 
 serve(async (req) => {
