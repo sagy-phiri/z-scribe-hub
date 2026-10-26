@@ -13,3 +13,22 @@ export function buildVideoCoverage(
   }
   return counts;
 }
+
+export const videoPlacementKey = (topic: string, subtopic: string) =>
+  `${topic.toLowerCase().replace(/[^a-z0-9]/g, "")}|${subtopic.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "")}`;
+
+export function videoSearchQueries(subject: string, name: string, topic: string, subtopic: string): string[] {
+  return subject === "mathematics"
+    ? [`Cognito IGCSE maths ${subtopic}`, `IGCSE Study Buddy maths ${subtopic}`]
+    : [`${name} ${topic} ${subtopic} IGCSE explained`];
+}
+
+export function isPreferredVideoSource(subject: string, author: string): boolean {
+  if (subject !== "mathematics") return true;
+  const name = author.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return name === "cognito" || name === "cognitoedu" || name === "igcsestudybuddy";
+}
+
+export function remainingVideoSubtopics(work: { count: number; added: number }[], target: number): number {
+  return work.filter((item) => item.count + item.added < target).length;
+}
