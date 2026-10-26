@@ -46,7 +46,8 @@ Deno.serve(async (req) => {
       const figs = call("generate-diagram", { batchMissingFigures: true, limit: 5 })
         .then(async (res: any) => {
           // Once no figures are missing, re-review existing ones and regenerate the bad ones.
-          if (res?.processed === 0) {
+          // call() returns { status, body }, so the count lives on res.body.processed.
+          if (res?.body?.processed === 0) {
             await call("generate-diagram", { reviewExistingFigures: true, limit: 3 })
               .catch((e) => console.error("figure review tick failed", e));
           }
