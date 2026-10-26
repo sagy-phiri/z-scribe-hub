@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useExaminerLiveRefresh } from "@/hooks/useExaminerLiveRefresh";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -37,6 +38,11 @@ const STAGE_LABEL: Record<string, string> = {
 export default function PipelineMonitor() {
   const [s, setS] = useState<LiveState | null>(null);
 
+  useExaminerLiveRefresh(async () => {
+    const { data } = await supabase.from("autonomous_engine_state").select("*").eq("id", 1).maybeSingle();
+    if (data) setS(data as unknown as LiveState);
+  });
+
   useEffect(() => {
     const fetchState = () =>
       supabase.from("autonomous_engine_state").select("*").eq("id", 1).maybeSingle()
@@ -56,7 +62,10 @@ export default function PipelineMonitor() {
       .eq("id", 1);
     if (error) return toast.error("Couldn't change continuous mode", { description: error.message });
     toast.success(on ? "Continuous mode on — the engine will keep generating" : "Continuous mode off");
-    if (on) supabase.functions.invoke("autonomous-orchestrator", { body: {} }).catch(() => {});
+    if (on) {
+      const { data, error: startError } = await supabase.functions.invoke("autonomous-orchestrator", { body: {} });
+      if (startError || data?.ok === false) toast.error("Could not start now. The scheduled tick will retry.");
+    }
   };
 
   const stage = s?.current_stage ?? "idle";
@@ -91,8 +100,8 @@ export default function PipelineMonitor() {
         {s?.paused_reason && <p className="text-xs text-muted-foreground">{s.paused_reason}</p>}
         <Tabs defaultValue="output">
           <TabsList>
-            <TabsTrigger value="prompt">Prompt sent to Ollama</TabsTrigger>
-            <TabsTrigger value="output">Ollama output</TabsTrigger>
+            <TabsTrigger value="prompt">Examiner prompt</TabsTrigger>
+            <TabsTrigger value="output">AI output</TabsTrigger>
           </TabsList>
           <TabsContent value="prompt">
             <pre className="max-h-80 overflow-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap break-words">{s?.current_prompt || "No prompt yet."}</pre>
@@ -103,7 +112,7 @@ export default function PipelineMonitor() {
             </pre>
           </TabsContent>
         </Tabs>
-        {s?.last_completed_at && <p className="text-xs text-muted-foreground">Last question saved {new Date(s.last_completed_at).toLocaleString()}</p>}
+        {s?.last_completed_at && <p className="text-xs text-muted-foreground">Last assessment checked {new Date(s.last_completed_at).toLocaleString()}</p>}
       </CardContent>
     </Card>
   );

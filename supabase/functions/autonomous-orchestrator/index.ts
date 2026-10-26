@@ -8,7 +8,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { ollamaHealth } from "../_shared/ollama.ts";
 import { geminiAvailable } from "../_shared/gemini.ts";
-import { pickNextSubjectJob } from "../_shared/autonomous-queue.ts";
+
 
 const corsHeaders = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const json = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -77,44 +77,8 @@ Deno.serve(async (req) => {
       return json(200, { ok: true, skipped: "ollama unavailable", reason: health.message, health });
     }
 
-    const { data: pendingJobs } = await admin
-      .from("question_generation_jobs")
-      .select("id, subject, created_at, priority")
-      .eq("status", "pending")
-      .order("created_at", { ascending: true })
-      .limit(200);
-
-    const selectedQueueSubject = pickNextSubjectJob((pendingJobs ?? []).map((job: any) => ({
-      id: String(job.id),
-      subject: String(job.subject ?? "unknown"),
-      created_at: String(job.created_at ?? new Date().toISOString()),
-      priority: Number(job.priority ?? 0),
-    })))?.subject ?? "";
-
-    const configured = (state.autonomous_subject_key ?? "__ALL__") as string;
-
-    // Subject selection: an explicit request wins, otherwise rotate across every
-    // subject that has active syllabus content points (all subjects, not just Biology).
-    let subject = requestedSubject && requestedSubject !== "__ALL__"
-      ? requestedSubject
-      : selectedQueueSubject || (configured !== "__ALL__" ? configured : "");
-    let rotationIndex = state.rotation_index ?? 0;
-    if (!subject) {
-      if (configured && configured !== "__ALL__") {
-        subject = configured;
-      } else {
-        const { data: cps } = await admin
-          .from("syllabus_content_points")
-          .select("subject_key")
-          .eq("is_active", true)
-          .limit(5000);
-        const allSubjects = Array.from(new Set((cps ?? []).map((r: any) => r.subject_key).filter(Boolean))).sort();
-        if (allSubjects.length) {
-          rotationIndex = (rotationIndex + 1) % allSubjects.length;
-          subject = allSubjects[rotationIndex];
-        }
-      }
-    }
+    // Display filters never pin the background engine to one subject.
+    const subject = requestedSubject && requestedSubject !== "__ALL__" ? requestedSubject : "";
 
     // Reset daily counter if new day
     const today = new Date().toISOString().slice(0, 10);
@@ -130,75 +94,21 @@ Deno.serve(async (req) => {
 
     const results: any[] = [];
 
-    // 1) Ingestion tick
-    const ingest = await call("ingest-syllabus-chunked", { action: "process", limit: 1 });
-    results.push({ ingest: ingest.body });
-    processed += 1;
-
-    // 2) Coverage top-up: weighted prioritisation — pick objectives with the lowest
-    //    coverage_score first, then lowest approved_count, then oldest updated coverage.
-    //    Priority score inversely proportional to coverage so scarce topics jump the queue.
-    // Skip the expensive top-up scan when the queue already has plenty of work.
-    const queueFull = (pendingJobs?.length ?? 0) >= 30 && !requestedTopic;
-    const { data: needy } = queueFull ? { data: "skip" } : await admin.rpc("compute_ai_mode");
-    if (needy === "full" && (continuous || processed < state.daily_job_budget)) {
-      let cpQuery = admin
-        .from("syllabus_content_points")
-        .select("id, subject_key, topic_id, subtopic, coverage_target, syllabus_coverage:syllabus_coverage!left(approved_count, coverage_score, updated_at)")
-        .eq("is_active", true);
-      if (subject) cpQuery = cpQuery.eq("subject_key", subject);
-      if (requestedTopic) cpQuery = cpQuery.eq("topic_id", requestedTopic);
-      const { data: lowCov } = await cpQuery.limit(400);
-
-      // Skip objectives that already have an open job.
-      const ids = (lowCov ?? []).map((r: any) => r.id);
-      const openSet = new Set<string>();
-      for (let i = 0; i < ids.length; i += 200) {
-        const { data: open } = await admin.from("question_generation_jobs")
-          .select("content_point_id").in("content_point_id", ids.slice(i, i + 200)).in("status", ["pending", "running", "processing"]);
-        (open ?? []).forEach((o: any) => openSet.add(o.content_point_id));
-      }
-
-      const byTopic = new Map<string, any[]>();
-      for (const r of lowCov ?? []) {
-        const cov = Array.isArray(r.syllabus_coverage) ? r.syllabus_coverage[0] : r.syllabus_coverage;
-        const approved = cov?.approved_count ?? 0;
-        const target = r.coverage_target ?? 3;
-        if (approved >= target || openSet.has(r.id)) continue;
-        const c = Number(cov?.coverage_score ?? 0);
-        const weight = (1 - c) * 100 + Math.max(0, target - approved) * 20;
-        const key = `${r.subject_key}::${r.topic_id}`;
-        const arr = byTopic.get(key) ?? [];
-        arr.push({ ...r, approved, cov: c, weight });
-        byTopic.set(key, arr);
-      }
-      const topicQueues = Array.from(byTopic.values()).map((arr) =>
-        arr.sort((a, b) => b.weight - a.weight || a.approved - b.approved));
-      topicQueues.sort((a, b) => b[0].weight - a[0].weight || Math.random() - 0.5);
-
-      const picks: any[] = [];
-      const want = requestedTopic ? 3 : 6;
-      while (picks.length < want && topicQueues.some((q) => q.length)) {
-        for (const q of topicQueues) {
-          if (picks.length >= want) break;
-          const next = q.shift();
-          if (next) picks.push(next);
-        }
-      }
-      if (picks.length) {
-        await admin.from("question_generation_jobs").insert(picks.map((cp) => ({
-          content_point_id: cp.id, subject: cp.subject_key, topic: cp.topic_id,
-          subtopic: cp.subtopic, target_count: 1, stage: "blueprint",
-          priority: Math.min(100, Math.max(1, Math.round(cp.weight / 2))) + (requestedTopic ? 50 : 0),
-        })));
-      }
-      results.push({ enqueued: picks.map((p) => `${p.topic_id}/${p.subtopic}`) });
+    // The scheduled heartbeat handles ingestion; chained question ticks stay light.
+    if (!body.chained) {
+      const ingest = await call("ingest-syllabus-chunked", { action: "process", limit: 1 });
+      results.push({ ingest: ingest.body });
     }
+
+    const { data: enqueued, error: queueError } = await admin.rpc("enqueue_assessment_jobs", {
+      p_subject: subject || null, p_topic: requestedTopic || null, p_limit: 6,
+    });
+    if (queueError) throw queueError;
+    results.push({ enqueued });
 
     await admin.from("autonomous_engine_state").update({
       last_tick_at: new Date().toISOString(),
       jobs_processed_today: processed + 1,
-      rotation_index: rotationIndex,
       updated_at: new Date().toISOString(),
     }).eq("id", 1);
 
@@ -210,11 +120,15 @@ Deno.serve(async (req) => {
       const eng = await call("assessment-engine", { limit: 1, ...(subject ? { subject } : {}), ...(requestedTopic ? { topic: requestedTopic } : {}) })
         .catch((e) => ({ status: 0, body: String(e) }));
       if (!chain) return;
+      if (eng.body?.processed === 0 && !enqueued) {
+        await admin.from("autonomous_engine_state").update({ current_stage: "idle", paused_reason: "Targets reached or another job is still running" }).eq("id", 1);
+        return; // the scheduled heartbeat retries; never spin on an empty queue
+      }
       if (continuous && Math.random() < 0.2) {
         await call("assessment-improve", { limit: 1 }).catch(() => {});
       }
       // Back off harder after a failure (timeout / rate limit).
-      const failed = eng.status !== 200;
+      const failed = eng.status !== 200 || eng.body?.ok === false || eng.body?.results?.some((r: any) => r.error);
       await new Promise((r) => setTimeout(r, failed ? 30000 : 5000));
       const { data: s2 } = await admin.from("autonomous_engine_state").select("running, continuous_generation").eq("id", 1).single();
       if (!s2?.running || !s2?.continuous_generation) return;

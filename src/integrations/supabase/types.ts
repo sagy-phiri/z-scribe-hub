@@ -451,6 +451,13 @@ export type Database = {
             foreignKeyName: "assessment_blueprints_content_point_id_fkey"
             columns: ["content_point_id"]
             isOneToOne: false
+            referencedRelation: "question_objective_coverage"
+            referencedColumns: ["content_point_id"]
+          },
+          {
+            foreignKeyName: "assessment_blueprints_content_point_id_fkey"
+            columns: ["content_point_id"]
+            isOneToOne: false
             referencedRelation: "syllabus_content_points"
             referencedColumns: ["id"]
           },
@@ -569,6 +576,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "assessment_blueprints"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assessment_objects_content_point_id_fkey"
+            columns: ["content_point_id"]
+            isOneToOne: false
+            referencedRelation: "question_objective_coverage"
+            referencedColumns: ["content_point_id"]
           },
           {
             foreignKeyName: "assessment_objects_content_point_id_fkey"
@@ -1681,6 +1695,13 @@ export type Database = {
             foreignKeyName: "question_generation_jobs_content_point_id_fkey"
             columns: ["content_point_id"]
             isOneToOne: false
+            referencedRelation: "question_objective_coverage"
+            referencedColumns: ["content_point_id"]
+          },
+          {
+            foreignKeyName: "question_generation_jobs_content_point_id_fkey"
+            columns: ["content_point_id"]
+            isOneToOne: false
             referencedRelation: "syllabus_content_points"
             referencedColumns: ["id"]
           },
@@ -2227,6 +2248,13 @@ export type Database = {
           visual_types?: Json
         }
         Relationships: [
+          {
+            foreignKeyName: "syllabus_coverage_content_point_id_fkey"
+            columns: ["content_point_id"]
+            isOneToOne: true
+            referencedRelation: "question_objective_coverage"
+            referencedColumns: ["content_point_id"]
+          },
           {
             foreignKeyName: "syllabus_coverage_content_point_id_fkey"
             columns: ["content_point_id"]
@@ -2921,11 +2949,56 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      question_objective_coverage: {
+        Row: {
+          approved_count: number | null
+          assessments_count: number | null
+          content_point_id: string | null
+          questions_count: number | null
+          reserved_count: number | null
+          subject_key: string | null
+          subtopic: string | null
+          target_count: number | null
+          topic_id: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       accept_buddy_invite: { Args: { p_code: string }; Returns: Json }
       auto_flag_assessments: { Args: never; Returns: Json }
+      claim_assessment_job: {
+        Args: { p_subject?: string; p_topic?: string }
+        Returns: {
+          attempts: number
+          claimed_at: string | null
+          claimed_by: string | null
+          completed_at: string | null
+          content_point_id: string
+          created_at: string
+          difficulty_mix: Json | null
+          id: string
+          job_kind: string
+          last_error: string | null
+          last_run_at: string | null
+          payload: Json
+          priority: number
+          quality_score: number | null
+          stage: string
+          status: string
+          subject: string
+          subtopic: string | null
+          target_count: number
+          topic: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "question_generation_jobs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       claim_question_jobs: {
         Args: { p_limit?: number; p_worker?: string }
         Returns: {
@@ -2968,6 +3041,10 @@ export type Database = {
         Returns: boolean
       }
       email_queue_dispatch: { Args: never; Returns: undefined }
+      enqueue_assessment_jobs: {
+        Args: { p_limit?: number; p_subject?: string; p_topic?: string }
+        Returns: number
+      }
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
         Returns: number
@@ -3025,6 +3102,7 @@ export type Database = {
       }
       get_pilot_stats: { Args: { school: string }; Returns: Json }
       get_progress_overview: { Args: never; Returns: Json }
+      get_question_heatmap: { Args: { p_subject?: string }; Returns: Json }
       get_student_mastery: {
         Args: { p_subject?: string; p_user_id: string }
         Returns: {

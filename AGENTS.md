@@ -1,4 +1,6 @@
 # Project architecture rules
+- Autonomous assessment targets count individual question parts against active objective coverage targets; queue claims are atomic and background scope is independent of admin display filters.
+- Examiner views use a shared live-refresh hook with debounced change events and visibility-aware polling so coverage works without realtime publication support.
 
 - Render all learner-facing generated text through `StudentText`; one formatter prevents inconsistent maths and science notation.
 - Use `src/data/subjects.ts` as the canonical frontend subject catalogue; admin coverage tools must not maintain a smaller hardcoded list.

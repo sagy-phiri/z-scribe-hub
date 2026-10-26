@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useExaminerLiveRefresh } from "@/hooks/useExaminerLiveRefresh";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -41,6 +42,11 @@ export default function ExaminerReport({ selectedSubject }: { selectedSubject?: 
       setLoading(false);
     })();
   }, [subject, reloadKey]);
+
+  useExaminerLiveRefresh(async () => {
+    const { data, error } = await supabase.rpc("get_examiner_report", { p_subject: subject });
+    if (!error && data) setReport(data as unknown as Report);
+  });
 
   const stat = (label: string, value: string | number, sub?: string) => (
     <div className="rounded-lg border bg-card/50 p-3">

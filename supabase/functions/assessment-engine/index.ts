@@ -16,6 +16,7 @@ const json = (s: number, b: unknown) =>
 
 import { ollamaJson, ollamaModel } from "../_shared/ollama.ts";
 import { geminiAvailable, geminiJson } from "../_shared/gemini.ts";
+import { boundedQuestionChain, remainingQuestionSlots } from "./question-target.ts";
 const MODEL = ollamaModel();
 
 // Live pipeline monitor context (set per job).
@@ -80,10 +81,10 @@ Skill: ${cp.skill_type ?? "any"}  Command hint: ${cp.command_word ?? "any"}
 Vocabulary: ${JSON.stringify(cp.vocabulary ?? [])}
 Tier: ${cp.tier ?? "core"}
 
-Available command words (choose 2-5 forming a natural progression):
+Available command words (choose up to ${job.target_count} forming a natural progression):
 ${cwList}
 
-Design ONE assessment blueprint that mimics a real Cambridge / ECoL exam question. Return JSON:
+Plan at most ${job.target_count} question parts. Design ONE assessment blueprint that mimics a real Cambridge / ECoL exam question. Return JSON:
 {
   "assessment_objectives": ["Knowledge","Application","Analysis"],
   "skill_level": "recall|understanding|application|analysis|evaluation|practical",
@@ -121,6 +122,10 @@ Design ONE assessment blueprint that mimics a real Cambridge / ECoL exam questio
 
 // --- ASSESSMENT ---
 async function buildAssessment(admin: any, job: any, cp: any, bp: any) {
+  const { data: coverage, error: coverageError } = await admin.from("question_objective_coverage").select("target_count,reserved_count").eq("content_point_id", cp.id).single();
+  if (coverageError) throw coverageError;
+  const remaining = remainingQuestionSlots(coverage.target_count, coverage.reserved_count);
+  if (!remaining) return null;
   const sys = `You are a senior LGCSE Chief Examiner. Using the blueprint, produce a COMPLETE exam assessment: scenario + dependent question chain + mark scheme. Reply JSON ONLY.`;
   const usr = `Blueprint:
 ${JSON.stringify(bp, null, 2)}
@@ -132,6 +137,7 @@ Subtopic: ${job.subtopic}
 
 Write the assessment. Rules:
 - Begin with a REALISTIC scenario of type "${bp.scenario_type}" — invent data/table/figure captions if the blueprint calls for visuals (describe them; do not draw).
+- Produce at most ${remaining} question parts, with no missing prerequisites.
 - Then the question chain — each part uses its planned command word and depends on the previous part(s).
 - Mark scheme must list specific mark-worthy points (one per mark).
 - Include accepted synonyms/keywords for a lenient marker.
@@ -152,7 +158,8 @@ Return JSON:
 }`;
   const ax = await ai(sys, usr);
 
-  const questions = Array.isArray(ax.questions) ? ax.questions : [];
+  const questions = boundedQuestionChain(Array.isArray(ax.questions) ? ax.questions : [], remaining);
+  if (!questions.length || questions.some((q: any) => !q.question_text?.trim())) throw new Error("AI returned no usable questions");
   const totalMarks = questions.reduce((n: number, q: any) => n + (Number(q.marks) || 0), 0);
 
   const { data: ao, error } = await admin.from("assessment_objects").insert({
@@ -191,7 +198,11 @@ Return JSON:
     skill_level: q.skill_level ?? null,
     common_mistakes: q.common_mistakes ?? [],
   }));
-  if (qRows.length) await admin.from("assessment_questions").insert(qRows);
+  const { error: questionError } = await admin.from("assessment_questions").insert(qRows);
+  if (questionError) {
+    await admin.from("assessment_objects").update({ status: "rejected" }).eq("id", ao.id);
+    throw questionError;
+  }
   await admin.from("assessment_blueprints").update({ status: "used" }).eq("id", bp.id);
   return ao;
 }
@@ -242,43 +253,23 @@ Deno.serve(async (req) => {
     if (mode !== "full") return json(200, { ok: true, skipped: true, reason: `mode=${mode}` });
 
     const body = req.body ? await req.json().catch(() => ({})) : {};
-    const limit = Math.min(body.limit ?? 1, 3);
     const subject = typeof body.subject === "string" ? body.subject.trim() : "";
 
-    // Pull pending jobs — prioritise HIGH priority number first (higher = more needy),
-    // then oldest.
-    let jobsQuery = admin.from("question_generation_jobs")
-      .select("*, cp:syllabus_content_points!inner(*)")
-      .eq("status", "pending")
-      .in("stage", ["blueprint", "assess", "qa"])
-      .order("priority", { ascending: false })
-      .order("created_at", { ascending: true })
-      .limit(40);
-    if (subject) jobsQuery = jobsQuery.eq("subject", subject);
     const topic = typeof body.topic === "string" ? body.topic.trim() : "";
-    if (topic) jobsQuery = jobsQuery.eq("topic", topic);
-    const { data: pool } = await jobsQuery;
-
-    if (!pool?.length) return json(200, { ok: true, processed: 0, message: "no pending jobs" });
-
-    // Topic round-robin: prefer jobs whose topic differs from the last one processed,
-    // and never take two jobs from the same topic in one call.
-    const { data: st } = await admin.from("autonomous_engine_state").select("current_topic").eq("id", 1).maybeSingle();
-    const lastTopic = st?.current_topic ?? null;
+    const { data: claimed, error: claimError } = await admin.rpc("claim_assessment_job", {
+      p_subject: subject || null, p_topic: topic || null,
+    });
+    if (claimError) throw claimError;
+    if (!claimed?.length) return json(200, { ok: true, processed: 0, message: "No eligible jobs or a worker is already running" });
     const jobs: any[] = [];
-    const used = new Set<string>();
-    const ordered = [...pool.filter((j: any) => j.topic !== lastTopic), ...pool.filter((j: any) => j.topic === lastTopic)];
-    for (const j of ordered) {
-      if (jobs.length >= limit) break;
-      if (used.has(j.topic)) continue;
-      used.add(j.topic); jobs.push(j);
+    for (const job of claimed) {
+      const { data: cp, error: cpError } = await admin.from("syllabus_content_points").select("*").eq("id", job.content_point_id).single();
+      if (cpError) throw cpError;
+      jobs.push({ ...job, cp });
     }
 
     const results: any[] = [];
     for (const job of jobs) {
-      await admin.from("question_generation_jobs").update({
-        status: "running", attempts: job.attempts + 1, last_run_at: new Date().toISOString(),
-      }).eq("id", job.id);
       LIVE = { admin, job };
       await live({
         current_subject: job.subject, current_topic: job.topic, current_subtopic: job.subtopic,
@@ -291,7 +282,7 @@ Deno.serve(async (req) => {
         if (stage === "blueprint") {
           const bp = await buildBlueprint(admin, job, job.cp);
           await admin.from("question_generation_jobs").update({
-            status: "pending", stage: "assess", payload: { blueprint_id: bp.id },
+            status: "pending", attempts: 0, stage: "assess", payload: { blueprint_id: bp.id },
           }).eq("id", job.id);
           results.push({ id: job.id, stage: "blueprint→assess", blueprint_id: bp.id });
         } else if (stage === "assess") {
@@ -299,8 +290,13 @@ Deno.serve(async (req) => {
           const { data: bp } = await admin.from("assessment_blueprints").select("*").eq("id", bpId).maybeSingle();
           if (!bp) throw new Error("blueprint missing");
           const ao = await buildAssessment(admin, job, job.cp, bp);
+          if (!ao) {
+            await admin.from("question_generation_jobs").update({ status: "done", completed_at: new Date().toISOString() }).eq("id", job.id);
+            results.push({ id: job.id, skipped: "target reached" });
+            continue;
+          }
           await admin.from("question_generation_jobs").update({
-            status: "pending", stage: "qa", payload: { ...job.payload, assessment_id: ao.id },
+            status: "pending", attempts: 0, stage: "qa", payload: { ...job.payload, assessment_id: ao.id },
           }).eq("id", job.id);
           results.push({ id: job.id, stage: "assess→qa", assessment_id: ao.id });
         } else if (stage === "qa") {
@@ -317,7 +313,7 @@ Deno.serve(async (req) => {
         }
       } catch (e) {
         const err = (e as Error).message;
-        const fatal = job.attempts + 1 >= 3;
+        const fatal = job.attempts >= 3;
         await admin.from("question_generation_jobs").update({
           status: fatal ? "failed" : "pending", last_error: err,
         }).eq("id", job.id);
@@ -325,6 +321,7 @@ Deno.serve(async (req) => {
       }
     }
 
+    await live({ current_stage: results.some((r) => r.error) ? "error" : "idle" });
     return json(200, { ok: true, processed: jobs.length, results });
   } catch (e) {
     console.error(e);
