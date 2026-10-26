@@ -1,4 +1,5 @@
 # Monitoring fixes
+- [ ] Match Questions Studio directly to Summary/Visuals Studio: selector bar, simple actions, preview/mark scheme and compact autopilot; verify signed-in controls and phone layout.
 - [x] Simplify Questions Studio into focused generation, coverage and library views matching the app; advanced settings collapsed, existing authoring/publish handlers preserved. Signed-in tabs and phone layout checked without overflow or runtime errors; 13 existing rules tests passed.
 - [x] Add split dark terminal, persistent autonomous scope, live coverage/queue, 125 official Cambridge outcome headings and assessment audit previews; 16 tests, signed-in target selection and legacy save/QA/export/reload/publish verified. Maths ingested targets are already reached; fresh generation not observed. Token streaming is unavailable in the current engine.
 - [ ] Verify complete current LGCSE coded outcomes and map official Cambridge outcomes to generated assessments; blocked by conflicting supplied LGCSE edition/paper references and unverified official-to-ingested mappings.
