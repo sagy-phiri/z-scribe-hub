@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useExaminerLiveRefresh } from "@/hooks/useExaminerLiveRefresh";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import LivingLayout from "@/components/LivingLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -80,7 +81,7 @@ export default function AdminExaminer() {
         .select("id,subject,topic,subtopic,title,status,difficulty,total_marks,qa_score,created_at")
         .order("created_at", { ascending: false })
         .limit(20);
-      const [{ data: st }, jobs, cov, ass] = await Promise.all([
+      const [stateResult, jobs, cov, ass] = await Promise.all([
         supabase.from("autonomous_engine_state").select("*").eq("id", 1).maybeSingle(),
         all ? jobsQuery : jobsQuery.eq("subject", selectedSubject),
         all ? covQuery : covQuery.eq("subject", selectedSubject),
@@ -88,9 +89,11 @@ export default function AdminExaminer() {
       ]);
 
 
+      for (const result of [stateResult, jobs, cov, ass]) { if (result.error) throw result.error; }
+      const st = stateResult.data;
       if (st) {
         setState(st as any);
-        setBudgetInput(String((st as any).daily_job_budget ?? 40));
+        setBudgetInput((value) => value || String((st as any).daily_job_budget ?? 40));
       }
 
       // Aggregate job stats
@@ -135,12 +138,7 @@ export default function AdminExaminer() {
     }
   }, [selectedSubject]);
 
-  // Initialise the subject picker from saved engine state once, on mount.
-  useEffect(() => {
-    if (adminLoading || !isSuperAdmin) return;
-    supabase.from("autonomous_engine_state").select("autonomous_subject_key").eq("id", 1).maybeSingle()
-      .then(({ data }) => { if (data?.autonomous_subject_key) setSelectedSubject(data.autonomous_subject_key); });
-  }, [adminLoading, isSuperAdmin]);
+  useExaminerLiveRefresh(load, !adminLoading && isSuperAdmin);
 
   useEffect(() => {
     if (!adminLoading && isSuperAdmin) load();
@@ -198,14 +196,7 @@ export default function AdminExaminer() {
     }
   };
 
-  const selectSubject = async (subject: string) => {
-    setSelectedSubject(subject);
-    const { error } = await supabase
-      .from("autonomous_engine_state")
-      .update({ autonomous_subject_key: subject, updated_at: new Date().toISOString() })
-      .eq("id", 1);
-    if (error) toast.error(`Could not save background subject: ${error.message}`);
-  };
+  const selectSubject = (subject: string) => setSelectedSubject(subject);
 
   if (adminLoading) return <LivingLayout><div className="p-8 text-center">Loading…</div></LivingLayout>;
   if (!isSuperAdmin) return <LivingLayout><div className="p-8 text-center">Admins only.</div></LivingLayout>;
@@ -279,7 +270,7 @@ export default function AdminExaminer() {
                 <SelectValue placeholder="Choose subject" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL_SUBJECTS}>All subjects (rotating)</SelectItem>
+                <SelectItem value={ALL_SUBJECTS}>All subjects</SelectItem>
                 {EXAMINER_SUBJECTS.map(({ key, name }) => (
                   <SelectItem key={key} value={key}>{name}</SelectItem>
                 ))}
