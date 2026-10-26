@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { buildVideoCoverage } from "./coverage.ts";
+import { buildVideoCoverage, videoPlacementKey, videoSearchQueries, isPreferredVideoSource, remainingVideoSubtopics, matchesVideoSubtopic } from "./coverage.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -14,7 +14,7 @@ const norm = (v: string) => (v || "").toLowerCase().replace(/&/g, "and").replace
 async function searchYouTube(query: string): Promise<{ id: string; title: string }[]> {
   const res = await fetch(
     `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&hl=en&gl=ZA`,
-    { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36", "Accept-Language": "en" } },
+    { signal: AbortSignal.timeout(10000), headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36", "Accept-Language": "en" } },
   );
   if (!res.ok) return [];
   const html = await res.text();
@@ -32,7 +32,7 @@ async function searchYouTube(query: string): Promise<{ id: string; title: string
 
 async function oembed(id: string) {
   try {
-    const r = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${id}&format=json`);
+    const r = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${id}&format=json`, { signal: AbortSignal.timeout(5000) });
     if (!r.ok) return null;
     return (await r.json()) as { title: string; author_name: string };
   } catch {
@@ -62,33 +62,39 @@ Deno.serve(async (req) => {
     if (body.action === "tick") {
       // Autonomous mode: rotate to a random subject that has syllabus points, weighted to ones with few videos.
       const { data: pts } = await admin.from("syllabus_content_points").select("subject_key").eq("is_active", true).limit(5000);
-      const { data: all } = await admin.from("subtopic_videos").select("subject_key").limit(10000);
+      const { data: all } = await admin.from("subtopic_videos").select("subject_key").eq("is_active", true).limit(10000);
       const counts = buildVideoCoverage(pts ?? [], all ?? []);
       const sorted = [...counts.entries()].sort((a, b) => a[1] - b[1]).slice(0, 5);
       if (!sorted.length) return json({ added: 0, processed: [], remaining: 0 });
       subjectKey = sorted[Math.floor(Math.random() * sorted.length)][0];
       body.batch = 3;
     }
+    if (!subjectKey) return json({ error: "Pick a subject first." }, 400);
     const subjectName: string = body.subject_name || subjectKey.replace(/([a-z])([A-Z])/g, "$1 $2");
     const perSubtopic = Math.min(Math.max(Number(body.per_subtopic) || 3, 1), 5);
     const batch = Math.min(Math.max(Number(body.batch) || 4, 1), 8);
     if (!subjectKey) return json({ error: "Pick a subject first." }, 400);
 
-    const { data: points } = await admin
+    const { data: points, error: pointsError } = await admin
       .from("syllabus_content_points")
       .select("topic_id, subtopic")
       .eq("subject_key", subjectKey)
       .eq("is_active", true)
       .limit(2000);
-    const { data: vids } = await admin
+    const { data: vids, error: videosError } = await admin
       .from("subtopic_videos")
-      .select("topic_id, subtopic, youtube_id")
-      .eq("subject_key", subjectKey);
+      .select("topic_id, subtopic, youtube_id, is_active, source")
+      .eq("subject_key", subjectKey)
+      .limit(10000);
+    if (pointsError || videosError) throw pointsError || videosError;
+    if (!points?.length) return json({ error: "This subject has no active syllabus subtopics yet. Add its syllabus before searching." }, 400);
 
     const have = new Map<string, number>();
     const usedIds = new Set<string>();
     for (const v of vids ?? []) {
-      usedIds.add(v.youtube_id);
+      const placement = videoPlacementKey(v.topic_id, v.subtopic);
+      usedIds.add(`${placement}|${v.youtube_id}`);
+      if (!v.is_active || !isPreferredVideoSource(subjectKey, v.source || "")) continue;
       const k = `${norm(v.topic_id)}|${norm(v.subtopic)}`;
       have.set(k, (have.get(k) ?? 0) + 1);
     }
@@ -103,18 +109,29 @@ Deno.serve(async (req) => {
       if (c < perSubtopic) needy.push({ topic_id: p.topic_id, subtopic: p.subtopic, count: c });
     }
     needy.sort((a, b) => a.count - b.count);
-    const work = needy.slice(0, batch);
+    const excluded = new Set(Array.isArray(body.attempted) ? body.attempted : []);
+    const work = needy.filter((w) => !excluded.has(videoPlacementKey(w.topic_id, w.subtopic))).slice(0, batch);
 
     let added = 0;
-    const done: { subtopic: string; added: number }[] = [];
+    const done: { subtopic: string; added: number; key: string; warning?: string }[] = [];
     for (const w of work) {
-      const results = await searchYouTube(`${subjectName} ${w.subtopic} IGCSE explained`);
+      const key = videoPlacementKey(w.topic_id, w.subtopic);
+      let results: { id: string; title: string }[] = [];
+      try {
+        for (const query of videoSearchQueries(subjectKey, subjectName, w.topic_id, w.subtopic)) {
+          results.push(...await searchYouTube(query));
+        }
+      } catch {
+        done.push({ subtopic: w.subtopic, added: 0, key, warning: "YouTube search timed out; retry later." });
+        continue;
+      }
       let n = 0;
       for (const r of results) {
         if (w.count + n >= perSubtopic) break;
-        if (usedIds.has(r.id)) continue;
+        if (usedIds.has(`${key}|${r.id}`)) continue;
         const meta = await oembed(r.id);
-        if (!meta) continue;
+        if (!meta || !isPreferredVideoSource(subjectKey, meta.author_name || "")) continue;
+        if (subjectKey === "mathematics" && !matchesVideoSubtopic(w.subtopic, meta.title || r.title)) continue;
         const { error } = await admin.from("subtopic_videos").insert({
           subject_key: subjectKey,
           topic_id: w.topic_id,
@@ -127,11 +144,13 @@ Deno.serve(async (req) => {
           is_active: true,
           last_verified_at: new Date().toISOString(),
         });
-        if (!error) { usedIds.add(r.id); n++; added++; }
+        if (error) throw error;
+        usedIds.add(`${key}|${r.id}`); n++; added++;
       }
-      done.push({ subtopic: w.subtopic, added: n });
+      done.push({ subtopic: w.subtopic, added: n, key });
     }
-    return json({ subject: subjectKey, added, processed: done, remaining: Math.max(needy.length - work.length, 0) });
+    const remaining = remainingVideoSubtopics(needy.map((w) => ({ count: w.count, added: done.find((d) => d.key === videoPlacementKey(w.topic_id, w.subtopic))?.added ?? 0 })), perSubtopic);
+    return json({ subject: subjectKey, added, processed: done, remaining });
   } catch (e) {
     console.error("find-videos", e);
     return json({ error: "Video search failed. Please try again in a moment." }, 500);

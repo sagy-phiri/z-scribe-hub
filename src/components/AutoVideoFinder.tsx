@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { subjects } from "@/data/subjects";
 import { Button } from "@/components/ui/button";
@@ -14,30 +14,42 @@ const AutoVideoFinder = ({ onDone }: { onDone?: () => void }) => {
   const [remaining, setRemaining] = useState<number | null>(null);
   const [log, setLog] = useState<string[]>([]);
   const stopRef = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; stopRef.current = true; }; }, []);
 
   const run = async () => {
     if (!subject) return toast.error("Pick a subject first.");
     stopRef.current = false;
     setRunning(true); setAdded(0); setLog([]); setRemaining(null);
     let total = 0;
+    let left = 0;
+    const attempted = new Set<string>();
     try {
-      for (let i = 0; i < 60 && !stopRef.current; i++) {
+      for (let i = 0; i < 600 && !stopRef.current; i++) {
         const { data, error } = await supabase.functions.invoke("find-videos", {
-          body: { subject_key: subject, subject_name: subjects[subject]?.name, per_subtopic: Number(perSubtopic), batch: 4 },
+          body: { subject_key: subject, subject_name: subjects[subject]?.name, per_subtopic: Number(perSubtopic), batch: 1, attempted: [...attempted] },
         });
         if (error || data?.error) throw new Error(data?.error || "Video search failed. Please try again.");
+        if (!mounted.current) return;
+        if (!Array.isArray(data?.processed) || !Number.isFinite(data?.added) || !Number.isFinite(data?.remaining)) {
+          throw new Error("The video search returned an incomplete result. Please retry.");
+        }
         total += data.added;
+        left = data.remaining;
         setAdded(total);
-        setRemaining(data.remaining);
-        setLog((l) => [...data.processed.map((p: any) => `${p.subtopic}: +${p.added}`), ...l].slice(0, 40));
-        if (!data.processed.length || data.remaining === 0) break;
+        setRemaining(left);
+        for (const item of data.processed) if (item.key) attempted.add(item.key);
+        setLog((l) => [...data.processed.map((p: { subtopic: string; added: number; warning?: string }) => `${p.subtopic}: +${p.added}${p.warning ? ` · ${p.warning}` : ""}`), ...l].slice(0, 40));
+        onDone?.();
+        if (!data.processed.length || left === 0) break;
       }
-      toast.success(`Added ${total} new videos`);
-      onDone?.();
+      if (stopRef.current) toast.info(`Search stopped. ${total} videos added.`);
+      else if (left > 0) toast.info(`${total} videos added. ${left} subtopics still need matching clips; retry later.`);
+      else toast.success(`Added ${total} new videos`);
     } catch (e: any) {
       toast.error(e.message);
     } finally {
-      setRunning(false);
+      if (mounted.current) setRunning(false);
     }
   };
 
@@ -46,9 +58,10 @@ const AutoVideoFinder = ({ onDone }: { onDone?: () => void }) => {
       <div>
         <h3 className="text-lg font-heading font-bold text-foreground">Auto-find videos</h3>
         <p className="text-sm text-muted-foreground">
-          Searches YouTube for every subtopic that needs more clips, checks each one plays, and adds it.
+          Finds subtopic videos and verifies YouTube metadata before adding them.
         </p>
       </div>
+      {subject === "mathematics" && <p className="text-sm text-muted-foreground">Sources: Cognito IGCSE Maths · IGCSE Study Buddy</p>}
       <div className="flex flex-wrap gap-2">
         <Select value={subject} onValueChange={setSubject} disabled={running}>
           <SelectTrigger className="w-56"><SelectValue placeholder="Choose subject" /></SelectTrigger>
