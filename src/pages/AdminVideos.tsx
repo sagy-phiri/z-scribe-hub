@@ -207,13 +207,14 @@ const AdminVideos = () => {
     setVerifying(true);
 
     try {
-      const { data, error } = await supabase.functions.invoke("verify-videos", {
-        body: ids ? { ids } : {},
-      });
-
-      if (error || data?.error) throw new Error(data?.error || "Link verification failed. Please retry.");
-
-      toast.success(`Checked ${data.checked} — ${data.ok} available, ${data.broken} unavailable${data.retry ? `, ${data.retry} to retry` : ""}`);
+      const targets = ids ?? rows.map((row) => row.id);
+      const totals = { checked: 0, ok: 0, broken: 0, retry: 0 };
+      for (let i = 0; i < targets.length; i += 50) {
+        const { data, error } = await supabase.functions.invoke("verify-videos", { body: { ids: targets.slice(i, i + 50) } });
+        if (error || data?.error || !data) throw new Error(data?.error || "Link verification failed. Please retry.");
+        for (const key of ["checked", "ok", "broken", "retry"] as const) totals[key] += Number(data[key]) || 0;
+      }
+      toast.success(`Checked ${totals.checked} — ${totals.ok} available, ${totals.broken} unavailable${totals.retry ? `, ${totals.retry} to retry` : ""}`);
 
       load();
     } catch (e: any) {
@@ -378,7 +379,7 @@ const AdminVideos = () => {
               </p>
             </div>
 
-            <Button onClick={() => runVerification()} disabled={verifying} variant="outline">
+            <Button onClick={() => runVerification()} disabled={verifying || loading || rows.length === 0} variant="outline">
               {verifying ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}
               Verify all links
             </Button>

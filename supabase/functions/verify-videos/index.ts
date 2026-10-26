@@ -54,7 +54,8 @@ Deno.serve(async (req) => {
     const { ids } = (await req.json().catch(() => ({}))) as { ids?: string[] };
 
     let q = admin.from("subtopic_videos").select("id, youtube_id");
-    if (Array.isArray(ids) && ids.length > 0) q = q.in("id", ids);
+    if (Array.isArray(ids) && ids.length > 0) q = q.in("id", ids.slice(0, 50));
+    q = q.order("last_verified_at", { nullsFirst: true }).order("id").limit(50);
 
     const { data: rows, error } = await q;
     if (error) throw error;
@@ -71,7 +72,7 @@ Deno.serve(async (req) => {
             const url = `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${encodeURIComponent(
               r.youtube_id,
             )}&format=json`;
-            const resp = await fetch(url, { method: "GET" });
+            const resp = await fetch(url, { method: "GET", signal: AbortSignal.timeout(5000) });
             return { id: r.id, youtube_id: r.youtube_id, ok: resp.ok, status: resp.status };
           } catch {
             return { id: r.id, youtube_id: r.youtube_id, ok: false, status: 0 };
@@ -83,19 +84,22 @@ Deno.serve(async (req) => {
 
     const now = new Date().toISOString();
     const okIds = results.filter((r) => r.ok).map((r) => r.id);
-    const badIds = results.filter((r) => !r.ok).map((r) => r.id);
+    const badIds = results.filter((r) => r.status === 404 || r.status === 410).map((r) => r.id);
+    const retry = results.filter((r) => !r.ok && r.status !== 404 && r.status !== 410).length;
 
     if (okIds.length > 0) {
-      await admin
+      const { error } = await admin
         .from("subtopic_videos")
         .update({ last_verified_at: now, is_active: true })
         .in("id", okIds);
+      if (error) throw error;
     }
     if (badIds.length > 0) {
-      await admin
+      const { error } = await admin
         .from("subtopic_videos")
         .update({ last_verified_at: now, is_active: false })
         .in("id", badIds);
+      if (error) throw error;
     }
 
     return new Response(
@@ -103,6 +107,7 @@ Deno.serve(async (req) => {
         checked: results.length,
         ok: okIds.length,
         broken: badIds.length,
+        retry,
         broken_items: results.filter((r) => !r.ok),
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
