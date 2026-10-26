@@ -4,14 +4,14 @@ import {
   CheckCircle2,
   Copy,
   FileQuestion,
-  HelpCircle,
+  Eye,
+  Settings2,
   Image as ImageIcon,
   Loader2,
   Plus,
   RefreshCw,
   Save,
   Send,
-  Shield,
   Sparkles,
   Trash2,
   XCircle,
@@ -24,6 +24,9 @@ import { useStudioPipeline } from "@/hooks/useStudioPipeline";
 import { useExaminerLiveRefresh } from "@/hooks/useExaminerLiveRefresh";
 import { StudioAutonomy, StudioTelemetry } from "@/components/StudioAutonomy";
 import StudioSyllabus from "@/components/StudioSyllabus";
+import QuestionsAutopilot from "@/components/QuestionsAutopilot";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import StudioAssessmentInspector from "@/components/StudioAssessmentInspector";
 import LivingLayout from "@/components/LivingLayout";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
@@ -412,7 +415,7 @@ const QuestionsStudio = () => {
 
   const [subject, setSubject] = useState("Mathematics");
   const [stage, setStage] = useState(2);
-  const [studioView, setStudioView] = useState("generate");
+  const [panel, setPanel] = useState<"" | "editor" | "settings" | "coverage" | "activity" | "preview">("");
   const [studioTab, setStudioTab] = useState("question");
   const [commission, setCommission] = useState<ExamCommission>(DEFAULT_COMMISSION);
   const [topic, setTopic] = useState("Number");
@@ -787,45 +790,14 @@ const QuestionsStudio = () => {
 
   return (
     <LivingLayout>
-      <div className="exam-studio mx-auto min-h-screen max-w-6xl space-y-6 pt-6 pb-20">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="flex items-center gap-2 text-2xl font-bold md:text-3xl">
-              <HelpCircle className="h-6 w-6 text-primary" />
-              Questions Studio
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Questions, syllabus coverage and review
-            </p>
-          </div>
-
-          <Button variant="outline" asChild>
-            <Link to="/admin/summary-studio">Summary Studio</Link>
-          </Button>
-        </div>
-
-        <Tabs value={studioView} onValueChange={setStudioView} className="space-y-6">
-          <TabsList className="grid w-full max-w-md grid-cols-3">
-            <TabsTrigger value="generate">Generate</TabsTrigger>
-            <TabsTrigger value="coverage">Coverage</TabsTrigger>
-            <TabsTrigger value="library">Question library</TabsTrigger>
-          </TabsList>
-          <TabsContent value="generate" className="space-y-6">
-            <StudioAutonomy pipeline={pipeline} view="generate" onInspect={id => { setAssessmentId(id); setStage(2); }} onPoint={() => setStudioView("coverage")} />
-            <details className="border-t pt-4"><summary className="cursor-pointer text-sm font-medium text-muted-foreground">Prompt & response</summary><div className="mt-4"><StudioTelemetry pipeline={pipeline} /></div></details>
-            {assessmentId && <div className="space-y-4"><StudioAssessmentInspector id={assessmentId} stage={stage} onClose={() => setAssessmentId("")} /><details><summary className="cursor-pointer text-sm font-medium">Authoring audit</summary><div className="mt-4"><AuthoringStepper stage={stage} onChange={setStage} /></div></details></div>}
-          </TabsContent>
-          <TabsContent value="coverage" className="space-y-6">
-            <StudioAutonomy pipeline={pipeline} view="coverage" onInspect={id => { setAssessmentId(id); setStage(2); setStudioView("generate"); }} onPoint={point => { const record = pipeline.recent.find(a => a.content_point_id === point.id); if (record) { setAssessmentId(record.id); setStage(2); setStudioView("generate"); } }} />
-            <details className="border-t pt-4"><summary className="cursor-pointer text-sm font-medium">Official Mathematics syllabus</summary><div className="mt-4"><StudioSyllabus commission={commission} onChange={setCommission}/></div></details>
-          </TabsContent>
-          <TabsContent value="library" className="min-w-0 space-y-6">
+      <div className="exam-studio max-w-5xl mx-auto px-4 py-6 space-y-4">
+        <header className="flex items-center gap-3 flex-wrap">
+          <div className="bg-primary/15 rounded-xl p-2.5"><FileQuestion className="h-5 w-5 text-primary" /></div>
+          <div className="flex-1 min-w-0"><h1 className="text-2xl font-heading font-bold">Questions Studio</h1></div>
+          <Button variant="outline" size="sm" asChild><Link to="/admin/summary-studio">Summary Studio</Link></Button>
+        </header>
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Find questions</CardTitle>
-          </CardHeader>
-
-          <CardContent className="grid gap-3 md:grid-cols-3">
+          <CardContent className="pt-4 grid sm:grid-cols-3 gap-2">
             <Select value={subject} onValueChange={setSubject}>
               <SelectTrigger aria-label="Subject">
                 <SelectValue placeholder="Subject" />
@@ -867,13 +839,35 @@ const QuestionsStudio = () => {
           </CardContent>
         </Card>
 
-        <details><summary className="cursor-pointer text-sm font-semibold">Create a question</summary><Card className="mt-4">
-          <CardHeader>
-            <CardTitle className="text-base">Generate questions</CardTitle>
-          </CardHeader>
 
-          <CardContent className="grid gap-3 md:grid-cols-4">
-            <Input type="number" min={1} max={20} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+        <div className="flex flex-wrap gap-2 items-center">
+          <Button onClick={generateQuestions} disabled={busy || !subtopic} className="gap-1.5">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}Generate with AI</Button>
+          <Button variant="outline" onClick={() => { if (selected) void patchQuestion({ question_title: selected.question_title, question_stem: selected.question_stem, question_text: selected.question_text }); }} disabled={!selected || busy} className="gap-1.5"><Save className="h-4 w-4" />Save</Button>
+          <Button variant="outline" onClick={() => setPanel("preview")} disabled={!selected} className="gap-1.5"><Eye className="h-4 w-4" />Preview</Button>
+          <Button variant="ghost" size="icon" aria-label="Generation settings" onClick={() => setPanel("settings")}><Settings2 className="h-4 w-4" /></Button>
+          {selected && <Badge variant={selected.status === "published" ? "default" : "outline"}>{selected.status || "draft"}</Badge>}
+        </div>
+        <QuestionsAutopilot pipeline={pipeline} onCoverage={() => setPanel("coverage")} />
+        {questions.length > 1 && <Select value={selected?.id ?? ""} onValueChange={id => { setSelectedId(id); setAnswer(""); }}><SelectTrigger aria-label="Active question"><SelectValue /></SelectTrigger><SelectContent>{questions.map((q, index) => <SelectItem key={q.id} value={q.id}>Question {index + 1} · {q.question_title || q.subtopic}</SelectItem>)}</SelectContent></Select>}
+        {busy ? <Card><CardContent className="flex min-h-52 items-center justify-center gap-3 pt-6 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin text-primary" />Generating questions…</CardContent></Card> : selected ? <>
+          <Card className="border-border/80 bg-card/85 shadow-sm">
+            <CardHeader className="pb-3"><div className="flex items-start justify-between gap-3"><CardTitle className="text-base font-heading">{selected.question_title || "Question"}</CardTitle><Badge variant="outline" className="shrink-0">{selected.marks || 1} marks</Badge></div></CardHeader>
+            <CardContent className="space-y-5">
+              <QuestionContent question={selected} />
+            </CardContent>
+          </Card>
+          <Card className="border-border/80 bg-card/85 shadow-sm"><CardContent className="pt-2 pb-2"><Accordion type="single" collapsible><AccordionItem value="scheme" className="border-0"><AccordionTrigger>Mark scheme</AccordionTrigger><AccordionContent><QuestionMarkScheme question={selected} /></AccordionContent></AccordionItem></Accordion></CardContent></Card>
+          <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => { setStage(2); setPanel("editor"); }}>Edit question</Button><Button variant="outline" size="sm" onClick={() => updateStatus("approved")}><CheckCircle2 className="h-4 w-4 mr-1.5" />Approve</Button><Button size="sm" onClick={() => updateStatus("published")}><Send className="h-4 w-4 mr-1.5" />Publish</Button></div>
+        </> : <Card><CardContent className="min-h-52 flex flex-col justify-center items-center gap-3 text-center pt-6"><FileQuestion className="h-9 w-9 text-primary/60" /><h2 className="font-heading font-semibold">No questions yet</h2><Button variant="outline" size="sm" onClick={addManual}><Plus className="h-4 w-4 mr-1.5" />Add a question</Button></CardContent></Card>}
+        <div className="flex gap-3"><Button variant="link" size="sm" className="px-0" onClick={() => setPanel("activity")}>Generation activity</Button></div>
+        <Dialog open={panel !== ""} onOpenChange={open => { if (!open) setPanel(""); }}>
+          <DialogContent className="max-w-3xl w-[calc(100%-2rem)] max-h-[85dvh] overflow-y-auto rounded-xl">
+            <DialogHeader><DialogTitle>{panel === "settings" ? "Generation settings" : panel === "coverage" ? "Syllabus coverage" : panel === "activity" ? "Generation activity" : panel === "preview" ? "Student preview" : "Edit question"}</DialogTitle><DialogDescription className="sr-only">Questions Studio</DialogDescription></DialogHeader>
+            {panel === "settings" &&         <div>
+          
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input aria-label="Number of questions" type="number" min={1} max={20} value={count} onChange={(e) => setCount(Number(e.target.value))} />
 
             <Select value={includeVisuals} onValueChange={setIncludeVisuals}>
               <SelectTrigger>
@@ -922,131 +916,13 @@ const QuestionsStudio = () => {
               <Plus className="mr-2 h-4 w-4" />
               Add manually
             </Button>
-          </CardContent>
-        </Card></details>
+          </div></div>
 
-        {isSuperAdmin && (
-          <details><summary className="cursor-pointer text-sm text-muted-foreground">Generation provenance & diagnostics</summary><Card className="border-primary/30 bg-primary/5">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Shield className="h-4 w-4 text-primary" />
-                Super-admin debug
-              </CardTitle>
-            </CardHeader>
-
-            <CardContent className="grid gap-2 text-sm md:grid-cols-3">
-              <p>requested: {debug.requested ?? ""}</p>
-              <p>returned: {debug.returned ?? ""}</p>
-              <p>generated: {debug.generated ?? ""}</p>
-              <p>rejected: {debug.rejected ?? ""}</p>
-              <p>loaded in UI: {debug.loadedInUI ?? 0}</p>
-              <p>provider: {debug.provider ?? ""}</p>
-              <p>model: {debug.model ?? ""}</p>
-              <p>fallback used: {debug.fallbackUsed ? "yes" : "no"}</p>
-              <p>bad rows blocked: {debug.badRowsBlocked ? "yes" : "no"}</p>
-              <p>
-                selected: {subject} › {topic} › {subtopic}
-              </p>
-              <p className="md:col-span-3">
-                backend: {debug.backendSubject ?? ""} › {debug.backendTopic ?? ""} › {debug.backendSubtopic ?? ""}
-              </p>
-              {ensureArray(debug.failedQualityReasons).length > 0 && (
-                <div className="md:col-span-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-                  <p className="mb-1 font-bold">Failed quality reasons</p>
-                  <pre className="whitespace-pre-wrap">{JSON.stringify(debug.failedQualityReasons, null, 2)}</pre>
-                </div>
-              )}
-            </CardContent>
-          </Card></details>
-        )}
-
-        {busy ? (
-          <Card>
-            <CardContent className="flex min-h-52 flex-col items-center justify-center gap-3 text-center">
-              <Loader2 className="h-10 w-10 animate-spin text-primary" />
-              <h2 className="text-xl font-bold">Generating questions...</h2>
-              <p className="max-w-md text-sm text-muted-foreground">
-                Z-Scribe is creating questions, marking data, stem parts, and visual prompts.
-              </p>
-            </CardContent>
-          </Card>
-        ) : questions.length === 0 ? (
-          <Card>
-            <CardContent className="flex min-h-52 flex-col items-center justify-center gap-3 text-center">
-              <FileQuestion className="h-12 w-12 text-muted-foreground" />
-              <h2 className="text-xl font-bold">No questions yet</h2>
-              <p className="text-muted-foreground">Generate questions or add one manually.</p>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid gap-4 xl:grid-cols-[190px_minmax(0,1fr)]">
-            <Card className="h-fit">
-              <CardHeader>
-                <CardTitle className="text-base">Questions</CardTitle>
-              </CardHeader>
-
-              <CardContent className="max-h-[580px] space-y-3 overflow-y-auto">
-                {questions.map((q, index) => {
-                  const active = q.id === selected?.id;
-                  const text = getDisplayQuestionText(q);
-
-                  return (
-                    <Button variant="ghost"
-                      key={q.id}
-                      onClick={() => {
-                        setSelectedId(q.id);
-                        setAnswer("");
-                      }}
-                      className={`h-auto w-full whitespace-normal rounded-lg border p-3 text-left transition block ${
-                        active ? "border-primary bg-primary/10" : "border-border hover:bg-muted"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="font-bold">
-                          Q{index + 1}. {q.question_title || `Question ${index + 1}`}
-                        </p>
-
-                        {q.diagram_required && (
-                          <Badge variant="secondary" className="gap-1">
-                            <ImageIcon className="h-3 w-3" />
-                            image
-                          </Badge>
-                        )}
-                      </div>
-
-                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                        {text || "No question text yet"}
-                      </p>
-
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        <Badge variant="outline">{q.marks || 1} marks</Badge>
-                        <Badge variant="outline">{q.status || "needs_review"}</Badge>
-
-                        {ensureArray(q.question_parts).length > 0 && <Badge variant="outline">stem + parts</Badge>}
-                      </div>
-                    </Button>
-                  );
-                })}
-              </CardContent>
-            </Card>
-
-            {selected && (
-              <Card>
-                <CardHeader>
-                  <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                    <CardTitle className="text-base">{selected.question_title || "Question"}</CardTitle>
-
-                    {missing.length > 0 && (
-                      <Badge variant="destructive">
-                        Missing: {missing.slice(0, 3).join(", ")}
-                        {missing.length > 3 ? "..." : ""}
-                      </Badge>
-                    )}
-                  </div>
-                </CardHeader>
-
-                <CardContent className="min-w-0">
-                  <details className="mb-5 border-b pb-4"><summary className="cursor-pointer text-sm font-medium">Exam settings & quality review</summary><div className="mt-4 space-y-5">{subject === "Mathematics" && <CommissionFields value={commission} onChange={setCommission}/>}<AuthoringStepper stage={stage} onChange={next => { setStage(next); if (next === 2) setStudioTab("question"); }} /><ExamAuthoring key={selected.id} question={selected} stage={stage} commission={commission} onPatch={patchQuestion} /></div></details>
+}
+            {panel === "coverage" && <><StudioAutonomy pipeline={pipeline} view="coverage" onInspect={id => { setAssessmentId(id); setPanel("activity"); }} onPoint={point => { const record = pipeline.recent.find(a => a.content_point_id === point.id); if (record) { setAssessmentId(record.id); setPanel("activity"); } }} /><Accordion type="single" collapsible><AccordionItem value="syllabus"><AccordionTrigger>Official Mathematics syllabus</AccordionTrigger><AccordionContent><StudioSyllabus commission={commission} onChange={setCommission}/></AccordionContent></AccordionItem></Accordion></>}
+            {panel === "activity" && <><StudioTelemetry pipeline={pipeline}/><StudioAutonomy pipeline={pipeline} view="generate" onInspect={id => { setAssessmentId(id); setStage(2); }} onPoint={() => setPanel("coverage")}/>{assessmentId && <StudioAssessmentInspector id={assessmentId} stage={2} onClose={() => setAssessmentId("")}/>}</>}
+            {panel === "preview" && selected && <><QuestionContent question={selected} /><Textarea aria-label="Student preview answer" value={answer} onChange={e => setAnswer(e.target.value)} placeholder="Student response" className="min-h-36" /></>}
+            {panel === "editor" && selected && <div>                  <Accordion type="single" collapsible><AccordionItem value="exam-review"><AccordionTrigger>Exam settings & quality review</AccordionTrigger><AccordionContent><div className="mt-4 space-y-5">{subject === "Mathematics" && <CommissionFields value={commission} onChange={setCommission}/>}<AuthoringStepper stage={stage} onChange={next => { setStage(next); if (next === 2) setStudioTab("question"); }} /><ExamAuthoring key={selected.id} question={selected} stage={stage} commission={commission} onPatch={patchQuestion} /></div></AccordionContent></AccordionItem></Accordion>
                   <Tabs value={stage === 2 ? studioTab : stage === 3 ? "marking" : "none"} onValueChange={setStudioTab} className="mt-5 space-y-4">
                     {stage === 2 && <TabsList className="grid h-auto w-full grid-cols-3 sm:grid-cols-5">
                       <TabsTrigger value="preview">Preview</TabsTrigger>
@@ -1182,7 +1058,7 @@ const QuestionsStudio = () => {
                           onSave={(value) => patchQuestion({ model_answer: value })}
                         />
 
-<details><summary className="cursor-pointer text-sm text-muted-foreground">Legacy marking data & advanced checking rules</summary><div className="mt-4 space-y-4">
+<Accordion type="single" collapsible><AccordionItem value="checking"><AccordionTrigger>Advanced checking rules</AccordionTrigger><AccordionContent><div className="mt-4 space-y-4">
                         <Area
                           label="Accepted keywords JSON"
                           value={toJsonText(selected.accepted_keywords || [])}
@@ -1238,7 +1114,7 @@ const QuestionsStudio = () => {
                           value={selected.explanation || ""}
                           onSave={(value) => patchQuestion({ explanation: value })}
                         />
-                        </div></details>
+                        </div></AccordionContent></AccordionItem></Accordion>
                       </div>
                     </TabsContent>
 
@@ -1384,38 +1260,32 @@ const QuestionsStudio = () => {
                     </TabsContent>
                   </Tabs>
 
-                  <div className="mt-6 grid gap-3 md:grid-cols-4">
-                    <Button variant="outline" onClick={() => updateStatus("approved")}>
-                      <CheckCircle2 className="mr-2 h-4 w-4" />
-                      Approve
-                    </Button>
-
-                    <Button onClick={() => updateStatus("published")}>
-                      <Send className="mr-2 h-4 w-4" />
-                      Publish
-                    </Button>
-
-                    <Button variant="outline" onClick={() => updateStatus("draft")}>
-                      <XCircle className="mr-2 h-4 w-4" />
-                      Draft
-                    </Button>
-
-                    <Button variant="destructive" onClick={deleteQuestion}>
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      Delete
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        )}
-          </TabsContent>
-        </Tabs>
+<div className="mt-4 flex flex-wrap gap-2"><Button variant="outline" onClick={() => updateStatus("draft")}>Move to draft</Button><Button variant="destructive" onClick={async () => { await deleteQuestion(); setPanel(""); }}><Trash2 className="h-4 w-4 mr-1.5" />Delete</Button></div></div>}
+          </DialogContent>
+        </Dialog>
       </div>
     </LivingLayout>
   );
 };
+
+function QuestionContent({ question }: { question: ZscribeQuestion }) {
+  const parts = ensureArray(question.question_parts) as QuestionPart[];
+  return <div className="space-y-5">
+    <StudentText className="text-sm text-muted-foreground">{question.student_instructions}</StudentText>
+    <StudentText>{question.question_stem || (!parts.length ? getDisplayQuestionText(question) : question.question_text)}</StudentText>
+    {(question.image_url || question.visual_image_url) && <img src={question.image_url || question.visual_image_url} alt={question.image_alt_text || "Question figure"} className="max-h-80 w-full object-contain rounded-lg" />}
+    {question.diagram_required && !(question.image_url || question.visual_image_url) && <p className="text-xs text-muted-foreground">Figure not attached yet.</p>}
+    {parts.map((part, index) => <div key={index} className="flex items-start gap-3 border-t border-border/50 pt-4"><span className="text-sm font-semibold">({part.label || String.fromCharCode(97 + index)})</span><StudentText className="min-w-0 flex-1">{part.question_text}</StudentText><span className="shrink-0 text-sm text-muted-foreground">[{part.marks ?? 0}]</span></div>)}
+  </div>;
+}
+function QuestionMarkScheme({ question }: { question: ZscribeQuestion }) {
+  const renderPoints = (points: unknown[]) => points.map((point, index) => {
+    const entry = typeof point === "object" && point !== null ? point as Record<string, unknown> : null;
+    const text = typeof point === "string" ? point : entry ? String(entry.point ?? entry.description ?? entry.text ?? entry.criterion ?? entry.answer ?? "") : "";
+    return text ? <div key={index} className="flex gap-3"><span className="text-sm text-muted-foreground">{index + 1}.</span><StudentText className="min-w-0 flex-1 text-sm">{text}</StudentText>{entry?.marks != null && <span className="text-xs text-muted-foreground">[{String(entry.marks)}]</span>}</div> : null;
+  });
+  return <div className="space-y-4"><StudentText>{question.model_answer}</StudentText>{renderPoints(ensureArray(question.marking_points))}{(ensureArray(question.question_parts) as QuestionPart[]).map((part, index) => <section key={index} className="space-y-3"><h3 className="text-sm font-semibold">Part {part.label || String.fromCharCode(97 + index)}</h3><StudentText>{part.model_answer}</StudentText>{renderPoints(ensureArray(part.marking_points))}</section>)}{!question.model_answer && !ensureArray(question.marking_points).length && !ensureArray(question.question_parts).length && <p className="text-sm text-muted-foreground">No mark scheme saved yet.</p>}</div>;
+}
 
 function StemPartsEditor({
   parts,
