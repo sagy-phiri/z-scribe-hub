@@ -1,4 +1,5 @@
 # Project architecture rules
+- Exam Studio stores versioned authoring evidence in the existing `exam_skill_tested` text field, retaining legacy text inside the packet; library subject/topic/subtopic and existing publish flows remain unchanged. QA uses mathjs on explicitly supplied bounded expressions and never represents partial checks as full-question verification.
 - Autonomous assessment targets count individual question parts against active objective coverage targets; queue claims are atomic and background scope is independent of admin display filters.
 - Examiner views use a shared live-refresh hook with debounced change events and visibility-aware polling so coverage works without realtime publication support.
 
