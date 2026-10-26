@@ -25,8 +25,6 @@ import { useExaminerLiveRefresh } from "@/hooks/useExaminerLiveRefresh";
 import { StudioAutonomy, StudioTelemetry } from "@/components/StudioAutonomy";
 import StudioSyllabus from "@/components/StudioSyllabus";
 import StudioAssessmentInspector from "@/components/StudioAssessmentInspector";
-import { getPaper } from "@/lib/examStudio";
-import { Progress } from "@/components/ui/progress";
 import LivingLayout from "@/components/LivingLayout";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { supabase } from "@/integrations/supabase/client";
@@ -413,7 +411,8 @@ const QuestionsStudio = () => {
   const { toast } = useToast();
 
   const [subject, setSubject] = useState("Mathematics");
-  const [stage, setStage] = useState(1);
+  const [stage, setStage] = useState(2);
+  const [studioView, setStudioView] = useState("generate");
   const [studioTab, setStudioTab] = useState("question");
   const [commission, setCommission] = useState<ExamCommission>(DEFAULT_COMMISSION);
   const [topic, setTopic] = useState("Number");
@@ -788,15 +787,15 @@ const QuestionsStudio = () => {
 
   return (
     <LivingLayout>
-      <div className="exam-terminal mx-auto min-h-screen max-w-7xl space-y-6 pt-6 pb-20">
+      <div className="exam-studio mx-auto min-h-screen max-w-6xl space-y-6 pt-6 pb-20">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-bold md:text-3xl">
               <HelpCircle className="h-6 w-6 text-primary" />
-              Cambridge Examiner Terminal
+              Questions Studio
             </h1>
             <p className="text-sm text-muted-foreground">
-              Z-SCRIBE / EXAM DEVELOPMENT / 0580 + 0178
+              Questions, syllabus coverage and review
             </p>
           </div>
 
@@ -805,18 +804,25 @@ const QuestionsStudio = () => {
           </Button>
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-[310px_minmax(0,1fr)]">
-          <StudioAutonomy pipeline={pipeline} onInspect={setAssessmentId} onPoint={point => { setSubject("Mathematics"); const entry = Object.entries(TOPIC_ID_MAP.Mathematics || {}).find(([,id]) => id === point.topic_id); if (entry) { setTopic(entry[0]); const placement = SUBJECTS.Mathematics?.[entry[0]]?.find(t => t.toLowerCase() === point.subtopic.toLowerCase()); if (placement) setSubtopic(placement); } const record = pipeline.recent.find(a => a.content_point_id === point.id); if (record) setAssessmentId(record.id); }} />
-          <div className="min-w-0 space-y-6">
-          <div className="flex flex-wrap items-center gap-2"><Badge variant="outline">{getPaper(commission)?.tier}</Badge><Badge variant="outline" className="text-accent">{getPaper(commission)?.calculator === "Permitted" ? "Calculator Permitted" : getPaper(commission)?.calculator === "Not permitted" ? "Non-Calculator" : "Calculator rule unconfirmed"}</Badge><span className="ml-auto font-mono text-[10px] text-muted-foreground">AO1 {commission.ao1}% / AO2 {100-commission.ao1}%</span></div>
-          <Progress aria-label="AO1 balance" value={commission.ao1} className="h-1"/>
-          <AuthoringStepper stage={stage} onChange={next => { setStage(next); if (next === 2) setStudioTab("question"); }} />
-          <StudioTelemetry pipeline={pipeline} />
-          {assessmentId && <StudioAssessmentInspector id={assessmentId} stage={stage} onClose={() => setAssessmentId("")} />}
-          {subject === "Mathematics" && <details open={stage === 1}><summary className="cursor-pointer font-semibold">Commission a Mathematics proposal</summary><div className="mt-5 space-y-5"><CommissionFields value={commission} onChange={setCommission}/><StudioSyllabus commission={commission} onChange={setCommission}/></div></details>}
+        <Tabs value={studioView} onValueChange={setStudioView} className="space-y-6">
+          <TabsList className="grid w-full max-w-md grid-cols-3">
+            <TabsTrigger value="generate">Generate</TabsTrigger>
+            <TabsTrigger value="coverage">Coverage</TabsTrigger>
+            <TabsTrigger value="library">Question library</TabsTrigger>
+          </TabsList>
+          <TabsContent value="generate" className="space-y-6">
+            <StudioAutonomy pipeline={pipeline} view="generate" onInspect={id => { setAssessmentId(id); setStage(2); }} onPoint={() => setStudioView("coverage")} />
+            <details className="border-t pt-4"><summary className="cursor-pointer text-sm font-medium text-muted-foreground">Prompt & response</summary><div className="mt-4"><StudioTelemetry pipeline={pipeline} /></div></details>
+            {assessmentId && <div className="space-y-4"><StudioAssessmentInspector id={assessmentId} stage={stage} onClose={() => setAssessmentId("")} /><details><summary className="cursor-pointer text-sm font-medium">Authoring audit</summary><div className="mt-4"><AuthoringStepper stage={stage} onChange={setStage} /></div></details></div>}
+          </TabsContent>
+          <TabsContent value="coverage" className="space-y-6">
+            <StudioAutonomy pipeline={pipeline} view="coverage" onInspect={id => { setAssessmentId(id); setStage(2); setStudioView("generate"); }} onPoint={point => { const record = pipeline.recent.find(a => a.content_point_id === point.id); if (record) { setAssessmentId(record.id); setStage(2); setStudioView("generate"); } }} />
+            <details className="border-t pt-4"><summary className="cursor-pointer text-sm font-medium">Official Mathematics syllabus</summary><div className="mt-4"><StudioSyllabus commission={commission} onChange={setCommission}/></div></details>
+          </TabsContent>
+          <TabsContent value="library" className="min-w-0 space-y-6">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Student library placement</CardTitle>
+            <CardTitle className="text-base">Find questions</CardTitle>
           </CardHeader>
 
           <CardContent className="grid gap-3 md:grid-cols-3">
@@ -861,7 +867,7 @@ const QuestionsStudio = () => {
           </CardContent>
         </Card>
 
-        <details><summary className="cursor-pointer text-sm font-semibold">Manual authoring & one-off generation</summary><Card className="mt-4">
+        <details><summary className="cursor-pointer text-sm font-semibold">Create a question</summary><Card className="mt-4">
           <CardHeader>
             <CardTitle className="text-base">Generate questions</CardTitle>
           </CardHeader>
@@ -1040,7 +1046,7 @@ const QuestionsStudio = () => {
                 </CardHeader>
 
                 <CardContent className="min-w-0">
-                  <ExamAuthoring key={selected.id} question={selected} stage={stage} commission={commission} onPatch={patchQuestion} />
+                  <details className="mb-5 border-b pb-4"><summary className="cursor-pointer text-sm font-medium">Exam settings & quality review</summary><div className="mt-4 space-y-5">{subject === "Mathematics" && <CommissionFields value={commission} onChange={setCommission}/>}<AuthoringStepper stage={stage} onChange={next => { setStage(next); if (next === 2) setStudioTab("question"); }} /><ExamAuthoring key={selected.id} question={selected} stage={stage} commission={commission} onPatch={patchQuestion} /></div></details>
                   <Tabs value={stage === 2 ? studioTab : stage === 3 ? "marking" : "none"} onValueChange={setStudioTab} className="mt-5 space-y-4">
                     {stage === 2 && <TabsList className="grid h-auto w-full grid-cols-3 sm:grid-cols-5">
                       <TabsTrigger value="preview">Preview</TabsTrigger>
@@ -1366,11 +1372,11 @@ const QuestionsStudio = () => {
                             <img
                               src={selected.image_url || selected.visual_image_url}
                               alt={selected.image_alt_text || selected.visual_title || "Question diagram"}
-                              className="max-h-[420px] w-full rounded-xl object-contain bg-white"
+                              className="max-h-[420px] w-full rounded-xl object-contain bg-card"
                             />
                           </div>
                         ) : selected.diagram_required ? (
-                          <div className="rounded-2xl border border-dashed border-yellow-500/40 bg-yellow-500/5 p-4 text-sm text-yellow-700 dark:text-yellow-300">
+                          <div className="rounded-2xl border border-dashed border-stat-amber/40 bg-stat-amber/5 p-4 text-sm text-foreground">
                             ⚠️ Diagram prompt ready. Generate the image in ChatGPT and upload it before publishing.
                           </div>
                         ) : null}
@@ -1404,8 +1410,8 @@ const QuestionsStudio = () => {
             )}
           </div>
         )}
-          </div>
-        </div>
+          </TabsContent>
+        </Tabs>
       </div>
     </LivingLayout>
   );
