@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildVideoCoverage, videoSearchQueries, isPreferredVideoSource, remainingVideoSubtopics, videoPlacementKey } from "../../supabase/functions/find-videos/coverage";
+import { buildVideoCoverage, videoSearchQueries, isPreferredVideoSource, remainingVideoSubtopics, videoPlacementKey, matchesVideoSubtopic } from "../../supabase/functions/find-videos/coverage";
 
 describe("autonomous science video coverage", () => {
   it("keeps Physics and Chemistry separate and counts their existing clips", () => {
@@ -13,6 +13,10 @@ describe("autonomous science video coverage", () => {
 });
 
 describe("Maths video discovery", () => {
+  it("rejects unrelated search results even from a preferred channel", () => {
+    expect(matchesVideoSubtopic("Ordering", "GCSE Maths - Reverse Percentages")).toBe(false);
+    expect(matchesVideoSubtopic("Ordering", "How to use BODMAS (Order of Operations)")).toBe(true);
+  });
   it("searches Cognito IGCSE maths", () => {
     expect(videoSearchQueries("mathematics", "Mathematics", "number", "Fractions")[0]).toBe("Cognito IGCSE maths Fractions");
   });

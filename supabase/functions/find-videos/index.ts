@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { buildVideoCoverage, videoPlacementKey, videoSearchQueries, isPreferredVideoSource, remainingVideoSubtopics } from "./coverage.ts";
+import { buildVideoCoverage, videoPlacementKey, videoSearchQueries, isPreferredVideoSource, remainingVideoSubtopics, matchesVideoSubtopic } from "./coverage.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -131,6 +131,7 @@ Deno.serve(async (req) => {
         if (usedIds.has(`${key}|${r.id}`)) continue;
         const meta = await oembed(r.id);
         if (!meta || !isPreferredVideoSource(subjectKey, meta.author_name || "")) continue;
+        if (subjectKey === "mathematics" && !matchesVideoSubtopic(w.subtopic, meta.title || r.title)) continue;
         const { error } = await admin.from("subtopic_videos").insert({
           subject_key: subjectKey,
           topic_id: w.topic_id,
