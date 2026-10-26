@@ -788,7 +788,7 @@ const QuestionsStudio = () => {
 
   return (
     <LivingLayout>
-      <div className="exam-terminal dark mx-auto min-h-screen max-w-7xl space-y-6 px-3 pt-6 pb-20 md:px-6">
+      <div className="exam-terminal mx-auto min-h-screen max-w-7xl space-y-6 pt-6 pb-20">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-bold md:text-3xl">
