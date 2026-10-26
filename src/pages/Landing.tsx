@@ -89,7 +89,7 @@ const Landing = () => {
 
       <main className="relative z-10">
         <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-          <ZScribeLogo size={32} withWordmark />
+          <ZScribeLogo size={32} withWordmark linkTo="/" />
           <div className="flex items-center gap-2">
             <Button size="sm" variant="ghost" onClick={go}>Sign in</Button>
             <Button size="sm" onClick={go} className="hidden sm:inline-flex">Start free</Button>

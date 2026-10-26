@@ -310,7 +310,7 @@ const Chat = () => {
            <div className="mx-auto h-full max-w-3xl space-y-5 px-3 py-5 sm:px-6">
             {!messages.length && (
               <div className="flex h-full flex-col items-center justify-center text-center">
-                <ZScribeLogo size={72} className="mb-4" />
+                <ZScribeLogo size={72} className="mb-4" linkTo={null} />
                 <h2 className="font-heading text-2xl font-bold text-foreground">What are we mastering today?</h2>
                 <p className="mt-2 max-w-md text-sm text-muted-foreground">Ask anything, snap a photo of homework, or switch to Quiz mode to be tested like in the exam.</p>
                 <div className="mt-5 grid w-full max-w-lg gap-2 sm:grid-cols-2">
@@ -326,7 +326,7 @@ const Chat = () => {
               const isLive = streaming && i === lastIdx;
               return (
                 <div key={m.id ?? i} className={`group flex gap-3 animate-fade-in ${m.role === "user" ? "justify-end" : ""}`}>
-                  {m.role === "assistant" && <ZScribeLogo size={28} className="mt-1 shrink-0" />}
+                  {m.role === "assistant" && <ZScribeLogo size={28} className="mt-1 shrink-0" linkTo={null} />}
                   <div className={`min-w-0 ${m.role === "user" ? "max-w-[85%]" : "flex-1"}`}>
                     {m.role === "user" ? (
                       <div className="rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm text-primary-foreground">

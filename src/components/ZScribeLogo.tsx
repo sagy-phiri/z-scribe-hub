@@ -1,14 +1,17 @@
+import { Link } from "react-router-dom";
 import logo from "@/assets/zscribe-logo.png.asset.json";
 
 interface ZScribeLogoProps {
   size?: number;
   className?: string;
   withWordmark?: boolean;
+  /** Where tapping the logo goes. Defaults to AI chat; pass null for a static logo. */
+  linkTo?: string | null;
 }
 
-const ZScribeLogo = ({ size = 36, className = "", withWordmark = false }: ZScribeLogoProps) => {
-  return (
-    <div className={`inline-flex items-center gap-2 ${className}`}>
+const ZScribeLogo = ({ size = 36, className = "", withWordmark = false, linkTo = "/chat" }: ZScribeLogoProps) => {
+  const content = (
+    <>
       <img
         src={logo.url}
         alt="Z-Scribe Study Hub"
@@ -23,7 +26,13 @@ const ZScribeLogo = ({ size = 36, className = "", withWordmark = false }: ZScrib
           Z-Scribe-Study-Hub
         </span>
       )}
-    </div>
+    </>
+  );
+  if (!linkTo) return <div className={`inline-flex items-center gap-2 ${className}`}>{content}</div>;
+  return (
+    <Link to={linkTo} aria-label="Open AI chat" className={`inline-flex items-center gap-2 transition-transform hover:scale-105 ${className}`}>
+      {content}
+    </Link>
   );
 };
 
