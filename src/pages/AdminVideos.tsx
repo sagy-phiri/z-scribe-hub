@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Loader2, Plus, Save, Trash2, ShieldCheck, RefreshCw, ExternalLink, PlayCircle, X } from "lucide-react";
 import { subjects } from "@/data/subjects";
 import AutoVideoFinder from "@/components/AutoVideoFinder";
+import { getYouTubeVideoId, getYoutubeEmbedUrl, getYoutubeVideoUrl } from "@/data/subtopicVideos";
 
 type Video = {
   id: string;
@@ -30,23 +31,9 @@ type Video = {
 
 const LABELS = ["Quick explanation", "Exam focus", "Worked examples"];
 
-function extractYoutubeId(input: string): string {
-  const trimmed = input.trim();
-
-  if (/^[\w-]{11}$/.test(trimmed)) return trimmed;
-
-  const m = trimmed.match(/(?:v=|youtu\.be\/|\/embed\/|\/shorts\/)([\w-]{11})/);
-
-  return m ? m[1] : trimmed;
-}
-
-function youtubeEmbedUrl(id: string) {
-  return `https://www.youtube.com/embed/${id}?rel=0&modestbranding=1&playsinline=1`;
-}
-
-function youtubeWatchUrl(id: string) {
-  return `https://youtube.com/watch?v=${id}`;
-}
+const extractYoutubeId = (input: string) => getYouTubeVideoId(input) ?? "";
+const youtubeEmbedUrl = getYoutubeEmbedUrl;
+const youtubeWatchUrl = getYoutubeVideoUrl;
 
 const empty = {
   subject_key: "",
@@ -71,6 +58,8 @@ const AdminVideos = () => {
   const [filterStatus, setFilterStatus] = useState<"all" | "active" | "broken">("all");
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState({ ...empty });
+  const [customSubtopic, setCustomSubtopic] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [playingVideo, setPlayingVideo] = useState<Video | null>(null);
   const [csvText, setCsvText] = useState("");
@@ -108,18 +97,22 @@ const AdminVideos = () => {
   const load = async () => {
     setLoading(true);
 
-    const { data, error } = await supabase
-      .from("subtopic_videos")
-      .select("*")
-      .order("subject_key")
-      .order("topic_id")
-      .order("subtopic")
-      .order("sort_order");
-
-    if (error) toast.error(error.message);
-
-    setRows((data as Video[]) ?? []);
-    setLoading(false);
+    setLoadError(false);
+    try {
+      const all: Video[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase.from("subtopic_videos").select("*")
+          .order("subject_key").order("topic_id").order("subtopic").order("sort_order").order("id")
+          .range(offset, offset + 999);
+        if (error) throw error;
+        all.push(...(data ?? []) as Video[]);
+        if ((data?.length ?? 0) < 1000) break;
+      }
+      setRows(all);
+    } catch {
+      setLoadError(true);
+      toast.error("Videos could not load. Please retry; your saved videos are unchanged.");
+    } finally { setLoading(false); }
   };
 
   useEffect(() => {
@@ -162,6 +155,7 @@ const AdminVideos = () => {
       return;
     }
 
+    if (!extractYoutubeId(draft.youtube_id)) return toast.error("Enter a valid YouTube video link or 11-character ID.");
     setSaving(true);
 
     const payload = {
@@ -177,6 +171,7 @@ const AdminVideos = () => {
 
     toast.success("Video added");
     setDraft({ ...empty });
+    setCustomSubtopic(false);
     load();
   };
 
@@ -216,9 +211,9 @@ const AdminVideos = () => {
         body: ids ? { ids } : {},
       });
 
-      if (error) throw error;
+      if (error || data?.error) throw new Error(data?.error || "Link verification failed. Please retry.");
 
-      toast.success(`Checked ${data.checked} — ${data.ok} ok, ${data.broken} broken`);
+      toast.success(`Checked ${data.checked} — ${data.ok} available, ${data.broken} unavailable${data.retry ? `, ${data.retry} to retry` : ""}`);
 
       load();
     } catch (e: any) {
@@ -390,7 +385,7 @@ const AdminVideos = () => {
           </div>
         </div>
 
-        <AutoVideoFinder onDone={() => window.location.reload()} />
+        <AutoVideoFinder onDone={load} />
 
 
         {playingVideo && (
@@ -503,7 +498,7 @@ const AdminVideos = () => {
               <Label>Subject</Label>
               <Select
                 value={draft.subject_key}
-                onValueChange={(v) => setDraft({ ...draft, subject_key: v, topic_id: "" })}
+                onValueChange={(v) => { setDraft({ ...draft, subject_key: v, topic_id: "", subtopic: "" }); setCustomSubtopic(false); }}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Select subject" />
@@ -522,7 +517,7 @@ const AdminVideos = () => {
               <Label>Topic</Label>
               <Select
                 value={draft.topic_id}
-                onValueChange={(v) => setDraft({ ...draft, topic_id: v })}
+                onValueChange={(v) => { setDraft({ ...draft, topic_id: v, subtopic: "" }); setCustomSubtopic(false); }}
                 disabled={!draft.subject_key}
               >
                 <SelectTrigger>
@@ -545,13 +540,13 @@ const AdminVideos = () => {
                   ? subjects[draft.subject_key]?.topics.find((t: any) => t.id === draft.topic_id)
                   : null;
                 const subs: string[] = topic?.subtopics ?? [];
-                const isCustom = draft.subtopic === "__custom__" || (draft.subtopic && !subs.includes(draft.subtopic));
+                const isCustom = customSubtopic;
                 return (
                   <>
                     <Select
-                      value={subs.includes(draft.subtopic) ? draft.subtopic : (draft.subtopic ? "__custom__" : "")}
+                      value={customSubtopic ? "__custom__" : draft.subtopic}
                       onValueChange={(v) =>
-                        setDraft({ ...draft, subtopic: v === "__custom__" ? "" : v })
+                        { setCustomSubtopic(v === "__custom__"); setDraft({ ...draft, subtopic: v === "__custom__" ? "" : v }); }
                       }
                       disabled={!draft.topic_id}
                     >
@@ -669,6 +664,7 @@ const AdminVideos = () => {
           </div>
         </div>
 
+        {loadError && <div role="alert" className="text-sm text-destructive">Videos could not load. <Button variant="outline" onClick={load}>Retry</Button></div>}
         {loading ? (
           <div className="py-12 text-center text-muted-foreground">
             <Loader2 className="h-6 w-6 animate-spin mx-auto" />
