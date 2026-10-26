@@ -29,6 +29,13 @@
       "when": 1792600669306,
       "tag": "0003_demo_mark_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792995755154,
+      "tag": "0004_live_question_coverage_and_autonomous_rotation",
+      "breakpoints": true
     }
   ]
 }
