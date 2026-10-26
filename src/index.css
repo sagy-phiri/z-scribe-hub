@@ -141,3 +141,24 @@
   .student-display-math .katex-display > .katex > .katex-html { display: flex; flex-wrap: wrap; justify-content: center; row-gap: 0.4em; }
   .student-display-math .katex-display > .katex > .katex-html > .base { white-space: nowrap; }
 }
+
+@media print {
+  body:has(.exam-paper) * { visibility: hidden; }
+  body:has(.exam-paper) .exam-paper,
+  body:has(.exam-paper) .exam-paper * { visibility: visible; }
+  body:has(.exam-paper) .exam-paper {
+    --card: 0 0% 100%;
+    --foreground: 0 0% 0%;
+    --muted-foreground: 0 0% 35%;
+    --primary: 0 0% 0%;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    background: hsl(var(--card));
+    color: hsl(var(--foreground));
+    padding: 12mm;
+  }
+  .exam-paper .student-display-math { border: 0; background: none; }
+}

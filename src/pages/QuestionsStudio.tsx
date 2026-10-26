@@ -19,7 +19,7 @@ import {
 
 import ExamAuthoring, { AuthoringStepper, CommissionFields } from "@/components/ExamAuthoring";
 import StudentText from "@/components/StudentText";
-import { DEFAULT_COMMISSION, MATHS_DIAGRAM_TYPES, readExamMetadata, type ExamCommission } from "@/lib/examStudio";
+import { DEFAULT_COMMISSION, EMPTY_QA, EMPTY_VERIFICATION, MATHS_DIAGRAM_TYPES, encodeExamMetadata, readExamMetadata, type ExamCommission } from "@/lib/examStudio";
 import LivingLayout from "@/components/LivingLayout";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { supabase } from "@/integrations/supabase/client";
@@ -432,6 +432,11 @@ const QuestionsStudio = () => {
     [questions, selectedId],
   );
 
+  useEffect(() => {
+    const saved = readExamMetadata(selected?.exam_skill_tested);
+    if (saved) setCommission(saved.commission);
+  }, [selected?.id, selected?.exam_skill_tested]);
+
   const displayQuestionText = useMemo(() => getDisplayQuestionText(selected), [selected]);
 
   const missing = useMemo(() => getRequiredMissing(selected), [selected]);
@@ -721,6 +726,7 @@ const QuestionsStudio = () => {
         marks: subject === "Mathematics" ? commission.marks : 1,
         time_limit_minutes: 1,
         assessment_objective: subject === "Mathematics" ? commission.ao : "AO1 knowledge",
+        exam_skill_tested: subject === "Mathematics" ? encodeExamMetadata({ commission, verification: EMPTY_VERIFICATION, qa: EMPTY_QA }) : null,
         command_word: "state",
         syllabus_content: `${subtopic} under ${topic}.`,
         syllabus_skill: `Use correct knowledge about ${subtopic}.`,
