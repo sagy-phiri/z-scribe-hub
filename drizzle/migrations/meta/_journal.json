@@ -36,6 +36,13 @@
       "when": 1792995755154,
       "tag": "0004_live_question_coverage_and_autonomous_rotation",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792999548073,
+      "tag": "0005_explicit_autonomous_generation_target",
+      "breakpoints": true
     }
   ]
 }

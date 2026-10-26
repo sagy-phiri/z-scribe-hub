@@ -1,0 +1,1002 @@
+[
+  {
+    "code": "C1.1",
+    "title": "Types of number",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "Identify and use:\n•   natural numbers\n•   integers (positive, zero and negative)\n•   prime numbers\n•   square numbers\n•   cube numbers\n•   common factors\n•   common multiples\n•   rational and irrational numbers\n•   reciprocals.",
+    "page": 12
+  },
+  {
+    "code": "C1.2",
+    "title": "Sets",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "Understand and use set language, notation and\nVenn diagrams to describe sets.",
+    "page": 13
+  },
+  {
+    "code": "C1.3",
+    "title": "Powers and roots",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "Calculate with the following:\n•       squares\n•       square roots\n•       cubes\n•       cube roots\n•       other powers and roots of numbers.",
+    "page": 13
+  },
+  {
+    "code": "C1.4",
+    "title": "Fractions, decimals and percentages",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "1 Use the language and notation of the following in\nappropriate contexts:\n•     proper fractions\n•     improper fractions\n•     mixed numbers\n•     decimals\n•     percentages.\n2 Recognise equivalence and convert between\nthese forms.",
+    "page": 13
+  },
+  {
+    "code": "C1.5",
+    "title": "Ordering",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "Order quantities by magnitude and demonstrate\nfamiliarity with the symbols =, ≠, >, < , ⩾ and ⩽ .",
+    "page": 13
+  },
+  {
+    "code": "C1.6",
+    "title": "The four operations",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "Use the four operations for calculations with\nintegers, fractions and decimals, including correct\nordering of operations and use of brackets.",
+    "page": 14
+  },
+  {
+    "code": "C1.7",
+    "title": "Indices I",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "1 Understand and use indices (positive, zero and\nnegative integers).\n2 Understand and use the rules of indices.",
+    "page": 14
+  },
+  {
+    "code": "C1.8",
+    "title": "Standard form",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "1 Use the standard form A × 10n where n is a\npositive or negative integer and 1 ⩽ A < 10.\n2 Convert numbers into and out of standard form.\n3 Calculate with values in standard form.",
+    "page": 14
+  },
+  {
+    "code": "C1.9",
+    "title": "Estimation",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "1 Round values to a specified degree of accuracy.\n2 Make estimates for calculations involving\nnumbers, quantities and measurements.\n3 Round answers to a reasonable degree of\naccuracy in the context of a given problem.",
+    "page": 14
+  },
+  {
+    "code": "C1.10",
+    "title": "Limits of accuracy",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "Give upper and lower bounds for data rounded to a\nspecified accuracy.",
+    "page": 14
+  },
+  {
+    "code": "C1.11",
+    "title": "Ratio and proportion",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "Understand and use ratio and proportion to:\n•   give ratios in their simplest form\n•   divide a quantity in a given ratio\n•   use proportional reasoning and ratios in\ncontext.",
+    "page": 15
+  },
+  {
+    "code": "C1.12",
+    "title": "Rates",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "1 Use common measures of rate.\n2 Apply other measures of rate.\n3 Solve problems involving average speed.",
+    "page": 15
+  },
+  {
+    "code": "C1.13",
+    "title": "Percentages",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "1 Calculate a given percentage of a quantity.\n2 Express one quantity as a percentage of another.\n3 Calculate percentage increase or decrease.\n4 Calculate with simple and compound interest.",
+    "page": 15
+  },
+  {
+    "code": "C1.14",
+    "title": "Using a calculator",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "1 Use a calculator efficiently.\n2 Enter values appropriately on a calculator.\n3 Interpret the calculator display appropriately.",
+    "page": 16
+  },
+  {
+    "code": "C1.15",
+    "title": "Time",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "1 Calculate with time: seconds (s), minutes (min),\nhours (h), days, weeks, months, years, including\nthe relationship between units.\n2 Calculate times in terms of the 24-hour and\n12-hour clock.\n3 Read clocks and timetables.",
+    "page": 16
+  },
+  {
+    "code": "C1.16",
+    "title": "Money",
+    "domain": "Number",
+    "tier": "Core",
+    "description": "1 Calculate with money.\n2 Convert from one currency to another.",
+    "page": 16
+  },
+  {
+    "code": "C2.1",
+    "title": "Introduction to algebra",
+    "domain": "Algebra & Graphs",
+    "tier": "Core",
+    "description": "1 Know that letters can be used to represent\ngeneralised numbers.\n2 Substitute numbers into expressions and\nformulas.",
+    "page": 17
+  },
+  {
+    "code": "C2.2",
+    "title": "Algebraic manipulation",
+    "domain": "Algebra & Graphs",
+    "tier": "Core",
+    "description": "1 Simplify expressions by collecting like terms.\n2 Expand products of algebraic expressions.\n3 Factorise by extracting common factors.",
+    "page": 17
+  },
+  {
+    "code": "C2.4",
+    "title": "Indices II",
+    "domain": "Algebra & Graphs",
+    "tier": "Core",
+    "description": "1 Understand and use indices (positive, zero and\nnegative).\n2 Understand and use the rules of indices.",
+    "page": 17
+  },
+  {
+    "code": "C2.5",
+    "title": "Equations",
+    "domain": "Algebra & Graphs",
+    "tier": "Core",
+    "description": "1 Construct simple expressions, equations and\nformulas.\n2 Solve linear equations in one unknown.\n3 Solve simultaneous linear equations in two\nunknowns.\n4 Change the subject of simple formulas.",
+    "page": 17
+  },
+  {
+    "code": "C2.6",
+    "title": "Inequalities",
+    "domain": "Algebra & Graphs",
+    "tier": "Core",
+    "description": "Represent and interpret inequalities, including on a\nnumber line.",
+    "page": 18
+  },
+  {
+    "code": "C2.7",
+    "title": "Sequences",
+    "domain": "Algebra & Graphs",
+    "tier": "Core",
+    "description": "1 Continue a given number sequence or pattern.\n2 Recognise patterns in sequences, including the\nterm-to-term rule, and relationships between\ndifferent sequences.\n3 Find and use the nth term of the following\nsequences:\n(a) linear\n(b) simple quadratic\n(c)   simple cubic.",
+    "page": 18
+  },
+  {
+    "code": "C2.9",
+    "title": "Graphs in practical situations",
+    "domain": "Algebra & Graphs",
+    "tier": "Core",
+    "description": "1 Use and interpret graphs in practical situations\nincluding travel graphs and conversion graphs.\n2 Draw graphs from given data.",
+    "page": 18
+  },
+  {
+    "code": "C2.10",
+    "title": "Graphs of functions",
+    "domain": "Algebra & Graphs",
+    "tier": "Core",
+    "description": "1 Construct tables of values, and draw, recognise\nand interpret graphs for functions of the following\nforms:\n•  ax + b\n• ± x2 + ax + b\na\n•\nx (x ≠ 0)\nwhere a and b are integer constants.\n2 Solve associated equations graphically, including\nfinding and interpreting roots by graphical\nmethods.",
+    "page": 19
+  },
+  {
+    "code": "C2.11",
+    "title": "Sketching curves",
+    "domain": "Algebra & Graphs",
+    "tier": "Core",
+    "description": "Recognise, sketch and interpret graphs of the\nfollowing functions:\n(a) linear\n(b) quadratic.",
+    "page": 19
+  },
+  {
+    "code": "C3.1",
+    "title": "Coordinates",
+    "domain": "Coordinate Geometry",
+    "tier": "Core",
+    "description": "Use and interpret Cartesian coordinates in\ntwo dimensions.",
+    "page": 20
+  },
+  {
+    "code": "C3.2",
+    "title": "Drawing linear graphs",
+    "domain": "Coordinate Geometry",
+    "tier": "Core",
+    "description": "Draw straight-line graphs for linear equations.",
+    "page": 20
+  },
+  {
+    "code": "C3.3",
+    "title": "Gradient of linear graphs",
+    "domain": "Coordinate Geometry",
+    "tier": "Core",
+    "description": "Find the gradient of a straight line.",
+    "page": 20
+  },
+  {
+    "code": "C3.5",
+    "title": "Equations of linear graphs",
+    "domain": "Coordinate Geometry",
+    "tier": "Core",
+    "description": "Interpret and obtain the equation of a straight-line\ngraph in the form y = mx + c.",
+    "page": 20
+  },
+  {
+    "code": "C3.6",
+    "title": "Parallel lines",
+    "domain": "Coordinate Geometry",
+    "tier": "Core",
+    "description": "Find the gradient and equation of a straight line\nparallel to a given line.",
+    "page": 20
+  },
+  {
+    "code": "C4.1",
+    "title": "Geometrical terms",
+    "domain": "Geometry",
+    "tier": "Core",
+    "description": "1 Use and interpret the following geometrical\nterms:\n•   point\n•   vertex\n•   line\n•   parallel\n•   perpendicular\n•   bearing\n•   right angle\n•   acute, obtuse and reflex angles\n•   interior and exterior angles\n•   similar\n•   congruent\n•   scale factor.\n2 Use and interpret the vocabulary of:\n•   triangles\n•   special quadrilaterals\n•   polygons\n•   nets\n•   simple solids.\n3 Use and interpret the vocabulary of a circle.",
+    "page": 21
+  },
+  {
+    "code": "C4.2",
+    "title": "Geometrical constructions",
+    "domain": "Geometry",
+    "tier": "Core",
+    "description": "1 Measure and draw lines and angles.\n2 Construct a triangle, given the lengths of all\nsides, using a ruler and pair of compasses only.\n3 Draw, use and interpret nets.",
+    "page": 22
+  },
+  {
+    "code": "C4.3",
+    "title": "Scale drawings",
+    "domain": "Geometry",
+    "tier": "Core",
+    "description": "1 Draw and interpret scale drawings.\n2 Use and interpret three-figure bearings.",
+    "page": 23
+  },
+  {
+    "code": "C4.4",
+    "title": "Similarity",
+    "domain": "Geometry",
+    "tier": "Core",
+    "description": "Calculate lengths of similar shapes.",
+    "page": 23
+  },
+  {
+    "code": "C4.5",
+    "title": "Symmetry",
+    "domain": "Geometry",
+    "tier": "Core",
+    "description": "Recognise line symmetry and order of rotational\nsymmetry in two dimensions.",
+    "page": 23
+  },
+  {
+    "code": "C4.6",
+    "title": "Angles",
+    "domain": "Geometry",
+    "tier": "Core",
+    "description": "1 Calculate unknown angles and give simple\nexplanations using the following geometrical\nproperties:\n• sum of angles at a point = 360°\n• sum of angles at a point on a straight line = 180°\n• vertically opposite angles are equal\n• angle sum of a triangle = 180° and angle sum\nof a quadrilateral = 360°.\n2 Calculate unknown angles and give geometric\nexplanations for angles formed within parallel lines:\n• corresponding angles are equal\n• alternate angles are equal\n• co-interior angles sum to 180° (supplementary).\n3 Know and use angle properties of regular\npolygons.",
+    "page": 23
+  },
+  {
+    "code": "C4.7",
+    "title": "Circle theorems",
+    "domain": "Geometry",
+    "tier": "Core",
+    "description": "Calculate unknown angles and give explanations\nusing the following geometrical properties of circles:\n•   angle in a semicircle = 90°\n•   angle between tangent and radius = 90°.",
+    "page": 24
+  },
+  {
+    "code": "C5.1",
+    "title": "Units of measure",
+    "domain": "Mensuration",
+    "tier": "Core",
+    "description": "Use metric units of mass, length, area, volume\nand capacity in practical situations and convert\nquantities into larger or smaller units.",
+    "page": 25
+  },
+  {
+    "code": "C5.2",
+    "title": "Area and perimeter",
+    "domain": "Mensuration",
+    "tier": "Core",
+    "description": "Carry out calculations involving the perimeter and\narea of a rectangle, triangle, parallelogram and\ntrapezium.",
+    "page": 25
+  },
+  {
+    "code": "C5.3",
+    "title": "Circles, arcs and sectors",
+    "domain": "Mensuration",
+    "tier": "Core",
+    "description": "1 Carry out calculations involving the\ncircumference and area of a circle.\n2 Carry out calculations involving arc length and\nsector area as fractions of the circumference and\narea of a circle, where the sector angle is a factor\nof 360°.",
+    "page": 25
+  },
+  {
+    "code": "C5.4",
+    "title": "Surface area and volume",
+    "domain": "Mensuration",
+    "tier": "Core",
+    "description": "Carry out calculations and solve problems involving\nthe surface area and volume of a:\n•   cuboid\n•   prism\n•   cylinder\n•   sphere\n•   pyramid\n•   cone.",
+    "page": 25
+  },
+  {
+    "code": "C5.5",
+    "title": "Compound shapes and parts of shapes",
+    "domain": "Mensuration",
+    "tier": "Core",
+    "description": "1 Carry out calculations and solve problems\ninvolving perimeters and areas of:\n• compound shapes\n• parts of shapes.\n2 Carry out calculations and solve problems\ninvolving surface areas and volumes of:\n• compound solids\n• parts of solids.",
+    "page": 26
+  },
+  {
+    "code": "C6.1",
+    "title": "Pythagoras’ theorem",
+    "domain": "Trigonometry",
+    "tier": "Core",
+    "description": "Know and use Pythagoras’ theorem.",
+    "page": 27
+  },
+  {
+    "code": "C6.2",
+    "title": "Right-angled triangles",
+    "domain": "Trigonometry",
+    "tier": "Core",
+    "description": "1 Know and use the sine, cosine and tangent\nratios for acute angles in calculations involving\nsides and angles of a right-angled triangle.\n2 Solve problems in two dimensions using\nPythagoras’ theorem and trigonometry.",
+    "page": 27
+  },
+  {
+    "code": "C7.1",
+    "title": "Transformations",
+    "domain": "Vectors & Transformations",
+    "tier": "Core",
+    "description": "Recognise, describe and draw the following\ntransformations:\n1 Reflection of a shape in a vertical or horizontal\nline.\n2 Rotation of a shape about the origin, vertices\nor midpoints of edges of the shape, through\nmultiples of 90°.\n3 Enlargement of a shape from a centre by a scale\nfactor.\nJN\nx\n4 Translation of a shape by a vector KK OO .\ny\nLP",
+    "page": 28
+  },
+  {
+    "code": "C8.1",
+    "title": "Introduction to probability",
+    "domain": "Probability",
+    "tier": "Core",
+    "description": "1 Understand and use the probability scale from\n0 to 1.\n2 Calculate the probability of a single event.\n3 Understand that the probability of an event\nnot occurring = 1 – the probability of the event\noccurring.",
+    "page": 29
+  },
+  {
+    "code": "C8.2",
+    "title": "Relative and expected frequencies",
+    "domain": "Probability",
+    "tier": "Core",
+    "description": "1 Understand relative frequency as an estimate of\nprobability.\n2 Calculate expected frequencies.",
+    "page": 29
+  },
+  {
+    "code": "C8.3",
+    "title": "Probability of combined events",
+    "domain": "Probability",
+    "tier": "Core",
+    "description": "Calculate the probability of combined events using,\nwhere appropriate:\n•   sample space diagrams\n•   Venn diagrams\n•   tree diagrams.",
+    "page": 29
+  },
+  {
+    "code": "C9.1",
+    "title": "Classifying statistical data",
+    "domain": "Statistics",
+    "tier": "Core",
+    "description": "Classify and tabulate statistical data.",
+    "page": 30
+  },
+  {
+    "code": "C9.2",
+    "title": "Interpreting statistical data",
+    "domain": "Statistics",
+    "tier": "Core",
+    "description": "1 Read, interpret and draw inferences from tables\nand statistical diagrams.\n2 Compare sets of data using tables, graphs and\nstatistical measures.\n3 Appreciate restrictions on drawing conclusions\nfrom given data.",
+    "page": 30
+  },
+  {
+    "code": "C9.3",
+    "title": "Averages and range",
+    "domain": "Statistics",
+    "tier": "Core",
+    "description": "Calculate the mean, median, mode and range\nfor individual data and distinguish between the\npurposes for which these are used.",
+    "page": 30
+  },
+  {
+    "code": "C9.4",
+    "title": "Statistical charts and diagrams",
+    "domain": "Statistics",
+    "tier": "Core",
+    "description": "Draw and interpret:\n(a) bar charts\n(b) pie charts\n(c) pictograms\n(d) stem-and-leaf diagrams\n(e) simple frequency distributions.",
+    "page": 30
+  },
+  {
+    "code": "C9.5",
+    "title": "Scatter diagrams",
+    "domain": "Statistics",
+    "tier": "Core",
+    "description": "1 Draw and interpret scatter diagrams.\n2 Understand what is meant by positive, negative\nand zero correlation.\n3 Draw by eye, interpret and use a straight line of\nbest fit.",
+    "page": 31
+  },
+  {
+    "code": "E1.1",
+    "title": "Types of number",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "Identify and use:\n•   natural numbers\n•   integers (positive, zero and negative)\n•   prime numbers\n•   square numbers\n•   cube numbers\n•   common factors\n•   common multiples\n•   rational and irrational numbers\n•   reciprocals.",
+    "page": 32
+  },
+  {
+    "code": "E1.2",
+    "title": "Sets",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "Understand and use set language, notation and\nVenn diagrams to describe sets and represent\nrelationships between sets.",
+    "page": 32
+  },
+  {
+    "code": "E1.3",
+    "title": "Powers and roots",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "Calculate with the following:\n•   squares\n•   square roots\n•   cubes\n•   cube roots\n•   other powers and roots of numbers.",
+    "page": 32
+  },
+  {
+    "code": "E1.4",
+    "title": "Fractions, decimals and percentages",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "1 Use the language and notation of the following in\nappropriate contexts:\n•   proper fractions\n•   improper fractions\n•   mixed numbers\n•   decimals\n•   percentages.\n2 Recognise equivalence and convert between\nthese forms.",
+    "page": 33
+  },
+  {
+    "code": "E1.5",
+    "title": "Ordering",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "Order quantities by magnitude and demonstrate\nfamiliarity with the symbols =, ≠, >, < , ⩾ and ⩽.",
+    "page": 33
+  },
+  {
+    "code": "E1.6",
+    "title": "The four operations",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "Use the four operations for calculations with\nintegers, fractions and decimals, including correct\nordering of operations and use of brackets.",
+    "page": 33
+  },
+  {
+    "code": "E1.7",
+    "title": "Indices I",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "1 Understand and use indices (positive, zero,\nnegative, and fractional).\n2 Understand and use the rules of indices.",
+    "page": 33
+  },
+  {
+    "code": "E1.8",
+    "title": "Standard form",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "1 Use the standard form A × 10n where n is a\npositive or negative integer and 1 ⩽ A < 10.\n2 Convert numbers into and out of standard form.\n3 Calculate with values in standard form.",
+    "page": 33
+  },
+  {
+    "code": "E1.9",
+    "title": "Estimation",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "1 Round values to a specified degree of accuracy.\n2 Make estimates for calculations involving\nnumbers, quantities and measurements.\n3 Round answers to a reasonable degree of\naccuracy in the context of a given problem.",
+    "page": 34
+  },
+  {
+    "code": "E1.10",
+    "title": "Limits of accuracy",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "1 Give upper and lower bounds for data rounded\nto a specified accuracy.\n2 Find upper and lower bounds of the results of\ncalculations which have used data rounded to a\nspecified accuracy.",
+    "page": 34
+  },
+  {
+    "code": "E1.11",
+    "title": "Ratio and proportion",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "Understand and use ratio and proportion to:\n•   give ratios in their simplest form\n•   divide a quantity in a given ratio\n•   use proportional reasoning and ratios in\ncontext.",
+    "page": 34
+  },
+  {
+    "code": "E1.12",
+    "title": "Rates",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "1 Use common measures of rate.\n2 Apply other measures of rate.\n3 Solve problems involving average speed.",
+    "page": 35
+  },
+  {
+    "code": "E1.13",
+    "title": "Percentages",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "1 Calculate a given percentage of a quantity.\n2 Express one quantity as a percentage of another.\n3 Calculate percentage increase or decrease.\n4 Calculate with simple and compound interest.\n5 Calculate using reverse percentages.",
+    "page": 35
+  },
+  {
+    "code": "E1.14",
+    "title": "Using a calculator",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "1 Use a calculator efficiently.\n2 Enter values appropriately on a calculator.\n3 Interpret the calculator display appropriately.",
+    "page": 35
+  },
+  {
+    "code": "E1.15",
+    "title": "Time",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "1 Calculate with time: seconds (s), minutes (min),\nhours (h), days, weeks, months, years, including\nthe relationship between units.\n2 Calculate times in terms of the 24-hour and\n12-hour clock.\n3 Read clocks and timetables.",
+    "page": 36
+  },
+  {
+    "code": "E1.16",
+    "title": "Money",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "1 Calculate with money.\n2 Convert from one currency to another.",
+    "page": 36
+  },
+  {
+    "code": "E1.17",
+    "title": "Exponential growth and decay",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "Use exponential growth and decay.",
+    "page": 36
+  },
+  {
+    "code": "E1.18",
+    "title": "Surds",
+    "domain": "Number",
+    "tier": "Extended",
+    "description": "1 Understand and use surds, including simplifying\nexpressions.\n2 Rationalise the denominator.",
+    "page": 36
+  },
+  {
+    "code": "E2.1",
+    "title": "Introduction to algebra",
+    "domain": "Algebra & Graphs",
+    "tier": "Extended",
+    "description": "1 Know that letters can be used to represent\ngeneralised numbers.\n2 Substitute numbers into expressions and\nformulas.",
+    "page": 37
+  },
+  {
+    "code": "E2.2",
+    "title": "Algebraic manipulation",
+    "domain": "Algebra & Graphs",
+    "tier": "Extended",
+    "description": "1 Simplify expressions by collecting like terms.\n2 Expand products of algebraic expressions.\n3 Factorise by extracting common factors.\n4 Factorise expressions of the form:\n•   ax + bx + kay + kby\n•   a2 x2 − b2y2\n•   a2 + 2ab + b2\n•   ax2 + bx + c\n•   ax3 + bx2 + cx.\n5 Complete the square for expressions in the form\nax2 + bx + c.",
+    "page": 37
+  },
+  {
+    "code": "E2.3",
+    "title": "Algebraic fractions",
+    "domain": "Algebra & Graphs",
+    "tier": "Extended",
+    "description": "1 Manipulate algebraic fractions.\n2 Factorise and simplify rational expressions.",
+    "page": 37
+  },
+  {
+    "code": "E2.4",
+    "title": "Indices II",
+    "domain": "Algebra & Graphs",
+    "tier": "Extended",
+    "description": "1 Understand and use indices (positive, zero,\nnegative and fractional).\n2 Understand and use the rules of indices.",
+    "page": 38
+  },
+  {
+    "code": "E2.5",
+    "title": "Equations",
+    "domain": "Algebra & Graphs",
+    "tier": "Extended",
+    "description": "1 Construct expressions, equations and formulas.\n2 Solve linear equations in one unknown.\n3 Solve fractional equations with numerical and\nlinear algebraic denominators.\n4 Solve simultaneous linear equations in two\nunknowns.\n5 Solve simultaneous equations, involving one\nlinear and one non-linear.\n6 Solve quadratic equations by factorisation,\ncompleting the square and by use of the\nquadratic formula.\n7 Change the subject of formulas.",
+    "page": 38
+  },
+  {
+    "code": "E2.6",
+    "title": "Inequalities",
+    "domain": "Algebra & Graphs",
+    "tier": "Extended",
+    "description": "1 Represent and interpret inequalities, including on\na number line.\n2 Construct, solve and interpret linear inequalities.\n3 Represent and interpret linear inequalities in two\nvariables graphically.\n4 List inequalities that define a given region.",
+    "page": 39
+  },
+  {
+    "code": "E2.7",
+    "title": "Sequences",
+    "domain": "Algebra & Graphs",
+    "tier": "Extended",
+    "description": "1 Continue a given number sequence or pattern.\n2 Recognise patterns in sequences, including the\nterm-to-term rule, and relationships between\ndifferent sequences.\n3 Find and use the nth term of sequences.",
+    "page": 39
+  },
+  {
+    "code": "E2.8",
+    "title": "Proportion",
+    "domain": "Algebra & Graphs",
+    "tier": "Extended",
+    "description": "Express direct and inverse proportion in algebraic\nterms and use this form of expression to find\nunknown quantities.",
+    "page": 40
+  },
+  {
+    "code": "E2.9",
+    "title": "Graphs in practical situations",
+    "domain": "Algebra & Graphs",
+    "tier": "Extended",
+    "description": "1 Use and interpret graphs in practical situations\nincluding travel graphs and conversion graphs.\n2 Draw graphs from given data.\n3 Apply the idea of rate of change to simple\nkinematics involving distance–time and\nspeed–time graphs, acceleration and\ndeceleration.\n4 Calculate distance travelled as area under a\nspeed–time graph.",
+    "page": 40
+  },
+  {
+    "code": "E2.10",
+    "title": "Graphs of functions",
+    "domain": "Algebra & Graphs",
+    "tier": "Extended",
+    "description": "1 Construct tables of values, and draw, recognise\nand interpret graphs for functions of the following\nforms:\n•   axn (includes sums of no more than three of\nthese)\n•   abx + c\nwhere n = –2, –1, − 2 , 0, 2 , 1, 2, 3; a and c are\nrational numbers; and b is a positive integer.\n2 Solve associated equations graphically, including\nfinding and interpreting roots by graphical\nmethods.\n3 Draw and interpret graphs representing\nexponential growth and decay problems.",
+    "page": 40
+  },
+  {
+    "code": "E2.11",
+    "title": "Sketching curves",
+    "domain": "Algebra & Graphs",
+    "tier": "Extended",
+    "description": "Recognise, sketch and interpret graphs of the\nfollowing functions:\n(a) linear\n(b) quadratic\n(c) cubic\n(d) reciprocal\n(e) exponential.",
+    "page": 41
+  },
+  {
+    "code": "E2.12",
+    "title": "Differentiation",
+    "domain": "Algebra & Graphs",
+    "tier": "Extended",
+    "description": "1 Estimate gradients of curves by drawing\ntangents.\n2 Use the derivatives of functions of the form axn,\nwhere a is a rational constant and n is a positive\ninteger or zero, and simple sums of not more\nthan three of these.\n3 Apply differentiation to gradients and stationary\npoints (turning points).\n4 Discriminate between maxima and minima by\nany method.",
+    "page": 41
+  },
+  {
+    "code": "E2.13",
+    "title": "Functions",
+    "domain": "Algebra & Graphs",
+    "tier": "Extended",
+    "description": "1 Understand functions, domain and range and\nuse function notation.\n2 Understand and find inverse functions f –1(x).\n3 Form composite functions as defined by\ngf(x) = g(f(x)).\nCambridge IGCS",
+    "page": 42
+  },
+  {
+    "code": "E3.1",
+    "title": "Coordinates",
+    "domain": "Coordinate Geometry",
+    "tier": "Extended",
+    "description": "Use and interpret Cartesian coordinates in two\ndimensions.",
+    "page": 43
+  },
+  {
+    "code": "E3.2",
+    "title": "Drawing linear graphs",
+    "domain": "Coordinate Geometry",
+    "tier": "Extended",
+    "description": "Draw straight-line graphs for linear equations.",
+    "page": 43
+  },
+  {
+    "code": "E3.3",
+    "title": "Gradient of linear graphs",
+    "domain": "Coordinate Geometry",
+    "tier": "Extended",
+    "description": "1 Find the gradient of a straight line.\n2 Calculate the gradient of a straight line from the\ncoordinates of two points on it.",
+    "page": 43
+  },
+  {
+    "code": "E3.4",
+    "title": "Length and midpoint",
+    "domain": "Coordinate Geometry",
+    "tier": "Extended",
+    "description": "1 Calculate the length of a line segment.\n2 Find the coordinates of the midpoint of a line\nsegment.",
+    "page": 43
+  },
+  {
+    "code": "E3.5",
+    "title": "Equations of linear graphs",
+    "domain": "Coordinate Geometry",
+    "tier": "Extended",
+    "description": "Interpret and obtain the equation of a straight-line\ngraph.",
+    "page": 43
+  },
+  {
+    "code": "E3.6",
+    "title": "Parallel lines",
+    "domain": "Coordinate Geometry",
+    "tier": "Extended",
+    "description": "Find the gradient and equation of a straight line\nparallel to a given line.",
+    "page": 44
+  },
+  {
+    "code": "E3.7",
+    "title": "Perpendicular lines",
+    "domain": "Coordinate Geometry",
+    "tier": "Extended",
+    "description": "Find the gradient and equation of a straight line\nperpendicular to a given line.",
+    "page": 44
+  },
+  {
+    "code": "E4.1",
+    "title": "Geometrical terms",
+    "domain": "Geometry",
+    "tier": "Extended",
+    "description": "1 Use and interpret the following geometrical\nterms:\n•   point\n•   vertex\n•   line\n•   plane\n•   parallel\n•   perpendicular\n•   perpendicular bisector\n•   bearing\n•   right angle\n•   acute, obtuse and reflex angles\n•   interior and exterior angles\n•   similar\n•   congruent\n•   scale factor.\n2 Use and interpret the vocabulary of:\n•   triangles\n•   special quadrilaterals\n•   polygons\n•   nets\n•   solids.\n3 Use and interpret the vocabulary of a circle.",
+    "page": 45
+  },
+  {
+    "code": "E4.2",
+    "title": "Geometrical constructions",
+    "domain": "Geometry",
+    "tier": "Extended",
+    "description": "1 Measure and draw lines and angles.\n2 Construct a triangle, given the lengths of all\nsides, using a ruler and pair of compasses only.\n3 Draw, use and interpret nets.",
+    "page": 47
+  },
+  {
+    "code": "E4.3",
+    "title": "Scale drawings",
+    "domain": "Geometry",
+    "tier": "Extended",
+    "description": "1 Draw and interpret scale drawings.\n2 Use and interpret three-figure bearings.",
+    "page": 47
+  },
+  {
+    "code": "E4.4",
+    "title": "Similarity",
+    "domain": "Geometry",
+    "tier": "Extended",
+    "description": "1 Calculate lengths of similar shapes.\n2 Use the relationships between lengths and areas\nof similar shapes and lengths, surface areas and\nvolumes of similar solids.\n3 Solve problems and give simple explanations\ninvolving similarity.",
+    "page": 47
+  },
+  {
+    "code": "E4.5",
+    "title": "Symmetry",
+    "domain": "Geometry",
+    "tier": "Extended",
+    "description": "1 Recognise line symmetry and order of rotational\nsymmetry in two dimensions.\n2 Recognise symmetry properties of prisms,\ncylinders, pyramids and cones.",
+    "page": 47
+  },
+  {
+    "code": "E4.6",
+    "title": "Angles",
+    "domain": "Geometry",
+    "tier": "Extended",
+    "description": "1 Calculate unknown angles and give simple\nexplanations using the following geometrical\nproperties:\n• sum of angles at a point = 360°\n• sum of angles at a point on a straight line = 180°\n• vertically opposite angles are equal\n• angle sum of a triangle = 180° and angle sum\nof a quadrilateral = 360°.\n2 Calculate unknown angles and give geometric\nexplanations for angles formed within parallel lines:\n• corresponding angles are equal\n• alternate angles are equal\n• co-interior angles sum to 180° (supplementary).\n3 Know and use angle properties of regular and\nirregular polygons.",
+    "page": 48
+  },
+  {
+    "code": "E4.7",
+    "title": "Circle theorems I",
+    "domain": "Geometry",
+    "tier": "Extended",
+    "description": "Calculate unknown angles and give explanations\nusing the following geometrical properties of circles:\n•    angle in a semicircle = 90°\n•    angle between tangent and radius = 90°\n•    angle at the centre is twice the angle at the\ncircumference\n•    angles in the same segment are equal\n•    opposite angles of a cyclic quadrilateral sum to\n180° (supplementary)\n•    alternate segment theorem.",
+    "page": 48
+  },
+  {
+    "code": "E4.8",
+    "title": "Circle theorems II",
+    "domain": "Geometry",
+    "tier": "Extended",
+    "description": "Use the following symmetry properties of circles:\n•    equal chords are equidistant from the centre\n•    the perpendicular bisector of a chord passes\nthrough the centre\n•    tangents from an external point are equal in\nlength.",
+    "page": 48
+  },
+  {
+    "code": "E5.1",
+    "title": "Units of measure",
+    "domain": "Mensuration",
+    "tier": "Extended",
+    "description": "Use metric units of mass, length, area, volume\nand capacity in practical situations and convert\nquantities into larger or smaller units.",
+    "page": 49
+  },
+  {
+    "code": "E5.2",
+    "title": "Area and perimeter",
+    "domain": "Mensuration",
+    "tier": "Extended",
+    "description": "Carry out calculations involving the perimeter and\narea of a rectangle, triangle, parallelogram and\ntrapezium.",
+    "page": 49
+  },
+  {
+    "code": "E5.3",
+    "title": "Circles, arcs and sectors",
+    "domain": "Mensuration",
+    "tier": "Extended",
+    "description": "1 Carry out calculations involving the\ncircumference and area of a circle.\n2 Carry out calculations involving arc length and\nsector area as fractions of the circumference and\narea of a circle.",
+    "page": 49
+  },
+  {
+    "code": "E5.4",
+    "title": "Surface area and volume",
+    "domain": "Mensuration",
+    "tier": "Extended",
+    "description": "Carry out calculations and solve problems involving\nthe surface area and volume of a:\n•   cuboid\n•   prism\n•   cylinder\n•   sphere\n•   pyramid\n•   cone.",
+    "page": 49
+  },
+  {
+    "code": "E5.5",
+    "title": "Compound shapes and parts of shapes",
+    "domain": "Mensuration",
+    "tier": "Extended",
+    "description": "1 Carry out calculations and solve problems\ninvolving perimeters and areas of:\n•   compound shapes\n•   parts of shapes.\n2 Carry out calculations and solve problems\ninvolving surface areas and volumes of:\n•   compound solids\n•   parts of solids.",
+    "page": 50
+  },
+  {
+    "code": "E6.1",
+    "title": "Pythagoras’ theorem",
+    "domain": "Trigonometry",
+    "tier": "Extended",
+    "description": "Know and use Pythagoras’ theorem.",
+    "page": 51
+  },
+  {
+    "code": "E6.2",
+    "title": "Right-angled triangles",
+    "domain": "Trigonometry",
+    "tier": "Extended",
+    "description": "1 Know and use the sine, cosine and tangent\nratios for acute angles in calculations involving\nsides and angles of a right-angled triangle.\n2 Solve problems in two dimensions using\nPythagoras’ theorem and trigonometry.\n3 Know that the perpendicular distance from a\npoint to a line is the shortest distance to the line.\n4 Carry out calculations involving angles of\nelevation and depression.",
+    "page": 51
+  },
+  {
+    "code": "E6.3",
+    "title": "Exact trigonometric values",
+    "domain": "Trigonometry",
+    "tier": "Extended",
+    "description": "Know the exact values of:\n1 sin x and cos x for x = 0°, 30°, 45°, 60° and 90°.\n2 tan x for x = 0°, 30°, 45° and 60°.",
+    "page": 51
+  },
+  {
+    "code": "E6.4",
+    "title": "Trigonometric functions",
+    "domain": "Trigonometry",
+    "tier": "Extended",
+    "description": "1 Recognise, sketch and interpret the following\ngraphs for 0° ⩽ x ⩽ 360°:\n•   y = sin x\n•   y = cos x\n•   y = tan x.\n2 Solve trigonometric equations involving sin x,\ncos x or tan x, for 0° ⩽ x ⩽ 360°.",
+    "page": 51
+  },
+  {
+    "code": "E6.5",
+    "title": "Non-right-angled triangles",
+    "domain": "Trigonometry",
+    "tier": "Extended",
+    "description": "1 Use the sine and cosine rules in calculations\ninvolving lengths and angles for any triangle.\n2 Use the formula\narea of triangle = 2 ab sin C.\n1",
+    "page": 52
+  },
+  {
+    "code": "E6.6",
+    "title": "\u0007Pythagoras’ theorem and trigonometry",
+    "domain": "Trigonometry",
+    "tier": "Extended",
+    "description": "in 3D\nCarry out calculations and solve problems in\nthree dimensions using Pythagoras’ theorem\nand trigonometry, including calculating the angle\nbetween a line and a plane.",
+    "page": 52
+  },
+  {
+    "code": "E7.1",
+    "title": "Transformations",
+    "domain": "Vectors & Transformations",
+    "tier": "Extended",
+    "description": "Recognise, describe and draw the following\ntransformations:\n1 Reflection of a shape in a straight line.\n2 Rotation of a shape about a centre through\nmultiples of 90°.\n3 Enlargement of a shape from a centre by a scale\nfactor.\nJN\nx\n4 Translation of a shape by a vector KK OO .\ny\nLP",
+    "page": 53
+  },
+  {
+    "code": "E7.2",
+    "title": "Vectors in two dimensions",
+    "domain": "Vectors & Transformations",
+    "tier": "Extended",
+    "description": "1 Describe a translation using a vector represented\nJN\nx\nby KK OO , AB or a.\ny\nLP\n2 Add and subtract vectors.\n3 Multiply a vector by a scalar.",
+    "page": 53
+  },
+  {
+    "code": "E7.3",
+    "title": "Magnitude of a vector",
+    "domain": "Vectors & Transformations",
+    "tier": "Extended",
+    "description": "JN\nx\nCalculate the magnitude of a vector KK OO as\ny\nLP\nx 2 +y 2 .",
+    "page": 53
+  },
+  {
+    "code": "E7.4",
+    "title": "Vector geometry",
+    "domain": "Vectors & Transformations",
+    "tier": "Extended",
+    "description": "1 Represent vectors by directed line segments.\n2 Use position vectors.\n3 Use the sum and difference of two or more\nvectors to express given vectors in terms of two\ncoplanar vectors.\n4 Use vectors to reason and to solve geometric\nproblems.",
+    "page": 53
+  },
+  {
+    "code": "E8.1",
+    "title": "Introduction to probability",
+    "domain": "Probability",
+    "tier": "Extended",
+    "description": "1 Understand and use the probability scale from\n0 to 1.\n2 Understand and use probability notation.\n3 Calculate the probability of a single event.\n4 Understand that the probability of an event\nnot occurring = 1 – the probability of the event\noccurring.",
+    "page": 54
+  },
+  {
+    "code": "E8.2",
+    "title": "Relative and expected frequencies",
+    "domain": "Probability",
+    "tier": "Extended",
+    "description": "1 Understand relative frequency as an estimate of\nprobability.\n2 Calculate expected frequencies.",
+    "page": 54
+  },
+  {
+    "code": "E8.3",
+    "title": "Probability of combined events",
+    "domain": "Probability",
+    "tier": "Extended",
+    "description": "Calculate the probability of combined events using,\nwhere appropriate:\n•   sample space diagrams\n•   Venn diagrams\n•   tree diagrams.",
+    "page": 54
+  },
+  {
+    "code": "E8.4",
+    "title": "Conditional probability",
+    "domain": "Probability",
+    "tier": "Extended",
+    "description": "Calculate conditional probability using Venn\ndiagrams, tree diagrams and tables.\nCambridge IGCS",
+    "page": 54
+  },
+  {
+    "code": "E9.1",
+    "title": "Classifying statistical data",
+    "domain": "Statistics",
+    "tier": "Extended",
+    "description": "Classify and tabulate statistical data.",
+    "page": 55
+  },
+  {
+    "code": "E9.2",
+    "title": "Interpreting statistical data",
+    "domain": "Statistics",
+    "tier": "Extended",
+    "description": "1 Read, interpret and draw inferences from tables\nand statistical diagrams.\n2 Compare sets of data using tables, graphs and\nstatistical measures.\n3 Appreciate restrictions on drawing conclusions\nfrom given data.",
+    "page": 55
+  },
+  {
+    "code": "E9.3",
+    "title": "Averages and measures of spread",
+    "domain": "Statistics",
+    "tier": "Extended",
+    "description": "1 Calculate the mean, median, mode, quartiles,\nrange and interquartile range for individual data\nand distinguish between the purposes for which\nthese are used.\n2 Calculate an estimate of the mean for grouped\ndiscrete or grouped continuous data.\n3 Identify the modal class from a grouped\nfrequency distribution.",
+    "page": 55
+  },
+  {
+    "code": "E9.4",
+    "title": "Statistical charts and diagrams",
+    "domain": "Statistics",
+    "tier": "Extended",
+    "description": "Draw and interpret:\n(a) bar charts\n(b) pie charts\n(c) pictograms\n(d) stem-and-leaf diagrams\n(e) simple frequency distributions.",
+    "page": 55
+  },
+  {
+    "code": "E9.5",
+    "title": "Scatter diagrams",
+    "domain": "Statistics",
+    "tier": "Extended",
+    "description": "1 Draw and interpret scatter diagrams.\n2 Understand what is meant by positive, negative\nand zero correlation.\n3 Draw by eye, interpret and use a straight line of\nbest fit.",
+    "page": 56
+  },
+  {
+    "code": "E9.6",
+    "title": "Cumulative frequency diagrams",
+    "domain": "Statistics",
+    "tier": "Extended",
+    "description": "1 Draw and interpret cumulative frequency tables\nand diagrams.\n2 Estimate and interpret the median, percentiles,\nquartiles and interquartile range from cumulative\nfrequency diagrams.",
+    "page": 56
+  },
+  {
+    "code": "E9.7",
+    "title": "Histograms",
+    "domain": "Statistics",
+    "tier": "Extended",
+    "description": "1 Draw and interpret histograms.\n2 Calculate with frequency density.\nCa\n4",
+    "page": 56
+  }
+]

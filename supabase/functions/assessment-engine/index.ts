@@ -15,6 +15,7 @@ const json = (s: number, b: unknown) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 import { ollamaJson, ollamaModel } from "../_shared/ollama.ts";
+import { mathsStandard } from "./maths-standard.ts";
 import { geminiAvailable, geminiJson } from "../_shared/gemini.ts";
 import { boundedQuestionChain, remainingQuestionSlots } from "./question-target.ts";
 const MODEL = ollamaModel();
@@ -71,7 +72,7 @@ async function buildBlueprint(admin: any, job: any, cp: any) {
   const { data: cwRows } = await admin.from("command_words").select("word,definition,evidence_required,skill_level");
   const cwList = (cwRows ?? []).map((r: any) => `${r.word} — ${r.definition} (evidence: ${r.evidence_required})`).join("\n");
 
-  const sys = `You are a senior LGCSE Chief Examiner. You write an assessment BLUEPRINT before any questions exist. Reply JSON ONLY.`;
+  const sys = `You are a senior LGCSE Chief Examiner. You write an assessment BLUEPRINT before any questions exist. ${mathsStandard(job.subject)} Reply JSON ONLY.`;
   const usr = `Syllabus objective:
 Subject: ${job.subject}
 Topic: ${job.topic}
@@ -126,7 +127,7 @@ async function buildAssessment(admin: any, job: any, cp: any, bp: any) {
   if (coverageError) throw coverageError;
   const remaining = remainingQuestionSlots(coverage.target_count, coverage.reserved_count);
   if (!remaining) return null;
-  const sys = `You are a senior LGCSE Chief Examiner. Using the blueprint, produce a COMPLETE exam assessment: scenario + dependent question chain + mark scheme. Reply JSON ONLY.`;
+  const sys = `You are a senior LGCSE Chief Examiner. Using the blueprint, produce a COMPLETE exam assessment: stimulus + dependent question chain + mark scheme. ${mathsStandard(job.subject)} Reply JSON ONLY.`;
   const usr = `Blueprint:
 ${JSON.stringify(bp, null, 2)}
 
@@ -136,7 +137,7 @@ Topic: ${job.topic}
 Subtopic: ${job.subtopic}
 
 Write the assessment. Rules:
-- Begin with a REALISTIC scenario of type "${bp.scenario_type}" — invent data/table/figure captions if the blueprint calls for visuals (describe them; do not draw).
+- ${job.subject === 'mathematics' ? 'Begin with a concise mathematical stimulus; omit narrative scenarios unless modelling is the assessed skill. Include actual table data when a table is referenced.' : `Begin with a REALISTIC scenario of type "${bp.scenario_type}" — supply data/table/figure captions if the blueprint calls for visuals (describe them; do not draw).`}
 - Produce at most ${remaining} question parts, with no missing prerequisites.
 - Then the question chain — each part uses its planned command word and depends on the previous part(s).
 - Mark scheme must list specific mark-worthy points (one per mark).

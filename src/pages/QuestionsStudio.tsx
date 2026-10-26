@@ -20,6 +20,13 @@ import {
 import ExamAuthoring, { AuthoringStepper, CommissionFields } from "@/components/ExamAuthoring";
 import StudentText from "@/components/StudentText";
 import { DEFAULT_COMMISSION, EMPTY_QA, EMPTY_VERIFICATION, MATHS_DIAGRAM_TYPES, encodeExamMetadata, readExamMetadata, type ExamCommission } from "@/lib/examStudio";
+import { useStudioPipeline } from "@/hooks/useStudioPipeline";
+import { useExaminerLiveRefresh } from "@/hooks/useExaminerLiveRefresh";
+import { StudioAutonomy, StudioTelemetry } from "@/components/StudioAutonomy";
+import StudioSyllabus from "@/components/StudioSyllabus";
+import StudioAssessmentInspector from "@/components/StudioAssessmentInspector";
+import { getPaper } from "@/lib/examStudio";
+import { Progress } from "@/components/ui/progress";
 import LivingLayout from "@/components/LivingLayout";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { supabase } from "@/integrations/supabase/client";
@@ -409,7 +416,9 @@ const QuestionsStudio = () => {
   const [stage, setStage] = useState(1);
   const [studioTab, setStudioTab] = useState("question");
   const [commission, setCommission] = useState<ExamCommission>(DEFAULT_COMMISSION);
-  const [topic, setTopic] = useState("Enzymes");
+  const [topic, setTopic] = useState("Number");
+  const [assessmentId, setAssessmentId] = useState("");
+  const pipeline = useStudioPipeline(!loading && (isSuperAdmin || hasPermission("questions_studio.view")));
   const [subtopic, setSubtopic] = useState("Lock & Key Hypothesis");
 
   const [count, setCount] = useState(5);
@@ -497,6 +506,11 @@ const QuestionsStudio = () => {
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subject, topic, subtopic, loading, isSuperAdmin]);
+
+  useExaminerLiveRefresh(async () => {
+    const { data, error } = await supabase.from("zscribe_questions").select("*").eq("subject", subject).eq("topic", topic).eq("subtopic", subtopic).order("created_at");
+    if (!error && data) setQuestions(data as ZscribeQuestion[]);
+  }, !loading && (isSuperAdmin || hasPermission("questions_studio.view")));
 
   const generateQuestions = async () => {
     if (!subject || !topic || !subtopic) return;
@@ -774,15 +788,15 @@ const QuestionsStudio = () => {
 
   return (
     <LivingLayout>
-      <div className="mx-auto max-w-7xl space-y-6 px-3 pb-20 md:px-6">
+      <div className="exam-terminal dark mx-auto min-h-screen max-w-7xl space-y-6 px-3 pt-6 pb-20 md:px-6">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-bold md:text-3xl">
               <HelpCircle className="h-6 w-6 text-primary" />
-              Cambridge & LGCSE
+              Cambridge Examiner Terminal
             </h1>
             <p className="text-sm text-muted-foreground">
-              Exam Development Studio · Independent question proposals
+              Z-SCRIBE / EXAM DEVELOPMENT / 0580 + 0178
             </p>
           </div>
 
@@ -791,8 +805,15 @@ const QuestionsStudio = () => {
           </Button>
         </div>
 
-        <AuthoringStepper stage={stage} onChange={next => { setStage(next); if (next === 2) setStudioTab("question"); }} />
-        {subject === "Mathematics" && <section className="space-y-4 border-b pb-6"><h2 className="text-lg font-semibold">Commission a Mathematics proposal</h2><CommissionFields value={commission} onChange={setCommission} /><p className="text-xs text-muted-foreground">Generation uses the existing ingested syllabus for the selected placement. The commissioned board, edition and outcome require author review; selecting 0580 does not imply an official 0580 ingest.</p></section>}
+        <div className="grid gap-8 lg:grid-cols-[310px_minmax(0,1fr)]">
+          <StudioAutonomy pipeline={pipeline} onInspect={setAssessmentId} onPoint={point => { setSubject("Mathematics"); const entry = Object.entries(TOPIC_ID_MAP.Mathematics || {}).find(([,id]) => id === point.topic_id); if (entry) { setTopic(entry[0]); const placement = SUBJECTS.Mathematics?.[entry[0]]?.find(t => t.toLowerCase() === point.subtopic.toLowerCase()); if (placement) setSubtopic(placement); } const record = pipeline.recent.find(a => a.content_point_id === point.id); if (record) setAssessmentId(record.id); }} />
+          <div className="min-w-0 space-y-6">
+          <div className="flex flex-wrap items-center gap-2"><Badge variant="outline">{getPaper(commission)?.tier}</Badge><Badge variant="outline" className="text-accent">{getPaper(commission)?.calculator === "Permitted" ? "Calculator Permitted" : getPaper(commission)?.calculator === "Not permitted" ? "Non-Calculator" : "Calculator rule unconfirmed"}</Badge><span className="ml-auto font-mono text-[10px] text-muted-foreground">AO1 {commission.ao1}% / AO2 {100-commission.ao1}%</span></div>
+          <Progress aria-label="AO1 balance" value={commission.ao1} className="h-1"/>
+          <AuthoringStepper stage={stage} onChange={next => { setStage(next); if (next === 2) setStudioTab("question"); }} />
+          <StudioTelemetry pipeline={pipeline} />
+          {assessmentId && <StudioAssessmentInspector id={assessmentId} stage={stage} onClose={() => setAssessmentId("")} />}
+          {subject === "Mathematics" && <details open={stage === 1}><summary className="cursor-pointer font-semibold">Commission a Mathematics proposal</summary><div className="mt-5 space-y-5"><CommissionFields value={commission} onChange={setCommission}/><StudioSyllabus commission={commission} onChange={setCommission}/></div></details>}
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Student library placement</CardTitle>
@@ -840,7 +861,7 @@ const QuestionsStudio = () => {
           </CardContent>
         </Card>
 
-        <Card>
+        <details><summary className="cursor-pointer text-sm font-semibold">Manual authoring & one-off generation</summary><Card className="mt-4">
           <CardHeader>
             <CardTitle className="text-base">Generate questions</CardTitle>
           </CardHeader>
@@ -896,7 +917,7 @@ const QuestionsStudio = () => {
               Add manually
             </Button>
           </CardContent>
-        </Card>
+        </Card></details>
 
         {isSuperAdmin && (
           <details><summary className="cursor-pointer text-sm text-muted-foreground">Generation provenance & diagnostics</summary><Card className="border-primary/30 bg-primary/5">
@@ -952,7 +973,7 @@ const QuestionsStudio = () => {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+          <div className="grid gap-4 xl:grid-cols-[190px_minmax(0,1fr)]">
             <Card className="h-fit">
               <CardHeader>
                 <CardTitle className="text-base">Questions</CardTitle>
@@ -1383,6 +1404,8 @@ const QuestionsStudio = () => {
             )}
           </div>
         )}
+          </div>
+        </div>
       </div>
     </LivingLayout>
   );

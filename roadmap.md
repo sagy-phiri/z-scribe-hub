@@ -1,4 +1,6 @@
 # Monitoring fixes
+- [x] Add split dark terminal, persistent autonomous scope, live coverage/queue, 125 official Cambridge outcome headings and assessment audit previews; 16 tests, signed-in target selection and legacy save/QA/export/reload/publish verified. Maths ingested targets are already reached; fresh generation not observed. Token streaming is unavailable in the current engine.
+- [ ] Verify complete current LGCSE coded outcomes and map official Cambridge outcomes to generated assessments; blocked by conflicting supplied LGCSE edition/paper references and unverified official-to-ingested mappings.
 - [x] Redesign Questions Studio with Cambridge/LGCSE commissioning, six authoring stages, Maths diagrams, and examiner-packet export; eight rules tests and signed-in edit/save/QA/export/reload/publish passed. Independent vetting is recorded human evidence; generation retains existing ingested syllabus rather than claiming a new official Cambridge ingest.
 - [x] Fix truncated Maths video loading, custom-subtopic controls, bounded verification, and search progress; source tests passed, signed-in Maths filtering/playback/search/stop checked, and new Cognito videos saved. IGCSE Study Buddy discovery not independently observed.
 - [x] Fix live Examiner question counts and target-aware all-subject autonomous rotation.

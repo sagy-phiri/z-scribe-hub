@@ -716,6 +716,7 @@ export type Database = {
           current_subtopic: string | null
           current_topic: string | null
           daily_job_budget: number
+          generation_target_subject: string | null
           id: number
           jobs_processed_today: number
           last_completed_at: string | null
@@ -746,6 +747,7 @@ export type Database = {
           current_subtopic?: string | null
           current_topic?: string | null
           daily_job_budget?: number
+          generation_target_subject?: string | null
           id?: number
           jobs_processed_today?: number
           last_completed_at?: string | null
@@ -776,6 +778,7 @@ export type Database = {
           current_subtopic?: string | null
           current_topic?: string | null
           daily_job_budget?: number
+          generation_target_subject?: string | null
           id?: number
           jobs_processed_today?: number
           last_completed_at?: string | null

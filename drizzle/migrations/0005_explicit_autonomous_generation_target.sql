@@ -1,0 +1,2 @@
+ALTER TABLE public.autonomous_engine_state ADD COLUMN IF NOT EXISTS generation_target_subject text DEFAULT NULL;
+COMMENT ON COLUMN public.autonomous_engine_state.generation_target_subject IS 'Explicit autonomous generation scope; NULL rotates across all subjects. Display filters and current/last subject do not change this scope.';
