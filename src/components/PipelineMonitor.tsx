@@ -112,7 +112,7 @@ export default function PipelineMonitor() {
             </pre>
           </TabsContent>
         </Tabs>
-        {s?.last_completed_at && <p className="text-xs text-muted-foreground">Last question saved {new Date(s.last_completed_at).toLocaleString()}</p>}
+        {s?.last_completed_at && <p className="text-xs text-muted-foreground">Last assessment checked {new Date(s.last_completed_at).toLocaleString()}</p>}
       </CardContent>
     </Card>
   );

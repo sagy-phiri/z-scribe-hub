@@ -75,7 +75,7 @@ export default function AdminExaminer() {
     const all = selectedSubject === ALL_SUBJECTS;
     try {
       const jobsQuery = supabase.from("question_generation_jobs").select("stage,status");
-      const covQuery = supabase.from("syllabus_coverage").select("subject,approved_count,coverage_score,assessments_count");
+      const covQuery = supabase.from("question_objective_coverage").select("subject_key,approved_count,questions_count,target_count,assessments_count");
       const assQuery = supabase
         .from("assessment_objects")
         .select("id,subject,topic,subtopic,title,status,difficulty,total_marks,qa_score,created_at")
@@ -84,7 +84,7 @@ export default function AdminExaminer() {
       const [stateResult, jobs, cov, ass] = await Promise.all([
         supabase.from("autonomous_engine_state").select("*").eq("id", 1).maybeSingle(),
         all ? jobsQuery : jobsQuery.eq("subject", selectedSubject),
-        all ? covQuery : covQuery.eq("subject", selectedSubject),
+        all ? covQuery : covQuery.eq("subject_key", selectedSubject),
         all ? assQuery : assQuery.eq("subject", selectedSubject),
       ]);
 
@@ -112,12 +112,12 @@ export default function AdminExaminer() {
       // Coverage per subject
       const subj = new Map<string, { objectives: number; covered: number; approved: number; scoreSum: number }>();
       (cov.data ?? []).forEach((r: any) => {
-        const s = r.subject ?? "unknown";
+        const s = r.subject_key ?? "unknown";
         const cur = subj.get(s) ?? { objectives: 0, covered: 0, approved: 0, scoreSum: 0 };
         cur.objectives += 1;
         if ((r.assessments_count ?? 0) > 0) cur.covered += 1;
         cur.approved += r.approved_count ?? 0;
-        cur.scoreSum += Number(r.coverage_score ?? 0);
+        cur.scoreSum += Math.min(Number(r.questions_count ?? 0) / Math.max(1, Number(r.target_count ?? 3)), 1);
         subj.set(s, cur);
       });
       setCoverage(

@@ -282,7 +282,7 @@ Deno.serve(async (req) => {
         if (stage === "blueprint") {
           const bp = await buildBlueprint(admin, job, job.cp);
           await admin.from("question_generation_jobs").update({
-            status: "pending", stage: "assess", payload: { blueprint_id: bp.id },
+            status: "pending", attempts: 0, stage: "assess", payload: { blueprint_id: bp.id },
           }).eq("id", job.id);
           results.push({ id: job.id, stage: "blueprint→assess", blueprint_id: bp.id });
         } else if (stage === "assess") {
@@ -296,7 +296,7 @@ Deno.serve(async (req) => {
             continue;
           }
           await admin.from("question_generation_jobs").update({
-            status: "pending", stage: "qa", payload: { ...job.payload, assessment_id: ao.id },
+            status: "pending", attempts: 0, stage: "qa", payload: { ...job.payload, assessment_id: ao.id },
           }).eq("id", job.id);
           results.push({ id: job.id, stage: "assess→qa", assessment_id: ao.id });
         } else if (stage === "qa") {
@@ -321,6 +321,7 @@ Deno.serve(async (req) => {
       }
     }
 
+    await live({ current_stage: results.some((r) => r.error) ? "error" : "idle" });
     return json(200, { ok: true, processed: jobs.length, results });
   } catch (e) {
     console.error(e);
