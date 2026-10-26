@@ -77,24 +77,20 @@
   }
 }
 
-/* Exam studio follows the app's light glass theme; only the printed paper is styled differently. */
-.exam-terminal {
-  --terminal-glow: 0 0 12px hsl(var(--primary) / .25);
+/* Only print previews use a separate paper palette. */
+.exam-studio {
   --terminal-paper: 0 0% 100%;
   --terminal-ink: 220 10% 8%;
 }
-.exam-terminal .terminal-controller [role=switch][data-state=checked] { box-shadow: var(--terminal-glow); }
-.exam-terminal .terminal-telemetry { background: hsl(var(--card) / .8); backdrop-filter: blur(16px); padding-inline: 16px; border-radius: 1.5rem; border: 1px solid hsl(var(--border)); }
-.exam-terminal nav[aria-label="Exam authoring lifecycle"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
-.exam-terminal .exam-paper {
+.exam-studio .exam-paper {
   --foreground: var(--terminal-ink);
   --card: var(--terminal-paper);
   --muted-foreground: 220 8% 38%;
   --border: 220 8% 72%;
   font-family: Georgia, serif;
 }
-.exam-terminal .exam-paper h3 { font-family: Georgia, serif; }
-@media (max-width: 639px) { .exam-terminal nav[aria-label="Exam authoring lifecycle"] { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+.exam-studio .exam-paper h3 { font-family: Georgia, serif; }
+
 
 @layer base {
   * {
