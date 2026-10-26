@@ -244,16 +244,8 @@
     "title": "Geometrical terms",
     "domain": "Geometry",
     "tier": "Core",
-    "description": "1 Use and interpret the following geometrical\nterms:\n•   point\n•   vertex\n•   line\n•   parallel\n•   perpendicular\n•   bearing\n•   right angle\n•   acute, obtuse and reflex angles\n•   interior and exterior angles\n•   similar\n•   congruent\n•   scale factor.\n2 Use and interpret the vocabulary of:\n•   triangles\n•   special quadrilaterals\n•   polygons\n•   nets\n•   simple solids.",
+    "description": "1 Use and interpret the following geometrical\nterms:\n•   point\n•   vertex\n•   line\n•   parallel\n•   perpendicular\n•   bearing\n•   right angle\n•   acute, obtuse and reflex angles\n•   interior and exterior angles\n•   similar\n•   congruent\n•   scale factor.\n2 Use and interpret the vocabulary of:\n•   triangles\n•   special quadrilaterals\n•   polygons\n•   nets\n•   simple solids.\n3 Use and interpret the vocabulary of a circle.",
     "page": 21
-  },
-  {
-    "code": "C4.1",
-    "title": "Geometrical terms (continued)",
-    "domain": "Geometry",
-    "tier": "Core",
-    "description": "3 Use and interpret the vocabulary of a circle.",
-    "page": 22
   },
   {
     "code": "C4.2",
@@ -740,16 +732,8 @@
     "title": "Geometrical terms",
     "domain": "Geometry",
     "tier": "Extended",
-    "description": "1 Use and interpret the following geometrical\nterms:\n•   point\n•   vertex\n•   line\n•   plane\n•   parallel\n•   perpendicular\n•   perpendicular bisector\n•   bearing\n•   right angle\n•   acute, obtuse and reflex angles\n•   interior and exterior angles\n•   similar\n•   congruent\n•   scale factor.\n2 Use and interpret the vocabulary of:\n•   triangles\n•   special quadrilaterals\n•   polygons\n•   nets\n•   solids.",
+    "description": "1 Use and interpret the following geometrical\nterms:\n•   point\n•   vertex\n•   line\n•   plane\n•   parallel\n•   perpendicular\n•   perpendicular bisector\n•   bearing\n•   right angle\n•   acute, obtuse and reflex angles\n•   interior and exterior angles\n•   similar\n•   congruent\n•   scale factor.\n2 Use and interpret the vocabulary of:\n•   triangles\n•   special quadrilaterals\n•   polygons\n•   nets\n•   solids.\n3 Use and interpret the vocabulary of a circle.",
     "page": 45
-  },
-  {
-    "code": "E4.1",
-    "title": "Geometrical terms (continued)",
-    "domain": "Geometry",
-    "tier": "Extended",
-    "description": "3 Use and interpret the vocabulary of a circle.",
-    "page": 46
   },
   {
     "code": "E4.2",
