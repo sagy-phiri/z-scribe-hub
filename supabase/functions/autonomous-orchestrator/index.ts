@@ -8,6 +8,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { ollamaHealth } from "../_shared/ollama.ts";
 import { geminiAvailable } from "../_shared/gemini.ts";
+import { generationScope } from "./target.ts";
 
 
 const corsHeaders = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
@@ -78,7 +79,7 @@ Deno.serve(async (req) => {
     }
 
     // Display filters never pin the background engine to one subject.
-    const subject = requestedSubject && requestedSubject !== "__ALL__" ? requestedSubject : "";
+    const subject = generationScope(requestedSubject, state.generation_target_subject);
 
     // Reset daily counter if new day
     const today = new Date().toISOString().slice(0, 10);
