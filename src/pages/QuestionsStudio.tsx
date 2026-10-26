@@ -17,6 +17,9 @@ import {
   XCircle,
 } from "lucide-react";
 
+import ExamAuthoring, { AuthoringStepper, CommissionFields } from "@/components/ExamAuthoring";
+import StudentText from "@/components/StudentText";
+import { DEFAULT_COMMISSION, EMPTY_QA, EMPTY_VERIFICATION, MATHS_DIAGRAM_TYPES, encodeExamMetadata, readExamMetadata, type ExamCommission } from "@/lib/examStudio";
 import LivingLayout from "@/components/LivingLayout";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { supabase } from "@/integrations/supabase/client";
@@ -146,19 +149,19 @@ const BIOLOGY_DIAGRAM_TYPES: { value: string; label: string; structures: string 
   { value: "custom", label: "Custom diagram", structures: "" },
 ];
 
-function buildDiagramPrompt(diagramType: string, subtopic: string, topic: string): string {
-  const meta = BIOLOGY_DIAGRAM_TYPES.find((d) => d.value === diagramType);
+function buildDiagramPrompt(diagramType: string, subtopic: string, topic: string, subject = "Biology"): string {
+  const meta = [...BIOLOGY_DIAGRAM_TYPES, ...MATHS_DIAGRAM_TYPES].find((d) => d.value === diagramType);
   if (!meta || diagramType === "none") return "";
   if (diagramType === "custom") {
-    return `Create a clean black-and-white LGCSE Biology exam diagram for the subtopic "${subtopic}" (${topic}). Describe exactly which structures must be visible. Leave label lines blank for learners to complete. Do not include answers on the image. Use simple clear lines, no shading unless needed, no decorative background.`;
+    return `Create a clean black-and-white ${subject} exam diagram for the subtopic "${subtopic}" (${topic}). Describe exactly which structures must be visible. Leave label lines blank for learners to complete. Do not include answers on the image. Use simple clear lines, no shading unless needed, no decorative background.`;
   }
-  return `Create a clean black-and-white LGCSE Biology exam diagram of ${meta.label.toLowerCase()} for the subtopic "${subtopic}" (${topic}). The diagram must clearly show: ${meta.structures}. Draw label lines pointing to each structure but leave them blank for learners to complete. Do not include answers, callouts, or watermarks on the image. Use simple clear lines, minimal shading, white background, no decorative elements.`;
+  return `Create a clean black-and-white ${subject} exam diagram of ${meta.label.toLowerCase()} for the subtopic "${subtopic}" (${topic}). The diagram must clearly show: ${meta.structures}. Draw label lines pointing to each structure but leave them blank for learners to complete. Do not include answers, callouts, or watermarks on the image. Use simple clear lines, minimal shading, white background, no decorative elements.`;
 }
 
-function suggestAltText(diagramType: string, subtopic: string): string {
-  const meta = BIOLOGY_DIAGRAM_TYPES.find((d) => d.value === diagramType);
+function suggestAltText(diagramType: string, subtopic: string, subject = "Biology"): string {
+  const meta = [...BIOLOGY_DIAGRAM_TYPES, ...MATHS_DIAGRAM_TYPES].find((d) => d.value === diagramType);
   if (!meta || diagramType === "none") return "";
-  return `Unlabelled LGCSE Biology diagram of ${meta.label.toLowerCase()} for ${subtopic}`;
+  return `Unlabelled ${subject} diagram of ${meta.label.toLowerCase()} for ${subtopic}`;
 }
 
 type DebugState = {
@@ -402,7 +405,10 @@ const QuestionsStudio = () => {
   const { isSuperAdmin, hasPermission, loading } = useAdminAccess();
   const { toast } = useToast();
 
-  const [subject, setSubject] = useState("Biology");
+  const [subject, setSubject] = useState("Mathematics");
+  const [stage, setStage] = useState(1);
+  const [studioTab, setStudioTab] = useState("question");
+  const [commission, setCommission] = useState<ExamCommission>(DEFAULT_COMMISSION);
   const [topic, setTopic] = useState("Enzymes");
   const [subtopic, setSubtopic] = useState("Lock & Key Hypothesis");
 
@@ -425,6 +431,11 @@ const QuestionsStudio = () => {
     () => questions.find((q) => q.id === selectedId) || questions[0] || null,
     [questions, selectedId],
   );
+
+  useEffect(() => {
+    const saved = readExamMetadata(selected?.exam_skill_tested);
+    if (saved) setCommission(saved.commission);
+  }, [selected?.id, selected?.exam_skill_tested]);
 
   const displayQuestionText = useMemo(() => getDisplayQuestionText(selected), [selected]);
 
@@ -611,8 +622,8 @@ const QuestionsStudio = () => {
     }
   };
 
-  const patchQuestion = async (patch: Partial<ZscribeQuestion>) => {
-    if (!selected?.id) return;
+  const patchQuestion = async (patch: Partial<ZscribeQuestion>): Promise<boolean> => {
+    if (!selected?.id) return false;
 
     const next = {
       ...selected,
@@ -620,23 +631,14 @@ const QuestionsStudio = () => {
       updated_at: new Date().toISOString(),
     };
 
-    setQuestions((prev) => prev.map((q) => (q.id === selected.id ? (next as ZscribeQuestion) : q)));
-
     const { error } = await supabase.from("zscribe_questions").update(patch).eq("id", selected.id);
-
     if (error) {
-      toast({
-        title: "Save failed",
-        description: error.message,
-        variant: "destructive",
-      });
-      return;
+      toast({ title: "Save failed", description: error.message, variant: "destructive" });
+      return false;
     }
-
-    toast({
-      title: "Saved",
-      description: "Question updated.",
-    });
+    setQuestions((prev) => prev.map((q) => (q.id === selected.id ? next : q)));
+    toast({ title: "Saved", description: "Question updated." });
+    return true;
   };
 
   const updatePart = (index: number, patch: Partial<QuestionPart>) => {
@@ -660,7 +662,8 @@ const QuestionsStudio = () => {
         );
         if (!ok) return;
       }
-      await patchQuestion({ status, published_at: new Date().toISOString() } as any);
+      const saved = await patchQuestion({ status, published_at: new Date().toISOString() } as any);
+      if (!saved) return;
       toast({ title: "Published", description: "Question is now visible to students under this subtopic." });
       return;
     }
@@ -720,9 +723,10 @@ const QuestionsStudio = () => {
         student_instructions: "Answer the question in the space provided.",
         question_type: "short_answer",
         difficulty: "medium",
-        marks: 1,
+        marks: subject === "Mathematics" ? commission.marks : 1,
         time_limit_minutes: 1,
-        assessment_objective: "AO1 knowledge",
+        assessment_objective: subject === "Mathematics" ? commission.ao : "AO1 knowledge",
+        exam_skill_tested: subject === "Mathematics" ? encodeExamMetadata({ commission, verification: EMPTY_VERIFICATION, qa: EMPTY_QA }) : null,
         command_word: "state",
         syllabus_content: `${subtopic} under ${topic}.`,
         syllabus_skill: `Use correct knowledge about ${subtopic}.`,
@@ -770,15 +774,15 @@ const QuestionsStudio = () => {
 
   return (
     <LivingLayout>
-      <div className="mx-auto max-w-6xl space-y-6 px-3 pb-20 md:px-6">
+      <div className="mx-auto max-w-7xl space-y-6 px-3 pb-20 md:px-6">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-bold md:text-3xl">
               <HelpCircle className="h-6 w-6 text-primary" />
-              Questions Studio
+              Cambridge & LGCSE
             </h1>
             <p className="text-sm text-muted-foreground">
-              Create exam-style questions, stem parts, visual prompts, marking schemes, and previews.
+              Exam Development Studio · Independent question proposals
             </p>
           </div>
 
@@ -787,14 +791,16 @@ const QuestionsStudio = () => {
           </Button>
         </div>
 
+        <AuthoringStepper stage={stage} onChange={next => { setStage(next); if (next === 2) setStudioTab("question"); }} />
+        {subject === "Mathematics" && <section className="space-y-4 border-b pb-6"><h2 className="text-lg font-semibold">Commission a Mathematics proposal</h2><CommissionFields value={commission} onChange={setCommission} /><p className="text-xs text-muted-foreground">Generation uses the existing ingested syllabus for the selected placement. The commissioned board, edition and outcome require author review; selecting 0580 does not imply an official 0580 ingest.</p></section>}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Select content</CardTitle>
+            <CardTitle className="text-base">Student library placement</CardTitle>
           </CardHeader>
 
           <CardContent className="grid gap-3 md:grid-cols-3">
             <Select value={subject} onValueChange={setSubject}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Subject">
                 <SelectValue placeholder="Subject" />
               </SelectTrigger>
               <SelectContent>
@@ -807,7 +813,7 @@ const QuestionsStudio = () => {
             </Select>
 
             <Select value={topic} onValueChange={setTopic}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Library topic">
                 <SelectValue placeholder="Topic" />
               </SelectTrigger>
               <SelectContent>
@@ -820,7 +826,7 @@ const QuestionsStudio = () => {
             </Select>
 
             <Select value={subtopic} onValueChange={setSubtopic}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Library subtopic">
                 <SelectValue placeholder="Subtopic" />
               </SelectTrigger>
               <SelectContent>
@@ -893,7 +899,7 @@ const QuestionsStudio = () => {
         </Card>
 
         {isSuperAdmin && (
-          <Card className="border-primary/30 bg-primary/5">
+          <details><summary className="cursor-pointer text-sm text-muted-foreground">Generation provenance & diagnostics</summary><Card className="border-primary/30 bg-primary/5">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Shield className="h-4 w-4 text-primary" />
@@ -924,7 +930,7 @@ const QuestionsStudio = () => {
                 </div>
               )}
             </CardContent>
-          </Card>
+          </Card></details>
         )}
 
         {busy ? (
@@ -946,7 +952,7 @@ const QuestionsStudio = () => {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
+          <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
             <Card className="h-fit">
               <CardHeader>
                 <CardTitle className="text-base">Questions</CardTitle>
@@ -958,13 +964,13 @@ const QuestionsStudio = () => {
                   const text = getDisplayQuestionText(q);
 
                   return (
-                    <button
+                    <Button variant="ghost"
                       key={q.id}
                       onClick={() => {
                         setSelectedId(q.id);
                         setAnswer("");
                       }}
-                      className={`w-full rounded-2xl border p-3 text-left transition ${
+                      className={`h-auto w-full whitespace-normal rounded-lg border p-3 text-left transition block ${
                         active ? "border-primary bg-primary/10" : "border-border hover:bg-muted"
                       }`}
                     >
@@ -991,7 +997,7 @@ const QuestionsStudio = () => {
 
                         {ensureArray(q.question_parts).length > 0 && <Badge variant="outline">stem + parts</Badge>}
                       </div>
-                    </button>
+                    </Button>
                   );
                 })}
               </CardContent>
@@ -1012,18 +1018,19 @@ const QuestionsStudio = () => {
                   </div>
                 </CardHeader>
 
-                <CardContent>
-                  <Tabs defaultValue="preview" className="space-y-4">
-                    <TabsList className="grid w-full grid-cols-5">
+                <CardContent className="min-w-0">
+                  <ExamAuthoring key={selected.id} question={selected} stage={stage} commission={commission} onPatch={patchQuestion} />
+                  <Tabs value={stage === 2 ? studioTab : stage === 3 ? "marking" : "none"} onValueChange={setStudioTab} className="mt-5 space-y-4">
+                    {stage === 2 && <TabsList className="grid h-auto w-full grid-cols-3 sm:grid-cols-5">
                       <TabsTrigger value="preview">Preview</TabsTrigger>
                       <TabsTrigger value="question">Question</TabsTrigger>
                       <TabsTrigger value="answer">Answer</TabsTrigger>
                       <TabsTrigger value="marking">Marking</TabsTrigger>
                       <TabsTrigger value="visual">Visual</TabsTrigger>
-                    </TabsList>
+                    </TabsList>}
 
                     <TabsContent value="preview">
-                      <PracticePreview
+                      <PracticePreview key={selected.id}
                         question={selected}
                         displayText={displayQuestionText}
                         answer={answer}
@@ -1132,7 +1139,7 @@ const QuestionsStudio = () => {
                     </TabsContent>
 
                     <TabsContent value="answer">
-                      <PracticePreview
+                      <PracticePreview key={selected.id}
                         question={selected}
                         displayText={displayQuestionText}
                         answer={answer}
@@ -1148,16 +1155,7 @@ const QuestionsStudio = () => {
                           onSave={(value) => patchQuestion({ model_answer: value })}
                         />
 
-                        <Area
-                          label="Marking points JSON"
-                          value={toJsonText(selected.marking_points || [])}
-                          onSave={(value) =>
-                            patchQuestion({
-                              marking_points: parseJsonText(value, []),
-                            })
-                          }
-                        />
-
+<details><summary className="cursor-pointer text-sm text-muted-foreground">Legacy marking data & advanced checking rules</summary><div className="mt-4 space-y-4">
                         <Area
                           label="Accepted keywords JSON"
                           value={toJsonText(selected.accepted_keywords || [])}
@@ -1213,6 +1211,7 @@ const QuestionsStudio = () => {
                           value={selected.explanation || ""}
                           onSave={(value) => patchQuestion({ explanation: value })}
                         />
+                        </div></details>
                       </div>
                     </TabsContent>
 
@@ -1237,24 +1236,24 @@ const QuestionsStudio = () => {
                             value={selected.diagram_type || "none"}
                             onValueChange={(value) => {
                               const required = value !== "none";
-                              const prompt = buildDiagramPrompt(value, selected.subtopic, selected.topic);
-                              const alt = selected.image_alt_text || suggestAltText(value, selected.subtopic);
+                              const prompt = buildDiagramPrompt(value, selected.subtopic, selected.topic, selected.subject);
+                              const alt = selected.image_alt_text || suggestAltText(value, selected.subtopic, selected.subject);
                               patchQuestion({
                                 diagram_type: value,
                                 diagram_required: required,
                                 diagram_prompt: prompt,
                                 visual_type: value,
                                 visual_prompt: prompt,
-                                visual_title: BIOLOGY_DIAGRAM_TYPES.find((d) => d.value === value)?.label || value,
+                                visual_title: [...BIOLOGY_DIAGRAM_TYPES, ...MATHS_DIAGRAM_TYPES].find((d) => d.value === value)?.label || value,
                                 image_alt_text: alt,
                               });
                             }}
                           >
                             <SelectTrigger>
-                              <SelectValue placeholder="Choose a Biology diagram type" />
+                              <SelectValue placeholder="Choose a Mathematics or Biology diagram" />
                             </SelectTrigger>
                             <SelectContent className="max-h-[60vh]">
-                              {BIOLOGY_DIAGRAM_TYPES.map((d) => (
+                              {[BIOLOGY_DIAGRAM_TYPES[0], ...MATHS_DIAGRAM_TYPES, ...BIOLOGY_DIAGRAM_TYPES.slice(1)].filter((d): d is { value: string; label: string; structures: string } => Boolean(d)).map((d) => (
                                 <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>
                               ))}
                             </SelectContent>
@@ -1312,7 +1311,7 @@ const QuestionsStudio = () => {
                                   visual_image_url: url,
                                   visual_ready: true,
                                   image_alt_text: selected.image_alt_text
-                                    || suggestAltText(selected.diagram_type || "custom", selected.subtopic),
+                                    || suggestAltText(selected.diagram_type || "custom", selected.subtopic, selected.subject),
                                 });
                                 toast({ title: "Image attached", description: "Diagram saved to this question." });
                                 (e.target as HTMLInputElement).value = "";
@@ -1455,252 +1454,16 @@ function StemPartsEditor({
   );
 }
 
-function PracticePreview({
-  question,
-  displayText,
-  answer,
-  setAnswer,
-}: {
-  question: ZscribeQuestion;
-  displayText: string;
-  answer: string;
-  setAnswer: (value: string) => void;
-}) {
-  const [partAnswers, setPartAnswers] = useState<Record<string, string>>({});
-  const [currentPartIndex, setCurrentPartIndex] = useState(0);
-
-  const rawParts = ensureArray(question.question_parts) as QuestionPart[];
-  const invalidGeneratedPart = rawParts.some((part) => !clean(part.question_text));
-  const parts = rawParts.filter((part) => clean(part.question_text));
-  const hasParts = parts.length >= 2;
-  const totalSteps = hasParts ? parts.length : 1;
-  const activePart = hasParts ? parts[currentPartIndex] : null;
-
-  const prettyText = formatMathText(displayText);
-  const prettyStem = formatMathText(question.question_stem || "");
-  const blockedGeneratedQuestion = isBlockedGeneratedQuestion(question);
-
-  const goPrev = () => {
-    setCurrentPartIndex((prev) => Math.max(prev - 1, 0));
-  };
-
-  const goNext = () => {
-    setCurrentPartIndex((prev) => Math.min(prev + 1, totalSteps - 1));
-  };
-
-  const skip = () => {
-    goNext();
-  };
-
-  const setPartAnswer = (label: string, value: string) => {
-    setPartAnswers((prev) => ({
-      ...prev,
-      [label]: value,
-    }));
-  };
-
-  return (
-    <div
-      className="overflow-hidden rounded-3xl border bg-[#090f1d] text-white shadow-2xl touch-pan-y"
-      onTouchStart={(e) => {
-        const startX = e.touches[0].clientX;
-
-        const onEnd = (endEvent: TouchEvent) => {
-          const endX = endEvent.changedTouches[0].clientX;
-          const diff = startX - endX;
-
-          if (Math.abs(diff) > 60) {
-            if (diff > 0) goNext();
-            else goPrev();
-          }
-
-          window.removeEventListener("touchend", onEnd);
-        };
-
-        window.addEventListener("touchend", onEnd);
-      }}
-    >
-      <div className="border-b border-white/10 p-4 md:p-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300">
-              <FileQuestion className="h-6 w-6" />
-            </div>
-
-            <div>
-              <h2 className="text-xl font-bold md:text-2xl">{question.subtopic}</h2>
-              <p className="text-sm text-slate-400">Focus Mode • Practice</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs text-slate-300">
-            <RefreshCw className="h-4 w-4" />
-            Reset
-          </div>
-        </div>
-
-        <div className="mt-5 flex flex-wrap gap-5 font-bold">
-          <span className="text-emerald-400">⚡ 0 XP</span>
-          <span className="text-orange-400">🔥 0 streak</span>
-          <span className="text-slate-400">
-            {hasParts ? `${currentPartIndex + 1}/${parts.length} parts` : "0/0 correct"}
-          </span>
-        </div>
-
-        <div className="mt-4 h-2 rounded-full bg-slate-800">
-          <div
-            className="h-2 rounded-full bg-emerald-400 transition-all"
-            style={{
-              width: hasParts ? `${((currentPartIndex + 1) / parts.length) * 100}%` : "0%",
-            }}
-          />
-        </div>
-      </div>
-
-      <div className="space-y-4 p-4 md:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Badge className="bg-emerald-500/20 text-emerald-300">{question.question_title || "Question"}</Badge>
-
-          <div className="flex gap-2">
-            <Badge className="bg-emerald-500/20 text-emerald-300">{question.difficulty || "medium"}</Badge>
-
-            <Badge className="bg-violet-500/20 text-violet-300">{question.marks || 1} marks</Badge>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-blue-400/20 bg-blue-500/10 px-4 py-3 text-sm font-semibold text-blue-200">
-          📄 {question.syllabus_content || `${question.subject} • ${question.topic}`}
-        </div>
-
-        {question.visual_image_url && (
-          <div className="rounded-2xl border border-white/10 bg-white p-2">
-            <img
-              src={question.visual_image_url}
-              alt={question.visual_title || "Question visual"}
-              className="max-h-[420px] w-full rounded-xl object-contain"
-            />
-          </div>
-        )}
-
-        {!question.visual_image_url && question.diagram_required && (
-          <div className="rounded-2xl border border-dashed border-amber-400/40 bg-amber-500/10 p-4 text-sm text-amber-200">
-            Visual needed: {question.visual_title || question.visual_type || "diagram"}
-          </div>
-        )}
-
-        {prettyStem && (
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-300">
-            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Stem</p>
-            <p className="whitespace-pre-wrap">{prettyStem}</p>
-          </div>
-        )}
-
-        {invalidGeneratedPart && (
-          <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm font-semibold text-destructive">
-            Invalid generated part — edit or regenerate.
-          </div>
-        )}
-
-        {blockedGeneratedQuestion && (
-          <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm font-semibold text-destructive">
-            Invalid generated question — edit or regenerate.
-          </div>
-        )}
-
-        {blockedGeneratedQuestion ? null : hasParts ? (
-          <div className="space-y-4">
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-5">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <Badge className="bg-emerald-500/20 text-emerald-300">
-                  Part {activePart?.label || String.fromCharCode(65 + currentPartIndex)}
-                </Badge>
-
-                <Badge className="bg-violet-500/20 text-violet-300">{activePart?.marks || 1} marks</Badge>
-              </div>
-
-              <p className={`whitespace-pre-wrap font-bold ${getQuestionTextClass(activePart?.question_text || "")}`}>
-                {formatMathText(activePart?.question_text || "Invalid generated part — edit or regenerate.")}
-              </p>
-            </div>
-
-            <Textarea
-              value={partAnswers[activePart?.label || String(currentPartIndex)] || ""}
-              onChange={(e) => setPartAnswer(activePart?.label || String(currentPartIndex), e.target.value)}
-              placeholder={`Type your answer for part ${activePart?.label || ""}...`}
-              className="min-h-36 border-white/10 bg-black/30 text-white placeholder:text-slate-500"
-              style={{
-                minHeight: `${Math.max(Number(activePart?.marks || 2) + 3, 4) * 28}px`,
-              }}
-            />
-
-            <div className="grid grid-cols-3 gap-2">
-              <Button
-                variant="outline"
-                onClick={goPrev}
-                disabled={currentPartIndex === 0}
-                className="border-white/10 bg-white/5 text-white hover:bg-white/10"
-              >
-                ← Prev
-              </Button>
-
-              <Button
-                variant="outline"
-                onClick={skip}
-                disabled={currentPartIndex === totalSteps - 1}
-                className="border-white/10 bg-white/5 text-white hover:bg-white/10"
-              >
-                Skip
-              </Button>
-
-              <Button
-                onClick={goNext}
-                disabled={currentPartIndex === totalSteps - 1}
-                className="bg-emerald-500 hover:bg-emerald-600"
-              >
-                Next →
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-5">
-              {prettyText ? (
-                <p className={`whitespace-pre-wrap font-bold ${getQuestionTextClass(prettyText)}`}>{prettyText}</p>
-              ) : (
-                <p className="font-bold text-slate-300">No question text yet.</p>
-              )}
-            </div>
-
-            {question.student_instructions && <p className="text-sm text-slate-400">{question.student_instructions}</p>}
-
-            <Textarea
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-              placeholder={question.answer_space_placeholder || "Type your answer..."}
-              className="min-h-36 border-white/10 bg-black/30 text-white placeholder:text-slate-500"
-              style={{
-                minHeight: `${Math.max(Number(question.answer_space_lines || 4), 4) * 28}px`,
-              }}
-            />
-
-            <div className="grid grid-cols-3 gap-2">
-              <Button variant="outline" disabled className="border-white/10 bg-white/5 text-white">
-                ← Prev
-              </Button>
-
-              <Button variant="outline" className="border-white/10 bg-white/5 text-white hover:bg-white/10">
-                Skip
-              </Button>
-
-              <Button className="bg-emerald-500 hover:bg-emerald-600" disabled={!answer.trim()}>
-                Next →
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
+function PracticePreview({ question, displayText, answer, setAnswer }: { question: ZscribeQuestion; displayText: string; answer: string; setAnswer: (value: string) => void }) {
+  return <div className="space-y-5 rounded-lg border bg-background p-5">
+    <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">{question.question_title || "Question"}</h3><Badge variant="outline">{question.marks || 1} marks</Badge></div>
+    {question.question_stem && <StudentText>{question.question_stem}</StudentText>}
+    {(question.image_url || question.visual_image_url) && <img className="max-h-80 w-full object-contain" src={question.image_url || question.visual_image_url} alt={question.image_alt_text || "Question stimulus"} />}
+    {question.diagram_required && !(question.image_url || question.visual_image_url) && <p className="text-sm text-destructive">Required figure not attached</p>}
+    <StudentText>{displayText || "Question text not yet supplied."}</StudentText>
+    <StudentText className="text-sm text-muted-foreground">{question.student_instructions}</StudentText>
+    <Textarea aria-label="Student preview answer" value={answer} onChange={e => setAnswer(e.target.value)} className="min-h-36" placeholder="Student response" />
+  </div>;
 }
 
 function Field({
@@ -1725,7 +1488,7 @@ function Field({
       <label className="text-xs font-semibold text-muted-foreground">{label}</label>
 
       <div className="flex gap-2">
-        <Input value={local} onChange={(e) => setLocal(e.target.value)} placeholder={placeholder} />
+        <Input aria-label={label} value={local} onChange={(e) => setLocal(e.target.value)} placeholder={placeholder} />
 
         <Button size="sm" onClick={() => onSave(local)}>
           <Save className="mr-1 h-4 w-4" />
@@ -1758,10 +1521,11 @@ function Area({
       <label className="text-xs font-semibold text-muted-foreground">{label}</label>
 
       <Textarea
+        aria-label={label}
         value={local}
         onChange={(e) => setLocal(e.target.value)}
         placeholder={placeholder}
-        className="min-h-28 font-mono text-sm"
+        className="min-h-28 text-sm"
       />
 
       <Button size="sm" onClick={() => onSave(local)}>
