@@ -50,3 +50,11 @@ export function questionStep(key: string, index: number, total: number, editing:
   if (key === 'ArrowLeft') return Math.max(0, index - 1);
   return index;
 }
+
+export function questionContent(text: string, number: string): { context: string; prompt: string } {
+  const part = number.replace(/^\d+/, '');
+  const lines = text.split('\n');
+  const start = part ? lines.findIndex(line => line.trim().startsWith(part)) : -1;
+  if (start < 0) return { context: '', prompt: readableQuestion(text, number) };
+  return { context: readableQuestion(lines.slice(0, start).join('\n'), ''), prompt: readableQuestion(lines.slice(start).join('\n'), number) };
+}
