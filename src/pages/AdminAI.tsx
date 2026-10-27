@@ -30,6 +30,9 @@ import {
 } from "lucide-react";
 
 type AiSettings = {
+  autonomous_generation_enabled: boolean;
+  auto_diagram_generation_enabled: boolean;
+  auto_video_generation_enabled: boolean;
   ai_enabled: boolean;
   ai_mode: "auto" | "full" | "limited" | "no_ai";
   daily_global_ai_calls_limit: number | null;
@@ -41,6 +44,9 @@ type AiSettings = {
 };
 
 const FEATURE_TOGGLES: { key: keyof AiSettings; label: string; hint: string }[] = [
+  { key: "autonomous_generation_enabled", label: "All autonomous engines", hint: "Background generation stays off until you turn it back on" },
+  { key: "auto_diagram_generation_enabled", label: "Auto diagrams", hint: "Background missing-figure generation and review" },
+  { key: "auto_video_generation_enabled", label: "Auto videos", hint: "Background video discovery" },
   { key: "summary_generation_enabled", label: "Summary generation", hint: "AI study summaries on demand" },
   { key: "question_generation_enabled", label: "Question generation", hint: "Practice question creation" },
   { key: "auto_summary_generation_enabled", label: "Auto summaries", hint: "Background summary seeding" },
@@ -119,6 +125,13 @@ const AdminAI = () => {
       toast.error("Could not save that setting.");
       loadSettings();
     } else {
+      if (patch.autonomous_generation_enabled === false) {
+        const [questions, summaries] = await Promise.all([
+          supabase.from("autonomous_engine_state").update({ running: false, continuous_generation: false, paused_reason: "Paused in AI Settings" }).eq("id", 1),
+          supabase.from("batch_generation_jobs").update({ status: "paused" }).eq("job_type", "summaries").eq("status", "running"),
+        ]);
+        if (questions.error || summaries.error) toast.warning("Background generation is off, but some job labels could not refresh.");
+      }
       toast.success("Saved");
     }
   };
