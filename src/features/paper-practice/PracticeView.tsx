@@ -8,7 +8,9 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import StudentText from '@/components/StudentText';
-import { gradeSchema, type Grade, type Paper, type PaperQuestion } from './model';
+import { gradeSchema, moleculeClassification, type Grade, type Paper, type PaperQuestion } from './model';
+import { cleanQuestionText, questionStep } from './presentation';
+import FigureViewer from './FigureViewer';
 import { runEngine } from './engine';
 import { supabase } from '@/integrations/supabase/client';
 export default function PracticeView({ papers, subject }: { papers: Paper[]; subject: string }) {
@@ -24,12 +26,24 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
       setFigures(previous => ({ ...previous, [q.id]: data.imageUrl }));
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not draw this figure.'); } finally { setBusy(false); }
   };
-  const all = useMemo(() => papers.filter(p => p.subject === subject).flatMap(p => p.questions.map(q => ({ ...q, paper: p }))), [papers, subject]);
+  const all = useMemo(() => papers.filter(p => p.subject === subject).flatMap(p => p.questions.map(q => ({ ...q, ...moleculeClassification(subject, q.text), paper: p }))), [papers, subject]);
   const topics = [...new Set(all.map(q => q.topic || 'Unsorted'))];
   const subtopics = [...new Set(all.filter(q => topic === 'all' || (q.topic || 'Unsorted') === topic).map(q => q.subtopic || 'Unsorted'))];
   const filtered = all.filter(q => (topic === 'all' || (q.topic || 'Unsorted') === topic) && (subtopic === 'all' || (q.subtopic || 'Unsorted') === subtopic));
   const active = filtered[Math.min(index, Math.max(0, filtered.length - 1))]; const grade = active ? grades[active.id] : undefined;
   useEffect(() => { setTopic('all'); setSubtopic('all'); setIndex(0); setError(''); }, [subject]);
+  useEffect(() => {
+    const navigate = (event: KeyboardEvent) => {
+      const target = event.target;
+      const editing = target instanceof Element && !!target.closest('input, textarea, select, [contenteditable="true"], [role="combobox"], [role="listbox"], [role="slider"]');
+      const blocked = busy || !!document.querySelector('[role="dialog"], [role="alertdialog"], [data-state="open"][role="listbox"]');
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const next = questionStep(event.key, index, filtered.length, editing, blocked);
+      if (!editing && !blocked && ['ArrowLeft', 'ArrowRight'].includes(event.key)) { event.preventDefault(); setIndex(next); setError(''); }
+    };
+    window.addEventListener('keydown', navigate);
+    return () => window.removeEventListener('keydown', navigate);
+  }, [busy, index, filtered.length]);
   const mark = async (q: PaperQuestion) => {
     setBusy(true); setError('');
     try { const result = gradeSchema.parse(await runEngine('mark', subject, [q], answers[q.id] ?? ''));
@@ -49,10 +63,10 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
     <div className="space-y-2"><Label>Subtopic</Label><Select value={subtopic} onValueChange={v => { setSubtopic(v); setIndex(0); setError(''); }} disabled={busy}><SelectTrigger aria-label="Practice subtopic"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All subtopics</SelectItem>{subtopics.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
   </CardContent></Card>
   {!active ? <Card><CardContent className="py-14 text-center"><p className="font-medium">No questions in this selection yet</p><p className="mt-2 text-sm text-muted-foreground">Upload a paper pair or choose a paper from the library.</p></CardContent></Card> : <Card className="bg-card/80 backdrop-blur-xl"><CardHeader className="gap-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm text-muted-foreground">{active.paper.title} · Page {active.page}</p><h2 className="mt-1 text-xl font-semibold">Question {active.number}</h2></div><Badge variant="secondary">{active.marks ? `${active.marks} marks` : 'Marks not identified'}</Badge></div><div className="flex flex-wrap gap-2"><Badge variant="outline">{active.subtopic || 'Unsorted'}</Badge><span className="text-sm text-muted-foreground">{active.contentPoint}</span></div></CardHeader><CardContent className="space-y-5">
-    <StudentText>{active.text}</StudentText>
+    <StudentText>{cleanQuestionText(active.text)}</StudentText>
     {active.figure && !active.image && !figures[active.id] && <Button variant="outline" disabled={busy} onClick={() => drawFigure(active)}><Sparkles className="mr-2 h-4 w-4" />Reconstruct missing figure</Button>}
-    {figures[active.id] && <div className="space-y-2"><Badge variant="outline">AI reconstruction · not the original printed figure</Badge><img src={figures[active.id]} alt="AI reconstruction of the described figure" className="mx-auto max-h-[480px] max-w-full object-contain" /></div>}
-    {active.image && <Accordion key={active.id} type="single" collapsible defaultValue={active.figure ? 'figure' : undefined}><AccordionItem value="figure"><AccordionTrigger>{active.figure ? 'Original figure / table' : 'Original page'}</AccordionTrigger><AccordionContent><img src={active.image} alt={`Original printed question ${active.number}, page ${active.page}`} className="mx-auto max-h-[640px] w-auto max-w-full rounded-lg border border-border object-contain" /></AccordionContent></AccordionItem></Accordion>}
+    {figures[active.id] && <div className="space-y-2"><Badge variant="outline">AI reconstruction · not the original printed figure</Badge><FigureViewer key={`ai-${active.id}`} src={figures[active.id]} alt="AI reconstruction of the described figure" /></div>}
+    {active.image && <Accordion key={active.id} type="single" collapsible defaultValue={active.figure ? 'figure' : undefined}><AccordionItem value="figure"><AccordionTrigger>{active.figure ? 'Original figure / table' : 'Original page'}</AccordionTrigger><AccordionContent><FigureViewer src={active.image} alt={`Original printed question ${active.number}, page ${active.page}`} /></AccordionContent></AccordionItem></Accordion>}
     <Button variant="outline" size="sm" onClick={original}><ExternalLink className="mr-2 h-4 w-4" />Original PDF</Button>
     <div className="space-y-2"><Label htmlFor="paper-answer">Your answer</Label><Textarea id="paper-answer" rows={6} maxLength={12000} placeholder="Write your answer and working…" value={answers[active.id] ?? ''} onChange={e => { setAnswers(a => ({ ...a, [active.id]: e.target.value })); setGrades(g => { const n = { ...g }; delete n[active.id]; return n; }); }} disabled={busy} /></div>
     {!active.markScheme.trim() && <p className="text-sm text-muted-foreground">No matching mark scheme was found. AI marking is unavailable for this question.</p>}

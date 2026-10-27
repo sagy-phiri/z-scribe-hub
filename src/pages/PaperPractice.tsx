@@ -17,7 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { classificationSchema, PAPER_SUBJECTS, taxonomy, type Paper } from '@/features/paper-practice/model';
+import { classificationSchema, PAPER_SUBJECTS, validClassification, moleculeClassification, CLASSIFICATION_VERSION, type Paper } from '@/features/paper-practice/model';
 import { extractPair } from '@/features/paper-practice/pdf';
 import { cloudPapers, listLocal, saveLocal, syncPaper, removePaper } from '@/features/paper-practice/storage';
 import { runEngine } from '@/features/paper-practice/engine';
@@ -45,16 +45,16 @@ export default function PaperPractice() {
     let current = paper; stop.current = false;
     for (let i = 0; i < paper.questions.length; i += 3) {
       if (stop.current) break;
-      const batch = paper.questions.slice(i, i + 3).filter(q => !q.classified); if (!batch.length) continue;
+      const batch = paper.questions.slice(i, i + 3).filter(q => !q.classified || q.classificationVersion !== CLASSIFICATION_VERSION || !validClassification(paper.subject, q.topic, q.subtopic)); if (!batch.length) continue;
       setStage(`Sorting questions ${i + 1}–${Math.min(i + 3, paper.questions.length)}`);
       const result = classificationSchema.parse(await runEngine('classify', paper.subject, batch));
       if (batch.some(q => !result.questions.some(r => r.id === q.id))) throw new Error('AI omitted a question. Your paper is saved; retry sorting to finish.');
-      const categories = taxonomy(paper.subject);
       current = { ...current, synced: false, questions: current.questions.map(q => {
         const r = result.questions.find(r => r.id === q.id); if (!r || !batch.some(b => b.id === q.id)) return q;
-        const validTopic = categories.find(t => t.topic === r.topic);
+        const category = moleculeClassification(paper.subject, q.text) ?? r;
+        const valid = validClassification(paper.subject, category.topic, category.subtopic);
         // Keep printed question/scheme/marks as source evidence; the AI may only add classification and a labelled model answer.
-        return { ...q, topic: validTopic?.topic ?? 'Unsorted', subtopic: validTopic?.subtopics.includes(r.subtopic) ? r.subtopic : 'Unsorted', contentPoint: r.contentPoint, modelAnswer: q.markScheme ? r.modelAnswer : '', classified: true };
+        return { ...q, topic: valid ? category.topic : 'Unsorted', subtopic: valid ? category.subtopic : 'Unsorted', contentPoint: valid ? r.contentPoint : '', modelAnswer: q.markScheme ? r.modelAnswer : '', classified: valid, classificationVersion: valid ? CLASSIFICATION_VERSION : undefined };
       }) };
       await saveLocal(current); setActive(current); setPercent(Math.round(current.questions.filter(q => q.classified).length / current.questions.length * 100));
     }
