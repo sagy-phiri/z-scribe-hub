@@ -19,7 +19,7 @@ export function useStudioPipeline(enabled: boolean) {
         supabase.from('autonomous_engine_state').select('*').eq('id', 1).maybeSingle(),
         supabase.from('syllabus_content_points').select('*').eq('subject_key', 'mathematics').eq('is_active', true).order('sort_order').range(0, 999),
         supabase.from('question_objective_coverage').select('*').eq('subject_key', 'mathematics').range(0, 999),
-        supabase.from('question_generation_jobs').select('*').eq('job_kind', 'assessment').in('status', ['pending', 'running', 'failed']).order('updated_at', { ascending: false }).limit(20),
+        supabase.from('question_generation_jobs').select('*').in('stage', ['blueprint', 'assess', 'qa']).in('status', ['pending', 'running', 'processing', 'retry', 'failed']).order('updated_at', { ascending: false }).limit(20),
         supabase.from('assessment_objects').select('*').eq('subject', 'mathematics').order('created_at', { ascending: false }).limit(12),
       ]);
       for (const r of [s, objectives, coverage, queue, assessments]) if (r.error) throw r.error;
