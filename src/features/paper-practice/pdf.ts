@@ -187,7 +187,12 @@ export async function extractPair(question: Blob, scheme: Blob, progress: (value
           let image: string | undefined;
           if (figure) {
             // Same-page parts crop tightly; parts spanning pages keep the first page from the part's top.
-            image = await cropPage(qp.doc, part.page, part.top, part.page === part.endPage ? part.bottom : qp.lines.find(l => l.page === part.page)?.height ?? 842);
+            const pageEnd = (n: number) => qp.lines.find(l => l.page === n)?.height ?? 842;
+            if (stemFigure && !FIGURE.test(part.ownText)) {
+              // Figure printed in the shared stem: crop the stem area, which never bleeds into the next question.
+              const firstPart = parts[0];
+              image = await cropPage(qp.doc, s.page, s.top, firstPart.page === s.page && parts.length > 1 ? firstPart.top + 30 : (s.page === s.endPage ? s.bottom : pageEnd(s.page)));
+            } else image = await cropPage(qp.doc, part.page, part.top, part.page === part.endPage ? part.bottom : pageEnd(part.page));
           }
           const markValues = [...part.ownText.matchAll(/\[(\d{1,3})\]/g)].map(m => Number(m[1]));
           questions.push({ id: crypto.randomUUID(), number: part.label, text: part.text, page: part.page,
