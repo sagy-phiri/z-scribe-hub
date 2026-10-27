@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { classificationSchema, PAPER_SUBJECTS, validClassification, moleculeClassification, CLASSIFICATION_VERSION, type Paper } from '@/features/paper-practice/model';
-import { extractPair } from '@/features/paper-practice/pdf';
+import { extractPair, recropFigures } from '@/features/paper-practice/pdf';
 import { cloudPapers, listLocal, saveLocal, syncPaper, removePaper } from '@/features/paper-practice/storage';
 import { runEngine } from '@/features/paper-practice/engine';
 import { useAdminAccess } from '@/hooks/useAdminAccess';
@@ -75,7 +75,16 @@ export default function PaperPractice() {
     setBusy(true); setError(''); try { const saved = await syncPaper(p, shared); setActive(saved); await load(); toast.success(shared ? 'Shared with the community' : 'Saved privately to your account'); }
     catch(e) { setError(`Your local copy is safe. ${e instanceof Error ? e.message : 'Cloud save failed.'}`); } finally { setBusy(false); }
   };
-  const open = (p: Paper) => { setActive(p); setSubject(p.subject); setTab('practice'); setError(''); };
+  const open = async (p: Paper) => {
+    setSubject(p.subject); setError(''); setActive(p);
+    if (p.questionPdf && p.questions.some(q => q.figure)) {
+      setBusy(true);
+      try { const updated = { ...p, questions: await recropFigures(p.questionPdf, p.questions, setStage), synced: false }; setActive(updated); if (p.ownerId === user?.id) { await saveLocal(updated); await load(); } }
+      catch { setError('The diagram could not be recropped. Your original PDF and saved questions are still available.'); }
+      finally { setBusy(false); setStage(''); }
+    }
+    setTab('practice');
+  };
   const download = async (p: Paper) => { if (!user) return; try { await saveLocal({ ...p, ownerId: user.id, id: crypto.randomUUID(), synced: false, isShared: false, questionFile: undefined, schemeFile: undefined }); await load(); toast.success('Questions saved to this device'); } catch(e) { setError(e instanceof Error ? e.message : 'Local save failed.'); } };
   if (loading) return <LivingLayout><div className="py-20 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin" /></div></LivingLayout>;
   if (!user) return <LivingLayout><div className="space-y-4 py-20 text-center"><h1 className="text-2xl font-semibold">PaperPractice</h1><p className="text-muted-foreground">Sign in to keep your papers private and practise with AI marking.</p><Button asChild><Link to="/auth">Sign in</Link></Button></div></LivingLayout>;
