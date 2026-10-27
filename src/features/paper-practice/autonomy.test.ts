@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autonomousAllowed } from '../../../supabase/functions/_shared/autonomy';
+import { autonomousAllowed } from '../../../supabase/functions/_shared/autonomy-policy';
 describe('Persistent background stop', () => {
   for (const kind of ['questions', 'summaries', 'videos', 'diagrams'] as const) {
     it(`keeps ${kind} stopped until both switches are explicitly enabled`, () => {
