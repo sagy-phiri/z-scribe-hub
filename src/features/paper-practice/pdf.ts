@@ -1,6 +1,8 @@
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { PaperQuestion } from './model';
+import { cleanQuestionText } from './presentation';
+import { figureInkBounds } from './figureBounds';
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 /** y/x are in scale-1 PDF units from the top-left; width is the page width. */
 export interface PdfLine { text: string; page: number; y: number; height: number; x?: number; width?: number; lineHeight?: number }
@@ -87,7 +89,7 @@ export function indexMarkScheme(lines: PdfLine[]): Map<string, string> {
 }
 export function lookupScheme(map: Map<string, string>, label: string): string {
   const exact = map.get(label); if (exact) return exact.trim();
-  const letter = label.match(/^\d+\([a-h]\)/)?.[0]; if (letter && map.get(letter)) return map.get(letter)!.trim();
+  const letter = label.match(/^\d+\([a-h]\)/)?.[0]; const parent = letter ? map.get(letter) : undefined; if (parent) return parent.trim();
   const n = label.match(/^\d+/)?.[0] ?? '';
   const all = [...map.entries()].filter(([k]) => k === n || k.startsWith(`${n}(`)).map(([k, v]) => `${k} ${v}`).join('\n');
   return all.trim();
@@ -102,7 +104,7 @@ export async function readPdf(file: Blob, progress: (value: string) => void) {
   const lines: PdfLine[] = [];
   let ocr: Awaited<ReturnType<typeof import('tesseract.js')['createWorker']>> | undefined;
   // Drop page furniture; bare numbers are only page numbers when they are not in the left margin.
-  const keep = (l: PdfLine) => !/^\s*(?:©|UCLES|Cambridge Assessment|\[Turn over|BLANK PAGE|DO NOT WRITE)/i.test(l.text) && !(/^\s*\d+\s*$/.test(l.text) && !atLeft(l));
+  const keep = (l: PdfLine) => !!cleanQuestionText(l.text) && !/^\s*(?:©|UCLES|Cambridge Assessment|\[Turn over|BLANK PAGE|DO NOT WRITE)/i.test(l.text) && !(/^\s*\d+\s*$/.test(l.text) && !atLeft(l));
   try {
     for (let p = 1; p <= doc.numPages; p++) {
       progress(`Reading page ${p} of ${doc.numPages}`);
@@ -146,24 +148,24 @@ const FIGURE = /\b(?:fig(?:ure)?\.?\s*\d|table\s*\d|diagram|graph|grid|shown (?:
 const SCALE = 2;
 
 /** Crop [top, bottom] of a page (scale-1 units) at high resolution, trimming blank margins but never labels. */
-async function cropPage(doc: pdfjs.PDFDocumentProxy, pageNo: number, top: number, bottom: number): Promise<string | undefined> {
+async function cropPage(doc: pdfjs.PDFDocumentProxy, pageNo: number, top: number, bottom: number, lines: PdfLine[]): Promise<string | undefined> {
   const page = await doc.getPage(pageNo); const viewport = page.getViewport({ scale: SCALE });
   const canvas = document.createElement('canvas'); canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
   const ctx = canvas.getContext('2d'); if (!ctx) return undefined;
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   await page.render({ canvasContext: ctx, viewport }).promise;
   let y0 = Math.max(0, Math.floor(top * SCALE)); let y1 = Math.min(canvas.height, Math.ceil(bottom * SCALE));
-  if (y1 - y0 < 40) { y0 = 0; y1 = canvas.height; }
-  // Trim blank rows/columns (answer space) inside the region, keeping a padding so labels stay intact.
-  const img = ctx.getImageData(0, y0, canvas.width, y1 - y0).data; const w = canvas.width; const h = y1 - y0;
-  let minX = w, maxX = 0, minY = h, maxY = 0;
-  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
-    const i = (y * w + x) * 4; if (img[i] < 200 || img[i + 1] < 200 || img[i + 2] < 200) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  if (y1 - y0 < 40) return undefined;
+  // Mask prose and answer furniture, not short diagram labels or data-table rows.
+  for (const line of lines.filter(l => l.page === pageNo)) {
+    const text = line.text.trim();
+    const prose = text.length > 65 || /^(?:\d{1,2}\s+)?(?:\([a-hivx]+\)\s*)?(?:state|explain|describe|calculate|suggest|give|name|identify|complete|use|write|show|the diagram|fig(?:ure)?\.?\s*\d.*shows|starch is)\b/i.test(text);
+    const furniture = !cleanQuestionText(text) || /^[.\s_…]+(?:\[\d+\])?$/.test(text) || /©|UCLES|turn over/i.test(text);
+    if (prose || furniture) { ctx.fillStyle = '#fff'; ctx.fillRect(0, Math.max(y0, (line.y - 2) * SCALE), canvas.width, Math.max(0, Math.min(y1, (line.y + (line.lineHeight ?? 12) + 3) * SCALE) - Math.max(y0, (line.y - 2) * SCALE))); }
   }
-  const pad = 12 * SCALE / 2;
-  if (maxX <= minX) { minX = 0; maxX = w; minY = 0; maxY = h; }
-  const sx = Math.max(0, minX - pad), sy = y0 + Math.max(0, minY - pad);
-  const sw = Math.min(w, maxX + pad) - sx, sh = Math.min(y1, y0 + maxY + pad) - sy;
+  const bounds = figureInkBounds(ctx.getImageData(0, y0, canvas.width, y1 - y0).data, canvas.width, y1 - y0);
+  if (!bounds) { canvas.width = canvas.height = 0; return undefined; }
+  const { x: sx, width: sw, height: sh } = bounds; const sy = y0 + bounds.y;
   const crop = document.createElement('canvas'); crop.width = sw; crop.height = sh;
   crop.getContext('2d')?.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
   const url = crop.toDataURL('image/png'); canvas.width = canvas.height = 0; return url;
@@ -191,8 +193,9 @@ export async function extractPair(question: Blob, scheme: Blob, progress: (value
             if (stemFigure && !FIGURE.test(part.ownText)) {
               // Figure printed in the shared stem: crop the stem area, which never bleeds into the next question.
               const firstPart = parts[0];
-              image = await cropPage(qp.doc, s.page, s.top, firstPart.page === s.page && parts.length > 1 ? firstPart.top + 30 : (s.page === s.endPage ? s.bottom : pageEnd(s.page)));
-            } else image = await cropPage(qp.doc, part.page, part.top, part.page === part.endPage ? part.bottom : pageEnd(part.page));
+              const firstOwn = s.lines.find(l => /^\s*\([a-h]\)/.test(l.text));
+              image = await cropPage(qp.doc, s.page, s.top, firstOwn?.page === s.page ? firstOwn.y - 4 : (s.page === s.endPage ? s.bottom : pageEnd(s.page)), qp.lines);
+            } else image = await cropPage(qp.doc, part.page, part.top, part.page === part.endPage ? part.bottom : pageEnd(part.page), qp.lines);
           }
           const markValues = [...part.ownText.matchAll(/\[(\d{1,3})\]/g)].map(m => Number(m[1]));
           questions.push({ id: crypto.randomUUID(), number: part.label, text: part.text, page: part.page,
@@ -202,5 +205,28 @@ export async function extractPair(question: Blob, scheme: Blob, progress: (value
       }
       return questions;
     } finally { await ms.doc.destroy(); }
+  } finally { await qp.doc.destroy(); }
+}
+
+/** Upgrade saved local crops without changing IDs, answers, schemes or classification. */
+export async function recropFigures(file: Blob, questions: PaperQuestion[], progress: (s: string) => void): Promise<PaperQuestion[]> {
+  if (!questions.some(q => q.figure)) return questions;
+  const qp = await readPdf(file, progress);
+  try {
+    const result = [...questions];
+    for (const seg of qp.segments) {
+      const parts = splitParts(seg);
+      for (const part of parts) {
+        const i = result.findIndex(q => q.number === part.label && q.figure);
+        if (i < 0) continue;
+        progress(`Updating diagram ${part.label}`);
+        const firstOwn = seg.lines.find(l => /^\s*\([a-h]\)/.test(l.text));
+        const shared = !FIGURE.test(part.ownText) && FIGURE.test(part.text);
+        const pageNo = shared ? seg.page : part.page;
+        const bottom = shared && firstOwn?.page === seg.page ? firstOwn.y - 4 : (part.page === part.endPage ? part.bottom : qp.lines.find(l => l.page === pageNo)?.height ?? 842);
+        result[i] = { ...result[i], image: await cropPage(qp.doc, pageNo, shared ? seg.top : part.top, bottom, qp.lines) };
+      }
+    }
+    return result;
   } finally { await qp.doc.destroy(); }
 }

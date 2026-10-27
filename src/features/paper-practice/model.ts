@@ -10,7 +10,21 @@ export const PAPER_SUBJECTS = [
   { key: 'accounting', label: 'Accounting', codes: '0187' },
 ];
 export function taxonomy(key: string) {
-  return (subjects[key]?.topics ?? []).map(t => ({ topic: t.name, subtopics: t.subtopics }));
+  const topics = (subjects[key]?.topics ?? []).map(t => ({ topic: t.name, subtopics: t.subtopics }));
+  // 0610 papers also assess biological molecules, missing from the legacy 0180 catalogue.
+  if (key === 'biology') topics.push({ topic: 'Biological Molecules', subtopics: ['Chemical Elements in Biological Molecules', 'Carbohydrates, Fats & Proteins', 'Large Molecules from Smaller Molecules', 'DNA Structure'] });
+  return topics;
+}
+export const CLASSIFICATION_VERSION = 2;
+export function validClassification(subject: string, topic: string, subtopic: string) {
+  return taxonomy(subject).some(t => t.topic === topic && t.subtopics.includes(subtopic));
+}
+export function moleculeClassification(subject: string, text: string) {
+  // Chemical composition is not balanced diet: correct this precise, unambiguous outcome.
+  if (subject === 'biology' && /\b(?:carbohydrates?|starch|proteins?|fats?|lipids?)\b/i.test(text) && /\b(?:elements?|carbon|hydrogen|oxygen|nitrogen)\b/i.test(text) && /\b(?:state|name|identify|contain|present|in all)\b/i.test(text)) {
+    return { topic: 'Biological Molecules', subtopic: 'Chemical Elements in Biological Molecules' };
+  }
+  return undefined;
 }
 export const classificationSchema = z.object({ questions: z.array(z.object({
   id: z.string(), topic: z.string().max(160), subtopic: z.string().max(160),
@@ -23,7 +37,7 @@ export type Grade = z.infer<typeof gradeSchema>;
 export interface PaperQuestion {
   id: string; number: string; text: string; page: number; marks: number;
   topic: string; subtopic: string; contentPoint: string; markScheme: string; modelAnswer: string;
-  image?: string; figure: boolean; classified: boolean;
+  image?: string; figure: boolean; classified: boolean; classificationVersion?: number;
 }
 export interface Paper {
   id: string; ownerId: string; title: string; subject: string; createdAt: string;
