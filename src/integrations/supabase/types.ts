@@ -175,8 +175,11 @@ export type Database = {
           admin_daily_text_limit: number
           ai_enabled: boolean
           ai_mode: string
+          auto_diagram_generation_enabled: boolean
           auto_question_generation_enabled: boolean
           auto_summary_generation_enabled: boolean
+          auto_video_generation_enabled: boolean
+          autonomous_generation_enabled: boolean
           created_at: string
           daily_global_ai_budget: number
           daily_global_ai_calls_limit: number
@@ -196,8 +199,11 @@ export type Database = {
           admin_daily_text_limit?: number
           ai_enabled?: boolean
           ai_mode?: string
+          auto_diagram_generation_enabled?: boolean
           auto_question_generation_enabled?: boolean
           auto_summary_generation_enabled?: boolean
+          auto_video_generation_enabled?: boolean
+          autonomous_generation_enabled?: boolean
           created_at?: string
           daily_global_ai_budget?: number
           daily_global_ai_calls_limit?: number
@@ -217,8 +223,11 @@ export type Database = {
           admin_daily_text_limit?: number
           ai_enabled?: boolean
           ai_mode?: string
+          auto_diagram_generation_enabled?: boolean
           auto_question_generation_enabled?: boolean
           auto_summary_generation_enabled?: boolean
+          auto_video_generation_enabled?: boolean
+          autonomous_generation_enabled?: boolean
           created_at?: string
           daily_global_ai_budget?: number
           daily_global_ai_calls_limit?: number
