@@ -64,7 +64,6 @@ const VisualsStudio = () => {
   const [progress, setProgress] = useState<RunProgress>({ completed: 0, total: 0 });
   const runnerActive = useRef(false);
   const autoPilotActive = useRef(false);
-  const autoStarted = useRef(false);
   const canGenerate = isSuperAdmin || hasPermission("visuals_studio.generate") || hasPermission("visuals_studio.edit");
 
   const loadMonitor = useCallback(async (showError = true) => {
@@ -134,7 +133,7 @@ const VisualsStudio = () => {
         setActive(nextItem);
 
         const { data, error } = await supabase.functions.invoke("generate-diagram", {
-          body: { batchMissingFigures: true, limit: 1, excludeIds: [...failedIds] },
+          body: { batchMissingFigures: true, autonomous, limit: 1, excludeIds: [...failedIds] },
         });
         if (error || !data) {
           toast.error(error ? await invocationErrorMessage(error, "Batch generation failed") : "Batch generation failed");
@@ -164,15 +163,9 @@ const VisualsStudio = () => {
     }
   }, [loadMonitor]);
 
-  useEffect(() => {
-    if (accessLoading || loading || !canGenerate || autoStarted.current || monitor.metrics.pending === 0) return;
-    autoStarted.current = true;
-    autoPilotActive.current = true;
-    setAutoPilot(true);
-    void runSequence(true);
-  }, [accessLoading, canGenerate, loading, monitor.metrics.pending, runSequence]);
-
-  const toggleAutoPilot = (enabled: boolean) => {
+  const toggleAutoPilot = async (enabled: boolean) => {
+    const { error } = await supabase.from("ai_settings").update({ auto_diagram_generation_enabled: enabled, ...(enabled ? { autonomous_generation_enabled: true } : {}) }).eq("id", 1);
+    if (error) { toast.error("Could not save Autopilot setting"); return; }
     autoPilotActive.current = enabled;
     setAutoPilot(enabled);
     if (enabled) void runSequence(true);

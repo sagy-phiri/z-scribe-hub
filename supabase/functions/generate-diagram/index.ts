@@ -3,6 +3,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { buildCloudflareDiagramPrompt } from "./cloudflare-prompt.ts";
+import { canRunAutonomous } from "../_shared/autonomy.ts";
 import { geminiAvailable, geminiImageJson } from "../_shared/gemini.ts";
 
 const corsHeaders = {
@@ -30,6 +31,7 @@ type ImageResult = {
 };
 
 type RequestBody = {
+  autonomous?: boolean;
   prompt?: string;
   subject?: string;
   topic?: string;
@@ -1495,9 +1497,10 @@ serve(async (req) => {
     }
 
     let body = (await req.json().catch(() => ({}))) as RequestBody;
-    if (isScheduledServiceCall && !body.batchMissingFigures) {
+    if (isScheduledServiceCall && !body.batchMissingFigures && !body.reviewExistingFigures) {
       return json(403, { success: false, error: "Service-role calls are restricted to batch figure generation." });
     }
+    if ((isScheduledServiceCall || body.autonomous) && !(await canRunAutonomous(admin, "diagrams"))) return json(200, { processed: 0, skipped: "paused" });
     const forceRegenerate = Boolean(body.forceRegenerate ?? body.force ?? false);
 
     // Figure mode: any signed-in student may fill a missing figure, but the prompt

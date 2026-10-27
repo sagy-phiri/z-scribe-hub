@@ -9,9 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import StudentText from '@/components/StudentText';
 import { gradeSchema, type Grade, type Paper, type PaperQuestion } from './model';
-import { runEngine, type Engine } from './engine';
+import { runEngine } from './engine';
 import { supabase } from '@/integrations/supabase/client';
-export default function PracticeView({ papers, subject, engine }: { papers: Paper[]; subject: string; engine: Engine }) {
+export default function PracticeView({ papers, subject }: { papers: Paper[]; subject: string }) {
   const [topic, setTopic] = useState('all'); const [subtopic, setSubtopic] = useState('all'); const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({}); const [grades, setGrades] = useState<Record<string, Grade>>({});
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
@@ -23,7 +23,7 @@ export default function PracticeView({ papers, subject, engine }: { papers: Pape
   useEffect(() => { setTopic('all'); setSubtopic('all'); setIndex(0); setError(''); }, [subject]);
   const mark = async (q: PaperQuestion) => {
     setBusy(true); setError('');
-    try { const result = gradeSchema.parse(await runEngine(engine, 'mark', subject, [q], answers[q.id] ?? ''));
+    try { const result = gradeSchema.parse(await runEngine('mark', subject, [q], answers[q.id] ?? ''));
       if (result.maximum !== q.marks || result.awarded > q.marks) throw new Error('AI returned an inconsistent score. Please try again; your answer is preserved.');
       setGrades(g => ({ ...g, [q.id]: result }));
     } catch (e) { setError(e instanceof Error ? e.message : 'Marking failed. Your answer is preserved.'); } finally { setBusy(false); }

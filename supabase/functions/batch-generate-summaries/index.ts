@@ -24,6 +24,7 @@ const Body = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.enum(["run", "pause", "resume"]), job_id: z.string().uuid() }),
 ]);
+import { canRunAutonomous } from "../_shared/autonomy.ts";
 const Tick = z.object({ action: z.literal("tick"), depth: z.number().int().min(0).max(5000).optional() });
 
 const json = (status: number, body: unknown) =>
@@ -155,6 +156,7 @@ async function generate(subject: string, topic: string, subtopic: string, syllab
 
 // deno-lint-ignore no-explicit-any
 async function runJob(db: any, job: any) {
+    if (!(await canRunAutonomous(db, "summaries"))) return { status: "paused", processed: 0 };
     // run: paused-state guard
     if (job.status !== "running") return { status: job.status, processed: 0 };
 
@@ -173,6 +175,8 @@ async function runJob(db: any, job: any) {
     let generated = 0, failed = 0, skipped = 0;
     let halt: HaltError | null = null;
     for (const item of batch ?? []) {
+      const { data: fresh } = await db.from("batch_generation_jobs").select("status").eq("id", job.id).single();
+      if (fresh?.status !== "running" || !(await canRunAutonomous(db, "summaries"))) break;
       const { data: exists } = await db.from("zscribe_summaries").select("id")
         .eq("subject", item.subject).eq("topic", item.topic).eq("subtopic", item.subtopic).maybeSingle();
       if (exists) {
@@ -222,7 +226,7 @@ async function runJob(db: any, job: any) {
       failed_count: job.failed_count + failed,
       skipped_count: job.skipped_count + skipped,
       options: { ...leaseOpts, lease_until: null, paused_reason: halt ? halt.message : null },
-    }).eq("id", job.id);
+    }).eq("id", job.id).eq("status", "running");
 
     return { job_id: job.id, subject: job.subject, status, processed: generated + failed + skipped, remaining: remaining ?? 0, paused_reason: halt?.message ?? null };
 }
@@ -237,6 +241,7 @@ Deno.serve(async (req) => {
     // running summaries job by a bounded batch. Paused jobs are never touched.
     if (Tick.safeParse(raw).success) {
       const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      if (!(await canRunAutonomous(db, "summaries"))) return json(200, { status: "paused", processed: 0 });
       const { data: job } = await db.from("batch_generation_jobs").select("*")
         .eq("job_type", "summaries").eq("status", "running")
         .order("updated_at", { ascending: true }).limit(1).maybeSingle();
@@ -257,10 +262,10 @@ Deno.serve(async (req) => {
           await new Promise((r) => setTimeout(r, 1000));
           const { count } = await db.from("batch_generation_jobs").select("id", { count: "exact", head: true })
             .eq("job_type", "summaries").eq("status", "running");
-          if (!count) return;
+          if (!count || !(await canRunAutonomous(db, "summaries"))) return;
           const r = await fetch(`${url}/functions/v1/batch-generate-summaries`, {
             method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_ANON_KEY")}` },
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
             body: JSON.stringify({ action: "tick", depth: depth + 1 }),
           });
           if (!r.ok) console.error("summaries chain failed", r.status, await r.text());
