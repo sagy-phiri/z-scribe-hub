@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2, Sparkles, ExternalLink, Image as ImageIcon } from 'lucide-react';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
@@ -31,7 +30,7 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
   const subtopics = [...new Set(all.filter(q => topic === 'all' || (q.topic || 'Unsorted') === topic).map(q => q.subtopic || 'Unsorted'))];
   const filtered = all.filter(q => (topic === 'all' || (q.topic || 'Unsorted') === topic) && (subtopic === 'all' || (q.subtopic || 'Unsorted') === subtopic));
   const active = filtered[Math.min(index, Math.max(0, filtered.length - 1))]; const grade = active ? grades[active.id] : undefined;
-  const content = active ? questionContent(active.text, active.number) : undefined;
+  const content = active ? questionContent(active.figure ? active.text.split('\n').filter(line => !/^\s*(?:[A-Z]|Fig(?:ure)?\.?\s*\d+(?:\.\d+)?)\s*$/.test(line)).join('\n') : active.text, active.number) : undefined;
   useEffect(() => { setTopic('all'); setSubtopic('all'); setIndex(0); setError(''); }, [subject]);
   useEffect(() => {
     const navigate = (event: KeyboardEvent) => {

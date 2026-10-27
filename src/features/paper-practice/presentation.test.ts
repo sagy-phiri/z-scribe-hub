@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { cleanQuestionText, readableQuestion, questionStep } from './presentation';
+import { cleanQuestionText, readableQuestion, questionContent, questionStep } from './presentation';
 describe('paper practice presentation rules', () => {
+  it('separates the actual prompt from its supporting context without dropping information', () => {
+    expect(questionContent('A student investigated enzymes.\n(a)(ii) Predict the results for test-tubes 1 and 2.\nExplain your prediction.', '2(a)(ii)')).toEqual({ context: 'A student investigated enzymes.', prompt: 'Predict the results for test-tubes 1 and 2.\n\nExplain your prediction.' });
+    expect(questionContent('Name the nucleus.', '1')).toEqual({ context: '', prompt: 'Name the nucleus.' });
+  });
   it('reflows wrapped prose and removes inline margin notices and totals', () => {
     expect(readableQuestion('A student investigated the effect of surface area on the time taken for\nhydrochloric acid to move through cubes of agar jelly.\nTable 1.1 shows the results. DO NOT WRITE IN THIS MARGIN\n(b)(ii) Predict the effect of temperature.\n[Total: 13]\n, ,', '1(b)(ii)')).toBe('A student investigated the effect of surface area on the time taken for hydrochloric acid to move through cubes of agar jelly.\n\nTable 1.1 shows the results.\n\nPredict the effect of temperature.');
   });
