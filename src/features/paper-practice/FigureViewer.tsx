@@ -8,8 +8,8 @@ export default function FigureViewer({ src, alt }: { src: string; alt: string })
   const [open, setOpen] = useState(false);
   const [zoom, setZoom] = useState(0);
   return <>
-    <Button variant="ghost" className="relative h-auto w-full overflow-hidden p-2" aria-label="Enlarge diagram" onClick={() => { setZoom(0); setOpen(true); }}>
-      <img src={src} alt={alt} className="mx-auto max-h-[540px] max-w-full rounded-lg object-contain" />
+    <Button variant="ghost" className="relative block h-auto w-full overflow-hidden rounded-lg border border-border p-0 hover:bg-transparent" aria-label="Enlarge diagram" onClick={() => { setZoom(0); setOpen(true); }}>
+      <img src={src} alt={alt} className="block h-auto w-full max-w-full object-contain" />
       <Maximize2 className="absolute bottom-3 right-3 h-5 w-5 rounded bg-background/90 p-0.5 text-foreground" />
     </Button>
     <Dialog open={open} onOpenChange={setOpen}>
