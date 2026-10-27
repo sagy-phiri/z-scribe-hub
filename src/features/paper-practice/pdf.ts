@@ -200,11 +200,17 @@ async function cropPage(doc: pdfjs.PDFDocumentProxy, pageNo: number, top: number
   for (const line of lines.filter(l => l.page === pageNo)) {
     const text = line.text.trim();
     const prose = (line.cells?.length ?? 1) <= 1 && (text.length > 65 || /^(?:\d{1,2}\s+)?(?:\([a-hivx]+\)\s*)?(?:state|explain|describe|calculate|suggest|give|name|identify|complete|use|write|show|the diagram|fig(?:ure)?\.?\s*\d.*shows|starch is)\b/i.test(text));
-    const furniture = !cleanQuestionText(text) || /^[.\s_…]+(?:\[\d+\])?$/.test(text) || /©|UCLES|turn over/i.test(text);
+    const furniture = !cleanQuestionText(text) || /^[.\s_…]+(?:\[\d+\])?$/.test(text) || /©|UCLES|turn over|DO NOT WRITE IN (?:THIS|THE) MARGIN/i.test(text);
     if (prose || furniture) { scan.fillStyle = '#fff'; for (const cell of line.cells ?? [{ x: line.x ?? 0, width: viewport.width / SCALE, text }]) scan.fillRect(cell.x * SCALE, Math.max(y0, (line.y - 2) * SCALE), (cell.width + 2) * SCALE, Math.max(0, Math.min(y1, (line.y + (line.lineHeight ?? 12) + 3) * SCALE) - Math.max(y0, (line.y - 2) * SCALE))); }
   }
   const bounds = figureInkBounds(scan.getImageData(0, y0, canvas.width, y1 - y0).data, canvas.width, y1 - y0);
   if (!bounds) { canvas.width = canvas.height = 0; return undefined; }
+  // Tighten around a table caption: prose immediately above is not part of the table.
+  const tableCaption = lines.find(l => l.page === pageNo && /^Table\s+\d+(?:\.\d+)?$/i.test(l.text.trim()) && l.y * SCALE >= y0 + bounds.y && l.y * SCALE < y0 + bounds.y + bounds.height);
+  if (tableCaption) {
+    const captionTop = Math.max(0, Math.floor(tableCaption.y * SCALE) - 8);
+    if (captionTop > y0 + bounds.y) { bounds.height -= captionTop - y0 - bounds.y; bounds.y = captionTop - y0; }
+  }
   const { x: sx, width: sw, height: sh } = bounds; const sy = y0 + bounds.y;
   const crop = document.createElement('canvas'); crop.width = sw; crop.height = sh;
   crop.getContext('2d')?.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
