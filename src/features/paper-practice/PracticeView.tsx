@@ -10,6 +10,7 @@ import StudentText from '@/components/StudentText';
 import { gradeSchema, moleculeClassification, type Grade, type Paper, type PaperQuestion } from './model';
 import { questionContent, questionStep } from './presentation';
 import FigureViewer from './FigureViewer';
+import { figureSource, verifyFigure } from './figureValidation';
 import { runEngine } from './engine';
 import { supabase } from '@/integrations/supabase/client';
 export default function PracticeView({ papers, subject }: { papers: Paper[]; subject: string }) {
@@ -30,6 +31,13 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
   const subtopics = [...new Set(all.filter(q => topic === 'all' || (q.topic || 'Unsorted') === topic).map(q => q.subtopic || 'Unsorted'))];
   const filtered = all.filter(q => (topic === 'all' || (q.topic || 'Unsorted') === topic) && (subtopic === 'all' || (q.subtopic || 'Unsorted') === subtopic));
   const active = filtered[Math.min(index, Math.max(0, filtered.length - 1))]; const grade = active ? grades[active.id] : undefined;
+  const imageSource = active ? figures[active.id] || figureSource(active) : undefined;
+  const [verifiedSource, setVerifiedSource] = useState<string>();
+  useEffect(() => {
+    let cancelled = false; setVerifiedSource(undefined);
+    void verifyFigure(imageSource).then(valid => { if (!cancelled && valid) setVerifiedSource(imageSource); });
+    return () => { cancelled = true; };
+  }, [imageSource]);
   const content = active ? questionContent(active.figure ? active.text.split('\n').filter(line => !/^\s*(?:[A-Z]|Fig(?:ure)?\.?\s*\d+(?:\.\d+)?)\s*$/.test(line)).join('\n') : active.text, active.number) : undefined;
   useEffect(() => { setTopic('all'); setSubtopic('all'); setIndex(0); setError(''); }, [subject]);
   useEffect(() => {
@@ -72,7 +80,7 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
     <div className="rounded-lg bg-secondary/50 px-5 py-4"><StudentText className="text-lg leading-8">{content?.prompt ?? ''}</StudentText></div>
     {content?.context && <Accordion key={`context-${active.id}`} type="single" collapsible><AccordionItem value="context" className="border-border"><AccordionTrigger className="py-3 text-sm text-muted-foreground">Question context & data</AccordionTrigger><AccordionContent><StudentText className="max-w-3xl text-base">{content.context}</StudentText></AccordionContent></AccordionItem></Accordion>}
     {active.figure && !active.image && !figures[active.id] && <Button variant="outline" disabled={busy} onClick={() => drawFigure(active)}><Sparkles className="mr-2 h-4 w-4" />Reconstruct missing figure</Button>}
-    {(active.image || figures[active.id]) && <figure className="space-y-3 rounded-lg border border-border p-3 sm:p-4"><figcaption className="flex items-center gap-2 text-sm font-medium uppercase text-muted-foreground"><ImageIcon className="h-4 w-4" />Figure for this question</figcaption>{figures[active.id] && <Badge variant="outline">AI reconstruction · not the original printed figure</Badge>}<FigureViewer key={active.id} src={figures[active.id] || active.image || ''} alt={`Figure for question ${active.number}, page ${active.page}`} /></figure>}
+    {verifiedSource && verifiedSource === imageSource && <figure className="space-y-3 rounded-lg border border-border p-3 sm:p-4"><figcaption className="flex items-center gap-2 text-sm font-medium uppercase text-muted-foreground"><ImageIcon className="h-4 w-4" />Figure for this question</figcaption>{figures[active.id] && <Badge variant="outline">AI reconstruction · not the original printed figure</Badge>}<FigureViewer key={active.id} src={verifiedSource} alt={`Figure for question ${active.number}, page ${active.page}`} /></figure>}
     <div className="space-y-3"><Label htmlFor="paper-answer" className="text-base font-semibold">Your answer</Label><Textarea id="paper-answer" className="min-h-[240px] rounded-lg p-4 text-base leading-7 sm:min-h-[280px]" rows={8} maxLength={12000} placeholder="Write your answer here…" value={answers[active.id] ?? ''} onChange={e => { setAnswers(a => ({ ...a, [active.id]: e.target.value })); setGrades(g => { const n = { ...g }; delete n[active.id]; return n; }); }} disabled={busy} /></div>
     {!active.markScheme.trim() && <p className="text-sm text-muted-foreground">No matching mark scheme was found. AI marking is unavailable for this question.</p>}
     <Button className="h-12 w-full rounded-lg text-base" onClick={() => mark(active)} disabled={busy || !answers[active.id]?.trim() || !active.markScheme.trim() || !active.marks}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Mark my answer</Button>
