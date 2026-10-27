@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import StudentText from '@/components/StudentText';
 import { gradeSchema, moleculeClassification, type Grade, type Paper, type PaperQuestion } from './model';
-import { cleanQuestionText, questionStep } from './presentation';
+import { readableQuestion, questionStep } from './presentation';
 import FigureViewer from './FigureViewer';
 import { runEngine } from './engine';
 import { supabase } from '@/integrations/supabase/client';
@@ -63,7 +63,7 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
     <div className="space-y-2"><Label>Subtopic</Label><Select value={subtopic} onValueChange={v => { setSubtopic(v); setIndex(0); setError(''); }} disabled={busy}><SelectTrigger aria-label="Practice subtopic"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All subtopics</SelectItem>{subtopics.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
   </CardContent></Card>
   {!active ? <Card><CardContent className="py-14 text-center"><p className="font-medium">No questions in this selection yet</p><p className="mt-2 text-sm text-muted-foreground">Upload a paper pair or choose a paper from the library.</p></CardContent></Card> : <Card className="bg-card/80 backdrop-blur-xl"><CardHeader className="gap-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm text-muted-foreground">{active.paper.title} · Page {active.page}</p><h2 className="mt-1 text-xl font-semibold">Question {active.number}</h2></div><Badge variant="secondary">{active.marks ? `${active.marks} ${active.marks === 1 ? 'mark' : 'marks'}` : 'Marks not identified'}</Badge></div><div className="flex flex-wrap gap-2"><Badge variant="outline">{active.subtopic || 'Unsorted'}</Badge><span className="text-sm text-muted-foreground">{active.contentPoint}</span></div></CardHeader><CardContent className="space-y-5">
-    <StudentText>{cleanQuestionText(active.text)}</StudentText>
+    <StudentText className="mx-auto max-w-3xl text-base">{readableQuestion(active.text, active.number)}</StudentText>
     {active.figure && !active.image && !figures[active.id] && <Button variant="outline" disabled={busy} onClick={() => drawFigure(active)}><Sparkles className="mr-2 h-4 w-4" />Reconstruct missing figure</Button>}
     {figures[active.id] && <div className="space-y-2"><Badge variant="outline">AI reconstruction · not the original printed figure</Badge><FigureViewer key={`ai-${active.id}`} src={figures[active.id]} alt="AI reconstruction of the described figure" /></div>}
     {active.image && <Accordion key={active.id} type="single" collapsible defaultValue={active.figure ? 'figure' : undefined}><AccordionItem value="figure"><AccordionTrigger>{active.figure ? 'Original figure / table' : 'Original page'}</AccordionTrigger><AccordionContent><FigureViewer src={active.image} alt={`Original printed question ${active.number}, page ${active.page}`} /></AccordionContent></AccordionItem></Accordion>}

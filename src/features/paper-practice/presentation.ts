@@ -2,13 +2,46 @@
 export function cleanQuestionText(text: string): string {
   return text.split('\n').map(line => {
     if (/trace\s*id|papa\s*cambridge|re[- ]?uploading|mirroring|re[- ]?hosting|licensed for hosting|downloaded from|unauthorised and traceable|\bDFD\b/i.test(line)) return '';
-    const cleaned = line.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/[.․…_]{4,}/g, '').replace(/\s*\[\d{1,3}\]\s*$/g, '').trim();
+    const cleaned = line.replace(/DO NOT WRITE IN (?:THIS|THE) MARGIN/gi, '').replace(/\[Total\s*:\s*\d+\]/gi, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/[.․…_]{4,}/g, '').replace(/\s*\[\d{1,3}\]\s*$/g, '').trim();
+    if (/^[\s,;*]+$/.test(cleaned)) return '';
     const letters = cleaned.match(/\p{L}/gu) ?? [];
     const odd = letters.filter(c => !/[A-Za-zα-ωΑ-Ω]/.test(c)).length;
     if (letters.length >= 5 && odd / letters.length > 0.45 && !/\b[A-Za-z]{3,}\b/.test(cleaned)) return '';
     if (/^[\d\s*,*]+$/.test(cleaned) && cleaned.replace(/\D/g, '').length >= 10) return '';
     return cleaned;
   }).filter(Boolean).join('\n').trim();
+}
+
+/** Reflow PDF wraps, retain lists/tables, and isolate the selected part in legacy text. */
+export function readableQuestion(text: string, number: string): string {
+  const lines = cleanQuestionText(text).split('\n');
+  const part = number.replace(/^\d+/, '');
+  const marker = /^\s*(\([a-h]\)(?:\([ivx]+\))?|\([ivx]+\))\s*/;
+  let selected = false; const kept: string[] = [];
+  for (const line of lines) {
+    const m = line.match(marker);
+    if (part && m) {
+      const matches = m[1] === part || (part.endsWith(m[1]) && /^\([ivx]+\)$/.test(m[1]));
+      if (selected && !matches) break;
+      if (!matches) continue;
+      if (selected) break;
+      selected = true; kept.push(line.slice(m[0].length)); continue;
+    }
+    kept.push(line);
+  }
+  const out: string[] = []; let paragraph = '';
+  const flush = () => { if (paragraph) { out.push(paragraph); paragraph = ''; } };
+  for (const line of kept) {
+    if (!line.trim()) { flush(); continue; }
+    if (/^\s*\|/.test(line)) { flush(); out.push(line); continue; }
+    if (/^[•●]\s|^[-*]\s/.test(line)) { flush(); out.push(line.replace(/^[•●]\s*/, '- ')); continue; }
+    if (/^Table\s+\d+(?:\.\d+)?$/i.test(line)) { flush(); out.push(`**${line}**`); continue; }
+    if (selected && /^(?:Describe|Explain|Predict|Calculate|State|Complete|Suggest|Name|Identify)\b/.test(line)) flush();
+    paragraph = paragraph ? `${paragraph} ${line}` : line;
+    if (/[.!?:]$/.test(line)) flush();
+  }
+  flush();
+  return out.join('\n\n').replace(/(\|[^\n]+)\n\n(?=\|)/g, '$1\n').replace(/(- [^\n]+)\n\n(?=- )/g, '$1\n');
 }
 
 export function questionStep(key: string, index: number, total: number, editing: boolean, blocked: boolean): number {

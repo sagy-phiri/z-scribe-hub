@@ -22,6 +22,7 @@ import { extractPair, recropFigures } from '@/features/paper-practice/pdf';
 import { cloudPapers, listLocal, saveLocal, syncPaper, removePaper } from '@/features/paper-practice/storage';
 import { runEngine } from '@/features/paper-practice/engine';
 import { useAdminAccess } from '@/hooks/useAdminAccess';
+import { supabase } from '@/integrations/supabase/client';
 import PracticeView from '@/features/paper-practice/PracticeView';
 export default function PaperPractice() {
   const { user, loading } = useAuth(); const { isSuperAdmin } = useAdminAccess(); const [tab, setTab] = useState('upload'); const [subject, setSubject] = useState('biology');
@@ -64,7 +65,7 @@ export default function PaperPractice() {
     if (!user || !qp || !ms) return; setBusy(true); setError(''); setPercent(0); stop.current = false;
     try {
       const questions = await extractPair(qp, ms, setStage);
-      const paper: Paper = { id: crypto.randomUUID(), ownerId: user.id, title: (title.trim() || qp.name.replace(/\.pdf$/i, '')).slice(0, 160), subject, createdAt: new Date().toISOString(), questions, questionPdf: qp, schemePdf: ms, isShared: false, synced: false };
+      const paper: Paper = { id: crypto.randomUUID(), ownerId: user.id, title: (title.trim() || qp.name.replace(/\.pdf$/i, '')).slice(0, 160), subject, createdAt: new Date().toISOString(), questions, questionPdf: qp, schemePdf: ms, isShared: false, synced: false, extractionVersion: 3 };
       await saveLocal(paper); setActive(paper); await load();
       const sorted = await sort(paper); toast.success(sorted.questions.every(q => q.classified) ? 'Paper saved and sorted' : 'Paper saved; sorting paused');
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not process the PDFs.'); } finally { setBusy(false); setStage(''); }
@@ -77,10 +78,29 @@ export default function PaperPractice() {
   };
   const open = async (p: Paper) => {
     setSubject(p.subject); setError(''); setActive(p);
-    if (p.questionPdf && p.questions.some(q => q.figure)) {
+    if (p.extractionVersion !== 3) {
       setBusy(true);
-      try { const updated = { ...p, questions: await recropFigures(p.questionPdf, p.questions, setStage), synced: false }; setActive(updated); if (p.ownerId === user?.id) { await saveLocal(updated); await load(); } }
-      catch { setError('The diagram could not be recropped. Your original PDF and saved questions are still available.'); }
+      setStage('Improving question layout and diagrams');
+      try {
+        const getPdf = async (blob: Blob | undefined, path: string | undefined) => {
+          if (blob) return blob;
+          if (!path) return undefined;
+          const { data, error } = await supabase.storage.from('paper-practice').download(path);
+          if (error) throw error;
+          return data;
+        };
+        const [questionPdf, schemePdf] = await Promise.all([getPdf(p.questionPdf, p.questionFile), getPdf(p.schemePdf, p.schemeFile)]);
+        if (questionPdf) {
+          const questions = schemePdf ? (await extractPair(questionPdf, schemePdf, setStage)).map(q => {
+            const old = p.questions.find(o => o.number === q.number);
+            return old ? { ...old, text: q.text, page: q.page, marks: q.marks, markScheme: q.markScheme, image: q.image, figure: q.figure } : q;
+          }) : await recropFigures(questionPdf, p.questions, setStage);
+          const updated = { ...p, questions, questionPdf, schemePdf, extractionVersion: 3, synced: false };
+          setActive(updated);
+          if (p.ownerId === user?.id) { await saveLocal(updated); await load(); }
+        }
+      }
+      catch { setError('We could not refresh this paper’s layout. Your saved questions are safe; the original PDF is still available.'); }
       finally { setBusy(false); setStage(''); }
     }
     setTab('practice');
@@ -95,6 +115,7 @@ export default function PaperPractice() {
   <Card className="bg-card/80 backdrop-blur-xl"><CardContent className="flex flex-wrap items-end gap-4 pt-5"><div className="min-w-0 basis-full space-y-2 sm:flex-1 sm:basis-auto"><Label>Subject & syllabus</Label><Select value={subject} disabled={busy} onValueChange={v => { setSubject(v); setActive(undefined); }}><SelectTrigger aria-label="Paper subject"><SelectValue /></SelectTrigger><SelectContent>{PAPER_SUBJECTS.map(s => <SelectItem key={s.key} value={s.key}>{s.label} · {s.codes}</SelectItem>)}</SelectContent></Select></div>{active && <Badge variant="outline" className="max-w-full whitespace-normal">{active.title}</Badge>}</CardContent></Card>
   <Tabs value={tab} onValueChange={setTab}><TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1 sm:grid-cols-3"><TabsTrigger value="upload">Upload & Sort</TabsTrigger><TabsTrigger value="practice">Practise</TabsTrigger><TabsTrigger value="library">Paper Library</TabsTrigger></TabsList>
   {error && <div role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}</div>}
+  {busy && stage && tab !== 'upload' && <p role="status" className="flex items-center gap-2 py-3 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{stage}</p>}
   <TabsContent value="upload" className="space-y-5 pt-3"><Card className="bg-card/80 backdrop-blur-xl"><CardHeader><CardTitle className="text-lg">Add a past paper</CardTitle></CardHeader><CardContent className="space-y-5"><div className="space-y-2"><Label htmlFor="paper-title">Paper title</Label><Input id="paper-title" placeholder="Biology · Paper 2 · June 2024" maxLength={160} value={title} onChange={e => setTitle(e.target.value)} disabled={busy} /></div><div className="grid gap-5 sm:grid-cols-2">{[{ id: 'question-pdf', label: 'Question paper PDF', set: setQp, file: qp }, { id: 'scheme-pdf', label: 'Mark scheme PDF', set: setMs, file: ms }].map(f => <div key={f.id} className="space-y-3 rounded-lg border border-dashed border-primary/30 bg-primary/5 p-5"><FileText className="h-6 w-6 text-primary" /><Label htmlFor={f.id} className="block">{f.label}</Label><Input id={f.id} type="file" accept="application/pdf,.pdf" disabled={busy} onChange={e => { const file = e.target.files?.[0]; if (file && file.size > 20 * 1024 * 1024) { setError('Each PDF must be smaller than 20 MB.'); e.target.value = ''; f.set(undefined); return; } f.set(file); }} /><p className="truncate text-xs text-muted-foreground">{f.file?.name || 'Typed or scanned PDF · up to 20 MB'}</p></div>)}</div><div className="flex flex-wrap gap-3"><Button disabled={busy || !qp || !ms} onClick={upload}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}Upload & Sort</Button>{busy && <Button variant="outline" onClick={() => { stop.current = true; toast.info('Sorting will stop after the current request.'); }}>Stop sorting</Button>}</div>{busy && <div className="space-y-2"><p role="status" className="text-sm text-muted-foreground">{stage}</p><Progress value={percent} /></div>}</CardContent></Card>
   {active && <Card className="bg-card/80 backdrop-blur-xl"><CardContent className="space-y-4 pt-6"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">{active.title}</h2><Badge variant="secondary">{active.questions.filter(q => q.classified).length} / {active.questions.length} sorted</Badge></div><Progress value={active.questions.filter(q => q.classified).length / Math.max(1, active.questions.length) * 100} /><p className="text-sm text-muted-foreground">{active.questions.filter(q => !q.markScheme.trim()).length} questions without a matched mark scheme · {active.questions.filter(q => !q.marks).length} without printed marks</p><div className="flex flex-wrap gap-3"><Button disabled={busy} onClick={() => open(active)}><Sparkles className="mr-2 h-4 w-4" />Practise this paper</Button><Button variant="outline" disabled={busy} onClick={retry}><RefreshCw className="mr-2 h-4 w-4" />Retry sorting</Button></div></CardContent></Card>}</TabsContent>
   <TabsContent value="practice" className="pt-3"><PracticeView papers={practicePapers} subject={subject}  /></TabsContent>

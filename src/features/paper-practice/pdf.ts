@@ -5,7 +5,7 @@ import { cleanQuestionText } from './presentation';
 import { figureInkBounds } from './figureBounds';
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 /** y/x are in scale-1 PDF units from the top-left; width is the page width. */
-export interface PdfLine { text: string; page: number; y: number; height: number; x?: number; width?: number; lineHeight?: number }
+export interface PdfLine { text: string; page: number; y: number; height: number; x?: number; width?: number; lineHeight?: number; cells?: { x: number; text: string; width: number }[] }
 export interface Segment { number: string; text: string; page: number; endPage: number; top: number; bottom: number; lines: PdfLine[] }
 export interface Part { label: string; text: string; ownText: string; page: number; endPage: number; top: number; bottom: number }
 
@@ -18,7 +18,7 @@ const atLeft = (l: PdfLine) => l.x === undefined || !l.width || l.x < l.width * 
 export function segmentLines(lines: PdfLine[]): Segment[] {
   const out: Segment[] = []; let active: Segment | undefined;
   for (const line of lines) {
-    const match = line.text.match(/^\s*(\d{1,2})(?:[.)])?(?:\s+(.*))?$/);
+    const match = line.text.match(/^\s*(\d{1,2})(?:[.)])?(?:\s*(?=\()|\s+|$)(.*)$/);
     const n = match ? Number(match[1]) : 0;
     const rest = match?.[2]?.trim() ?? '';
     const next = n >= 1 && n <= 50 && atLeft(line) && !UNIT_AFTER_NUMBER.test(rest) && (!active ? n === 1 : n === Number(active.number) + 1);
@@ -41,7 +41,7 @@ export function splitParts(seg: Segment): Part[] {
     let l = text.match(LETTER); const r0 = text.match(ROMAN);
     // "(i)" is a letter only when no letter part has started yet.
     if (l && l[1] === 'i' && letter) l = null;
-    if (l && !(r0 && letter)) {
+    if (l) {
       letter = l[1]; text = text.slice(l[0].length);
       const r = text.match(ROMAN);
       if (r) { text = text.slice(r[0].length); nodes.push({ label: `(${letter})(${r[1]})`, lines: [{ ...line, text }] }); letterIntro = []; intros.set(letter, []); return; }
@@ -55,7 +55,7 @@ export function splitParts(seg: Segment): Part[] {
     }
     if (nodes.length) nodes[nodes.length - 1].lines.push(line); else stem.push({ ...line, text });
   });
-  const join = (ls: PdfLine[]) => ls.map(l => l.text).join('\n').trim();
+  const join = (ls: PdfLine[]) => linesToMarkdown(ls);
   if (!nodes.length) return [{ label: seg.number, text: seg.text, ownText: seg.text, page: seg.page, endPage: seg.endPage, top: seg.top, bottom: seg.bottom }];
   return nodes.map((node, i) => {
     const first = node.lines[0]; const last = node.lines[node.lines.length - 1];
@@ -73,6 +73,35 @@ export function splitParts(seg: Segment): Part[] {
       bottom: nextLine && nextLine.page === last.page ? nextLine.y - 4 : (last.page === seg.endPage ? seg.bottom : last.height),
     };
   });
+}
+
+/** Reconstruct tables using PDF column positions, including deliberately empty answer cells. */
+export function linesToMarkdown(lines: PdfLine[]): string {
+  const result: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!/^Table\s+\d+(?:\.\d+)?$/i.test(line.text.trim())) { result.push(line.text); continue; }
+    result.push(line.text);
+    const rows: PdfLine[] = [];
+    for (let j = i + 1; j < lines.length; j++) {
+      if (/^\s*\([a-hivx]+\)|^(?:Describe|Explain|Predict|Complete|State|Calculate|The investigation|A student)\b/i.test(lines[j].text) || lines[j].page !== line.page) break;
+      if (!lines[j].cells?.length) break;
+      rows.push(lines[j]);
+    }
+    const multi = rows.filter(r => (r.cells?.length ?? 0) > 1);
+    if (multi.length < 1) continue;
+    const reference = [...multi].sort((a, b) => (b.cells?.length ?? 0) - (a.cells?.length ?? 0) || b.y - a.y)[0];
+    const anchors = (reference.cells ?? []).map(c => c.x).sort((a, b) => a - b);
+    if (anchors.length < 2 || anchors.length > 6) continue;
+    const cells = rows.map(r => { const values = anchors.map(() => ''); for (const cell of r.cells ?? []) { const at = anchors.reduce((best, x, k) => Math.abs(x - cell.x) < Math.abs(anchors[best] - cell.x) ? k : best, 0); values[at] = [values[at], cell.text].filter(Boolean).join(' '); } return values; });
+    let headerCount = 1;
+    while (headerCount < cells.length && headerCount < 4 && !/^(?:[A-D]|glycogen|cellulose|protein|fat|\d+)$/i.test(cells[headerCount][0].trim()) && !cells[headerCount].some(c => /^\d+(?:\.\d+)?(?:\s*:\s*\d+)?$/.test(c.trim()))) headerCount++;
+    const headers = anchors.map((_, c) => cells.slice(0, headerCount).map(row => row[c]).filter(Boolean).join(' '));
+    const escape = (s: string) => s.replace(/\|/g, '\\|');
+    result.push(`| ${headers.map(escape).join(' | ')} |`, `| ${anchors.map(() => '---').join(' | ')} |`, ...cells.slice(headerCount).map(row => `| ${row.map(escape).join(' | ')} |`));
+    i += rows.length;
+  }
+  return result.join('\n');
 }
 
 /** Map mark-scheme rows ("1(a)(i)", "1 (b)") to their text. */
@@ -109,11 +138,13 @@ export async function readPdf(file: Blob, progress: (value: string) => void) {
     for (let p = 1; p <= doc.numPages; p++) {
       progress(`Reading page ${p} of ${doc.numPages}`);
       const page = await doc.getPage(p); const viewport = page.getViewport({ scale: 1 });
-      const content = await page.getTextContent(); const rows = new Map<number, { x: number; text: string; h: number }[]>();
+      const content = await page.getTextContent(); const rows = new Map<number, { x: number; text: string; h: number; width: number }[]>();
       for (const item of content.items) {
         if (!('str' in item) || !item.str.trim()) continue;
+        // Rotated margin notices must not be merged into question/table rows.
+        if (Math.abs(item.transform[1]) > Math.abs(item.transform[0])) continue;
         const y = Math.round((viewport.height - item.transform[5]) / 3) * 3;
-        const row = rows.get(y) ?? []; row.push({ x: item.transform[4], text: item.str, h: Math.abs(item.transform[3]) || 10 }); rows.set(y, row);
+        const row = rows.get(y) ?? []; row.push({ x: item.transform[4], text: item.str, h: Math.abs(item.transform[3]) || 10, width: item.width }); rows.set(y, row);
       }
       const pageChars = [...rows.values()].flat().reduce((n, i) => n + i.text.trim().length, 0);
       if (pageChars < 20) {
@@ -135,7 +166,13 @@ export async function readPdf(file: Blob, progress: (value: string) => void) {
       }
       for (const [y, row] of [...rows.entries()].sort((a, b) => a[0] - b[0])) {
         row.sort((a, b) => a.x - b.x);
-        const line = { text: row.map(i => i.text).join(' ').replace(/\s+/g, ' ').trim(), page: p, y: y - Math.max(...row.map(i => i.h)), x: row[0].x, width: viewport.width, height: viewport.height, lineHeight: Math.max(...row.map(i => i.h)) };
+        const cells: { x: number; text: string; width: number }[] = [];
+        for (const item of row) {
+          const previous = cells[cells.length - 1];
+          if (previous && item.x - previous.x - previous.width < 14) { previous.text += ' ' + item.text; previous.width = Math.max(previous.width, item.x + item.width - previous.x); }
+          else cells.push({ x: item.x, text: item.text, width: item.width });
+        }
+        const line = { text: row.map(i => i.text).join(' ').replace(/\s+/g, ' ').trim(), page: p, y: y - Math.max(...row.map(i => i.h)), x: row[0].x, width: viewport.width, height: viewport.height, lineHeight: Math.max(...row.map(i => i.h)), cells };
         if (keep(line)) lines.push(line);
       }
     }
@@ -156,15 +193,24 @@ async function cropPage(doc: pdfjs.PDFDocumentProxy, pageNo: number, top: number
   await page.render({ canvasContext: ctx, viewport }).promise;
   let y0 = Math.max(0, Math.floor(top * SCALE)); let y1 = Math.min(canvas.height, Math.ceil(bottom * SCALE));
   if (y1 - y0 < 40) return undefined;
-  // Mask prose and answer furniture, not short diagram labels or data-table rows.
+  // Detection-only mask: preserve every original pixel in the final crop.
+  const detection = document.createElement('canvas'); detection.width = canvas.width; detection.height = canvas.height;
+  const scan = detection.getContext('2d'); if (!scan) return undefined;
+  scan.drawImage(canvas, 0, 0);
   for (const line of lines.filter(l => l.page === pageNo)) {
     const text = line.text.trim();
-    const prose = text.length > 65 || /^(?:\d{1,2}\s+)?(?:\([a-hivx]+\)\s*)?(?:state|explain|describe|calculate|suggest|give|name|identify|complete|use|write|show|the diagram|fig(?:ure)?\.?\s*\d.*shows|starch is)\b/i.test(text);
-    const furniture = !cleanQuestionText(text) || /^[.\s_…]+(?:\[\d+\])?$/.test(text) || /©|UCLES|turn over/i.test(text);
-    if (prose || furniture) { ctx.fillStyle = '#fff'; ctx.fillRect(0, Math.max(y0, (line.y - 2) * SCALE), canvas.width, Math.max(0, Math.min(y1, (line.y + (line.lineHeight ?? 12) + 3) * SCALE) - Math.max(y0, (line.y - 2) * SCALE))); }
+    const prose = (line.cells?.length ?? 1) <= 1 && (text.length > 65 || /^(?:\d{1,2}\s+)?(?:\([a-hivx]+\)\s*)?(?:state|explain|describe|calculate|suggest|give|name|identify|complete|use|write|show|the diagram|fig(?:ure)?\.?\s*\d.*shows|starch is)\b/i.test(text));
+    const furniture = !cleanQuestionText(text) || /^[.\s_…]+(?:\[\d+\])?$/.test(text) || /©|UCLES|turn over|DO NOT WRITE IN (?:THIS|THE) MARGIN/i.test(text);
+    if (prose || furniture) { scan.fillStyle = '#fff'; for (const cell of line.cells ?? [{ x: line.x ?? 0, width: viewport.width / SCALE, text }]) scan.fillRect(cell.x * SCALE, Math.max(y0, (line.y - 2) * SCALE), (cell.width + 2) * SCALE, Math.max(0, Math.min(y1, (line.y + (line.lineHeight ?? 12) + 3) * SCALE) - Math.max(y0, (line.y - 2) * SCALE))); }
   }
-  const bounds = figureInkBounds(ctx.getImageData(0, y0, canvas.width, y1 - y0).data, canvas.width, y1 - y0);
+  const bounds = figureInkBounds(scan.getImageData(0, y0, canvas.width, y1 - y0).data, canvas.width, y1 - y0);
   if (!bounds) { canvas.width = canvas.height = 0; return undefined; }
+  // Tighten around a table caption: prose immediately above is not part of the table.
+  const tableCaption = lines.find(l => l.page === pageNo && /^Table\s+\d+(?:\.\d+)?$/i.test(l.text.trim()) && l.y * SCALE >= y0 + bounds.y && l.y * SCALE < y0 + bounds.y + bounds.height);
+  if (tableCaption) {
+    const captionTop = Math.max(0, Math.floor(tableCaption.y * SCALE) - 8);
+    if (captionTop > y0 + bounds.y) { bounds.height -= captionTop - y0 - bounds.y; bounds.y = captionTop - y0; }
+  }
   const { x: sx, width: sw, height: sh } = bounds; const sy = y0 + bounds.y;
   const crop = document.createElement('canvas'); crop.width = sw; crop.height = sh;
   crop.getContext('2d')?.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
@@ -192,7 +238,6 @@ export async function extractPair(question: Blob, scheme: Blob, progress: (value
             const pageEnd = (n: number) => qp.lines.find(l => l.page === n)?.height ?? 842;
             if (stemFigure && !FIGURE.test(part.ownText)) {
               // Figure printed in the shared stem: crop the stem area, which never bleeds into the next question.
-              const firstPart = parts[0];
               const firstOwn = s.lines.find(l => /^\s*\([a-h]\)/.test(l.text));
               image = await cropPage(qp.doc, s.page, s.top, firstOwn?.page === s.page ? firstOwn.y - 4 : (s.page === s.endPage ? s.bottom : pageEnd(s.page)), qp.lines);
             } else image = await cropPage(qp.doc, part.page, part.top, part.page === part.endPage ? part.bottom : pageEnd(part.page), qp.lines);
