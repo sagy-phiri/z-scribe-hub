@@ -63,7 +63,7 @@ export async function readPdf(file: Blob, progress: (value: string) => void) {
     }
     if (lines.reduce((n, l) => n + l.text.length, 0) < 80) throw new Error('We could not read any text in this PDF, even with scanning. Try a clearer, upright scan.');
     return { doc, segments: segmentLines(lines), lines };
-  } catch (e) { await doc.destroy(); throw e; }
+  } catch (e) { await doc.destroy(); throw e; } finally { await ocr?.terminate(); }
 }
 export async function extractPair(question: Blob, scheme: Blob, progress: (value: string) => void): Promise<PaperQuestion[]> {
   const qp = await readPdf(question, progress);
