@@ -160,6 +160,8 @@ export default function AdminExaminer() {
   const toggleRunning = async () => {
     if (!state) return;
     const next = !state.running;
+    const { error: settingsError } = await supabase.from("ai_settings").update({ auto_question_generation_enabled: next, ...(next ? { autonomous_generation_enabled: true } : {}) }).eq("id", 1);
+    if (settingsError) return toast.error("Could not save autonomous setting");
     const { error } = await supabase
       .from("autonomous_engine_state")
       .update({ running: next, paused_reason: next ? null : "manual", updated_at: new Date().toISOString() })
