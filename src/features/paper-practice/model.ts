@@ -37,7 +37,7 @@ export type Grade = z.infer<typeof gradeSchema>;
 export interface PaperQuestion {
   id: string; number: string; text: string; page: number; marks: number;
   topic: string; subtopic: string; contentPoint: string; markScheme: string; modelAnswer: string;
-  image?: string; figure: boolean; classified: boolean; classificationVersion?: number;
+  image?: string; diagramUrl?: string; diagram_image_path?: string | null; figure: boolean; classified: boolean; classificationVersion?: number;
 }
 export interface Paper {
   id: string; ownerId: string; title: string; subject: string; createdAt: string;

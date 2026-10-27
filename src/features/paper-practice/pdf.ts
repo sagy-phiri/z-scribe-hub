@@ -2,7 +2,7 @@ import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { PaperQuestion } from './model';
 import { cleanQuestionText } from './presentation';
-import { figureInkBounds } from './figureBounds';
+import { figureInkBounds, isTextOnly } from './figureBounds';
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 /** y/x are in scale-1 PDF units from the top-left; width is the page width. */
 export interface PdfLine { text: string; page: number; y: number; height: number; x?: number; width?: number; lineHeight?: number; cells?: { x: number; text: string; width: number }[] }
@@ -158,7 +158,7 @@ export async function readPdf(file: Blob, progress: (value: string) => void) {
         const { data } = await ocr.recognize(canvas);
         for (const l of data.lines ?? []) {
           const text = l.text.replace(/\s+/g, ' ').trim();
-          const line = { text, page: p, y: Math.round(l.bbox.y0 / scale), x: l.bbox.x0 / scale, width: viewport.width, height: viewport.height, lineHeight: (l.bbox.y1 - l.bbox.y0) / scale };
+          const line = { text, page: p, y: Math.round(l.bbox.y0 / scale), x: l.bbox.x0 / scale, width: viewport.width, height: viewport.height, lineHeight: (l.bbox.y1 - l.bbox.y0) / scale, cells: (l.words ?? []).map(w => ({ x: w.bbox.x0 / scale, width: (w.bbox.x1 - w.bbox.x0) / scale, text: w.text })) };
           if (text && l.confidence > 30 && keep(line)) lines.push(line);
         }
         canvas.width = canvas.height = 0;
@@ -197,6 +197,21 @@ async function cropPage(doc: pdfjs.PDFDocumentProxy, pageNo: number, top: number
   const detection = document.createElement('canvas'); detection.width = canvas.width; detection.height = canvas.height;
   const scan = detection.getContext('2d'); if (!scan) return undefined;
   scan.drawImage(canvas, 0, 0);
+  // Validate on a separate mask of ALL PDF/OCR text, including short introductory stems.
+  // Never erase text or intersecting graphic pixels from the image students see.
+  const evidence = document.createElement('canvas'); evidence.width = canvas.width; evidence.height = y1 - y0;
+  const proof = evidence.getContext('2d'); if (!proof) return undefined;
+  proof.drawImage(canvas, 0, y0, canvas.width, y1 - y0, 0, 0, canvas.width, y1 - y0);
+  for (const line of lines.filter(l => l.page === pageNo)) {
+    for (const cell of line.cells ?? []) {
+      proof.fillStyle = '#fff';
+      proof.fillRect((cell.x - 1) * SCALE, (line.y - 2) * SCALE - y0, (cell.width + 2) * SCALE, ((line.lineHeight ?? 12) + 5) * SCALE);
+    }
+  }
+  if (isTextOnly(proof.getImageData(0, 0, evidence.width, evidence.height).data, evidence.width, evidence.height)) {
+    canvas.width = canvas.height = detection.width = detection.height = evidence.width = evidence.height = 0;
+    return undefined;
+  }
   for (const line of lines.filter(l => l.page === pageNo)) {
     const text = line.text.trim();
     const prose = (line.cells?.length ?? 1) <= 1 && (text.length > 65 || /^(?:\d{1,2}\s+)?(?:\([a-hivx]+\)\s*)?(?:state|explain|describe|calculate|suggest|give|name|identify|complete|use|write|show|the diagram|fig(?:ure)?\.?\s*\d.*shows|starch is)\b/i.test(text));

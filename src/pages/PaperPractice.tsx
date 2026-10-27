@@ -65,7 +65,7 @@ export default function PaperPractice() {
     if (!user || !qp || !ms) return; setBusy(true); setError(''); setPercent(0); stop.current = false;
     try {
       const questions = await extractPair(qp, ms, setStage);
-      const paper: Paper = { id: crypto.randomUUID(), ownerId: user.id, title: (title.trim() || qp.name.replace(/\.pdf$/i, '')).slice(0, 160), subject, createdAt: new Date().toISOString(), questions, questionPdf: qp, schemePdf: ms, isShared: false, synced: false, extractionVersion: 3 };
+      const paper: Paper = { id: crypto.randomUUID(), ownerId: user.id, title: (title.trim() || qp.name.replace(/\.pdf$/i, '')).slice(0, 160), subject, createdAt: new Date().toISOString(), questions, questionPdf: qp, schemePdf: ms, isShared: false, synced: false, extractionVersion: 4 };
       await saveLocal(paper); setActive(paper); await load();
       const sorted = await sort(paper); toast.success(sorted.questions.every(q => q.classified) ? 'Paper saved and sorted' : 'Paper saved; sorting paused');
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not process the PDFs.'); } finally { setBusy(false); setStage(''); }
@@ -78,7 +78,7 @@ export default function PaperPractice() {
   };
   const open = async (p: Paper) => {
     setSubject(p.subject); setError(''); setActive(p);
-    if (p.extractionVersion !== 3) {
+    if (p.extractionVersion !== 4) {
       setBusy(true);
       setStage('Improving question layout and diagrams');
       try {
@@ -95,7 +95,7 @@ export default function PaperPractice() {
             const old = p.questions.find(o => o.number === q.number);
             return old ? { ...old, text: q.text, page: q.page, marks: q.marks, markScheme: q.markScheme, image: q.image, figure: q.figure } : q;
           }) : await recropFigures(questionPdf, p.questions, setStage);
-          const updated = { ...p, questions, questionPdf, schemePdf, extractionVersion: 3, synced: false };
+          const updated = { ...p, questions, questionPdf, schemePdf, extractionVersion: 4, synced: false };
           setActive(updated);
           if (p.ownerId === user?.id) { await saveLocal(updated); await load(); }
         }
