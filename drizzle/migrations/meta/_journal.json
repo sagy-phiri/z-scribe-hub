@@ -50,6 +50,13 @@
       "when": 1793084769341,
       "tag": "0006_paper_practice_library",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793085890592,
+      "tag": "0007_persistent_autonomous_controls",
+      "breakpoints": true
     }
   ]
 }

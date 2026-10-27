@@ -1,6 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { buildVideoCoverage, videoPlacementKey, videoSearchQueries, isPreferredVideoSource, remainingVideoSubtopics, matchesVideoSubtopic } from "./coverage.ts";
 
+import { canRunAutonomous } from "../_shared/autonomy.ts";
+
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -60,6 +62,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     let subjectKey: string = body.subject_key;
     if (body.action === "tick") {
+      if (!(await canRunAutonomous(admin, "videos"))) return json({ added: 0, processed: [], remaining: 0, skipped: "paused" });
       // Autonomous mode: rotate to a random subject that has syllabus points, weighted to ones with few videos.
       const { data: pts } = await admin.from("syllabus_content_points").select("subject_key").eq("is_active", true).limit(5000);
       const { data: all } = await admin.from("subtopic_videos").select("subject_key").eq("is_active", true).limit(10000);

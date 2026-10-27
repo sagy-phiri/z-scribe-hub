@@ -18,6 +18,8 @@ import { ollamaJson, ollamaModel } from "../_shared/ollama.ts";
 import { mathsStandard } from "./maths-standard.ts";
 import { geminiAvailable, geminiJson } from "../_shared/gemini.ts";
 import { boundedQuestionChain, remainingQuestionSlots } from "./question-target.ts";
+import { questionJson } from '../_shared/question-provider.ts';
+import { canRunAutonomous } from '../_shared/autonomy.ts';
 const MODEL = ollamaModel();
 
 // Live pipeline monitor context (set per job).
@@ -45,8 +47,8 @@ async function ai(system: string, user: string): Promise<any> {
   await live({ current_stage: "waiting_for_ollama", current_prompt: `SYSTEM:\n${sys}\n\nUSER:\n${user}`, current_output: null });
   let out: any;
   try {
-    out = await ollamaJson(sys, user);
-    LAST_AI.provider = "ollama"; LAST_AI.model = MODEL;
+    const result = await questionJson(sys, user);
+    out = result.data; LAST_AI.provider = result.provider; LAST_AI.model = result.model;
   } catch (e) {
     if (!geminiAvailable()) {
       await live({ current_stage: "error", current_output: `Error: ${(e as Error).message}` });
@@ -254,6 +256,7 @@ Deno.serve(async (req) => {
     if (mode !== "full") return json(200, { ok: true, skipped: true, reason: `mode=${mode}` });
 
     const body = req.body ? await req.json().catch(() => ({})) : {};
+    if (body.autonomous && !(await canRunAutonomous(admin, "questions"))) return json(200, { ok: true, processed: 0, skipped: "paused" });
     const subject = typeof body.subject === "string" ? body.subject.trim() : "";
 
     const topic = typeof body.topic === "string" ? body.topic.trim() : "";

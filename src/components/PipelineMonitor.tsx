@@ -57,8 +57,10 @@ export default function PipelineMonitor() {
   }, []);
 
   const toggle = async (on: boolean) => {
+    const { error: settingsError } = await supabase.from("ai_settings").update({ auto_question_generation_enabled: on, ...(on ? { autonomous_generation_enabled: true } : {}) }).eq("id", 1);
+    if (settingsError) return toast.error("Could not save autonomous setting");
     const { error } = await supabase.from("autonomous_engine_state")
-      .update({ continuous_generation: on, running: on ? true : s?.running ?? false, paused_reason: null })
+      .update({ continuous_generation: on, running: on, paused_reason: null })
       .eq("id", 1);
     if (error) return toast.error("Couldn't change continuous mode", { description: error.message });
     toast.success(on ? "Continuous mode on — the engine will keep generating" : "Continuous mode off");

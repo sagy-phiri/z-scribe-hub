@@ -3,6 +3,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { buildCloudflareDiagramPrompt } from "./cloudflare-prompt.ts";
+import { canRunAutonomous } from "../_shared/autonomy.ts";
 import { geminiAvailable, geminiImageJson } from "../_shared/gemini.ts";
 
 const corsHeaders = {
@@ -30,6 +31,8 @@ type ImageResult = {
 };
 
 type RequestBody = {
+  paperFigure?: { text: string; subject: string };
+  autonomous?: boolean;
   prompt?: string;
   subject?: string;
   topic?: string;
@@ -1495,15 +1498,23 @@ serve(async (req) => {
     }
 
     let body = (await req.json().catch(() => ({}))) as RequestBody;
-    if (isScheduledServiceCall && !body.batchMissingFigures) {
+    if (isScheduledServiceCall && !body.batchMissingFigures && !body.reviewExistingFigures) {
       return json(403, { success: false, error: "Service-role calls are restricted to batch figure generation." });
     }
+    if ((isScheduledServiceCall || body.autonomous) && !(await canRunAutonomous(admin, "diagrams"))) return json(200, { processed: 0, skipped: "paused" });
     const forceRegenerate = Boolean(body.forceRegenerate ?? body.force ?? false);
 
     // Figure mode: any signed-in student may fill a missing figure, but the prompt
     // comes from the stored question, never from the client, and is saved once.
     let figureTarget: { table: string; id: string; imageCol: string } | null = null;
     const ft = body.figureFor;
+    const paperFigure = body.paperFigure;
+    if (paperFigure) {
+      if (isScheduledServiceCall || typeof paperFigure.text !== 'string' || paperFigure.text.length < 10 || paperFigure.text.length > 24000 || typeof paperFigure.subject !== 'string' || paperFigure.subject.length > 100) return json(400, { error: 'Please select a valid paper question.' });
+      const { data: quota, error: quotaError } = await admin.rpc('consume_ai_quota', { p_user_id: user.id, p_task_type: 'paper-figure' });
+      if (quotaError || !quota?.allowed) return json(429, { error: 'AI is unavailable or your daily allowance has been reached.' });
+      body = { prompt: `Reconstruct only the technical figure explicitly described by this past-paper question. Do not invent unspecified measurements or labels. Question:\n${paperFigure.text}`.slice(0, 2900), questionText: paperFigure.text.slice(0, 2500), subject: paperFigure.subject, saveToVisuals: false };
+    }
     if (ft?.table && ft?.id && FIGURE_TABLES[ft.table]) {
       const cfg = FIGURE_TABLES[ft.table];
       const { data: row } = await admin.from(ft.table).select(cfg.textCols).eq("id", ft.id).maybeSingle();
@@ -1530,7 +1541,7 @@ serve(async (req) => {
     const requiredPermissions = body.monitorFigures
       ? ["visuals_studio.view"]
       : ["visuals_studio.generate", "visuals_studio.edit"];
-    const permission = figureTarget && !forceRegenerate
+    const permission = paperFigure || (figureTarget && !forceRegenerate)
       ? { allowed: true, email: "", profileRole: null }
       : await isVisualEditor(admin, user, requiredPermissions);
 

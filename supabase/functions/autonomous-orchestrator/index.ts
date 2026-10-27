@@ -8,6 +8,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { ollamaHealth } from "../_shared/ollama.ts";
 import { geminiAvailable } from "../_shared/gemini.ts";
+import { canRunAutonomous } from "../_shared/autonomy.ts";
 import { generationScope } from "./target.ts";
 
 
@@ -40,11 +41,11 @@ Deno.serve(async (req) => {
     // Summaries autopilot rides on the scheduled tick (not self-chained hops). It uses its
     // own key and only advances running summary jobs, so it runs even if questions are paused.
     if (!body.chained && !requestedTopic) {
-      const sum = call("batch-generate-summaries", { action: "tick" })
+      const sum = canRunAutonomous(admin, "summaries").then(on => on ? call("batch-generate-summaries", { action: "tick" }) : undefined)
         .catch((e) => console.error("summaries tick failed", e));
-      const vids = call("find-videos", { action: "tick" })
+      const vids = canRunAutonomous(admin, "videos").then(on => on ? call("find-videos", { action: "tick" }) : undefined)
         .catch((e) => console.error("videos tick failed", e));
-      const figs = call("generate-diagram", { batchMissingFigures: true, limit: 5 })
+      const figs = canRunAutonomous(admin, "diagrams").then(on => on ? call("generate-diagram", { batchMissingFigures: true, limit: 5 }) : undefined)
         .then(async (res: any) => {
           // Once no figures are missing, re-review existing ones and regenerate the bad ones.
           // call() returns { status, body }, so the count lives on res.body.processed.
@@ -58,7 +59,7 @@ Deno.serve(async (req) => {
       (globalThis as any).EdgeRuntime?.waitUntil?.(Promise.all([sum, vids, figs]));
     }
 
-    if (!state?.running && !manual) return json(200, { ok: true, skipped: "paused", reason: state?.paused_reason });
+    if ((!state?.running || !(await canRunAutonomous(admin, "questions"))) && !manual) return json(200, { ok: true, skipped: "paused", reason: state?.paused_reason });
 
     const health = await ollamaHealth();
     if (!health.ok && geminiAvailable()) {
@@ -118,7 +119,7 @@ Deno.serve(async (req) => {
     // so ticks never overlap and pile up on the database or Ollama.
     const chain = continuous && state.running && !requestedTopic;
     const background = (async () => {
-      const eng = await call("assessment-engine", { limit: 1, ...(subject ? { subject } : {}), ...(requestedTopic ? { topic: requestedTopic } : {}) })
+      const eng = await call("assessment-engine", { limit: 1, autonomous: !manual, ...(subject ? { subject } : {}), ...(requestedTopic ? { topic: requestedTopic } : {}) })
         .catch((e) => ({ status: 0, body: String(e) }));
       if (!chain) return;
       if (eng.body?.processed === 0 && !enqueued) {
@@ -132,7 +133,7 @@ Deno.serve(async (req) => {
       const failed = eng.status !== 200 || eng.body?.ok === false || eng.body?.results?.some((r: any) => r.error);
       await new Promise((r) => setTimeout(r, failed ? 30000 : 5000));
       const { data: s2 } = await admin.from("autonomous_engine_state").select("running, continuous_generation").eq("id", 1).single();
-      if (!s2?.running || !s2?.continuous_generation) return;
+      if (!s2?.running || !s2?.continuous_generation || !(await canRunAutonomous(admin, "questions"))) return;
       await fetch(`${SUPABASE_URL}/functions/v1/autonomous-orchestrator`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_KEY}` },

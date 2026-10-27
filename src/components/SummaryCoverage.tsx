@@ -71,6 +71,8 @@ export default function SummaryCoverage({ selectedKey }: { selectedKey?: string 
 
   const startAutopilot = async () => {
     setBusy(true);
+    const { error: enableError } = await supabase.from("ai_settings").update({ auto_summary_generation_enabled: true, autonomous_generation_enabled: true }).eq("id", 1);
+    if (enableError) { setBusy(false); toast.error("Could not enable autopilot"); return; }
     const requests = stats.map(async (s) => {
       const items = s.topics.flatMap((t) => t.subs.filter((x) => !x.status).map((x) => ({ topic: t.name, subtopic: x.name })));
       if (!items.length || pending[s.name]) return { queued: 0, failed: false };
@@ -92,6 +94,8 @@ export default function SummaryCoverage({ selectedKey }: { selectedKey?: string 
 
   const setAll = async (action: "pause" | "resume") => {
     setBusy(true);
+    const { error: settingError } = await supabase.from("ai_settings").update({ auto_summary_generation_enabled: action === "resume", ...(action === "resume" ? { autonomous_generation_enabled: true } : {}) }).eq("id", 1);
+    if (settingError) { setBusy(false); toast.error("Could not save autopilot setting"); return; }
     const list = action === "pause" ? running : paused;
     for (const j of list) await supabase.functions.invoke("batch-generate-summaries", { body: { action, job_id: j.id } });
     if (action === "resume") supabase.functions.invoke("batch-generate-summaries", { body: { action: "tick" } });

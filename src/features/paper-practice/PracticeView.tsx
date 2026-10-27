@@ -9,12 +9,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import StudentText from '@/components/StudentText';
 import { gradeSchema, type Grade, type Paper, type PaperQuestion } from './model';
-import { runEngine, type Engine } from './engine';
+import { runEngine } from './engine';
 import { supabase } from '@/integrations/supabase/client';
-export default function PracticeView({ papers, subject, engine }: { papers: Paper[]; subject: string; engine: Engine }) {
+export default function PracticeView({ papers, subject }: { papers: Paper[]; subject: string }) {
   const [topic, setTopic] = useState('all'); const [subtopic, setSubtopic] = useState('all'); const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({}); const [grades, setGrades] = useState<Record<string, Grade>>({});
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  const [figures, setFigures] = useState<Record<string, string>>({});
+  const drawFigure = async (q: PaperQuestion) => {
+    setBusy(true); setError('');
+    try {
+      const { data, error } = await supabase.functions.invoke('generate-diagram', { body: { paperFigure: { text: q.text, subject } } });
+      if (error || !data?.imageUrl) throw new Error(data?.error || 'The figure could not be generated. The original PDF is still available.');
+      setFigures(previous => ({ ...previous, [q.id]: data.imageUrl }));
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not draw this figure.'); } finally { setBusy(false); }
+  };
   const all = useMemo(() => papers.filter(p => p.subject === subject).flatMap(p => p.questions.map(q => ({ ...q, paper: p }))), [papers, subject]);
   const topics = [...new Set(all.map(q => q.topic || 'Unsorted'))];
   const subtopics = [...new Set(all.filter(q => topic === 'all' || (q.topic || 'Unsorted') === topic).map(q => q.subtopic || 'Unsorted'))];
@@ -23,7 +32,7 @@ export default function PracticeView({ papers, subject, engine }: { papers: Pape
   useEffect(() => { setTopic('all'); setSubtopic('all'); setIndex(0); setError(''); }, [subject]);
   const mark = async (q: PaperQuestion) => {
     setBusy(true); setError('');
-    try { const result = gradeSchema.parse(await runEngine(engine, 'mark', subject, [q], answers[q.id] ?? ''));
+    try { const result = gradeSchema.parse(await runEngine('mark', subject, [q], answers[q.id] ?? ''));
       if (result.maximum !== q.marks || result.awarded > q.marks) throw new Error('AI returned an inconsistent score. Please try again; your answer is preserved.');
       setGrades(g => ({ ...g, [q.id]: result }));
     } catch (e) { setError(e instanceof Error ? e.message : 'Marking failed. Your answer is preserved.'); } finally { setBusy(false); }
@@ -41,6 +50,8 @@ export default function PracticeView({ papers, subject, engine }: { papers: Pape
   </CardContent></Card>
   {!active ? <Card><CardContent className="py-14 text-center"><p className="font-medium">No questions in this selection yet</p><p className="mt-2 text-sm text-muted-foreground">Upload a paper pair or choose a paper from the library.</p></CardContent></Card> : <Card className="bg-card/80 backdrop-blur-xl"><CardHeader className="gap-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm text-muted-foreground">{active.paper.title} · Page {active.page}</p><h2 className="mt-1 text-xl font-semibold">Question {active.number}</h2></div><Badge variant="secondary">{active.marks ? `${active.marks} marks` : 'Marks not identified'}</Badge></div><div className="flex flex-wrap gap-2"><Badge variant="outline">{active.subtopic || 'Unsorted'}</Badge><span className="text-sm text-muted-foreground">{active.contentPoint}</span></div></CardHeader><CardContent className="space-y-5">
     <StudentText>{active.text}</StudentText>
+    {active.figure && !active.image && !figures[active.id] && <Button variant="outline" disabled={busy} onClick={() => drawFigure(active)}><Sparkles className="mr-2 h-4 w-4" />Reconstruct missing figure</Button>}
+    {figures[active.id] && <div className="space-y-2"><Badge variant="outline">AI reconstruction · not the original printed figure</Badge><img src={figures[active.id]} alt="AI reconstruction of the described figure" className="mx-auto max-h-[480px] max-w-full object-contain" /></div>}
     {active.image && <Accordion key={active.id} type="single" collapsible defaultValue={active.figure ? 'figure' : undefined}><AccordionItem value="figure"><AccordionTrigger>{active.figure ? 'Original figure / table' : 'Original page'}</AccordionTrigger><AccordionContent><img src={active.image} alt={`Original printed question ${active.number}, page ${active.page}`} className="mx-auto max-h-[640px] w-auto max-w-full rounded-lg border border-border object-contain" /></AccordionContent></AccordionItem></Accordion>}
     <Button variant="outline" size="sm" onClick={original}><ExternalLink className="mr-2 h-4 w-4" />Original PDF</Button>
     <div className="space-y-2"><Label htmlFor="paper-answer">Your answer</Label><Textarea id="paper-answer" rows={6} maxLength={12000} placeholder="Write your answer and working…" value={answers[active.id] ?? ''} onChange={e => { setAnswers(a => ({ ...a, [active.id]: e.target.value })); setGrades(g => { const n = { ...g }; delete n[active.id]; return n; }); }} disabled={busy} /></div>

@@ -36,6 +36,8 @@ export function useStudioPipeline(enabled: boolean) {
     if (!enabled || changing || !state) return;
     setChanging(true);
     try {
+      const { error: settingsError } = await supabase.from("ai_settings").update({ auto_question_generation_enabled: on, ...(on ? { autonomous_generation_enabled: true } : {}) }).eq("id", 1);
+      if (settingsError) throw settingsError;
       const { data, error: updateError } = await supabase.from('autonomous_engine_state').update({ running: on, continuous_generation: on, generation_target_subject: target, paused_reason: on ? null : 'Paused in Questions Studio', updated_at: new Date().toISOString() }).eq('id', 1).select('*').single();
       if (updateError) throw updateError;
       setState(data);
