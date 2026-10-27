@@ -22,6 +22,7 @@ import { extractPair, recropFigures } from '@/features/paper-practice/pdf';
 import { cloudPapers, listLocal, saveLocal, syncPaper, removePaper } from '@/features/paper-practice/storage';
 import { runEngine } from '@/features/paper-practice/engine';
 import { useAdminAccess } from '@/hooks/useAdminAccess';
+import { supabase } from '@/integrations/supabase/client';
 import PracticeView from '@/features/paper-practice/PracticeView';
 export default function PaperPractice() {
   const { user, loading } = useAuth(); const { isSuperAdmin } = useAdminAccess(); const [tab, setTab] = useState('upload'); const [subject, setSubject] = useState('biology');
