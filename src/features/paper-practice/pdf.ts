@@ -26,6 +26,8 @@ export async function readPdf(file: Blob, progress: (value: string) => void) {
   const doc = await pdfjs.getDocument({ data: bytes, isEvalSupported: false }).promise;
   if (doc.numPages > 150) { await doc.destroy(); throw new Error('This paper is too long. Upload a PDF with 150 pages or fewer.'); }
   const lines: PdfLine[] = [];
+  // Lazily created OCR worker, only for image-only pages.
+  let ocr: Awaited<ReturnType<typeof import('tesseract.js')['createWorker']>> | undefined;
   try {
     for (let p = 1; p <= doc.numPages; p++) {
       progress(`Reading page ${p} of ${doc.numPages}`);
@@ -36,12 +38,30 @@ export async function readPdf(file: Blob, progress: (value: string) => void) {
         const y = Math.round((viewport.height - item.transform[5]) / 3) * 3;
         const row = rows.get(y) ?? []; row.push({ x: item.transform[4], text: item.str }); rows.set(y, row);
       }
+      const pageChars = [...rows.values()].flat().reduce((n, i) => n + i.text.trim().length, 0);
+      const keep = (text: string) => !/^\s*(?:©|UCLES|Cambridge Assessment|\[Turn over|\d+\s*$)/i.test(text);
+      if (pageChars < 20) {
+        progress(`Scanning page ${p} of ${doc.numPages} (OCR)`);
+        if (!ocr) { const { createWorker } = await import('tesseract.js'); ocr = await createWorker('eng'); }
+        const scale = 2; const vp = page.getViewport({ scale });
+        const canvas = document.createElement('canvas'); canvas.width = vp.width; canvas.height = vp.height;
+        const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('This browser cannot scan PDF pages.');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        const { data } = await ocr.recognize(canvas);
+        for (const l of data.lines ?? []) {
+          const text = l.text.replace(/\s+/g, ' ').trim();
+          if (text && l.confidence > 30 && keep(text)) lines.push({ text, page: p, y: Math.round(l.bbox.y0 / scale), height: viewport.height });
+        }
+        canvas.width = canvas.height = 0;
+        continue;
+      }
       for (const [y, row] of [...rows.entries()].sort((a, b) => a[0] - b[0])) {
         const text = row.sort((a, b) => a.x - b.x).map(i => i.text).join(' ');
-        if (!/^\s*(?:©|UCLES|Cambridge Assessment|\[Turn over|\d+\s*$)/i.test(text)) lines.push({ text, page: p, y, height: viewport.height });
+        if (keep(text)) lines.push({ text, page: p, y, height: viewport.height });
       }
     }
-    if (lines.reduce((n, l) => n + l.text.length, 0) < 80) throw new Error('This PDF appears to be scanned. Upload a text-searchable PDF; automatic OCR is not available here.');
+    if (lines.reduce((n, l) => n + l.text.length, 0) < 80) throw new Error('We could not read any text in this PDF, even with scanning. Try a clearer, upright scan.');
     return { doc, segments: segmentLines(lines), lines };
   } catch (e) { await doc.destroy(); throw e; }
 }
