@@ -1,7 +1,28 @@
 import { describe, it, expect } from 'vitest';
-import { segmentLines, splitParts, indexMarkScheme, lookupScheme, type PdfLine } from './pdf';
+import { segmentLines, splitParts, indexMarkScheme, lookupScheme, linesToMarkdown, type PdfLine } from './pdf';
 const L = (text: string, y: number, page = 1, x = 50): PdfLine => ({ text, y, page, x, width: 600, height: 800 });
 describe('PaperPractice segmentation', () => {
+  it('recognises an adjacent question number and separates c from previous roman parts', () => {
+    const segments = segmentLines([L('1 Substances travel across membranes.', 70), L('(b)(i) Describe the results. [2]', 110), L('(ii) Predict the effect. [2]', 150), L('(c) Describe plant cells. [3]', 200), L('2(a)(i) Name the enzyme. [1]', 300)]);
+    expect(segments.map(s => s.number)).toEqual(['1', '2']);
+    const parts = splitParts(segments[0]);
+    expect(parts.map(p => p.label)).toEqual(['1(b)(i)', '1(b)(ii)', '1(c)']);
+    expect(parts[1].text).not.toContain('plant cells');
+    expect(parts[2].text).not.toContain('Predict');
+    expect(splitParts(segments[1])[0].label).toBe('2(a)(i)');
+  });
+  it('keeps ratio and time values in their original table columns', () => {
+    const row = (text: string, y: number, values: string[]) => ({ ...L(text, y), cells: values.map((text, i) => ({ x: [80, 230, 390][i], text, width: 50 })) });
+    const markdown = linesToMarkdown([L('Table 1.1', 100), row('cube surface area : volume ratio time taken / s', 120, ['cube', 'surface area : volume ratio', 'time taken / s']), row('A 6 : 1 15.2', 140, ['A', '6 : 1', '15.2']), row('B 3 : 1 28.5', 160, ['B', '3 : 1', '28.5'])]);
+    expect(markdown).toContain('| A | 6 : 1 | 15.2 |');
+    expect(markdown).toContain('| B | 3 : 1 | 28.5 |');
+    expect(markdown).toContain('| cube | surface area : volume ratio | time taken / s |');
+  });
+  it('retains blank completion-table cells without inventing answers', () => {
+    const header = { ...L('large molecule small molecules', 120), cells: [{ x: 80, text: 'large molecule', width: 90 }, { x: 300, text: 'small molecules', width: 100 }] };
+    const rows = ['glycogen', 'cellulose'].map((text, i) => ({ ...L(text, 140 + i * 20), cells: [{ x: 80, text, width: 60 }] }));
+    expect(linesToMarkdown([L('Table 2.1', 100), header, ...rows])).toContain('| glycogen |  |');
+  });
   const lines = [
     L('1 hour 30 minutes', 20), L('Answer all questions.', 40),
     L('1', 100), L('Fig. 1.1 shows a leaf.', 100, 1, 80), L('(a) Name part A. [1]', 200, 1, 80),

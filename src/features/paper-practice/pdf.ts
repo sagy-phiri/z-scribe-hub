@@ -90,9 +90,8 @@ export function linesToMarkdown(lines: PdfLine[]): string {
     }
     const multi = rows.filter(r => (r.cells?.length ?? 0) > 1);
     if (multi.length < 1) continue;
-    const anchors: number[] = [];
-    for (const row of multi) for (const cell of row.cells ?? []) if (!anchors.some(x => Math.abs(x - cell.x) < 38)) anchors.push(cell.x);
-    anchors.sort((a, b) => a - b);
+    const reference = [...multi].sort((a, b) => (b.cells?.length ?? 0) - (a.cells?.length ?? 0) || b.y - a.y)[0];
+    const anchors = (reference.cells ?? []).map(c => c.x).sort((a, b) => a - b);
     if (anchors.length < 2 || anchors.length > 6) continue;
     const cells = rows.map(r => { const values = anchors.map(() => ''); for (const cell of r.cells ?? []) { const at = anchors.reduce((best, x, k) => Math.abs(x - cell.x) < Math.abs(anchors[best] - cell.x) ? k : best, 0); values[at] = [values[at], cell.text].filter(Boolean).join(' '); } return values; });
     let headerCount = 1;
@@ -233,7 +232,6 @@ export async function extractPair(question: Blob, scheme: Blob, progress: (value
             const pageEnd = (n: number) => qp.lines.find(l => l.page === n)?.height ?? 842;
             if (stemFigure && !FIGURE.test(part.ownText)) {
               // Figure printed in the shared stem: crop the stem area, which never bleeds into the next question.
-              const firstPart = parts[0];
               const firstOwn = s.lines.find(l => /^\s*\([a-h]\)/.test(l.text));
               image = await cropPage(qp.doc, s.page, s.top, firstOwn?.page === s.page ? firstOwn.y - 4 : (s.page === s.endPage ? s.bottom : pageEnd(s.page)), qp.lines);
             } else image = await cropPage(qp.doc, part.page, part.top, part.page === part.endPage ? part.bottom : pageEnd(part.page), qp.lines);
