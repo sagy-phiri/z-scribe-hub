@@ -33,6 +33,7 @@ const menuItems = [
   { label: "Hub", icon: Home, path: "/dashboard" },
   { label: "Subjects", icon: BookOpen, path: "/subjects" },
   { label: "Exam Sim", icon: GraduationCap, path: "/exam" },
+  { label: "PaperPractice", icon: FileText, path: "/paper-practice" },
   { label: "Timetable", icon: Calendar, path: "/timetable" },
   { label: "Syllabi", icon: FileText, path: "/syllabi" },
   { label: "Videos", icon: PlaySquare, path: "/videos" },

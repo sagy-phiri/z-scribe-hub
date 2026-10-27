@@ -37,6 +37,7 @@ import OAuthConsent from "./pages/OAuthConsent.tsx";
 import AdminDashboard from "./pages/AdminDashboard.tsx";
 import SetupPasskey from "./pages/SetupPasskey.tsx";
 import PasskeyGate from "./components/PasskeyGate.tsx";
+import PaperPractice from "./pages/PaperPractice.tsx";
 
 const queryClient = new QueryClient();
 
@@ -67,6 +68,8 @@ const App = () => (
             <Route path="/scanner" element={<Scanner />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/exam" element={<ExamSimulator />} />
+            <Route path="/paper-practice" element={<PaperPractice />} />
+            <Route path="/papers" element={<PaperPractice />} />
             <Route path="/leaderboards" element={<Leaderboards />} />
             <Route path="/buddies" element={<Buddies />} />
             <Route path="/buddy/:code" element={<BuddyInvite />} />

@@ -1838,6 +1838,42 @@ export type Database = {
         }
         Relationships: []
       }
+      shared_papers: {
+        Row: {
+          created_at: string
+          id: string
+          is_shared: boolean
+          owner_id: string
+          question_file: string | null
+          questions: Json
+          scheme_file: string | null
+          subject: string
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_shared?: boolean
+          owner_id: string
+          question_file?: string | null
+          questions?: Json
+          scheme_file?: string | null
+          subject: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_shared?: boolean
+          owner_id?: string
+          question_file?: string | null
+          questions?: Json
+          scheme_file?: string | null
+          subject?: string
+          title?: string
+        }
+        Relationships: []
+      }
       student_notes: {
         Row: {
           ai_feedback: Json | null

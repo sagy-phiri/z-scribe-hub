@@ -43,6 +43,13 @@
       "when": 1792999548073,
       "tag": "0005_explicit_autonomous_generation_target",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793084769341,
+      "tag": "0006_paper_practice_library",
+      "breakpoints": true
     }
   ]
 }
