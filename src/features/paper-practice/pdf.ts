@@ -7,21 +7,25 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 /** y/x are in scale-1 PDF units from the top-left; width is the page width. */
 export interface PdfLine { text: string; page: number; y: number; height: number; x?: number; width?: number; lineHeight?: number; cells?: { x: number; text: string; width: number }[] }
 export interface Segment { number: string; text: string; page: number; endPage: number; top: number; bottom: number; lines: PdfLine[] }
-export interface Part { label: string; text: string; ownText: string; page: number; endPage: number; top: number; bottom: number }
+export interface Part { label: string; text: string; ownText: string; page: number; endPage: number; top: number; bottom: number; lines?: PdfLine[] }
 
-const LETTER = /^\(([a-h])\)\s*/;
-const ROMAN = /^\((i{1,3}|iv|vi{0,3}|ix|x)\)\s*/;
+const LETTER = /^\(?([a-h])\)\s*/;
+const ROMAN = /^\(?(i{1,3}|iv|vi{0,3}|ix|x)\)\s*/;
+const CAP = /^\(([A-D])\)\s*/;
 const UNIT_AFTER_NUMBER = /^(?:hours?|minutes?|marks?|cm|mm|km|kg|g|m|s|%|°)\b/i;
+const MONTH = /^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i;
 const atLeft = (l: PdfLine) => l.x === undefined || !l.width || l.x < l.width * 0.2;
 
-/** Split a paper into sequential top-level questions (1, 2, 3 …). A number alone on its line counts. */
+/** Split a paper into top-level questions. Numbers must increase (gaps allowed); dates, units, sums and data rows are ignored. */
 export function segmentLines(lines: PdfLine[]): Segment[] {
   const out: Segment[] = []; let active: Segment | undefined;
   for (const line of lines) {
     const match = line.text.match(/^\s*(\d{1,2})(?:[.)])?(?:\s*(?=\()|\s+|$)(.*)$/);
     const n = match ? Number(match[1]) : 0;
     const rest = match?.[2]?.trim() ?? '';
-    const next = n >= 1 && n <= 50 && atLeft(line) && !UNIT_AFTER_NUMBER.test(rest) && (!active ? n === 1 : n === Number(active.number) + 1);
+    const candidate = n >= 1 && n <= 50 && atLeft(line) && !UNIT_AFTER_NUMBER.test(rest) && !MONTH.test(rest) && !/^[\d.,:/=+\-×÷<>*]/.test(rest);
+    const prev = active ? Number(active.number) : 0;
+    const next = candidate && (!active ? n <= 3 : n > prev && n <= prev + 4);
     if (next) {
       if (active) { if (active.endPage === line.page) active.bottom = line.y - 4; out.push(active); }
       active = { number: String(n), text: line.text, page: line.page, endPage: line.page, top: Math.max(0, line.y - 6), bottom: line.height, lines: [line] };
@@ -31,97 +35,133 @@ export function segmentLines(lines: PdfLine[]): Segment[] {
   return out;
 }
 
-/** Split one question into its marked sub-parts: 1(a), 1(b)(i)… Each part keeps the stem as context. */
+/** Split one question into marked sub-parts: 1(a), 1(b)(i), 1(b)(ii)(A), a), i)… Each part keeps its stem/intros as context. */
 export function splitParts(seg: Segment): Part[] {
   type Node = { label: string; lines: PdfLine[] };
-  const stem: PdfLine[] = []; const nodes: Node[] = [];
-  let letter = ''; let letterIntro: PdfLine[] = []; const intros = new Map<string, PdfLine[]>();
+  const stem: PdfLine[] = []; const nodes: Node[] = []; const intros = new Map<string, PdfLine[]>();
+  let letter = ''; let roman = '';
+  const open = (label: string, line: PdfLine, text: string) => { nodes.push({ label, lines: [{ ...line, text }] }); };
+  // A deeper part turns its parent's text into an intro rather than a question.
+  const demote = (label: string) => { const last = nodes[nodes.length - 1]; if (last?.label === label) { nodes.pop(); intros.set(label, last.lines); } };
   seg.lines.forEach((line, i) => {
     let text = i === 0 ? line.text.replace(/^\s*\d{1,2}[.)]?\s*/, '') : line.text.trim();
-    let l = text.match(LETTER); const r0 = text.match(ROMAN);
-    // "(i)" is a letter only when no letter part has started yet.
-    if (l && l[1] === 'i' && letter) l = null;
+    const l = text.match(LETTER);
     if (l) {
-      letter = l[1]; text = text.slice(l[0].length);
+      letter = l[1]; roman = ''; text = text.slice(l[0].length);
       const r = text.match(ROMAN);
-      if (r) { text = text.slice(r[0].length); nodes.push({ label: `(${letter})(${r[1]})`, lines: [{ ...line, text }] }); letterIntro = []; intros.set(letter, []); return; }
-      nodes.push({ label: `(${letter})`, lines: [{ ...line, text }] }); letterIntro = nodes[nodes.length - 1].lines; intros.set(letter, letterIntro); return;
+      if (r) { roman = `(${letter})(${r[1]})`; intros.set(`(${letter})`, []); open(roman, line, text.slice(r[0].length)); return; }
+      open(`(${letter})`, line, text); return;
     }
-    if (r0 && letter) {
-      // A roman part turns its parent letter's text into an intro rather than a question.
-      const parent = nodes[nodes.length - 1];
-      if (parent?.label === `(${letter})`) { nodes.pop(); intros.set(letter, parent.lines); }
-      nodes.push({ label: `(${letter})(${r0[1]})`, lines: [{ ...line, text: text.slice(r0[0].length) }] }); return;
+    const r = text.match(ROMAN);
+    if (r) {
+      if (letter) demote(`(${letter})`);
+      roman = `${letter ? `(${letter})` : ''}(${r[1]})`; text = text.slice(r[0].length);
+      const c = text.match(CAP);
+      if (c) { intros.set(roman, []); open(`${roman}(${c[1]})`, line, text.slice(c[0].length)); return; }
+      open(roman, line, text); return;
     }
+    const c = text.match(CAP);
+    if (c && roman) { demote(roman); open(`${roman}(${c[1]})`, line, text.slice(c[0].length)); return; }
     if (nodes.length) nodes[nodes.length - 1].lines.push(line); else stem.push({ ...line, text });
   });
   const join = (ls: PdfLine[]) => linesToMarkdown(ls);
-  if (!nodes.length) return [{ label: seg.number, text: seg.text, ownText: seg.text, page: seg.page, endPage: seg.endPage, top: seg.top, bottom: seg.bottom }];
+  if (!nodes.length) return [{ label: seg.number, text: seg.text, ownText: seg.text, page: seg.page, endPage: seg.endPage, top: seg.top, bottom: seg.bottom, lines: seg.lines }];
   return nodes.map((node, i) => {
     const first = node.lines[0]; const last = node.lines[node.lines.length - 1];
     const nextLine = nodes[i + 1]?.lines[0];
-    const parentLetter = node.label.match(/^\(([a-h])\)\(/)?.[1];
-    const intro = parentLetter ? join(intros.get(parentLetter) ?? []) : '';
+    const groups = node.label.match(/\([^)]+\)/g) ?? [];
+    const ancestors = groups.slice(0, -1).map((_, k) => groups.slice(0, k + 1).join(''));
+    const introLines = ancestors.flatMap(a => intros.get(a) ?? []);
     const own = join(node.lines);
-    // Include the stem/intro area on the same page so shared figures are not clipped.
-    const contextTop = [...stem, ...(parentLetter ? intros.get(parentLetter) ?? [] : [])].filter(l => l.page === first.page).map(l => l.y);
+    const contextTop = [...stem, ...introLines].filter(l => l.page === first.page).map(l => l.y);
     return {
       label: `${seg.number}${node.label}`,
-      text: [join(stem), intro, `${node.label} ${own}`].filter(Boolean).join('\n\n'),
-      ownText: own, page: first.page, endPage: last.page,
+      text: [join(stem), ...ancestors.map(a => join(intros.get(a) ?? [])), `${node.label} ${own}`].filter(Boolean).join('\n\n'),
+      ownText: own, page: first.page, endPage: last.page, lines: node.lines,
       top: Math.max(0, Math.min(first.y, ...contextTop) - 6),
       bottom: nextLine && nextLine.page === last.page ? nextLine.y - 4 : (last.page === seg.endPage ? seg.bottom : last.height),
     };
   });
 }
 
-/** Reconstruct tables using PDF column positions, including deliberately empty answer cells. */
+const STOP_TABLE = /^\s*\(?[a-hivx]+\)|^(?:Describe|Explain|Predict|Complete|State|Calculate|The investigation|A student)\b/i;
+function tableMarkdown(rows: PdfLine[]): string[] | undefined {
+  const multi = rows.filter(r => (r.cells?.length ?? 0) > 1);
+  if (multi.length < 1) return undefined;
+  const reference = [...multi].sort((a, b) => (b.cells?.length ?? 0) - (a.cells?.length ?? 0) || b.y - a.y)[0];
+  const anchors = (reference.cells ?? []).map(c => c.x).sort((a, b) => a - b);
+  if (anchors.length < 2 || anchors.length > 12) return undefined;
+  const cells = rows.map(r => { const values = anchors.map(() => ''); for (const cell of r.cells ?? []) { const at = anchors.reduce((best, x, k) => Math.abs(x - cell.x) < Math.abs(anchors[best] - cell.x) ? k : best, 0); values[at] = [values[at], cell.text].filter(Boolean).join(' '); } return values; });
+  let headerCount = 1;
+  while (headerCount < cells.length && headerCount < 4 && !/^(?:[A-D]|glycogen|cellulose|protein|fat|-?\d+)$/i.test(cells[headerCount][0].trim()) && !cells[headerCount].some(c => /^-?\d+(?:\.\d+)?(?:\s*:\s*\d+)?$/.test(c.trim()))) headerCount++;
+  const headers = anchors.map((_, c) => cells.slice(0, headerCount).map(row => row[c]).filter(Boolean).join(' '));
+  const escape = (s: string) => s.replace(/\|/g, '\\|');
+  return [`| ${headers.map(escape).join(' | ')} |`, `| ${anchors.map(() => '---').join(' | ')} |`, ...cells.slice(headerCount).map(row => `| ${row.map(escape).join(' | ')} |`)];
+}
+const gridRow = (l: PdfLine) => (l.cells?.length ?? 0) >= 2 && (l.cells ?? []).every(c => c.text.trim().length <= 30) && !STOP_TABLE.test(l.text);
+
+/** Reconstruct tables using PDF column positions: captioned tables and uncaptioned aligned grids (frequency, x/y, data tables). */
 export function linesToMarkdown(lines: PdfLine[]): string {
   const result: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (!/^Table\s+\d+(?:\.\d+)?$/i.test(line.text.trim())) { result.push(line.text); continue; }
-    result.push(line.text);
-    const rows: PdfLine[] = [];
-    for (let j = i + 1; j < lines.length; j++) {
-      if (/^\s*\([a-hivx]+\)|^(?:Describe|Explain|Predict|Complete|State|Calculate|The investigation|A student)\b/i.test(lines[j].text) || lines[j].page !== line.page) break;
-      if (!lines[j].cells?.length) break;
-      rows.push(lines[j]);
+    if (/^Table\s+\d+(?:\.\d+)?$/i.test(line.text.trim())) {
+      result.push(line.text);
+      const rows: PdfLine[] = [];
+      for (let j = i + 1; j < lines.length; j++) {
+        if (STOP_TABLE.test(lines[j].text) || lines[j].page !== line.page || !lines[j].cells?.length) break;
+        rows.push(lines[j]);
+      }
+      const md = tableMarkdown(rows); if (md) { result.push(...md); i += rows.length; }
+      continue;
     }
-    const multi = rows.filter(r => (r.cells?.length ?? 0) > 1);
-    if (multi.length < 1) continue;
-    const reference = [...multi].sort((a, b) => (b.cells?.length ?? 0) - (a.cells?.length ?? 0) || b.y - a.y)[0];
-    const anchors = (reference.cells ?? []).map(c => c.x).sort((a, b) => a - b);
-    if (anchors.length < 2 || anchors.length > 6) continue;
-    const cells = rows.map(r => { const values = anchors.map(() => ''); for (const cell of r.cells ?? []) { const at = anchors.reduce((best, x, k) => Math.abs(x - cell.x) < Math.abs(anchors[best] - cell.x) ? k : best, 0); values[at] = [values[at], cell.text].filter(Boolean).join(' '); } return values; });
-    let headerCount = 1;
-    while (headerCount < cells.length && headerCount < 4 && !/^(?:[A-D]|glycogen|cellulose|protein|fat|\d+)$/i.test(cells[headerCount][0].trim()) && !cells[headerCount].some(c => /^\d+(?:\.\d+)?(?:\s*:\s*\d+)?$/.test(c.trim()))) headerCount++;
-    const headers = anchors.map((_, c) => cells.slice(0, headerCount).map(row => row[c]).filter(Boolean).join(' '));
-    const escape = (s: string) => s.replace(/\|/g, '\\|');
-    result.push(`| ${headers.map(escape).join(' | ')} |`, `| ${anchors.map(() => '---').join(' | ')} |`, ...cells.slice(headerCount).map(row => `| ${row.map(escape).join(' | ')} |`));
-    i += rows.length;
+    if (gridRow(line)) {
+      const rows: PdfLine[] = [line];
+      for (let j = i + 1; j < lines.length && lines[j].page === line.page && gridRow(lines[j]); j++) rows.push(lines[j]);
+      const counts = rows.map(r => r.cells!.length); const max = Math.max(...counts);
+      const numeric = rows.filter(r => r.cells!.some(c => /^-?\d+(?:[.,]\d+)?%?$/.test(c.text.trim()))).length;
+      // Require an aligned grid: ≥3 rows, ≥2 sharing the widest column count, and mostly data rows.
+      if (rows.length >= 3 && counts.filter(c => c === max).length >= 2 && numeric * 2 >= rows.length) {
+        const md = tableMarkdown(rows); if (md) { result.push(...md); i += rows.length - 1; continue; }
+      }
+    }
+    result.push(line.text);
   }
   return result.join('\n');
 }
 
-/** Map mark-scheme rows ("1(a)(i)", "1 (b)") to their text. */
+/** Map mark-scheme rows ("1(a)(i)", "1 b ii", continuation "(ii)" rows) to their text. */
 export function indexMarkScheme(lines: PdfLine[]): Map<string, string> {
-  const map = new Map<string, string>(); let key = '';
+  const map = new Map<string, string>(); let key = ''; let num = ''; let letter = '';
+  const add = (k: string, text: string) => { key = k; map.set(k, (map.get(k) ? map.get(k) + '\n' : '') + text.trim()); };
   for (const line of lines) {
-    const m = line.text.match(/^\s*(\d{1,2})\s*(\(\s*[a-h]\s*\))?\s*(\(\s*(?:i{1,3}|iv|vi{0,3}|ix|x)\s*\))?(?=\s|$)/);
+    const m = line.text.match(/^\s*(\d{1,2})\s*(?:\(\s*([a-h])\s*\)|([a-h])(?=[\s(]|$))?\s*(?:\(\s*(i{1,3}|iv|vi{0,3}|ix|x)\s*\)|(i{1,3}|iv|vi{0,3}|ix|x)(?=\s|$))?\s*(?:\(\s*([A-D])\s*\))?(?=\s|$)/);
+    const cont = !m && num ? line.text.match(/^\s*\(\s*([a-h]|i{1,3}|iv|vi{0,3}|ix|x)\s*\)(?=\s|$)/) : null;
     if (m && Number(m[1]) <= 50 && atLeft(line)) {
-      key = `${m[1]}${(m[2] ?? '').replace(/\s/g, '')}${(m[3] ?? '').replace(/\s/g, '')}`;
-      map.set(key, (map.get(key) ? map.get(key) + '\n' : '') + line.text.slice(m[0].length).trim());
+      num = m[1]; const l = m[2] ?? m[3]; const r = m[4] ?? m[5];
+      if (l) letter = l; else if (!r) letter = '';
+      add(`${num}${l ? `(${l})` : r && letter ? `(${letter})` : ''}${r ? `(${r})` : ''}${m[6] ? `(${m[6]})` : ''}`, line.text.slice(m[0].length));
+    } else if (cont && atLeft(line)) {
+      const v = cont[1];
+      if (/^[a-h]$/.test(v)) { letter = v; add(`${num}(${v})`, line.text.slice(cont[0].length)); }
+      else add(`${num}${letter ? `(${letter})` : ''}(${v})`, line.text.slice(cont[0].length));
     } else if (key) map.set(key, map.get(key) + '\n' + line.text);
   }
   return map;
 }
+/** Exact row, else its own sub-rows, else the nearest ancestor row only when that ancestor has no separately marked sub-rows. */
 export function lookupScheme(map: Map<string, string>, label: string): string {
-  const exact = map.get(label); if (exact) return exact.trim();
-  const letter = label.match(/^\d+\([a-h]\)/)?.[0]; const parent = letter ? map.get(letter) : undefined; if (parent) return parent.trim();
-  const n = label.match(/^\d+/)?.[0] ?? '';
-  const all = [...map.entries()].filter(([k]) => k === n || k.startsWith(`${n}(`)).map(([k, v]) => `${k} ${v}`).join('\n');
-  return all.trim();
+  const exact = map.get(label)?.trim(); if (exact) return exact;
+  const keys = [...map.keys()];
+  const children = keys.filter(k => k.startsWith(`${label}(`)).map(k => `${k} ${map.get(k)}`).join('\n').trim();
+  if (children) return children;
+  const groups = label.match(/\([^)]+\)/g) ?? []; const n = label.match(/^\d+/)?.[0] ?? '';
+  for (let k = groups.length - 1; k >= 0; k--) {
+    const prefix = n + groups.slice(0, k).join('');
+    const value = map.get(prefix)?.trim();
+    if (value && !keys.some(key => key.startsWith(`${prefix}(`))) return value;
+  }
+  return '';
 }
 
 export async function readPdf(file: Blob, progress: (value: string) => void) {
@@ -182,11 +222,15 @@ export async function readPdf(file: Blob, progress: (value: string) => void) {
 }
 
 const FIGURE = /\b(?:fig(?:ure)?\.?\s*\d|table\s*\d|diagram|graph|grid|shown (?:below|above|opposite)|the (?:table|chart))\b/i;
-const SCALE = 2;
+const MAX_PIXELS = 12_000_000;
 
 /** Crop [top, bottom] of a page (scale-1 units) at high resolution, trimming blank margins but never labels. */
 async function cropPage(doc: pdfjs.PDFDocumentProxy, pageNo: number, top: number, bottom: number, lines: PdfLine[]): Promise<string | undefined> {
-  const page = await doc.getPage(pageNo); const viewport = page.getViewport({ scale: SCALE });
+  try {
+  const page = await doc.getPage(pageNo); const base = page.getViewport({ scale: 1 });
+  // Cap canvas area so large pages never exceed browser canvas limits.
+  const SCALE = Math.min(2, Math.sqrt(MAX_PIXELS / (base.width * base.height)));
+  const viewport = page.getViewport({ scale: SCALE });
   const canvas = document.createElement('canvas'); canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
   const ctx = canvas.getContext('2d'); if (!ctx) return undefined;
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -230,6 +274,17 @@ async function cropPage(doc: pdfjs.PDFDocumentProxy, pageNo: number, top: number
   const crop = document.createElement('canvas'); crop.width = sw; crop.height = sh;
   crop.getContext('2d')?.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
   const url = crop.toDataURL('image/png'); canvas.width = canvas.height = 0; return url;
+  } catch (e) { console.warn('Figure crop skipped', e); return undefined; }
+}
+
+/** Crop range on the page where the figure/table is actually referenced, not always the part's first page. */
+function figureRange(ls: PdfLine[], fallback: { page: number; endPage: number; top: number; bottom: number }, pageEnd: (n: number) => number) {
+  const caption = ls.find(l => /^\s*(?:fig(?:ure)?\.?|table)\s*\d+(?:\.\d+)?\s*$/i.test(l.text)) ?? ls.find(l => FIGURE.test(l.text));
+  const page = caption?.page ?? fallback.page;
+  const onPage = ls.filter(l => l.page === page);
+  const top = page === fallback.page ? fallback.top : Math.max(0, Math.min(...onPage.map(l => l.y)) - 6);
+  const bottom = page === fallback.endPage ? fallback.bottom : pageEnd(page);
+  return { page, top, bottom };
 }
 
 export async function extractPair(question: Blob, scheme: Blob, progress: (value: string) => void): Promise<PaperQuestion[]> {
@@ -253,9 +308,9 @@ export async function extractPair(question: Blob, scheme: Blob, progress: (value
             const pageEnd = (n: number) => qp.lines.find(l => l.page === n)?.height ?? 842;
             if (stemFigure && !FIGURE.test(part.ownText)) {
               // Figure printed in the shared stem: crop the stem area, which never bleeds into the next question.
-              const firstOwn = s.lines.find(l => /^\s*\([a-h]\)/.test(l.text));
+              const firstOwn = s.lines.find(l => /^\s*\(?[a-h]\)/.test(l.text));
               image = await cropPage(qp.doc, s.page, s.top, firstOwn?.page === s.page ? firstOwn.y - 4 : (s.page === s.endPage ? s.bottom : pageEnd(s.page)), qp.lines);
-            } else image = await cropPage(qp.doc, part.page, part.top, part.page === part.endPage ? part.bottom : pageEnd(part.page), qp.lines);
+            } else { const r = figureRange(part.lines ?? [], part, pageEnd); image = await cropPage(qp.doc, r.page, r.top, r.bottom, qp.lines); }
           }
           const markValues = [...part.ownText.matchAll(/\[(\d{1,3})\]/g)].map(m => Number(m[1]));
           questions.push({ id: crypto.randomUUID(), number: part.label, text: part.text, page: part.page,
@@ -282,9 +337,9 @@ export async function recropFigures(file: Blob, questions: PaperQuestion[], prog
         progress(`Updating diagram ${part.label}`);
         const firstOwn = seg.lines.find(l => /^\s*\([a-h]\)/.test(l.text));
         const shared = !FIGURE.test(part.ownText) && FIGURE.test(part.text);
-        const pageNo = shared ? seg.page : part.page;
-        const bottom = shared && firstOwn?.page === seg.page ? firstOwn.y - 4 : (part.page === part.endPage ? part.bottom : qp.lines.find(l => l.page === pageNo)?.height ?? 842);
-        result[i] = { ...result[i], image: await cropPage(qp.doc, pageNo, shared ? seg.top : part.top, bottom, qp.lines) };
+        const pageEnd = (n: number) => qp.lines.find(l => l.page === n)?.height ?? 842;
+        const r = shared ? { page: seg.page, top: seg.top, bottom: firstOwn?.page === seg.page ? firstOwn.y - 4 : (seg.page === seg.endPage ? seg.bottom : pageEnd(seg.page)) } : figureRange(part.lines ?? [], part, pageEnd);
+        result[i] = { ...result[i], image: await cropPage(qp.doc, r.page, r.top, r.bottom, qp.lines) };
       }
     }
     return result;
