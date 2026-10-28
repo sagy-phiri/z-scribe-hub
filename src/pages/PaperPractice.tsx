@@ -48,8 +48,13 @@ export default function PaperPractice() {
       if (stop.current) break;
       const batch = paper.questions.slice(i, i + 3).filter(q => !q.classified || q.classificationVersion !== CLASSIFICATION_VERSION || !validClassification(paper.subject, q.topic, q.subtopic)); if (!batch.length) continue;
       setStage(`Sorting questions ${i + 1}–${Math.min(i + 3, paper.questions.length)}`);
-      const result = classificationSchema.parse(await runEngine('classify', paper.subject, batch));
-      if (batch.some(q => !result.questions.some(r => r.id === q.id))) throw new Error('AI omitted a question. Your paper is saved; retry sorting to finish.');
+      // One bad batch must not abort sorting: retry once, then leave those questions unsorted and continue.
+      let result: ReturnType<typeof classificationSchema.parse> | undefined;
+      for (let attempt = 0; attempt < 2 && !result; attempt++) {
+        try { const parsed = classificationSchema.safeParse(await runEngine('classify', paper.subject, batch)); if (parsed.success) result = parsed.data; }
+        catch (e) { if (attempt === 1) console.warn('Sorting batch skipped', e); }
+      }
+      if (!result) continue;
       current = { ...current, synced: false, questions: current.questions.map(q => {
         const r = result.questions.find(r => r.id === q.id); if (!r || !batch.some(b => b.id === q.id)) return q;
         const category = moleculeClassification(paper.subject, q.text) ?? r;
