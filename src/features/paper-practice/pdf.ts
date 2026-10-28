@@ -277,6 +277,16 @@ async function cropPage(doc: pdfjs.PDFDocumentProxy, pageNo: number, top: number
   } catch (e) { console.warn('Figure crop skipped', e); return undefined; }
 }
 
+/** Crop range on the page where the figure/table is actually referenced, not always the part's first page. */
+function figureRange(ls: PdfLine[], fallback: { page: number; endPage: number; top: number; bottom: number }, pageEnd: (n: number) => number) {
+  const caption = ls.find(l => /^\s*(?:fig(?:ure)?\.?|table)\s*\d+(?:\.\d+)?\s*$/i.test(l.text)) ?? ls.find(l => FIGURE.test(l.text));
+  const page = caption?.page ?? fallback.page;
+  const onPage = ls.filter(l => l.page === page);
+  const top = page === fallback.page ? fallback.top : Math.max(0, Math.min(...onPage.map(l => l.y)) - 6);
+  const bottom = page === fallback.endPage ? fallback.bottom : pageEnd(page);
+  return { page, top, bottom };
+}
+
 export async function extractPair(question: Blob, scheme: Blob, progress: (value: string) => void): Promise<PaperQuestion[]> {
   const qp = await readPdf(question, progress);
   try {
@@ -298,9 +308,9 @@ export async function extractPair(question: Blob, scheme: Blob, progress: (value
             const pageEnd = (n: number) => qp.lines.find(l => l.page === n)?.height ?? 842;
             if (stemFigure && !FIGURE.test(part.ownText)) {
               // Figure printed in the shared stem: crop the stem area, which never bleeds into the next question.
-              const firstOwn = s.lines.find(l => /^\s*\([a-h]\)/.test(l.text));
+              const firstOwn = s.lines.find(l => /^\s*\(?[a-h]\)/.test(l.text));
               image = await cropPage(qp.doc, s.page, s.top, firstOwn?.page === s.page ? firstOwn.y - 4 : (s.page === s.endPage ? s.bottom : pageEnd(s.page)), qp.lines);
-            } else image = await cropPage(qp.doc, part.page, part.top, part.page === part.endPage ? part.bottom : pageEnd(part.page), qp.lines);
+            } else { const r = figureRange(part.lines ?? [], part, pageEnd); image = await cropPage(qp.doc, r.page, r.top, r.bottom, qp.lines); }
           }
           const markValues = [...part.ownText.matchAll(/\[(\d{1,3})\]/g)].map(m => Number(m[1]));
           questions.push({ id: crypto.randomUUID(), number: part.label, text: part.text, page: part.page,
@@ -327,9 +337,9 @@ export async function recropFigures(file: Blob, questions: PaperQuestion[], prog
         progress(`Updating diagram ${part.label}`);
         const firstOwn = seg.lines.find(l => /^\s*\([a-h]\)/.test(l.text));
         const shared = !FIGURE.test(part.ownText) && FIGURE.test(part.text);
-        const pageNo = shared ? seg.page : part.page;
-        const bottom = shared && firstOwn?.page === seg.page ? firstOwn.y - 4 : (part.page === part.endPage ? part.bottom : qp.lines.find(l => l.page === pageNo)?.height ?? 842);
-        result[i] = { ...result[i], image: await cropPage(qp.doc, pageNo, shared ? seg.top : part.top, bottom, qp.lines) };
+        const pageEnd = (n: number) => qp.lines.find(l => l.page === n)?.height ?? 842;
+        const r = shared ? { page: seg.page, top: seg.top, bottom: firstOwn?.page === seg.page ? firstOwn.y - 4 : (seg.page === seg.endPage ? seg.bottom : pageEnd(seg.page)) } : figureRange(part.lines ?? [], part, pageEnd);
+        result[i] = { ...result[i], image: await cropPage(qp.doc, r.page, r.top, r.bottom, qp.lines) };
       }
     }
     return result;
