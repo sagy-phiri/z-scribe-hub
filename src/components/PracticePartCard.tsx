@@ -26,9 +26,9 @@ export type PracticePartResult = {
   feedback: string;
 };
 
-export function PracticePartCard({ part: p, result: r, answer, onAnswerChange, disabled }: {
+export function PracticePartCard({ part: p, result: r, answer, onAnswerChange, disabled, maxLength }: {
   part: PracticePart; result?: PracticePartResult; answer: string;
-  onAnswerChange: (value: string) => void; disabled: boolean;
+  onAnswerChange: (value: string) => void; disabled: boolean; maxLength?: number;
 }) {
   const [showModel, setShowModel] = useState(false);
           const cfg = r
@@ -62,6 +62,8 @@ export function PracticePartCard({ part: p, result: r, answer, onAnswerChange, d
               <StudentText className="text-sm text-foreground font-medium">{p.question_text}</StudentText>
 
               <Textarea
+                aria-label={`Answer part (${p.part_label})`}
+                maxLength={maxLength}
                 value={answer}
                 onChange={(e) => onAnswerChange(e.target.value)}
                 placeholder={`Answer part (${p.part_label})…`}
