@@ -17,3 +17,5 @@
 - Autonomous video coverage preserves exact syllabus subject keys in its function-local helper so Physics and Chemistry libraries stay independent and testable.
 - Video discovery uses tested source and placement helpers, accurate post-search remaining counts, and per-run attempted placements to prevent empty-result starvation; the manager pages database reads and bounds verification requests so large libraries remain usable.
 - The public landing demo is marked by `mark-assessment` demo mode: fixed server-side question, AI-only (no keyword fallback), hashed-IP rate limit, answers never stored.
+
+- PaperPractice and AI-generated assessment parts share PracticePartCard and PracticeScenario so question, answer and marking presentation stays consistent while each retains its own data and marking service.
