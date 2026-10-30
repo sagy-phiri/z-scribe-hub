@@ -58,3 +58,14 @@ export function questionContent(text: string, number: string): { context: string
   if (start < 0) return { context: '', prompt: readableQuestion(text, number) };
   return { context: readableQuestion(lines.slice(0, start).join('\n'), ''), prompt: readableQuestion(lines.slice(start).join('\n'), number) };
 }
+/** Groups consecutive parts of one printed question only when they share the same paper and subtopic. */
+export function groupBySubtopic<T extends { number: string; subtopic?: string; topic?: string; paper?: { id?: string } }>(items: T[]): T[][] {
+  const root = (n: string) => n.match(/^\s*(\d+)/)?.[1] ?? n;
+  const key = (q: T) => `${q.paper?.id ?? ''}|${root(q.number)}|${(q.topic || '').toLowerCase()}|${(q.subtopic || '').toLowerCase()}`;
+  const groups: T[][] = [];
+  for (const q of items) {
+    const last = groups[groups.length - 1];
+    if (last && q.subtopic && key(last[0]) === key(q)) last.push(q); else groups.push([q]);
+  }
+  return groups;
+}
