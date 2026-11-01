@@ -15,17 +15,20 @@ export function useStudioPipeline(enabled: boolean) {
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
   const load = useCallback(async () => {
     try {
-      const [s, objectives, coverage, queue, assessments] = await Promise.all([
+      const [s, objectives, coverage, queue, assessments, settings] = await Promise.all([
         supabase.from('autonomous_engine_state').select('*').eq('id', 1).maybeSingle(),
         supabase.from('syllabus_content_points').select('*').eq('subject_key', 'mathematics').eq('is_active', true).order('sort_order').range(0, 999),
         supabase.from('question_objective_coverage').select('*').eq('subject_key', 'mathematics').range(0, 999),
         supabase.from('question_generation_jobs').select('*').in('stage', ['blueprint', 'assess', 'qa']).in('status', ['pending', 'running', 'processing', 'retry', 'failed']).order('updated_at', { ascending: false }).limit(20),
         supabase.from('assessment_objects').select('*').eq('subject', 'mathematics').order('created_at', { ascending: false }).limit(12),
+        supabase.from('ai_settings').select('*').eq('id', 1).maybeSingle(),
       ]);
       for (const r of [s, objectives, coverage, queue, assessments]) if (r.error) throw r.error;
       if (!s.data) throw new Error('The autonomous engine is not configured yet.');
       const byId = new Map((coverage.data ?? []).map(c => [c.content_point_id, c]));
-      setState(s.data);
+      const cfg = settings.data as Record<string, unknown> | null;
+      const allowed = !cfg || (cfg.ai_enabled !== false && cfg.autonomous_generation_enabled !== false && cfg.auto_question_generation_enabled !== false);
+      setState(allowed ? s.data : { ...s.data, running: false, paused_reason: s.data.paused_reason ?? 'Paused by AI Settings' });
       setPoints((objectives.data ?? []).map(p => { const c = byId.get(p.id); return { ...p, questions: c?.questions_count ?? 0, target: c?.target_count ?? p.coverage_target, reserved: c?.reserved_count ?? 0 }; }));
       setJobs(queue.data ?? []); setRecent(assessments.data ?? []); setError(''); setLoadedAt(new Date());
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not read live engine activity.'); }
