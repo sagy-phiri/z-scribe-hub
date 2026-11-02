@@ -12,6 +12,7 @@ import {
 import { subjects } from "@/data/subjects";
 import { syllabi } from "@/data/syllabi";
 import TryQuestion from "@/components/landing/TryQuestion";
+import PaperScrollStory from "@/components/landing/PaperScrollStory";
 
 const fade = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true } };
 
@@ -154,6 +155,7 @@ const Landing = () => {
         </section>
 
         {/* METHOD */}
+        <PaperScrollStory />
         <section id="method" className="mx-auto max-w-6xl px-5 py-20">
           <motion.div {...fade} className="mb-12 text-center">
             <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-primary">The method</p>
