@@ -67,6 +67,7 @@ export default function PaperScrollStory() {
   const ink = useTransform(p, [0.35, 0.56], [0, 1]);
   const dashO = useTransform(p, [0.64, 0.73], [0, 1]);
   const dashScale = useTransform(p, [0.64, 0.75], [0.92, 1]);
+  const dashY = useTransform(p, [0.87, 1], ["0svh", "15svh"]);
   const bar = useTransform(p, [0.73, 0.87], [68, 84]);
   const barW = useTransform(bar, (v) => `${v}%`);
   const barTxt = useTransform(bar, (v) => `${Math.round(v)}%`);
@@ -107,7 +108,7 @@ export default function PaperScrollStory() {
             </div>
             <div className="mt-4 flex items-center justify-between gap-3"><span className="text-xs text-muted-foreground">Credit for method. Precise feedback.</span><span className="text-lg font-semibold text-accent">3 / 4</span></div>
           </motion.div>
-          <motion.div style={{ opacity: dashO, scale: dashScale }} className="paper-story-surface absolute w-[min(92vw,520px)] rounded-lg border border-accent/40 bg-card/95 p-5 text-card-foreground sm:p-7">
+          <motion.div style={{ opacity: dashO, scale: dashScale, y: reducedMotion ? 0 : dashY }} className="paper-story-surface absolute w-[min(92vw,520px)] rounded-lg border border-accent/40 bg-card/95 p-5 text-card-foreground sm:p-7">
             <p className="text-xs font-medium text-muted-foreground">Mathematics · example mastery</p>
             <div className="mt-3 flex items-end justify-between"><motion.span className="font-heading text-5xl font-bold text-accent">{barTxt}</motion.span><span className="pb-1 text-xs text-muted-foreground">from 68%</span></div>
             <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted"><motion.div style={{ width: barW }} className="h-full rounded-full bg-accent" /></div>
