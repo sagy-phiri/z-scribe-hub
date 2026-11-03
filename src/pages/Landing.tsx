@@ -80,7 +80,7 @@ const Landing = () => {
   const go = () => navigate("/auth");
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-background pb-[env(safe-area-inset-bottom)]">
+    <div className="landing-graphite relative min-h-screen overflow-x-clip bg-background text-foreground pb-[env(safe-area-inset-bottom)]">
       <Seo
         title="Z-Scribe — Free LGCSE Practice Questions & AI Marking | Lesotho"
         description="Free LGCSE study app for Lesotho students: practice questions for every subtopic, examiner-style AI marking, notes and mock exams. Get ready for your LGCSE exams."
@@ -156,7 +156,7 @@ const Landing = () => {
 
         {/* METHOD */}
         <PaperScrollStory />
-        <section id="method" className="mx-auto max-w-6xl px-5 py-20">
+        <section id="method" className="mx-auto max-w-6xl px-5 pb-20 pt-8 md:pt-12">
           <motion.div {...fade} className="mb-12 text-center">
             <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-primary">The method</p>
             <h2 className="font-heading text-3xl font-bold md:text-5xl">What you do inside Z-Scribe</h2>
