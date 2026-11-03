@@ -77,6 +77,29 @@
   }
 }
 
+/* Scoped landing palette keeps the scroll story and adjacent sections continuous. */
+.landing-graphite {
+  --background: 225 8% 8%;
+  --foreground: 220 12% 94%;
+  --card: 225 8% 12%;
+  --card-foreground: 220 12% 94%;
+  --secondary: 225 8% 17%;
+  --secondary-foreground: 220 12% 94%;
+  --muted: 225 8% 18%;
+  --muted-foreground: 220 8% 70%;
+  --border: 225 8% 26%;
+  --primary: 215 90% 67%;
+  --primary-foreground: 225 8% 8%;
+  --accent: 185 70% 60%;
+  --destructive: 0 85% 72%;
+  --ring: 215 90% 67%;
+  --shadow-story: 0 24px 64px hsl(var(--background) / 0.55);
+}
+.paper-story-surface {
+  box-shadow: var(--shadow-story);
+  backdrop-filter: blur(20px);
+}
+
 /* Only print previews use a separate paper palette. */
 .exam-studio {
   --terminal-paper: 0 0% 100%;
