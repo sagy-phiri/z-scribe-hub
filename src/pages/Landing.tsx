@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
+import { Helmet } from "react-helmet-async";
 import Seo from "@/components/Seo";
 import { Button } from "@/components/ui/button";
 import AnimatedBackground from "@/components/AnimatedBackground";
@@ -81,6 +82,7 @@ const Landing = () => {
 
   return (
     <div className="landing-graphite relative min-h-screen overflow-x-clip bg-background text-foreground pb-[env(safe-area-inset-bottom)]">
+      <Helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" /></Helmet>
       <Seo
         title="Z-Scribe — Free LGCSE Practice Questions & AI Marking | Lesotho"
         description="Free LGCSE study app for Lesotho students: practice questions for every subtopic, examiner-style AI marking, notes and mock exams. Get ready for your LGCSE exams."
@@ -154,7 +156,7 @@ const Landing = () => {
           <TryQuestion onStart={go} />
         </section>
 
-        {/* METHOD */}
+        {/* Native-scroll 3D paper story and its in-flow trial/upload actions. */}
         <PaperScrollStory />
         <section id="method" className="mx-auto max-w-6xl px-5 pb-20 pt-8 md:pt-12">
           <motion.div {...fade} className="mb-12 text-center">
