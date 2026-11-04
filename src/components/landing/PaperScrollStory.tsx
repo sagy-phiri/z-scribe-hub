@@ -26,7 +26,7 @@ const TOPICS = [{ name: "Trigonometry", from: 55, to: 61 }, { name: "Probability
 
 function Callout({ p, index }: { p: MotionValue<number>; index: number }) {
   const a = ACTS[index];
-  const ranges = index === 0 ? [0, 0.23, 0.30, 1] : index === 1 ? [0.24, 0.31, 0.65, 0.72] : [0, 0.65, 0.73, 1];
+  const ranges = index === 0 ? [0, 0.23, 0.28, 1] : index === 1 ? [0.28, 0.33, 0.67, 0.71] : [0, 0.71, 0.76, 1];
   const opacity = useTransform(p, ranges, index === 0 ? [1, 1, 0, 0] : index === 1 ? [0, 1, 1, 0] : [0, 0, 1, 1]);
   const y = useTransform(p, ranges, index === 0 ? [0, 0, -10, -10] : index === 1 ? [12, 0, 0, -10] : [12, 12, 0, 0]);
   const visibility = useTransform(opacity, v => v < 0.01 ? "hidden" : "visible");
@@ -38,7 +38,7 @@ function Callout({ p, index }: { p: MotionValue<number>; index: number }) {
 }
 
 function QuestionCard({ p, c, i }: { p: MotionValue<number>; c: typeof CARDS[number]; i: number }) {
-  const x = useTransform(p, [0.04, 0.21, 0.28, 0.34], [0, c.x * 2.1, c.x * 2.1, 0]);
+  const x = useTransform(p, [0.04, 0.21, 0.28, 0.34], ["0%", `${c.x * 0.86}%`, `${c.x * 0.86}%`, "0%"]);
   const y = useTransform(p, [0.04, 0.21, 0.28, 0.34], [i * 3, c.y, c.y, 0]);
   const rotateZ = useTransform(p, [0.04, 0.21, 0.34], [0, c.r, 0]);
   const rotateX = useTransform(p, [0.04, 0.21, 0.34], [16, -5 + i * 3, 0]);
@@ -104,11 +104,11 @@ function Scene({ p }: { p: MotionValue<number> }) {
         <motion.span style={{ y: stapleY, rotateZ: stapleR }} className="story-staple absolute left-5 top-2" />
         <p className="font-serif text-[11px] leading-snug">Cambridge Assessment<br />International Education</p>
         <div className="mt-4 border-b-2 border-foreground pb-3"><p className="font-serif text-xl font-bold">Cambridge IGCSE™</p>
-          <div className="mt-3 flex justify-between text-xs font-bold"><span>MATHEMATICS</span><span>0580/42</span></div><p className="mt-1 text-[11px]">Paper 4 (Extended)</p><p className="mt-2 text-right text-[10px]">2 hours 30 minutes</p>
+          <div className="mt-3 flex justify-between text-xs font-bold"><span>MATHEMATICS</span><span>0580/42</span></div><p className="mt-1 text-[11px]">Paper 4 (Extended)</p><p className="mt-2 text-right text-[10px]">2 hours</p>
         </div>
         <p className="mt-4 text-[9px] font-semibold">ANSWER ALL QUESTIONS. SHOW YOUR WORKING.</p>
         <p className="mt-4 font-serif text-xs leading-relaxed"><b>1 (a)</b> A rectangle has length x cm and width (x − 5) cm. Its area is 14 cm².</p>
-        <StudentText className="mt-3 font-serif text-xs">Show that \\(x^2 - 5x - 14 = 0\\) and find its length.</StudentText>
+        <p className="mt-3 font-serif text-xs leading-relaxed">Show that <StudentText inline>{"\\(x^2 - 5x - 14 = 0\\)"}</StudentText> and find its length.</p>
         <p className="mt-2 text-right text-[10px]">[4]</p><div className="story-answer-lines mt-3 h-10" />
         <div className="mt-4 flex justify-between border-t border-border pt-2 text-[8px] text-muted-foreground"><span>ILLUSTRATIVE EXTRACT · Z-SCRIBE</span><span>1</span></div>
       </div>

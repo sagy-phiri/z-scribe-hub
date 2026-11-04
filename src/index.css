@@ -136,6 +136,12 @@
 .story-floor { background: radial-gradient(ellipse at center, hsl(var(--foreground) / .07), transparent 70%); transform: rotateX(65deg); }
 .story-static-act .story-scene { flex: none; height: 480px; }
 .paper-story .student-text p { line-height: 1.5; }
+@media (min-width: 768px) {
+  .story-booklet { width: 400px; }
+  .story-question { width: 280px; }
+  .story-marked { width: 560px; }
+  .story-dashboard { width: 520px; }
+}
 @media (max-width: 639px) {
   .story-scene { min-height: 390px; perspective: 1000px; }
   .story-question { width: 170px; padding: 12px; }
