@@ -154,7 +154,7 @@ const Landing = () => {
           <TryQuestion onStart={go} />
         </section>
 
-        {/* METHOD */}
+        {/* Native-scroll 3D paper story and its in-flow trial/upload actions. */}
         <PaperScrollStory />
         <section id="method" className="mx-auto max-w-6xl px-5 pb-20 pt-8 md:pt-12">
           <motion.div {...fade} className="mb-12 text-center">
