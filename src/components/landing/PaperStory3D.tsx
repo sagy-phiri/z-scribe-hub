@@ -103,7 +103,7 @@ function Sheets({ p }: { p: MotionValue<number> }) {
     const v = p.get();
     const fan = ease(range(v, FAN_START, FAN_END));
     const focus = ease(range(v, FOCUS_START, FOCUS_END));
-    const spread = narrow ? 0.62 : 1;
+    const spread = narrow ? 0.7 : 1.3;
     // Isometric resting pose for the closed booklet.
     const restRot = new THREE.Euler(-1.05, 0, 0.55);
     refs.current.forEach((g, i) => {
@@ -136,7 +136,7 @@ function Sheets({ p }: { p: MotionValue<number> }) {
       stapleRef.current.visible = s < 0.99;
     }
     // Camera push-in towards Question 1(a).
-    camera.position.set(0, THREE.MathUtils.lerp(1.4, 0.35, focus), THREE.MathUtils.lerp(narrow ? 9.2 : 7.4, narrow ? 6.4 : 5.6, focus));
+    camera.position.set(0, THREE.MathUtils.lerp(1.4, 0.35, focus), THREE.MathUtils.lerp(narrow ? 13 : 10, narrow ? 8 : 6.6, focus));
     camera.lookAt(0, THREE.MathUtils.lerp(-0.1, 0.1, focus), 0);
   });
 
@@ -163,19 +163,19 @@ export default function PaperStory3D({ p }: { p: MotionValue<number> }) {
   return <div ref={wrap} className="absolute inset-0" data-story-webgl>
     <Canvas
       dpr={[1, 1.75]}
-      camera={{ fov: 32, position: [0, 1.4, 7.4] }}
+      camera={{ fov: 32, position: [0, 1.4, 10] }}
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
-      onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; requestAnimationFrame(() => wrap.current?.setAttribute("data-scene-ready", "true")); }}
+      onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; requestAnimationFrame(() => wrap.current?.setAttribute("data-scene-ready", "true")); }}
     >
       <ambientLight intensity={0.35} />
-      <directionalLight position={[3.5, 5, 4]} intensity={2.1} />
+      <directionalLight position={[3.5, 5, 4]} intensity={1.5} />
       <directionalLight position={[-4, 2, -2]} intensity={0.4} color="#9fd8ff" />
       <Environment resolution={64}>
         <Lightformer intensity={2} position={[0, 5, 2]} scale={[10, 10, 1]} />
         <Lightformer intensity={0.8} color="#7dd3fc" position={[-5, 1, -1]} rotation-y={Math.PI / 2} scale={[20, 1, 1]} />
       </Environment>
       <Sheets p={p} />
-      <ContactShadows position={[0, -2.1, 0]} opacity={0.55} scale={12} blur={2.6} far={4} resolution={512} color="#000000" />
+      <ContactShadows position={[0, -2.9, 0]} opacity={0.4} scale={12} blur={2.6} far={4} resolution={512} color="#000000" />
     </Canvas>
   </div>;
 }
