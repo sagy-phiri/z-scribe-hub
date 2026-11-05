@@ -1,4 +1,13 @@
-import { useRef } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+const PaperStory3D = lazy(() => import("./PaperStory3D"));
+
+function useWebGL() {
+  const [ok, setOk] = useState(false);
+  useEffect(() => {
+    try { const c = document.createElement("canvas"); setOk(!!(c.getContext("webgl2") || c.getContext("webgl"))); } catch { setOk(false); }
+  }, []);
+  return ok;
+}
 import { Link } from "react-router-dom";
 import { motion, useScroll, useTransform, useSpring, useReducedMotion, useMotionValue, type MotionValue } from "framer-motion";
 import { ArrowRight, Upload, Check, X, ScanLine, Layers3, ChartNoAxesCombined } from "lucide-react";
@@ -73,7 +82,9 @@ function TopicBar({ p, topic }: { p: MotionValue<number>; topic: typeof TOPICS[n
   </div>;
 }
 
-function Scene({ p }: { p: MotionValue<number> }) {
+function Scene({ p, webgl = false }: { p: MotionValue<number>; webgl?: boolean }) {
+  const glO = useTransform(p, [0.3, 0.36], [1, 0]);
+  const glVis = useTransform(glO, v => v < 0.01 ? "hidden" : "visible");
   const paperX = useTransform(p, [0, 0.12], [15, 36]);
   const paperY = useTransform(p, [0, 0.12], [-12, -20]);
   const paperZ = useTransform(p, [0, 0.12], [-5, -14]);
@@ -98,7 +109,8 @@ function Scene({ p }: { p: MotionValue<number> }) {
   const ringOffset = useTransform(readiness, v => 289 * (1 - v / 100));
   return <div className="story-scene relative isolate flex w-full flex-1 items-center justify-center" aria-hidden="true">
     <div className="story-floor absolute bottom-5 left-1/2 h-20 w-3/4 -translate-x-1/2" />
-    <motion.div style={{ rotateX: paperX, rotateY: paperY, rotateZ: paperZ, y: lift, opacity: paperO }} className="story-booklet absolute">
+    {webgl && <motion.div style={{ opacity: glO, visibility: glVis }} className="absolute inset-0"><Suspense fallback={null}><PaperStory3D p={p} /></Suspense></motion.div>}
+    {!webgl && <motion.div style={{ rotateX: paperX, rotateY: paperY, rotateZ: paperZ, y: lift, opacity: paperO }} className="story-booklet absolute">
       <span className="story-page-layer story-page-layer-back" /><span className="story-page-layer story-page-layer-mid" />
       <div className="story-paper relative rounded-sm border border-border p-5 sm:p-7">
         <motion.span style={{ y: stapleY, rotateZ: stapleR }} className="story-staple absolute left-5 top-2" />
@@ -112,8 +124,8 @@ function Scene({ p }: { p: MotionValue<number> }) {
         <p className="mt-2 text-right text-[10px]">[4]</p><div className="story-answer-lines mt-3 h-10" />
         <div className="mt-4 flex justify-between border-t border-border pt-2 text-[8px] text-muted-foreground"><span>ILLUSTRATIVE EXTRACT · Z-SCRIBE</span><span>1</span></div>
       </div>
-    </motion.div>
-    {CARDS.map((c, i) => <QuestionCard key={c.q} p={p} c={c} i={i} />)}
+    </motion.div>}
+    {!webgl && CARDS.map((c, i) => <QuestionCard key={c.q} p={p} c={c} i={i} />)}
     <motion.div style={{ opacity: markO, scale: markScale, rotateX: markR, y: markY }} className="story-marked paper-story-surface absolute rounded-lg border border-border bg-card/95 p-4 sm:p-6">
       <div className="mb-3 flex justify-between border-b border-border pb-3 text-[10px] font-semibold"><span className="text-accent">0580/42 · 1(a) · Quadratics</span><span className="text-muted-foreground">4 marks</span></div>
       <p className="font-serif text-sm leading-relaxed">Find the length of the rectangle. Show your working.</p>
@@ -121,7 +133,7 @@ function Scene({ p }: { p: MotionValue<number> }) {
         {STEPS.map(s => <MarkStep key={s.badge} p={p} s={s} />)}
         <motion.div style={{ top: scan, opacity: scanO }} className="story-scanner pointer-events-none absolute -left-1 right-0 h-px bg-destructive"><span className="absolute -left-1 -top-1 h-2 w-2 rounded-full bg-destructive" /></motion.div>
       </div>
-      <div className="mt-3 flex items-center justify-between gap-3"><p className="text-[10px] text-muted-foreground">Meaning credited.<br />Missing units identified.</p><motion.div style={{ opacity: stampO, scale: stampS }} className="story-score -rotate-6 rounded border-2 border-stat-green/60 px-3 py-1 font-heading text-2xl font-bold text-stat-green">3 / 4</motion.div></div>
+      <div className="mt-3 flex items-center justify-between gap-3"><p className="text-[10px] text-muted-foreground">Meaning credited.<br />Missing units identified.</p><motion.div style={{ opacity: stampO, scale: stampS }} className="story-score -rotate-6 rounded border-2 border-destructive/70 px-3 py-1 font-heading text-2xl font-bold text-destructive">3 / 4</motion.div></div>
     </motion.div>
     <motion.div style={{ opacity: dashO, scale: dashS, rotateX: dashR }} className="story-dashboard paper-story-surface absolute rounded-lg border border-stat-green/30 bg-card/95 p-5 sm:p-7">
       <div className="mb-5 flex items-center justify-between border-b border-border pb-3"><span className="flex items-center gap-2 font-heading text-sm font-semibold"><ChartNoAxesCombined size={16} className="text-accent" />Your mastery</span><span className="text-[10px] text-muted-foreground">MATHEMATICS</span></div>
@@ -141,16 +153,17 @@ function StaticAct({ index }: { index: number }) {
 export default function PaperScrollStory() {
   const ref = useRef<HTMLElement>(null);
   const reducedMotion = useReducedMotion();
+  const webgl = useWebGL();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const p = useSpring(scrollYProgress, { stiffness: 180, damping: 32, mass: 0.18 });
   const trackWidth = useTransform(p, v => `${v * 100}%`);
   const tryQuestion = () => document.getElementById("try")?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
   return <section className="paper-story relative mt-16 bg-background text-foreground" aria-label="From past paper to subtopic mastery">
     <div className="sr-only"><h2>From past paper to subtopic mastery</h2><p>An illustrative Cambridge-style paper separates into subtopic questions. A worked answer earns 3 of 4 marks, with a missing-units warning. Example readiness rises from 68% to 84%. These are illustrative, not official paper or live student results.</p></div>
-    <section ref={ref} className={reducedMotion ? "relative" : "relative h-[230svh]"} data-paper-story-track data-story-mode={reducedMotion ? "static" : "2.5d"}>
+    <section ref={ref} className={reducedMotion ? "relative" : "relative h-[230svh]"} data-paper-story-track data-story-mode={reducedMotion ? "static" : webgl ? "webgl" : "2.5d"}>
       {reducedMotion ? ACTS.map((_, index) => <StaticAct key={index} index={index} />) : <div className="story-sticky sticky top-0 flex h-[100svh] flex-col items-center overflow-clip px-4 py-5 sm:py-8">
         <div className="relative z-10 mx-auto h-36 w-full max-w-4xl shrink-0 sm:h-40">{ACTS.map((_, index) => <Callout key={index} p={p} index={index} />)}</div>
-        <Scene p={p} />
+        <Scene p={p} webgl={webgl} />
         <div className="z-10 mx-auto w-full max-w-lg shrink-0 pt-3"><div className="mb-3 h-px overflow-hidden bg-border"><motion.div style={{ width: trackWidth }} className="h-full bg-accent" /></div><p className="text-center text-[9px] leading-relaxed text-muted-foreground sm:text-[10px]">Illustrative paper, syllabus tags, marking & progress · not an official Cambridge paper</p></div>
       </div>}
     </section>
