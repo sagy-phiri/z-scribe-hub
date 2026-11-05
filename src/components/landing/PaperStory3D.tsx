@@ -175,7 +175,7 @@ export default function PaperStory3D({ p }: { p: MotionValue<number> }) {
         <Lightformer intensity={0.8} color="#7dd3fc" position={[-5, 1, -1]} rotation-y={Math.PI / 2} scale={[20, 1, 1]} />
       </Environment>
       <Sheets p={p} />
-      <ContactShadows position={[0, -2.9, 0]} opacity={0.4} scale={12} blur={2.6} far={4} resolution={512} color="#000000" />
+      <ContactShadows position={[0, -2.9, 0]} opacity={0.4} scale={8} blur={2.6} far={4} resolution={512} color="#000000" />
     </Canvas>
   </div>;
 }
