@@ -77,8 +77,17 @@ function sheetTexture(s: typeof SHEETS[number]) {
     c.fillStyle = "#16181d"; c.font = "bold 46px Georgia, serif"; c.fillText(s.q, 80, 220);
     c.font = "40px Georgia, serif"; s.lines.forEach((t, i) => c.fillText(t, 80, 300 + i * 62));
     c.font = "bold 34px Georgia, serif"; c.textAlign = "right"; c.fillText(s.marks, w - 80, 580); c.textAlign = "left";
-    c.strokeStyle = "#cfd4dc"; c.lineWidth = 2;
-    for (let y = 680; y < 1280; y += 64) { c.beginPath(); c.moveTo(80, y); c.lineTo(w - 80, y); c.stroke(); }
+    // Real exam-paper furniture: dotted answer lines, answer box, margin warning, page footer.
+    c.fillStyle = "#16181d"; c.font = "30px Georgia, serif";
+    for (let y = 700; y < 1100; y += 72) c.fillText(".".repeat(78), 80, y);
+    c.font = "32px Georgia, serif"; c.textAlign = "right";
+    c.fillText("Answer ........................................ cm", w - 80, 1180); c.textAlign = "left";
+    c.save(); c.translate(w - 30, 760); c.rotate(Math.PI / 2); c.font = "18px Helvetica, Arial, sans-serif"; c.fillStyle = "#777";
+    c.fillText("DO NOT WRITE IN THIS MARGIN", 0, 0); c.restore();
+    c.fillStyle = "#16181d"; c.font = "22px Helvetica, Arial, sans-serif";
+    c.fillText("© UCLES 2026", 80, 1280); c.textAlign = "center"; c.fillText("0580/42/M/J/26", w / 2, 1280);
+    c.textAlign = "right"; c.font = "bold 26px Helvetica, Arial, sans-serif"; c.fillText("[Turn over", w - 80, 1280); c.textAlign = "left";
+    for (let i = 0; i < 34; i++) c.fillRect(80 + i * 9 + (i % 3) * 2, 40, i % 2 ? 3 : 5, 26);
     // Syllabus tag printed as a crisp HUD chip along the top of the sheet.
     c.fillStyle = "rgba(16,185,129,0.12)"; c.strokeStyle = "rgba(5,150,105,0.8)"; c.lineWidth = 3;
     c.beginPath(); c.roundRect(80, 1330, 620, 70, 35); c.fill(); c.stroke();
