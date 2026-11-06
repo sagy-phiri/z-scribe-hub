@@ -17,7 +17,7 @@ import { PracticePartCard, PracticeScenario, type PracticePart, type PracticePar
 
 const DEMO_PART: PracticePart = { id: "demo", part_label: "a", order_index: 0, command_word: "Find", question_text: "Show that \\(x^2 - 5x - 14 = 0\\) and find the length of the rectangle.", marks: 4, model_answer: null };
 const DEMO_ANSWER = "x(x - 5) = 14 so x² - 5x - 14 = 0\n(x - 7)(x + 2) = 0\nx = 7 or x = -2\nLength = 7";
-const DEMO_RESULT: PracticePartResult = { awarded: 3, max: 4, status: "partial", matched: ["Forms the equation \\(x^2 - 5x - 14 = 0\\)", "Factorises correctly (M1)", "Finds \\(x = 7\\), rejects \\(x = -2\\)"], missing: ["Units: length = 7 cm"], modelAnswer: null, mistakes: [], feedback: "Strong method. You lost one mark for leaving out the units." };
+const DEMO_RESULT: PracticePartResult = { awarded: 3, max: 4, status: "partial", matched: ["Forms the equation \\(x^2 - 5x - 14 = 0\\)", "Factorises correctly to find the roots", "Finds \\(x = 7\\), rejects \\(x = -2\\)"], missing: ["Give the units: 7 cm"], modelAnswer: null, mistakes: [], feedback: "Strong method. You lost one mark for leaving out the units." };
 
 const ACTS = [
   { icon: Layers3, label: "01 / Deconstruct", title: "Stop treating past papers like monoliths.", text: "Extract, separate and sort individual sub-questions into fine-grained syllabus subtopics." },
