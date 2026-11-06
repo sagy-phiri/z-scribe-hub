@@ -14,6 +14,7 @@ import { subjects } from "@/data/subjects";
 import { syllabi } from "@/data/syllabi";
 import TryQuestion from "@/components/landing/TryQuestion";
 import PaperScrollStory from "@/components/landing/PaperScrollStory";
+import studentPhoto from "@/assets/student-studying.jpg";
 
 const fade = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true } };
 
@@ -39,7 +40,12 @@ const HeroMockup = () => (
     className="relative mx-auto w-full max-w-sm"
   >
     <div className="absolute -inset-6 rounded-[2.5rem] bg-gradient-to-br from-primary/30 to-glow-accent/20 blur-3xl" />
-    <div className="relative space-y-3 rounded-3xl border border-border/50 bg-card/80 p-5 shadow-2xl backdrop-blur-xl">
+    <figure className="relative overflow-hidden rounded-3xl border border-border/50 shadow-2xl">
+      <img src={studentPhoto} alt="A student working through a past paper at her desk" width={1024} height={1280}
+        className="aspect-[4/5] w-full object-cover" fetchPriority="high" />
+      <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent" />
+    </figure>
+    <div className="relative -mt-40 mx-3 space-y-3 rounded-3xl border border-border/50 bg-card/80 p-5 shadow-2xl backdrop-blur-xl">
       <span className="absolute -top-3 right-4 rounded-full border border-border/60 bg-background px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
         Example screen · sample data
       </span>
