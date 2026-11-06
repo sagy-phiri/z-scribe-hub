@@ -9,10 +9,15 @@ function useWebGL() {
   return ok;
 }
 import { Link } from "react-router-dom";
-import { motion, useScroll, useTransform, useSpring, useReducedMotion, useMotionValue, type MotionValue } from "framer-motion";
+import { motion, useScroll, useTransform, useSpring, useReducedMotion, useMotionValue, useMotionValueEvent, type MotionValue } from "framer-motion";
 import { ArrowRight, Upload, Check, X, ScanLine, Layers3, ChartNoAxesCombined } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import StudentText from "@/components/StudentText";
+import { PracticePartCard, PracticeScenario, type PracticePart, type PracticePartResult } from "@/components/PracticePartCard";
+
+const DEMO_PART: PracticePart = { id: "demo", part_label: "a", order_index: 0, command_word: "Find", question_text: "Show that \\(x^2 - 5x - 14 = 0\\) and find the length of the rectangle.", marks: 4, model_answer: null };
+const DEMO_ANSWER = "x(x - 5) = 14 so x² - 5x - 14 = 0\n(x - 7)(x + 2) = 0\nx = 7 or x = -2\nLength = 7";
+const DEMO_RESULT: PracticePartResult = { awarded: 3, max: 4, status: "partial", matched: ["Forms the equation \\(x^2 - 5x - 14 = 0\\)", "Factorises correctly (M1)", "Finds \\(x = 7\\), rejects \\(x = -2\\)"], missing: ["Units: length = 7 cm"], modelAnswer: null, mistakes: [], feedback: "Strong method. You lost one mark for leaving out the units." };
 
 const ACTS = [
   { icon: Layers3, label: "01 / Deconstruct", title: "Stop treating past papers like monoliths.", text: "Extract, separate and sort individual sub-questions into fine-grained syllabus subtopics." },
@@ -96,10 +101,8 @@ function Scene({ p, webgl = false }: { p: MotionValue<number>; webgl?: boolean }
   const markScale = useTransform(p, [0.27, 0.35, 0.68, 0.78], [0.72, 1, 1, 0.23]);
   const markR = useTransform(p, [0.27, 0.35, 0.68, 0.78], [-8, 0, 0, -65]);
   const markY = useTransform(p, [0.68, 0.78], [0, -50]);
-  const scan = useTransform(p, [0.35, 0.63], ["0%", "100%"]);
-  const scanO = useTransform(p, [0.34, 0.36, 0.63, 0.65], [0, 1, 1, 0]);
-  const stampO = useTransform(p, [0.62, 0.66], [0, 1]);
-  const stampS = useTransform(p, [0.62, 0.66], [1.4, 1]);
+  const [marked, setMarked] = useState(p.get() > 0.5);
+  useMotionValueEvent(p, "change", v => setMarked(prev => (v > 0.5) === prev ? prev : v > 0.5));
   const dashO = useTransform(p, [0.70, 0.79], [0, 1]);
   const dashS = useTransform(p, [0.70, 0.80, 1], [0.84, 1, 0.97]);
   const dashR = useTransform(p, [0.70, 0.81], [12, 0]);
@@ -126,14 +129,10 @@ function Scene({ p, webgl = false }: { p: MotionValue<number>; webgl?: boolean }
       </div>
     </motion.div>}
     {!webgl && CARDS.map((c, i) => <QuestionCard key={c.q} p={p} c={c} i={i} />)}
-    <motion.div style={{ opacity: markO, scale: markScale, rotateX: markR, y: markY }} className="story-marked paper-story-surface absolute rounded-lg border border-border bg-card/95 p-4 sm:p-6">
-      <div className="mb-3 flex justify-between border-b border-border pb-3 text-[10px] font-semibold"><span className="text-accent">0580/42 · 1(a) · Quadratics</span><span className="text-muted-foreground">4 marks</span></div>
-      <p className="font-serif text-sm leading-relaxed">Find the length of the rectangle. Show your working.</p>
-      <div className="relative mt-3 border-l border-destructive/30 pl-3">
-        {STEPS.map(s => <MarkStep key={s.badge} p={p} s={s} />)}
-        <motion.div style={{ top: scan, opacity: scanO }} className="story-scanner pointer-events-none absolute -left-1 right-0 h-px bg-destructive"><span className="absolute -left-1 -top-1 h-2 w-2 rounded-full bg-destructive" /></motion.div>
-      </div>
-      <div className="mt-3 flex items-center justify-between gap-3"><p className="text-[10px] text-muted-foreground">Meaning credited.<br />Missing units identified.</p><motion.div style={{ opacity: stampO, scale: stampS }} className="story-score -rotate-6 rounded border-2 border-destructive/70 px-3 py-1 font-heading text-2xl font-bold text-destructive">3 / 4</motion.div></div>
+    <motion.div style={{ opacity: markO, scale: markScale, rotateX: markR, y: markY }} className="story-marked absolute space-y-3 rounded-3xl border border-border/50 bg-card/95 p-4 shadow-2xl sm:p-5">
+      <div className="flex items-center justify-between text-[11px] font-semibold"><span className="text-primary">0580/42 · Quadratics</span><span className="text-muted-foreground">Question 1</span></div>
+      <PracticeScenario>{"A rectangle has length \\(x\\) cm and width \\((x - 5)\\) cm. Its area is 14 cm²."}</PracticeScenario>
+      <PracticePartCard part={DEMO_PART} answer={DEMO_ANSWER} onAnswerChange={() => {}} disabled result={marked ? DEMO_RESULT : undefined} />
     </motion.div>
     <motion.div style={{ opacity: dashO, scale: dashS, rotateX: dashR }} className="story-dashboard paper-story-surface absolute rounded-lg border border-stat-green/30 bg-card/95 p-5 sm:p-7">
       <div className="mb-5 flex items-center justify-between border-b border-border pb-3"><span className="flex items-center gap-2 font-heading text-sm font-semibold"><ChartNoAxesCombined size={16} className="text-accent" />Your mastery</span><span className="text-[10px] text-muted-foreground">MATHEMATICS</span></div>
