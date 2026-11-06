@@ -21,7 +21,7 @@ const DEMO_RESULT: PracticePartResult = { awarded: 3, max: 4, status: "partial",
 
 const ACTS = [
   { icon: Layers3, label: "01 / Deconstruct", title: "Stop treating past papers like monoliths.", text: "Extract, separate and sort individual sub-questions into fine-grained syllabus subtopics." },
-  { icon: ScanLine, label: "02 / Examine", title: "Real examiner marking. Not generic AI chat.", text: "Examiner-style feedback credits mathematical meaning, with discrete method and accuracy mark points." },
+  { icon: ScanLine, label: "02 / Examine", title: "Marked like an examiner, in your practice card.", text: "Examiner-style feedback credits mathematical meaning, with discrete method and accuracy mark points." },
   { icon: ChartNoAxesCombined, label: "03 / Master", title: "Every lost mark becomes your next move.", text: "See the subtopics that need attention. Practise with purpose, one question at a time." },
 ];
 const CARDS = [
@@ -29,12 +29,6 @@ const CARDS = [
   { q: "2(b)", code: "4.6", topic: "Circle theorems", text: "Find the angle at the centre of the circle.", x: 51, y: -50, r: 8 },
   { q: "3(c)", code: "9", topic: "Probability", text: "Find the probability of choosing two red counters.", x: -49, y: 92, r: -5 },
   { q: "4(a)", code: "6", topic: "Trigonometry", text: "Calculate the length of the opposite side.", x: 50, y: 132, r: 6 },
-];
-const STEPS = [
-  { line: "\\(x^2 - 5x - 14 = 0\\)", badge: "B1", ok: true, note: "Correct equation", start: 0.36 },
-  { line: "\\( (x - 7)(x + 2) = 0\\)", badge: "M1", ok: true, note: "Method credited", start: 0.43 },
-  { line: "\\(x = 7\\) or \\(x = -2\\)", badge: "A1", ok: true, note: "Both roots correct", start: 0.50 },
-  { line: "Length = 7", badge: "A0", ok: false, note: "−1 mark: missing units (cm)", start: 0.57 },
 ];
 const TOPICS = [{ name: "Trigonometry", from: 55, to: 61 }, { name: "Probability", from: 42, to: 48 }, { name: "Quadratics", from: 68, to: 92 }];
 
@@ -64,18 +58,6 @@ function QuestionCard({ p, c, i }: { p: MotionValue<number>; c: typeof CARDS[num
     <StudentText className="my-3 min-h-12 font-serif text-sm">{c.text}</StudentText>
     <motion.div style={{ opacity: badgeO }} className="story-metadata flex items-center gap-1.5 border-t border-accent/25 pt-2 text-[10px] font-medium text-accent"><span className="h-1 w-1 rounded-full bg-accent" />Topic {c.code} · {c.topic}</motion.div>
   </motion.div>;
-}
-
-function MarkStep({ p, s }: { p: MotionValue<number>; s: typeof STEPS[number] }) {
-  const opacity = useTransform(p, [s.start, s.start + 0.035], [0, 1]);
-  const scale = useTransform(p, [s.start, s.start + 0.035], [0.8, 1]);
-  return <div className="story-working-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-border/60 py-2.5">
-    <StudentText className="min-w-0 font-serif text-sm sm:text-lg">{s.line}</StudentText>
-    <motion.span style={{ opacity, scale }} className={`story-mark flex items-center gap-1 rounded border px-2 py-1 font-body text-[11px] font-semibold ${s.ok ? "border-stat-green/40 bg-stat-green/10 text-stat-green" : "border-destructive/40 bg-destructive/10 text-destructive"}`}>
-      {s.ok ? <Check size={12} strokeWidth={1.75} /> : <X size={12} strokeWidth={1.75} />}{s.badge}
-    </motion.span>
-    <motion.span style={{ opacity }} className={`col-span-2 mt-1 text-[10px] sm:text-xs ${s.ok ? "text-muted-foreground" : "text-destructive"}`}>{s.note}</motion.span>
-  </div>;
 }
 
 function TopicBar({ p, topic }: { p: MotionValue<number>; topic: typeof TOPICS[number] }) {
@@ -158,7 +140,7 @@ export default function PaperScrollStory() {
   const trackWidth = useTransform(p, v => `${v * 100}%`);
   const tryQuestion = () => document.getElementById("try")?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
   return <section className="paper-story relative mt-16 bg-background text-foreground" aria-label="From past paper to subtopic mastery">
-    <div className="sr-only"><h2>From past paper to subtopic mastery</h2><p>An illustrative Cambridge-style paper separates into subtopic questions. A worked answer earns 3 of 4 marks, with a missing-units warning. Example readiness rises from 68% to 84%. These are illustrative, not official paper or live student results.</p></div>
+    <div className="sr-only"><h2>From past paper to subtopic mastery</h2><p>An illustrative Cambridge-style paper separates into subtopic questions. A worked answer is marked in the Z-Scribe practice card: 3 of 4 marks, units missing. Example readiness rises from 68% to 84%. These are illustrative, not official paper or live student results.</p></div>
     <section ref={ref} className={reducedMotion ? "relative" : "relative h-[230svh]"} data-paper-story-track data-story-mode={reducedMotion ? "static" : webgl ? "webgl" : "2.5d"}>
       {reducedMotion ? ACTS.map((_, index) => <StaticAct key={index} index={index} />) : <div className="story-sticky sticky top-0 flex h-[100svh] flex-col items-center overflow-clip px-4 py-5 sm:py-8">
         <div className="relative z-10 mx-auto h-36 w-full max-w-4xl shrink-0 sm:h-40">{ACTS.map((_, index) => <Callout key={index} p={p} index={index} />)}</div>
