@@ -169,7 +169,7 @@ function Sheets({ p }: { p: MotionValue<number> }) {
     });
     if (coverRef.current) {
       const open = ease(range(v, STAPLE_END - 0.02, FAN_START + 0.08));
-      coverRef.current.position.set(-0.4 * open, -0.27 + open * 0.6, 0.02 - open * 1.4);
+      coverRef.current.position.set(-0.4 * open, 0.03 + open * 0.6, 0.035 - open * 1.4);
       coverRef.current.rotation.set(-1.05 + open * 0.9, -open * 0.9, 0.55 * (1 - open));
       coverRef.current.visible = open < 0.98;
       coverRef.current.scale.setScalar(1 - open * 0.15);
@@ -195,7 +195,7 @@ function Sheets({ p }: { p: MotionValue<number> }) {
       </mesh>
     </group>)}
     <group ref={coverRef}>
-      <group position={[0, 0.3, 0.03]}>
+      <group>
         <mesh geometry={geometry} position={[0, 0, -0.001]}><meshStandardMaterial map={back} side={THREE.BackSide} roughness={0.96} /></mesh>
         <mesh geometry={geometry} castShadow receiveShadow><meshStandardMaterial map={cover} roughness={0.96} /></mesh>
         <mesh ref={stapleRef}><capsuleGeometry args={[0.006, 0.16, 4, 8]} /><meshStandardMaterial color="#c9ccd2" metalness={1} roughness={0.25} /></mesh>
