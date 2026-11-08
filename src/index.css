@@ -79,21 +79,21 @@
 
 /* Scoped landing palette keeps the scroll story and adjacent sections continuous. */
 .landing-graphite {
-  --background: 225 8% 8%;
-  --foreground: 220 12% 94%;
-  --card: 225 8% 12%;
-  --card-foreground: 220 12% 94%;
-  --secondary: 225 8% 17%;
-  --secondary-foreground: 220 12% 94%;
-  --muted: 225 8% 18%;
-  --muted-foreground: 220 8% 70%;
-  --border: 225 8% 26%;
-  --primary: 215 90% 67%;
-  --primary-foreground: 225 8% 8%;
-  --accent: 185 70% 60%;
-  --destructive: 0 85% 72%;
-  --ring: 215 90% 67%;
-  --shadow-story: 0 24px 64px hsl(var(--background) / 0.55);
+  --background: 220 40% 98%;
+  --foreground: 225 30% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 225 30% 12%;
+  --secondary: 220 30% 94%;
+  --secondary-foreground: 225 30% 12%;
+  --muted: 220 25% 94%;
+  --muted-foreground: 222 12% 42%;
+  --border: 220 20% 88%;
+  --primary: 217 91% 55%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 190 80% 42%;
+  --destructive: 0 75% 55%;
+  --ring: 217 91% 55%;
+  --shadow-story: 0 24px 60px -20px hsl(222 40% 30% / 0.18);
   --glow-violet: 262 80% 62%;
   --glow-emerald: 160 70% 45%;
   background-color: hsl(var(--background));
