@@ -106,10 +106,10 @@
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(60% 45% at 15% 0%, hsl(var(--primary) / 0.28), transparent 70%),
-    radial-gradient(45% 40% at 90% 15%, hsl(var(--glow-violet) / 0.22), transparent 70%),
-    radial-gradient(50% 40% at 70% 95%, hsl(var(--glow-emerald) / 0.16), transparent 70%),
-    radial-gradient(40% 35% at 5% 75%, hsl(var(--accent) / 0.14), transparent 70%);
+    radial-gradient(60% 45% at 15% 0%, hsl(var(--primary) / 0.16), transparent 70%),
+    radial-gradient(45% 40% at 90% 15%, hsl(var(--glow-violet) / 0.13), transparent 70%),
+    radial-gradient(50% 40% at 70% 95%, hsl(var(--glow-emerald) / 0.12), transparent 70%),
+    radial-gradient(40% 35% at 5% 75%, hsl(var(--accent) / 0.1), transparent 70%);
   animation: landing-aurora 18s ease-in-out infinite alternate;
 }
 .landing-graphite::after {
