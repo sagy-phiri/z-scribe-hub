@@ -119,8 +119,8 @@
   z-index: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(hsl(var(--foreground) / 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, hsl(var(--foreground) / 0.035) 1px, transparent 1px);
+    linear-gradient(hsl(var(--foreground) / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--foreground) / 0.06) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: radial-gradient(ellipse 80% 60% at 50% 20%, black, transparent 85%);
 }
@@ -139,7 +139,7 @@
 }
 .landing-graphite section > div .rounded-2xl.border,
 .landing-graphite section .rounded-3xl.border {
-  box-shadow: 0 1px 0 hsl(var(--foreground) / 0.06) inset, 0 20px 50px -20px hsl(var(--primary) / 0.25);
+  box-shadow: 0 1px 0 hsl(var(--foreground) / 0.08) inset, 0 20px 50px -20px hsl(var(--primary) / 0.35);
 }
 .paper-story-surface {
   box-shadow: var(--shadow-story);
