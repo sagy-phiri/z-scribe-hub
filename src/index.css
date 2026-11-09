@@ -303,3 +303,22 @@
   }
   .exam-paper .student-display-math { border: 0; background: none; }
 }
+
+/* Crisp white exam paper for the landing story */
+:root { --exam-paper: 40 33% 99%; --exam-ink: 220 15% 12%; }
+.exam-sheet {
+  background-color: hsl(var(--exam-paper));
+  color: hsl(var(--exam-ink));
+  background-image:
+    radial-gradient(hsl(var(--exam-ink) / 0.025) 1px, transparent 1px),
+    linear-gradient(115deg, hsl(0 0% 100% / 0.6), transparent 40%, hsl(var(--exam-ink) / 0.03));
+  background-size: 3px 3px, 100% 100%;
+  box-shadow: 0 1px 0 hsl(var(--exam-ink) / 0.06), 0 24px 50px -18px hsl(var(--exam-ink) / 0.35), 0 4px 10px -4px hsl(var(--exam-ink) / 0.15);
+}
+.exam-ink { background: hsl(var(--exam-ink)); }
+.exam-rule { border-color: hsl(var(--exam-ink)); }
+.exam-lines { background-image: repeating-linear-gradient(to bottom, transparent 0 11px, hsl(var(--exam-ink) / 0.35) 11px 12px); }
+.scan-beam {
+  background: linear-gradient(to bottom, transparent, hsl(var(--primary) / 0.18) 80%, hsl(var(--primary) / 0.9) 98%, transparent);
+  box-shadow: 0 6px 18px hsl(var(--primary) / 0.45);
+}
