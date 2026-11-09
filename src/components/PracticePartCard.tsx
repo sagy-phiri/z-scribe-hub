@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { CheckCircle2, AlertCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -26,11 +26,13 @@ export type PracticePartResult = {
   feedback: string;
 };
 
-export function PracticePartCard({ part: p, result: r, answer, onAnswerChange, disabled, maxLength }: {
+export function PracticePartCard({ part: p, result: r, answer, onAnswerChange, disabled, maxLength, readOnly }: {
   part: PracticePart; result?: PracticePartResult; answer: string;
-  onAnswerChange: (value: string) => void; disabled: boolean; maxLength?: number;
+  onAnswerChange: (value: string) => void; disabled: boolean; maxLength?: number; readOnly?: boolean;
 }) {
   const [showModel, setShowModel] = useState(false);
+  const taRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => { const t = taRef.current; if (!t) return; t.style.height = "auto"; t.style.height = `${t.scrollHeight + 2}px`; }, [answer]);
           const cfg = r
             ? {
                 correct: { ring: "border-stat-green/40 bg-stat-green/5", text: "text-stat-green", Icon: CheckCircle2, label: "Correct" },
@@ -62,13 +64,15 @@ export function PracticePartCard({ part: p, result: r, answer, onAnswerChange, d
               <StudentText className="text-sm text-foreground font-medium">{p.question_text}</StudentText>
 
               <Textarea
+                ref={taRef}
+                readOnly={readOnly}
                 aria-label={`Answer part (${p.part_label})`}
                 maxLength={maxLength}
                 value={answer}
                 onChange={(e) => onAnswerChange(e.target.value)}
                 placeholder={`Answer part (${p.part_label})…`}
-                className="rounded-xl resize-y min-h-[80px]"
-                disabled={disabled}
+                className={`rounded-xl resize-none overflow-hidden min-h-[80px] ${readOnly ? "text-foreground cursor-default" : ""}`}
+                disabled={disabled && !readOnly}
               />
 
               {r && cfg && (
