@@ -1,155 +1,140 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-const PaperStory3D = lazy(() => import("./PaperStory3D"));
-
-function useWebGL() {
-  const [ok, setOk] = useState(false);
-  useEffect(() => {
-    try { const c = document.createElement("canvas"); setOk(!!(c.getContext("webgl2") || c.getContext("webgl"))); } catch { setOk(false); }
-  }, []);
-  return ok;
-}
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useScroll, useTransform, useSpring, useReducedMotion, useMotionValue, useMotionValueEvent, type MotionValue } from "framer-motion";
-import { ArrowRight, Upload, Check, X, ScanLine, Layers3, ChartNoAxesCombined } from "lucide-react";
+import { ArrowRight, Upload, ScanLine, Layers3, Sparkles, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import StudentText from "@/components/StudentText";
 import { PracticePartCard, PracticeScenario, type PracticePart, type PracticePartResult } from "@/components/PracticePartCard";
 
 const DEMO_PART: PracticePart = { id: "demo", part_label: "a", order_index: 0, command_word: "Find", question_text: "Show that \\(x^2 - 5x - 14 = 0\\) and find the length of the rectangle.", marks: 4, model_answer: null };
 const DEMO_ANSWER = "x(x - 5) = 14 so x² - 5x - 14 = 0\n(x - 7)(x + 2) = 0\nx = 7 or x = -2\nLength = 7";
-const DEMO_RESULT: PracticePartResult = { awarded: 3, max: 4, status: "partial", matched: ["Forms the equation \\(x^2 - 5x - 14 = 0\\)", "Factorises correctly to find the roots", "Finds \\(x = 7\\), rejects \\(x = -2\\)"], missing: ["Give the units: 7 cm"], modelAnswer: null, mistakes: [], feedback: "Strong method. You lost one mark for leaving out the units." };
+const DEMO_RESULT: PracticePartResult = { awarded: 3, max: 4, status: "partial", matched: ["Forms the equation \\(x^2 - 5x - 14 = 0\\)", "Factorises correctly to find the roots", "Finds \\(x = 7\\), rejects \\(x = -2\\)"], missing: ["Give the units: 7 cm"], modelAnswer: "\\(x(x-5)=14 \\Rightarrow x^2-5x-14=0\\), \\((x-7)(x+2)=0\\), so length \\(= 7\\) cm", mistakes: [], feedback: "Strong method. You lost one mark for leaving out the units." };
 
 const ACTS = [
-  { icon: Layers3, label: "01 / Deconstruct", title: "Stop treating past papers like monoliths.", text: "Extract, separate and sort individual sub-questions into fine-grained syllabus subtopics." },
-  { icon: ScanLine, label: "02 / Examine", title: "Marked like an examiner, in your practice card.", text: "Examiner-style feedback credits mathematical meaning, with discrete method and accuracy mark points." },
-  { icon: ChartNoAxesCombined, label: "03 / Master", title: "Every lost mark becomes your next move.", text: "See the subtopics that need attention. Practise with purpose, one question at a time." },
+  { icon: ScanLine, label: "01 / Upload & scan", title: "Upload any past paper.", text: "Z-Scribe reads every page and separates each question and sub-part." },
+  { icon: Layers3, label: "02 / Classify", title: "Every question, sorted by subtopic.", text: "Each part is matched to its exact syllabus subtopic, so you practise what matters." },
+  { icon: Sparkles, label: "03 / Answer & get marked", title: "Answer. Get marked by AI. Earn XP.", text: "Examiner-style marking credits your meaning, shows the model answer and rewards progress." },
 ];
-const CARDS = [
-  { q: "1(a)", code: "2.4", topic: "Quadratics", text: "Solve \\(x^2 - 5x - 14 = 0\\).", x: -53, y: -100, r: -9 },
-  { q: "2(b)", code: "4.6", topic: "Circle theorems", text: "Find the angle at the centre of the circle.", x: 51, y: -50, r: 8 },
-  { q: "3(c)", code: "9", topic: "Probability", text: "Find the probability of choosing two red counters.", x: -49, y: 92, r: -5 },
-  { q: "4(a)", code: "6", topic: "Trigonometry", text: "Calculate the length of the opposite side.", x: 50, y: 132, r: 6 },
+const QUESTIONS = [
+  { q: "1(a)", topic: "Quadratics", text: "Solve \\(x^2 - 5x - 14 = 0\\).", col: 0 },
+  { q: "3(b)", topic: "Quadratics", text: "Factorise \\(2x^2 + 7x + 3\\).", col: 0 },
+  { q: "2(a)", topic: "Circle theorems", text: "Find angle \\(AOB\\).", col: 1 },
+  { q: "5(c)", topic: "Circle theorems", text: "Give a reason for your answer.", col: 1 },
+  { q: "4(a)", topic: "Probability", text: "Find P(two red counters).", col: 2 },
+  { q: "6(b)", topic: "Probability", text: "Complete the tree diagram.", col: 2 },
 ];
-const TOPICS = [{ name: "Trigonometry", from: 55, to: 61 }, { name: "Probability", from: 42, to: 48 }, { name: "Quadratics", from: 68, to: 92 }];
+const GROUPS = ["Quadratics", "Circle theorems", "Probability"];
 
 function Callout({ p, index }: { p: MotionValue<number>; index: number }) {
   const a = ACTS[index];
-  const ranges = index === 0 ? [0, 0.23, 0.28, 1] : index === 1 ? [0.28, 0.33, 0.67, 0.71] : [0, 0.71, 0.76, 1];
-  const opacity = useTransform(p, ranges, index === 0 ? [1, 1, 0, 0] : index === 1 ? [0, 1, 1, 0] : [0, 0, 1, 1]);
-  const y = useTransform(p, ranges, index === 0 ? [0, 0, -10, -10] : index === 1 ? [12, 0, 0, -10] : [12, 12, 0, 0]);
-  const visibility = useTransform(opacity, v => v < 0.01 ? "hidden" : "visible");
+  const r = [[0, 0, 0.26, 0.3], [0.27, 0.31, 0.47, 0.51], [0.48, 0.52, 1, 1]][index];
+  const opacity = useTransform(p, r, index === 0 ? [1, 1, 1, 0] : index === 2 ? [0, 1, 1, 1] : [0, 1, 1, 0]);
+  const y = useTransform(opacity, v => (1 - v) * 10);
+  const visibility = useTransform(opacity, v => (v < 0.01 ? "hidden" : "visible"));
   return <motion.div style={{ opacity, y, visibility }} className="absolute inset-0 flex flex-col items-center justify-center text-center">
-    <p className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase text-accent"><a.icon size={14} strokeWidth={1.75} />{a.label}</p>
+    <p className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase text-primary"><a.icon size={14} strokeWidth={1.75} />{a.label}</p>
     <h2 className="max-w-3xl font-heading text-2xl font-semibold leading-tight sm:text-3xl lg:text-4xl">{a.title}</h2>
     <p className="mt-3 max-w-xl text-xs leading-relaxed text-muted-foreground sm:text-sm">{a.text}</p>
   </motion.div>;
 }
 
-function QuestionCard({ p, c, i }: { p: MotionValue<number>; c: typeof CARDS[number]; i: number }) {
-  const x = useTransform(p, [0.04, 0.21, 0.28, 0.34], ["0%", `${c.x * 0.86}%`, `${c.x * 0.86}%`, "0%"]);
-  const y = useTransform(p, [0.04, 0.21, 0.28, 0.34], [i * 3, c.y, c.y, 0]);
-  const rotateZ = useTransform(p, [0.04, 0.21, 0.34], [0, c.r, 0]);
-  const rotateX = useTransform(p, [0.04, 0.21, 0.34], [16, -5 + i * 3, 0]);
-  const z = useTransform(p, [0.04, 0.21, 0.34], [-i * 8, 28 + i * 34, 0]);
-  const opacity = useTransform(p, [0.03, 0.09, 0.26, 0.33], [0, 1, 1, 0]);
-  const badgeO = useTransform(p, [0.13, 0.22], [0, 1]);
-  return <motion.div style={{ x, y, z, rotateZ, rotateX, opacity }} className="story-question paper-story-surface absolute rounded-lg border border-border bg-card/90 p-4">
-    <div className="flex justify-between border-b border-border pb-2 text-[10px] font-semibold text-muted-foreground"><span>0580/42</span><span>Q{c.q}</span></div>
-    <StudentText className="my-3 min-h-12 font-serif text-sm">{c.text}</StudentText>
-    <motion.div style={{ opacity: badgeO }} className="story-metadata flex items-center gap-1.5 border-t border-accent/25 pt-2 text-[10px] font-medium text-accent"><span className="h-1 w-1 rounded-full bg-accent" />Topic {c.code} · {c.topic}</motion.div>
+function ExamSheet({ page, p, start }: { page: number; p: MotionValue<number>; start: number }) {
+  const scanY = useTransform(p, [start, start + 0.1], ["0%", "100%"]);
+  const scanO = useTransform(p, [start - 0.005, start, start + 0.1, start + 0.11], [0, 1, 1, 0]);
+  const doneO = useTransform(p, [start + 0.1, start + 0.12], [0, 1]);
+  return <div className="exam-sheet relative h-full w-full overflow-hidden rounded-[3px] p-5 sm:p-6">
+    <div className="flex items-start justify-between text-[8px] sm:text-[9px]"><span className="font-semibold">Cambridge IGCSE™</span><span className="flex gap-[2px]">{Array.from({ length: 18 }).map((_, i) => <span key={i} className="exam-ink inline-block h-3" style={{ width: i % 3 ? 1 : 2 }} />)}</span></div>
+    {page === 1 ? <>
+      <div className="exam-rule mt-3 border-b-2 pb-2"><p className="font-serif text-base font-bold sm:text-lg">MATHEMATICS</p><div className="flex justify-between text-[9px] font-semibold"><span>Paper 4 (Extended)</span><span>0580/42</span></div></div>
+      <p className="mt-3 font-serif text-[10px] leading-relaxed sm:text-[11px]"><b>1 (a)</b> A rectangle has length <i>x</i> cm and width (<i>x</i> − 5) cm. Its area is 14 cm².</p>
+      <p className="mt-1.5 pl-5 font-serif text-[10px] leading-relaxed sm:text-[11px]">Show that <StudentText inline>{"\\(x^2 - 5x - 14 = 0\\)"}</StudentText> and find the length.</p>
+      <p className="text-right text-[9px] font-semibold">[4]</p>
+      <div className="exam-lines mt-1 h-10" />
+      <p className="mt-3 font-serif text-[10px] leading-relaxed sm:text-[11px]"><b>2 (a)</b> <i>A</i> and <i>B</i> lie on a circle, centre <i>O</i>. Find angle <i>AOB</i>.</p>
+      <p className="text-right text-[9px] font-semibold">[2]</p>
+    </> : <>
+      <p className="mt-4 font-serif text-[10px] leading-relaxed sm:text-[11px]"><b>4 (a)</b> A bag contains 5 red and 3 blue counters. Two are taken at random without replacement.</p>
+      <p className="mt-1.5 pl-5 font-serif text-[10px] sm:text-[11px]">Find the probability that both are red.</p>
+      <p className="text-right text-[9px] font-semibold">[3]</p>
+      <div className="exam-lines mt-1 h-10" />
+      <p className="mt-3 font-serif text-[10px] leading-relaxed sm:text-[11px]"><b>5 (b)</b> Factorise completely <StudentText inline>{"\\(2x^2 + 7x + 3\\)"}</StudentText>.</p>
+      <p className="text-right text-[9px] font-semibold">[2]</p>
+    </>}
+    <div className="absolute bottom-3 left-5 right-5 flex justify-between text-[7px] sm:text-[8px]"><span>© UCLES · illustrative extract</span><span className="font-semibold">{page === 1 ? "[Turn over" : page}</span></div>
+    <motion.div style={{ top: scanY, opacity: scanO }} className="scan-beam pointer-events-none absolute left-0 right-0 h-16 -translate-y-full" />
+    <motion.div style={{ opacity: doneO }} className="absolute right-3 top-8 rounded-full bg-primary px-2 py-0.5 text-[9px] font-semibold text-primary-foreground">✓ {page === 1 ? "4" : "3"} parts found</motion.div>
+  </div>;
+}
+
+function Chip({ p, c, i }: { p: MotionValue<number>; c: typeof QUESTIONS[number]; i: number }) {
+  const row = QUESTIONS.filter(x => x.col === c.col).indexOf(c);
+  const tx = (c.col - 1) * 104;
+  const ty = -40 + row * 58;
+  const x = useTransform(p, [0.29, 0.38], [`${(i % 2 ? 30 : -30)}%`, `${tx}%`]);
+  const y = useTransform(p, [0.29, 0.38], [(i - 2.5) * 22, ty]);
+  const opacity = useTransform(p, [0.27, 0.31, 0.47, 0.51], [0, 1, 1, 0]);
+  return <motion.div style={{ x, y, opacity }} className="absolute w-[30%] max-w-[210px] rounded-xl border border-border bg-card p-2.5 shadow-md">
+    <div className="flex justify-between text-[9px] font-semibold text-muted-foreground"><span>Q{c.q}</span><span className="text-primary">{c.topic}</span></div>
+    <StudentText className="mt-1 text-[11px] leading-snug">{c.text}</StudentText>
   </motion.div>;
 }
 
-function TopicBar({ p, topic }: { p: MotionValue<number>; topic: typeof TOPICS[number] }) {
-  const value = useTransform(p, [0.74, 0.93], [topic.from, topic.to]);
-  const width = useTransform(value, v => `${v}%`);
-  const label = useTransform(value, v => `${Math.round(v)}%`);
-  return <div className="grid grid-cols-[94px_minmax(0,1fr)_34px] items-center gap-3 text-xs">
-    <span>{topic.name}</span><div className="h-1.5 overflow-hidden rounded-full bg-muted"><motion.div style={{ width }} className={`h-full rounded-full ${topic.to < 50 ? "bg-destructive" : "bg-stat-green"}`} /></div><motion.span className="text-right text-muted-foreground">{label}</motion.span>
-  </div>;
-}
-
-function Scene({ p, webgl = false }: { p: MotionValue<number>; webgl?: boolean }) {
-  const glO = useTransform(p, [0.3, 0.36], [1, 0]);
-  const glVis = useTransform(glO, v => v < 0.01 ? "hidden" : "visible");
-  const paperX = useTransform(p, [0, 0.12], [15, 36]);
-  const paperY = useTransform(p, [0, 0.12], [-12, -20]);
-  const paperZ = useTransform(p, [0, 0.12], [-5, -14]);
-  const lift = useTransform(p, [0, 0.12], [0, -32]);
-  const paperO = useTransform(p, [0.055, 0.14], [1, 0]);
-  const stapleY = useTransform(p, [0.02, 0.09], [0, -52]);
-  const stapleR = useTransform(p, [0.02, 0.09], [0, -35]);
-  const markO = useTransform(p, [0.27, 0.34, 0.68, 0.78], [0, 1, 1, 0]);
-  const markScale = useTransform(p, [0.27, 0.35, 0.68, 0.78], [0.72, 1, 1, 0.23]);
-  const markR = useTransform(p, [0.27, 0.35, 0.68, 0.78], [-8, 0, 0, -65]);
-  const markY = useTransform(p, [0.68, 0.78], [0, -50]);
-  const [marked, setMarked] = useState(p.get() > 0.5);
-  useMotionValueEvent(p, "change", v => setMarked(prev => (v > 0.5) === prev ? prev : v > 0.5));
-  const dashO = useTransform(p, [0.70, 0.79], [0, 1]);
-  const dashS = useTransform(p, [0.70, 0.80, 1], [0.84, 1, 0.97]);
-  const dashR = useTransform(p, [0.70, 0.81], [12, 0]);
-  const readiness = useTransform(p, [0.75, 0.94], [68, 84]);
-  const readinessText = useTransform(readiness, v => `${Math.round(v)}%`);
-  const readinessW = useTransform(readiness, v => `${v}%`);
-  const ringOffset = useTransform(readiness, v => 289 * (1 - v / 100));
-  return <div className="story-scene relative isolate flex w-full flex-1 items-center justify-center" aria-hidden="true">
-    <div className="story-floor absolute bottom-5 left-1/2 h-20 w-3/4 -translate-x-1/2" />
-    {webgl && <motion.div style={{ opacity: glO, visibility: glVis }} className="absolute inset-0"><Suspense fallback={null}><PaperStory3D p={p} /></Suspense></motion.div>}
-    {!webgl && <motion.div style={{ rotateX: paperX, rotateY: paperY, rotateZ: paperZ, y: lift, opacity: paperO }} className="story-booklet absolute">
-      <span className="story-page-layer story-page-layer-back" /><span className="story-page-layer story-page-layer-mid" />
-      <div className="story-paper relative rounded-sm border border-border p-5 sm:p-7">
-        <motion.span style={{ y: stapleY, rotateZ: stapleR }} className="story-staple absolute left-5 top-2" />
-        <p className="font-serif text-[11px] leading-snug">Cambridge Assessment<br />International Education</p>
-        <div className="mt-4 border-b-2 border-foreground pb-3"><p className="font-serif text-xl font-bold">Cambridge IGCSE™</p>
-          <div className="mt-3 flex justify-between text-xs font-bold"><span>MATHEMATICS</span><span>0580/42</span></div><p className="mt-1 text-[11px]">Paper 4 (Extended)</p><p className="mt-2 text-right text-[10px]">2 hours</p>
-        </div>
-        <p className="mt-4 text-[9px] font-semibold">ANSWER ALL QUESTIONS. SHOW YOUR WORKING.</p>
-        <p className="mt-4 font-serif text-xs leading-relaxed"><b>1 (a)</b> A rectangle has length x cm and width (x − 5) cm. Its area is 14 cm².</p>
-        <p className="mt-3 font-serif text-xs leading-relaxed">Show that <StudentText inline>{"\\(x^2 - 5x - 14 = 0\\)"}</StudentText> and find its length.</p>
-        <p className="mt-2 text-right text-[10px]">[4]</p><div className="story-answer-lines mt-3 h-10" />
-        <div className="mt-4 flex justify-between border-t border-border pt-2 text-[8px] text-muted-foreground"><span>ILLUSTRATIVE EXTRACT · Z-SCRIBE</span><span>1</span></div>
-      </div>
-    </motion.div>}
-    {!webgl && CARDS.map((c, i) => <QuestionCard key={c.q} p={p} c={c} i={i} />)}
-    <motion.div style={{ opacity: markO, scale: markScale, rotateX: markR, y: markY }} className="story-marked absolute space-y-3 rounded-3xl border border-border/50 bg-card/95 p-4 shadow-2xl sm:p-5">
-      <div className="flex items-center justify-between text-[11px] font-semibold"><span className="text-primary">0580/42 · Quadratics</span><span className="text-muted-foreground">Question 1</span></div>
+function Scene({ p }: { p: MotionValue<number> }) {
+  const papersO = useTransform(p, [0.26, 0.31], [1, 0]);
+  const papersS = useTransform(p, [0.26, 0.31], [1, 0.9]);
+  const sheet2X = useTransform(p, [0, 0.12], ["0%", "56%"]);
+  const sheet1X = useTransform(p, [0, 0.12], ["0%", "-56%"]);
+  const groupsO = useTransform(p, [0.33, 0.38, 0.47, 0.51], [0, 1, 1, 0]);
+  const panelO = useTransform(p, [0.49, 0.54], [0, 1]);
+  const panelY = useTransform(p, [0.49, 0.54], [24, 0]);
+  const xpO = useTransform(p, [0.86, 0.9], [0, 1]);
+  const xpS = useTransform(p, [0.86, 0.9, 0.93], [0.6, 1.12, 1]);
+  const [typed, setTyped] = useState(0);
+  const [marked, setMarked] = useState(false);
+  useMotionValueEvent(p, "change", v => {
+    const n = Math.round(Math.min(1, Math.max(0, (v - 0.55) / 0.2)) * DEMO_ANSWER.length);
+    setTyped(prev => (prev === n ? prev : n));
+    setMarked(prev => (v > 0.79) === prev ? prev : v > 0.79);
+  });
+  const vis = (m: MotionValue<number>) => useTransform(m, v => (v < 0.01 ? "hidden" : "visible"));
+  return <div className="relative flex w-full flex-1 items-center justify-center" aria-hidden="true">
+    <motion.div style={{ opacity: papersO, scale: papersS, visibility: vis(papersO) }} className="absolute aspect-[1/1.414] h-[min(62svh,560px)] max-w-[44vw]">
+      <motion.div style={{ x: sheet2X }} className="absolute inset-0 rotate-[1.5deg]"><ExamSheet page={2} p={p} start={0.14} /></motion.div>
+      <motion.div style={{ x: sheet1X }} className="absolute inset-0 -rotate-[1deg]"><ExamSheet page={1} p={p} start={0.02} /></motion.div>
+    </motion.div>
+    <motion.div style={{ opacity: groupsO, visibility: vis(groupsO) }} className="absolute inset-x-0 top-[8%] flex justify-center gap-[4%]">
+      {GROUPS.map(g => <div key={g} className="w-[30%] max-w-[210px] rounded-full border border-primary/30 bg-primary/10 py-1 text-center text-[10px] font-semibold text-primary sm:text-xs">{g}</div>)}
+    </motion.div>
+    {QUESTIONS.map((c, i) => <Chip key={c.q} p={p} c={c} i={i} />)}
+    <motion.div style={{ opacity: panelO, y: panelY, visibility: vis(panelO) }} className="relative w-full max-w-xl space-y-3 rounded-3xl border border-border/60 bg-card p-4 shadow-2xl sm:p-5">
+      <div className="flex items-center justify-between text-[11px] font-semibold"><span className="text-primary">Mathematics · Quadratics</span><span className="text-muted-foreground">0580/42 · Q1</span></div>
       <PracticeScenario>{"A rectangle has length \\(x\\) cm and width \\((x - 5)\\) cm. Its area is 14 cm²."}</PracticeScenario>
-      <PracticePartCard part={DEMO_PART} answer={DEMO_ANSWER} onAnswerChange={() => {}} disabled result={marked ? DEMO_RESULT : undefined} />
-    </motion.div>
-    <motion.div style={{ opacity: dashO, scale: dashS, rotateX: dashR }} className="story-dashboard paper-story-surface absolute rounded-lg border border-stat-green/30 bg-card/95 p-5 sm:p-7">
-      <div className="mb-5 flex items-center justify-between border-b border-border pb-3"><span className="flex items-center gap-2 font-heading text-sm font-semibold"><ChartNoAxesCombined size={16} className="text-accent" />Your mastery</span><span className="text-[10px] text-muted-foreground">MATHEMATICS</span></div>
-      <div className="flex items-center gap-5"><div className="relative h-28 w-28 shrink-0"><svg viewBox="0 0 110 110" className="h-full w-full -rotate-90"><circle cx="55" cy="55" r="46" fill="none" strokeWidth="5" className="stroke-muted" /><motion.circle cx="55" cy="55" r="46" fill="none" strokeWidth="5" strokeLinecap="round" strokeDasharray="289" style={{ strokeDashoffset: ringOffset }} className="stroke-stat-green" /></svg><motion.span className="absolute inset-0 flex items-center justify-center font-heading text-3xl font-semibold text-stat-green">{readinessText}</motion.span></div><div><p className="text-sm font-semibold">Syllabus readiness</p><p className="mt-2 text-xs text-muted-foreground">From 68% · example progress</p><p className="mt-3 flex items-center gap-1 text-xs text-stat-green"><Check size={13} />Method marks secured</p></div></div>
-      <div className="my-4 h-1 overflow-hidden rounded-full bg-muted"><motion.div style={{ width: readinessW }} className="h-full bg-stat-green" /></div>
-      <div className="mb-3 flex justify-between text-[10px] font-semibold uppercase text-muted-foreground"><span>Subtopic readiness</span><span>Focus next</span></div><div className="space-y-4">{TOPICS.map(topic => <TopicBar key={topic.name} p={p} topic={topic} />)}</div>
-      <p className="mt-5 border-t border-border pt-3 text-xs text-muted-foreground">Next move <ArrowRight className="mx-1 inline h-3 w-3 text-accent" /> Probability practice</p>
+      <PracticePartCard part={DEMO_PART} answer={DEMO_ANSWER.slice(0, typed)} onAnswerChange={() => {}} disabled result={marked ? DEMO_RESULT : undefined} />
+      <motion.div style={{ opacity: xpO, scale: xpS }} className="absolute -right-2 -top-4 flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-lg"><Zap size={14} strokeWidth={1.75} />+30 XP</motion.div>
     </motion.div>
   </div>;
-}
-
-function StaticAct({ index }: { index: number }) {
-  const p = useMotionValue(index === 0 ? 0 : index === 1 ? 0.67 : 1);
-  return <div className="story-static-act relative flex flex-col items-center px-4 py-8"><div className="relative h-40 w-full"><Callout p={p} index={index} /></div><Scene p={p} /></div>;
 }
 
 export default function PaperScrollStory() {
   const ref = useRef<HTMLElement>(null);
   const reducedMotion = useReducedMotion();
-  const webgl = useWebGL();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const p = useSpring(scrollYProgress, { stiffness: 180, damping: 32, mass: 0.18 });
+  const staticP = useMotionValue(1);
   const trackWidth = useTransform(p, v => `${v * 100}%`);
   const tryQuestion = () => document.getElementById("try")?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
-  return <section className="paper-story relative mt-16 bg-background text-foreground" aria-label="From past paper to subtopic mastery">
-    <div className="sr-only"><h2>From past paper to subtopic mastery</h2><p>An illustrative Cambridge-style paper separates into subtopic questions. A worked answer is marked in the Z-Scribe practice card: 3 of 4 marks, units missing. Example readiness rises from 68% to 84%. These are illustrative, not official paper or live student results.</p></div>
-    <section ref={ref} className={reducedMotion ? "relative" : "relative h-[230svh]"} data-paper-story-track data-story-mode={reducedMotion ? "static" : webgl ? "webgl" : "2.5d"}>
-      {reducedMotion ? ACTS.map((_, index) => <StaticAct key={index} index={index} />) : <div className="story-sticky sticky top-0 flex h-[100svh] flex-col items-center overflow-clip px-4 py-5 sm:py-8">
-        <div className="relative z-10 mx-auto h-36 w-full max-w-4xl shrink-0 sm:h-40">{ACTS.map((_, index) => <Callout key={index} p={p} index={index} />)}</div>
-        <Scene p={p} webgl={webgl} />
-        <div className="z-10 mx-auto w-full max-w-lg shrink-0 pt-3"><div className="mb-3 h-px overflow-hidden bg-border"><motion.div style={{ width: trackWidth }} className="h-full bg-accent" /></div><p className="text-center text-[9px] leading-relaxed text-muted-foreground sm:text-[10px]">Illustrative paper, syllabus tags, marking & progress · not an official Cambridge paper</p></div>
-      </div>}
+  return <section className="paper-story relative mt-16 bg-background text-foreground" aria-label="From past paper to AI-marked practice">
+    <div className="sr-only"><h2>From past paper to AI-marked practice</h2><p>A student uploads a past paper. Z-Scribe scans it, classifies each question by syllabus subtopic, then the student answers in the practice card, is marked by AI, sees the model answer and earns XP. Illustrative example.</p></div>
+    <section ref={ref} className={reducedMotion ? "relative" : "relative h-[300svh]"} data-paper-story-track>
+      {reducedMotion ? <div className="flex flex-col items-center px-4 py-8"><div className="relative h-40 w-full"><Callout p={staticP} index={2} /></div><Scene p={staticP} /></div>
+        : <div className="sticky top-0 flex h-[100svh] flex-col items-center overflow-clip px-4 py-5 sm:py-8">
+          <div className="relative z-10 mx-auto h-36 w-full max-w-4xl shrink-0 sm:h-40">{ACTS.map((_, i) => <Callout key={i} p={p} index={i} />)}</div>
+          <Scene p={p} />
+          <div className="z-10 mx-auto w-full max-w-lg shrink-0 pt-3"><div className="mb-3 h-px overflow-hidden bg-border"><motion.div style={{ width: trackWidth }} className="h-full bg-primary" /></div><p className="text-center text-[9px] text-muted-foreground sm:text-[10px]">Illustrative example · not an official Cambridge paper</p></div>
+        </div>}
     </section>
     <div className="relative mx-auto max-w-3xl px-5 pb-12 pt-8 text-center">
-      <p className="mb-4 text-sm text-muted-foreground">Your paper. Your weak spots. Your next step.</p>
+      <p className="mb-4 text-sm text-muted-foreground">Your paper. Sorted by subtopic. Marked in seconds.</p>
       <div className="flex flex-col justify-center gap-3 sm:flex-row"><Button size="lg" asChild><Link to="/paper-practice"><Upload size={16} strokeWidth={1.75} />Upload Past Paper</Link></Button><Button size="lg" variant="outline" onClick={tryQuestion}>Try Free Question — No Sign Up<ArrowRight size={16} strokeWidth={1.75} /></Button></div>
     </div>
   </section>;
