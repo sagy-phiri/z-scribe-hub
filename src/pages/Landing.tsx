@@ -85,7 +85,7 @@ const Landing = () => {
       <Helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" /></Helmet>
       <Seo
         title="Z-Scribe — Free LGCSE Practice Questions & AI Marking | Lesotho"
-        description="Free LGCSE study app for Lesotho students: practice questions for every subtopic, examiner-style AI marking, notes and mock exams. Get ready for your LGCSE exams."
+        description="Free LGCSE study app for Lesotho students: practise one subtopic at a time with syllabus-aligned notes, AI marking and mock exams."
         path="/landing"
       />
       <AnimatedBackground />
