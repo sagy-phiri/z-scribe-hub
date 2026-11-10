@@ -1,3 +1,7 @@
+ALTER TABLE public.zscribe_questions
+  ADD COLUMN IF NOT EXISTS visual_svg text,
+  ADD COLUMN IF NOT EXISTS visual_type text;
+
 UPDATE public.zscribe_questions
 SET visual_svg = '',
     visual_type = CASE WHEN diagram_required = true THEN 'ai_image' ELSE 'none' END,
