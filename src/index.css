@@ -305,7 +305,7 @@
 }
 
 /* Crisp white exam paper for the landing story */
-:root { --exam-paper: 40 33% 99%; --exam-ink: 220 15% 12%; }
+:root { --exam-paper: 0 0% 100%; --exam-ink: 220 15% 12%; }
 .exam-sheet {
   background-color: hsl(var(--exam-paper));
   color: hsl(var(--exam-ink));
