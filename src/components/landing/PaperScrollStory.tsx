@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import StudentText from "@/components/StudentText";
 import { PracticePartCard, PracticeScenario, type PracticePart, type PracticePartResult } from "@/components/PracticePartCard";
 
-const DEMO_PART: PracticePart = { id: "demo", part_label: "b)(i", order_index: 0, command_word: "Describe and explain", question_text: "Describe **and** explain the results shown in Table 1.1.", marks: 3, model_answer: null };
-const DEMO_ANSWER = "As the surface area : volume ratio decreases, the time taken for the cube to become completely red increases.\nCube A (6:1) took 15.2 s but cube D (1.5:1) took 57.8 s.\nThis is because a smaller cube has a larger surface area compared to its volume, so the acid diffuses into the centre faster.";
-const DEMO_RESULT: PracticePartResult = { awarded: 2, max: 3, status: "partial", matched: ["Smaller SA : volume ratio → longer time", "Uses data from Table 1.1 with units"], missing: ["Distance to the centre of the cube is greater in larger cubes"], modelAnswer: "As SA : volume decreases, time increases (A 15.2 s → D 57.8 s); larger cubes have less surface for diffusion per unit volume and a greater distance for the acid to travel to the centre.", mistakes: [], feedback: "Good trend and data. Mention the longer diffusion distance to the centre for full marks." };
+const DEMO_PART: PracticePart = { id: "demo", part_label: "a", order_index: 0, command_word: "Find", question_text: "Show that x² − 5x − 14 = 0, and find the length of the rectangle.", marks: 4, model_answer: null };
+const DEMO_ANSWER = "x(x - 5) = 14 so x² - 5x - 14 = 0\n(x - 7)(x + 2) = 0\nx = 7 or x = -2\nLength = 7";
+const DEMO_RESULT: PracticePartResult = { awarded: 3, max: 4, status: "partial", matched: ["Forms the equation x² − 5x − 14 = 0", "Factorises correctly to find the roots", "Finds x = 7 and rejects x = −2"], missing: ["Give the units: 7 cm"], modelAnswer: "x(x − 5) = 14, so x² − 5x − 14 = 0. (x − 7)(x + 2) = 0, so x = 7 or x = −2. The rectangle's length is 7 cm.", mistakes: [], feedback: "Strong method. You lost one mark for leaving out the units." };
 
 const ACTS = [
   { icon: ScanLine, label: "01 / Upload & scan", title: "Upload any past paper.", text: "Z-Scribe reads every page and separates each question and sub-part." },
@@ -16,14 +16,20 @@ const ACTS = [
   { icon: Sparkles, label: "03 / Answer & get marked", title: "Answer. Get marked by AI. Earn XP.", text: "Examiner-style marking credits your meaning, shows the model answer and rewards progress." },
 ];
 const QUESTIONS = [
-  { q: "1(a)", topic: "Movement into cells", text: "Name the movement that uses protein carriers.", col: 0 },
-  { q: "1(b)(i)", topic: "Movement into cells", text: "Describe and explain the results in Table 1.1.", col: 0 },
-  { q: "2(a)", topic: "Enzymes", text: "Explain the effect of temperature on the enzyme.", col: 1 },
-  { q: "2(c)", topic: "Enzymes", text: "State the term for the enzyme's shape change.", col: 1 },
-  { q: "3(a)", topic: "Gas exchange", text: "Identify structure X on Fig. 3.1.", col: 2 },
-  { q: "3(b)(ii)", topic: "Gas exchange", text: "Suggest why the alveoli have thin walls.", col: 2 },
+  { q: "1(a)", topic: "Quadratics", text: "Find the length of the rectangle.", col: 0 },
+  { q: "2(b)", topic: "Circle theorems", text: "Find angle AOC and give a reason.", col: 1 },
+  { q: "3(c)", topic: "Probability", text: "Find the probability that both counters are red.", col: 2 },
+  { q: "4(a)", topic: "Trigonometry", text: "Calculate QR.", col: 3 },
 ];
-const GROUPS = ["Movement into cells", "Enzymes", "Gas exchange"];
+const GROUPS = ["Quadratics", "Circle theorems", "Probability", "Trigonometry"];
+
+function typedAnswerLength(scrollProgress: number) {
+  const progress = Math.min(1, Math.max(0, (scrollProgress - 0.57) / 0.13));
+  const easedProgress = progress < 0.5
+    ? 2 * progress * progress
+    : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+  return Math.round(easedProgress * DEMO_ANSWER.length);
+}
 
 function Callout({ p, index }: { p: MotionValue<number>; index: number }) {
   const a = ACTS[index];
@@ -56,46 +62,50 @@ function Page({ page }: { page: number }) {
     <div className="absolute left-[70px] top-[8px] flex items-center gap-3 text-[7px]"><span>* 000080000000{page} *</span><span className="ml-[60px]">DFD</span></div>
     <div className="absolute left-[60px] top-[20px]"><Barcode /></div>
     {page === 1 ? <>
-      <p className="absolute left-[150px] top-[110px] text-[17px] font-bold">Cambridge IGCSE<sup className="text-[8px]">™</sup></p>
-      <div className="absolute left-[60px] top-[170px] w-[475px] space-y-[6px] text-[8.5px]">
-        {["CANDIDATE NAME", "CENTRE NUMBER", "CANDIDATE NUMBER"].map((l, i) => <div key={l} className="flex items-center gap-3"><span className="w-[92px]">{l}</span><span className={`h-[20px] border border-[hsl(var(--exam-ink))] ${i ? "w-[120px]" : "w-[360px]"}`} /></div>)}
+      <p className="absolute left-[315px] top-[25px] text-[16px] font-serif">CAMBRIDGE</p>
+      <p className="absolute left-[316px] top-[42px] text-[8px]">International Education</p>
+      <p className="absolute left-[57px] top-[82px] text-[18px] font-bold">Cambridge IGCSE<sup className="text-[8px]">™</sup></p>
+      <div className="absolute left-[57px] right-[57px] top-[118px] text-[8px]">
+        <div className="flex items-center gap-3"><span className="w-[60px]">CANDIDATE<br />NAME</span><span className="h-[34px] flex-1 border border-black/70" /></div>
+        <div className="mt-2 flex items-center justify-between gap-5">
+          <div className="flex items-center gap-3"><span className="w-[60px]">CENTRE<br />NUMBER</span><span className="flex h-[34px] w-[123px] border border-black/70">{[0, 1, 2, 3].map(i => <span key={i} className="border-r border-black/60 last:border-r-0 flex-1" />)}</span></div>
+          <div className="flex items-center gap-3"><span className="w-[60px]">CANDIDATE<br />NUMBER</span><span className="flex h-[34px] w-[99px] border border-black/70">{[0, 1, 2, 3].map(i => <span key={i} className="border-r border-black/60 last:border-r-0 flex-1" />)}</span></div>
+        </div>
       </div>
-      <div className="absolute left-[150px] right-[60px] top-[268px]">
-        <div className="flex justify-between text-[13px] font-bold"><span>BIOLOGY</span><span>0610/41</span></div>
-        <div className="mt-[2px] flex justify-between text-[11px] font-bold"><span>Paper 4 Theory (Extended)</span><span>May/June 2026</span></div>
-        <p className="mt-[2px] text-right text-[11px] font-bold">1 hour 15 minutes</p>
-        <p className="mt-[18px]">You must answer on the question paper.</p>
-        <p className="mt-[12px]">No additional materials are needed.</p>
-        <p className="mt-[22px] font-bold">INSTRUCTIONS</p>
-        <ul className="mt-[4px] space-y-[3px]">{["Answer all questions.", "Use a black or dark blue pen. You may use an HB pencil for any diagrams or graphs.", "Write your name, centre number and candidate number in the boxes at the top of the page.", "Write your answer to each question in the space provided.", "Do not use an erasable pen. Do not use correction fluid or tape.", "Do not write on any bar codes.", "You may use a calculator.", "You should show all your working and use appropriate units."].map(t => <li key={t} className="flex gap-[10px]"><span>●</span>{t}</li>)}</ul>
-        <p className="mt-[18px] font-bold">INFORMATION</p>
-        <ul className="mt-[4px] space-y-[3px]"><li className="flex gap-[10px]"><span>●</span>The total mark for this paper is 80.</li><li className="flex gap-[10px]"><span>●</span>The number of marks for each question or part question is shown in brackets [ ].</li></ul>
-        <p className="mt-[60px] text-right text-[8.5px]">This document has <b>20</b> pages. Any blank pages are indicated.</p>
+      <div className="absolute left-[57px] right-[57px] top-[228px] border-t border-black/60 pt-1">
+        <div className="flex justify-between text-[10px] font-bold"><span>MATHEMATICS</span><span>0580/42</span></div>
+        <div className="mt-1 flex justify-between text-[9px]"><span>Paper 4 (Extended)</span><span>Oct/Nov 2025</span></div>
+        <p className="mt-1 text-right text-[9px] font-bold">2 hours 30 minutes</p>
       </div>
-      <div className="absolute bottom-[42px] left-[150px] right-[60px] text-[8px]"><p>DC (WW/CB) 357837/4</p><div className="flex justify-between"><span>© Cambridge University Press &amp; Assessment 2026</span><span className="text-[10px] font-bold">[Turn over</span></div></div>
+      <div className="absolute left-[57px] right-[57px] top-[282px] text-[8px]">
+        <p>You must answer on the question paper.</p>
+        <p className="mt-3">You will need: Geometrical instruments, calculator</p>
+        <p className="mt-4 font-bold">INSTRUCTIONS</p>
+        <ul className="mt-1 space-y-[2px]">{["Answer all questions.", "Use a black or dark blue pen. You may use an HB pencil for any diagrams or graphs.", "Write your name, centre number and candidate number in the boxes at the top of the page.", "Write your answer to each question in the space provided.", "Do not use an erasable pen. Do not use correction fluid or tape.", "Do not write on any bar codes.", "You may use a calculator.", "You should show all your working and use appropriate units."].map(t => <li key={t} className="flex gap-2"><span>●</span>{t}</li>)}</ul>
+        <p className="mt-3 font-bold">INFORMATION</p>
+        <ul className="mt-1 space-y-1"><li className="flex gap-2"><span>●</span>The total mark for this paper is 130.</li><li className="flex gap-2"><span>●</span>The number of marks for each question or part question is shown in brackets [ ].</li></ul>
+        <p className="mt-10 text-right">This document has <b>20</b> pages. Any blank pages are indicated.</p>
+      </div>
+      <div className="absolute left-[57px] right-[57px] top-[728px] border-t border-black/60 pt-2 text-[7px]"><div className="flex justify-between"><span>© Z-Scribe · illustrative extract</span><span>0580/42/O/N/25</span></div></div>
+      <p className="absolute bottom-[58px] right-[57px] text-[9px] font-bold">[Turn over</p>
     </> : <>
       <p className="absolute left-0 right-0 top-[38px] text-center text-[11px] font-bold">2</p>
-      <div className="absolute left-[54px] right-[60px] top-[62px]">
-        <p className="flex"><b className="w-[38px]">1</b>Substances travel across cell membranes.</p>
-        <p className="mt-[12px] flex pl-[38px]"><b className="w-[30px]">(a)</b>State the name of the type of movement across membranes that uses protein carriers.</p>
-        <AnswerLine mark={1} />
-        <p className="mt-[20px] flex pl-[38px]"><b className="w-[30px] shrink-0">(b)</b>A student investigated the effect of surface area to volume ratio on the time taken for hydrochloric acid to move through cubes of agar jelly.</p>
-        <div className="space-y-[9px] pl-[68px] pt-[9px]">
-          <p>The student used four differently sized cubes of agar jelly, <b>A</b>, <b>B</b>, <b>C</b> and <b>D</b>.</p>
-          <p>The cubes contained universal indicator that changed colour from green to red at low pH values.</p>
-          <p>The cubes were immersed in hydrochloric acid.</p>
-          <p>The student recorded the time taken for each cube to become completely red.</p>
-          <p>Table 1.1 shows the results.</p>
+      <div className="absolute left-[50px] right-[50px] top-[62px] text-[10.5px] leading-[1.35]">
+        <p className="flex"><b className="w-[24px]">1</b><span>A rectangle has length <i>x</i> cm and width (<i>x</i> − 5) cm.</span></p>
+        <p className="mt-1 pl-[24px]">The area of the rectangle is 14 cm².</p>
+        <div className="relative mx-auto mt-5 h-[95px] w-[190px]">
+          <span className="absolute left-[25px] right-[25px] top-[32px] h-[38px] border border-black" />
+          <span className="absolute left-[80px] top-[6px]"><i>x</i> cm</span>
+          <span className="absolute left-[126px] top-[47px]">(<i>x</i> − 5) cm</span>
+          <span className="absolute left-[56px] top-[75px] text-[8px]">NOT TO SCALE</span>
         </div>
-        <p className="mt-[12px] text-center font-bold">Table 1.1</p>
-        <table className="mx-auto mt-[8px] w-[400px] border-collapse text-center [&_td]:border [&_td]:border-[hsl(var(--exam-ink))] [&_td]:py-[3px] [&_th]:border [&_th]:border-[hsl(var(--exam-ink))] [&_th]:px-2 [&_th]:py-[3px]">
-          <thead><tr><th className="font-bold">cube</th><th className="font-bold">surface area : volume ratio</th><th className="font-bold">time taken for the cube to become completely red / s</th></tr></thead>
-          <tbody>{[["A", "6 : 1", "15.2"], ["B", "3 : 1", "28.5"], ["C", "2 : 1", "43.0"], ["D", "1.5 : 1", "57.8"]].map(r => <tr key={r[0]}><td className="font-bold">{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td></tr>)}</tbody>
-        </table>
-        <p className="mt-[16px] flex pl-[38px]"><b className="w-[30px]">(i)</b>Describe <b className="mx-1">and</b> explain the results shown in Table 1.1.</p>
-        {[0, 1, 2, 3, 4, 5].map(i => <AnswerLine key={i} />)}<AnswerLine mark={3} />
+        <p className="mt-3 flex pl-[24px]"><b className="w-[32px]">(a)</b><span>Show that <i>x</i>² − 5<i>x</i> − 14 = 0, and find the length of the rectangle.</span></p>
+        {[0, 1, 2, 3].map(i => <AnswerLine key={i} />)}<AnswerLine mark={4} />
+        <p className="mt-7 flex pl-[24px]"><b className="w-[32px]">(b)</b><span>Find the perimeter of the rectangle.</span></p>
+        {[0, 1].map(i => <AnswerLine key={i} />)}<AnswerLine mark={2} />
+        <p className="mt-5 text-right font-bold">[Total: 6]</p>
       </div>
-      <div className="absolute bottom-[42px] left-[60px] flex gap-[60px] text-[7.5px]"><span>© Cambridge University Press &amp; Assessment 2026</span><span>0610/41/M/J/26</span></div>
+      <div className="absolute bottom-[42px] left-[50px] flex gap-[60px] text-[7.5px]"><span>© Z-Scribe · illustrative extract</span><span>0580/42/O/N/25</span></div>
     </>}
     {page === 2 && <div className="absolute bottom-0 right-[8px] top-0 flex flex-col justify-around">{[0, 1, 2, 3, 4].map(i => <span key={i} className="text-[6.5px] [writing-mode:vertical-rl] rotate-180">DO NOT WRITE IN THIS MARGIN</span>)}</div>}
   </div>;
@@ -111,18 +121,18 @@ function ExamSheet({ page, p, start }: { page: number; p: MotionValue<number>; s
   return <div ref={box} className="exam-sheet relative h-full w-full overflow-hidden rounded-[2px]">
     <div className="absolute left-0 top-0 origin-top-left" style={{ transform: `scale(${k})` }}><Page page={page} /></div>
     <motion.div style={{ top: scanY, opacity: scanO }} className="scan-beam pointer-events-none absolute left-0 right-0 h-16 -translate-y-full" />
-    <motion.div style={{ opacity: doneO }} className="absolute right-3 top-8 rounded-full bg-primary px-2 py-0.5 text-[9px] font-semibold text-primary-foreground">✓ {page === 1 ? "Paper detected · 0610/41" : "3 parts found"}</motion.div>
+    <motion.div style={{ opacity: doneO }} className="absolute right-3 top-8 rounded-full bg-primary px-2 py-0.5 text-[9px] font-semibold text-primary-foreground">✓ {page === 1 ? "Paper detected · 0580/42" : "4 questions found"}</motion.div>
   </div>;
 }
 
 function Chip({ p, c, i }: { p: MotionValue<number>; c: typeof QUESTIONS[number]; i: number }) {
   const row = QUESTIONS.filter(x => x.col === c.col).indexOf(c);
-  const tx = (c.col - 1) * 104;
+  const tx = (c.col - 1.5) * 100;
   const ty = -40 + row * 58;
   const x = useTransform(p, [0.29, 0.38], [`${(i % 2 ? 30 : -30)}%`, `${tx}%`]);
-  const y = useTransform(p, [0.29, 0.38], [(i - 2.5) * 22, ty]);
+  const y = useTransform(p, [0.29, 0.38], [(i - 1.5) * 22, ty]);
   const opacity = useTransform(p, [0.27, 0.31, 0.47, 0.51], [0, 1, 1, 0]);
-  return <motion.div style={{ x, y, opacity }} className="absolute w-[30%] max-w-[210px] rounded-xl border border-border bg-card p-2.5 shadow-md">
+  return <motion.div style={{ x, y, opacity }} className="absolute w-[23%] max-w-[210px] rounded-xl border border-border bg-card p-2.5 shadow-md">
     <div className="flex justify-between text-[9px] font-semibold text-muted-foreground"><span>Q{c.q}</span><span className="text-primary">{c.topic}</span></div>
     <StudentText className="mt-1 text-[11px] leading-snug">{c.text}</StudentText>
   </motion.div>;
@@ -138,27 +148,36 @@ function Scene({ p }: { p: MotionValue<number> }) {
   const panelY = useTransform(p, [0.49, 0.54], [24, 0]);
   const xpO = useTransform(p, [0.86, 0.9], [0, 1]);
   const xpS = useTransform(p, [0.86, 0.9, 0.93], [0.6, 1.12, 1]);
-  const [typed, setTyped] = useState(0);
-  const [marked, setMarked] = useState(false);
+  const markingO = useTransform(p, [0.72, 0.725, 0.775, 0.78], [0, 1, 1, 0]);
+  const papersVisibility = useTransform(papersO, v => (v < 0.01 ? "hidden" : "visible"));
+  const groupsVisibility = useTransform(groupsO, v => (v < 0.01 ? "hidden" : "visible"));
+  const panelVisibility = useTransform(panelO, v => (v < 0.01 ? "hidden" : "visible"));
+  const markingVisibility = useTransform(markingO, v => (v < 0.01 ? "hidden" : "visible"));
+  const [typed, setTyped] = useState(() => typedAnswerLength(p.get()));
+  const [marked, setMarked] = useState(() => p.get() >= 0.78);
   useMotionValueEvent(p, "change", v => {
-    const n = Math.round(Math.min(1, Math.max(0, (v - 0.55) / 0.2)) * DEMO_ANSWER.length);
+    const n = typedAnswerLength(v);
     setTyped(prev => (prev === n ? prev : n));
-    setMarked(prev => (v > 0.79) === prev ? prev : v > 0.79);
+    setMarked(prev => (v >= 0.78) === prev ? prev : v >= 0.78);
   });
-  const vis = (m: MotionValue<number>) => useTransform(m, v => (v < 0.01 ? "hidden" : "visible"));
   return <div className="relative flex w-full flex-1 items-center justify-center" aria-hidden="true">
-    <motion.div style={{ opacity: papersO, scale: papersS, visibility: vis(papersO) }} className="absolute aspect-[1/1.414] h-[min(62svh,600px)] max-w-[44vw]">
+    <motion.div style={{ opacity: papersO, scale: papersS, visibility: papersVisibility }} className="absolute aspect-[1/1.414] h-[min(62svh,600px)] max-w-[44vw]">
       <motion.div style={{ x: sheet2X }} className="absolute inset-0 rotate-[1.5deg]"><ExamSheet page={2} p={p} start={0.14} /></motion.div>
       <motion.div style={{ x: sheet1X }} className="absolute inset-0 -rotate-[1deg]"><ExamSheet page={1} p={p} start={0.02} /></motion.div>
     </motion.div>
-    <motion.div style={{ opacity: groupsO, visibility: vis(groupsO) }} className="absolute inset-x-0 top-[8%] flex justify-center gap-[4%]">
-      {GROUPS.map(g => <div key={g} className="w-[30%] max-w-[210px] rounded-full border border-primary/30 bg-primary/10 py-1 text-center text-[10px] font-semibold text-primary sm:text-xs">{g}</div>)}
+    <motion.div style={{ opacity: groupsO, visibility: groupsVisibility }} className="absolute inset-x-0 top-[8%] flex justify-center gap-[1%]">
+      {GROUPS.map(g => <div key={g} className="w-[23%] max-w-[210px] rounded-full border border-primary/30 bg-primary/10 py-1 text-center text-[8px] font-semibold text-primary sm:text-[10px]">{g}</div>)}
     </motion.div>
     {QUESTIONS.map((c, i) => <Chip key={c.q} p={p} c={c} i={i} />)}
-    <motion.div style={{ opacity: panelO, y: panelY, visibility: vis(panelO) }} className="relative w-full max-w-xl space-y-3 rounded-3xl border border-border/60 bg-card p-4 shadow-2xl sm:p-5">
-      <div className="flex items-center justify-between text-[11px] font-semibold"><span className="text-primary">Biology · Movement into and out of cells</span><span className="text-muted-foreground">0610/41 · Q1</span></div>
-      <PracticeScenario>{"A student investigated the effect of surface area to volume ratio on the time taken for hydrochloric acid to move through cubes of agar jelly. Cube A (6 : 1) took 15.2 s, B (3 : 1) 28.5 s, C (2 : 1) 43.0 s and D (1.5 : 1) 57.8 s."}</PracticeScenario>
+    <motion.div style={{ opacity: panelO, y: panelY, visibility: panelVisibility }} className="relative w-full max-w-xl space-y-3 rounded-3xl border border-border/60 bg-card p-4 shadow-2xl sm:p-5">
+      <div className="flex items-center justify-between text-[11px] font-semibold"><span className="text-primary">Mathematics · Quadratics</span><span className="text-muted-foreground">0580/42 · Q1(a)</span></div>
+      <PracticeScenario>{"A rectangle has length x cm and width (x − 5) cm. Its area is 14 cm²."}</PracticeScenario>
       <PracticePartCard part={DEMO_PART} answer={DEMO_ANSWER.slice(0, typed)} onAnswerChange={() => {}} disabled readOnly result={marked ? DEMO_RESULT : undefined} />
+      <motion.div style={{ opacity: markingO, visibility: markingVisibility }} className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground" role="status">
+          The AI examiner is marking your working…
+          <div className="mt-2 h-1.5 animate-pulse rounded-full bg-primary/30" />
+          <div className="mt-1.5 h-1.5 w-2/3 animate-pulse rounded-full bg-primary/20" />
+      </motion.div>
       <motion.div style={{ opacity: xpO, scale: xpS }} className="absolute -right-2 -top-4 flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-lg"><Zap size={14} strokeWidth={1.75} />+30 XP</motion.div>
     </motion.div>
   </div>;
