@@ -33,4 +33,4 @@ jobs:
         run: supabase db push --linked --yes
 
       - name: Deploy all Edge Functions
-        run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_ID" --yes
+        run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_ID" --use-api --yes
