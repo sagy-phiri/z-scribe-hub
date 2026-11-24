@@ -5,7 +5,7 @@ import { lovable } from "@/integrations/lovable/index";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+import ZScribeLogo from "@/components/ZScribeLogo";
 import {
   Dialog,
   DialogContent,
@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Fingerprint, ScanFace, KeyRound, GraduationCap, Mail, AlertCircle, CheckCircle2, HelpCircle, Eye, EyeOff } from "lucide-react";
+import { Fingerprint, ScanFace, KeyRound, GraduationCap, Mail, AlertCircle, CheckCircle2, HelpCircle, Eye, EyeOff, ArrowLeft, ArrowRight, ShieldCheck, Loader2 } from "lucide-react";
 import Seo from "@/components/Seo";
 import { signInWithPasskey, passkeysSupported, getQuickUser, forgetQuickUser, deviceUnlockKind, UNLOCK_LABEL } from "@/hooks/usePasskeys";
 
@@ -249,49 +249,52 @@ const Auth = () => {
 
   if (quickMode) {
     return (
-      <main className="min-h-[100dvh] bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+      <main className="auth-surface min-h-[100dvh] flex flex-col px-5 sm:px-10 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <Seo title="Sign in to Z-Scribe Study Hub" description="Sign in to continue your LGCSE study journey on Z-Scribe Study Hub." path="/auth" />
-        <div className="w-full max-w-sm text-center">
-          <h1 className="text-2xl font-heading font-bold text-foreground">{quickUser ? `Welcome back, ${quickUser.name}` : "Welcome to Z-Scribe"}</h1>
-          <p className="text-sm text-muted-foreground mt-1 break-all">{quickUser ? quickUser.email : "Unlock to continue studying"}</p>
+        <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between gap-3 py-6 sm:py-8">
+          <div className="flex items-center gap-2.5"><ZScribeLogo size={34} linkTo={null} /><span className="font-heading text-lg font-bold text-foreground">Z-Scribe<span className="block text-[10px] font-medium uppercase tracking-widest text-muted-foreground">Study Hub</span></span></div>
+          <Button variant="ghost" size="sm" onClick={() => navigate("/")} className="text-muted-foreground"><ArrowLeft strokeWidth={1.75} /> Home</Button>
+        </header>
+        <section className="relative z-10 flex flex-1 items-center justify-center py-10 sm:py-14">
+          <div className="auth-entry w-full max-w-sm text-center">
+            <div aria-hidden="true" className="auth-unlock-emblem relative mx-auto mb-8 flex h-28 w-28 items-center justify-center rounded-3xl border border-primary/20 bg-card">
+              <UnlockIcon className="!h-14 !w-14 text-primary" strokeWidth={1.75} />
+              <span className="absolute -bottom-2 -right-2 flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-accent"><ShieldCheck className="h-5 w-5" strokeWidth={1.75} /></span>
+            </div>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-primary">Your next chapter</p>
+            <h1 className="break-words text-3xl font-heading font-bold leading-tight text-foreground">{quickUser ? `Welcome back, ${quickUser.name}` : "Welcome back."}</h1>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{quickUser ? <span className="break-all">{quickUser.email}</span> : "A little closer to your goals.\nPick up where you left off."}</p>
 
-          <button
-            onClick={handlePasskey}
-            disabled={passkeyLoading}
-            aria-label="Unlock with Face ID, fingerprint or PIN"
-            className="mx-auto mt-10 flex h-32 w-32 items-center justify-center rounded-full bg-primary/10 border-2 border-primary/30 text-primary shadow-lg transition-transform hover:scale-105 active:scale-95 disabled:opacity-70"
-          >
-            <UnlockIcon className={`h-16 w-16 ${passkeyLoading ? "animate-pulse" : ""}`} strokeWidth={1.5} />
-          </button>
-          <p className="mt-4 text-sm font-semibold text-foreground">
-            {passkeyLoading ? "Check your device…" : "Tap to unlock"}
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">Use your {UNLOCK_LABEL[unlockKind]}</p>
+            <div className="mt-8 space-y-3">
+              <Button size="lg" onClick={handlePasskey} disabled={passkeyLoading} aria-label="Unlock with Face ID, fingerprint or PIN" className="h-12 w-full gap-3 text-sm font-semibold">
+                {passkeyLoading ? <Loader2 className="motion-safe:animate-spin" /> : <UnlockIcon strokeWidth={1.75} />}
+                {passkeyLoading ? "Waiting for your device…" : "Unlock with a passkey"}
+                {!passkeyLoading && <ArrowRight className="ml-auto" strokeWidth={1.75} />}
+              </Button>
+              <p aria-live="polite" className="min-h-5 text-xs text-muted-foreground">{passkeyLoading ? "Confirm in your device’s unlock window." : "Face ID, fingerprint or device PIN"}</p>
+            </div>
 
-          <div className="mt-10 space-y-2">
-            <Button variant="outline" className="w-full" onClick={() => switchToEmail()}>
-              Use email and password instead
-            </Button>
-            {quickUser && <button
-              onClick={() => { forgetQuickUser(); setQuickUser(null); setQuickMode(false); }}
-              className="text-xs text-muted-foreground hover:text-foreground"
-            >
-              Not you? Use another account
-            </button>}
+            <div className="my-6 flex items-center gap-4" aria-hidden="true"><span className="h-px flex-1 bg-border" /><span className="text-xs text-muted-foreground">or</span><span className="h-px flex-1 bg-border" /></div>
+            <Button variant="outline" className="h-12 w-full gap-3 bg-card" disabled={passkeyLoading} onClick={() => switchToEmail()}><Mail strokeWidth={1.75} /> Use email and password</Button>
+            {quickUser ? <Button variant="link" className="mt-5 h-auto whitespace-normal text-xs text-muted-foreground" disabled={passkeyLoading} onClick={() => { forgetQuickUser(); setQuickUser(null); setQuickMode(false); }}>Not you? Use another account</Button> : <p className="mt-6 text-sm text-muted-foreground">New here? <Button variant="link" disabled={passkeyLoading} className="h-auto px-1 py-0 font-semibold" onClick={() => { setIsLogin(false); setQuickMode(false); }}>Create an account</Button></p>}
           </div>
-        </div>
+        </section>
+        <footer className="relative z-10 flex flex-col items-center gap-2 text-center text-xs text-muted-foreground">
+          <p className="flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-accent" strokeWidth={1.75} /> Your device keeps your unlock details private.</p>
+          <p className="text-[10px] uppercase tracking-widest">BY RETHABILE PHIRI</p>
+        </footer>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+    <main className="auth-surface min-h-screen flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
       <Seo
         title={isLogin ? "Sign in to Z-Scribe Study Hub" : "Create your Z-Scribe account"}
         description={isLogin ? "Sign in to continue your LGCSE study journey on Z-Scribe Study Hub." : "Create a free Z-Scribe account to start mastering LGCSE topics with exam-style practice."}
         path="/auth"
       />
-      <div className="w-full max-w-md">
+      <div className="relative z-10 w-full max-w-md">
         <div className="text-center mb-6">
           <div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-primary/10 mb-3">
             <GraduationCap className="h-7 w-7 text-primary" />
