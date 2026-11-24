@@ -23,7 +23,11 @@ export function geminiKeys(): string[] {
 }
 export const geminiAvailable = () => geminiKeys().length > 0;
 
-export async function geminiJson<T = any>(system: string, user: string): Promise<{ data: T; model: string }> {
+export async function geminiJson<T = any>(
+  system: string,
+  user: string,
+  options: { maxOutputTokens?: number } = {},
+): Promise<{ data: T; model: string }> {
   const keys = geminiKeys();
   if (!keys.length) throw new Error("No Gemini API key configured");
   let lastErr = "";
@@ -41,7 +45,11 @@ export async function geminiJson<T = any>(system: string, user: string): Promise
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: `${system}\n\nReply with VALID JSON ONLY.` }] },
               contents: [{ role: "user", parts: [{ text: user }] }],
-              generationConfig: { responseMimeType: "application/json", temperature: 0.6 },
+              generationConfig: {
+                responseMimeType: "application/json",
+                temperature: 0.6,
+                ...(options.maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens } : {}),
+              },
             }),
           },
         );

@@ -29,6 +29,8 @@ export default function PaperPractice() {
   const [papers, setPapers] = useState<Paper[]>([]); const [community, setCommunity] = useState<Paper[]>([]); const [library, setLibrary] = useState('local');
   const [active, setActive] = useState<Paper>(); const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState(''); const [percent, setPercent] = useState(0); const [error, setError] = useState('');
+  const [sortProcessed, setSortProcessed] = useState(0); const [sortTotal, setSortTotal] = useState(0);
+  const [sortCount, setSortCount] = useState(0); const [sortActivity, setSortActivity] = useState(''); const [sortOutput, setSortOutput] = useState('');
   const [consent, setConsent] = useState(false); const [deleting, setDeleting] = useState<Paper>(); const stop = useRef(false);
   const load = async () => {
     if (!user) return;
@@ -43,17 +45,59 @@ export default function PaperPractice() {
   useEffect(() => { void load(); return () => { stop.current = true; }; }, [user?.id]);
   const sort = async (paper: Paper) => {
     let current = paper; stop.current = false;
+    const total = paper.questions.length;
+    const isSorted = (q: Paper['questions'][number]) => q.classified
+      && q.classificationVersion === CLASSIFICATION_VERSION
+      && validClassification(paper.subject, q.topic, q.subtopic);
+    let processed = paper.questions.filter(isSorted).length;
+    const failures: string[] = [];
+    let lastFailure = '';
+    setSortTotal(total); setSortProcessed(processed); setSortCount(processed);
+    setPercent(total ? Math.round(processed / total * 100) : 0);
+    setStage(processed === total ? 'All questions are already sorted.' : 'Preparing classification…');
+    setSortActivity('Gemini is preparing to match question parts with the selected syllabus.');
+    setSortOutput('');
     for (let i = 0; i < paper.questions.length; i += 3) {
       if (stop.current) break;
       const batch = paper.questions.slice(i, i + 3).filter(q => !q.classified || q.classificationVersion !== CLASSIFICATION_VERSION || !validClassification(paper.subject, q.topic, q.subtopic)); if (!batch.length) continue;
-      setStage(`Sorting questions ${i + 1}–${Math.min(i + 3, paper.questions.length)}`);
-      // One bad batch must not abort sorting: retry once, then leave those questions unsorted and continue.
+      const partNames = batch.map(q => q.number).join(', ');
       let result: ReturnType<typeof classificationSchema.parse> | undefined;
+      let lastError = '';
       for (let attempt = 0; attempt < 2 && !result; attempt++) {
-        try { const parsed = classificationSchema.safeParse(await runEngine('classify', paper.subject, batch)); if (parsed.success) result = parsed.data; }
-        catch (e) { if (attempt === 1) console.warn('Sorting batch skipped', e); }
+        setStage(`${attempt ? 'Retrying' : 'Sorting'} question parts ${partNames} · batch ${Math.floor(i / 3) + 1} of ${Math.ceil(paper.questions.length / 3)}`);
+        setSortActivity(attempt
+          ? 'Gemini returned an incomplete result. Retrying this batch once.'
+          : 'Gemini is matching each part to an exact syllabus topic and subtopic.');
+        try {
+          const parsed = classificationSchema.safeParse(await runEngine('classify', paper.subject, batch));
+          const expectedIds = new Set(batch.map(q => q.id));
+          const actualIds = parsed.success ? parsed.data.questions.map(q => q.id) : [];
+          const hasExactIds = parsed.success && actualIds.length === expectedIds.size
+            && new Set(actualIds).size === actualIds.length
+            && actualIds.every(id => expectedIds.has(id));
+          const hasValidTopics = parsed.success && parsed.data.questions.every(r => {
+            const q = batch.find(question => question.id === r.id);
+            const category = q ? moleculeClassification(paper.subject, q.text) ?? r : r;
+            return validClassification(paper.subject, category.topic, category.subtopic);
+          });
+          if (parsed.success && hasExactIds && hasValidTopics) result = parsed.data;
+          else lastError = 'Gemini returned an incomplete result or a topic outside this syllabus.';
+        } catch (e) {
+          lastError = e instanceof Error ? e.message : 'Gemini could not classify this batch.';
+          if (lastError.includes('temporarily ran out of resources')) break;
+        }
       }
-      if (!result) continue;
+      processed += batch.length;
+      setSortProcessed(processed);
+      setPercent(total ? Math.round(processed / total * 100) : 0);
+      if (!result) {
+        failures.push(...batch.map(q => q.number));
+        lastFailure = lastError;
+        setSortActivity(lastError);
+        setSortOutput(`Gemini could not classify question parts ${partNames}. Their extracted text and mark schemes are unchanged.`);
+        console.warn('PaperPractice classification batch skipped', lastError);
+        continue;
+      }
       current = { ...current, synced: false, questions: current.questions.map(q => {
         const r = result.questions.find(r => r.id === q.id); if (!r || !batch.some(b => b.id === q.id)) return q;
         const category = moleculeClassification(paper.subject, q.text) ?? r;
@@ -61,12 +105,20 @@ export default function PaperPractice() {
         // Keep printed question/scheme/marks as source evidence; the AI may only add classification and a labelled model answer.
         return { ...q, topic: valid ? category.topic : 'Unsorted', subtopic: valid ? category.subtopic : 'Unsorted', contentPoint: valid ? r.contentPoint : '', modelAnswer: q.markScheme ? r.modelAnswer : '', classified: valid, classificationVersion: valid ? CLASSIFICATION_VERSION : undefined };
       }) };
-      await saveLocal(current); setActive(current); setPercent(Math.round(current.questions.filter(q => q.classified).length / current.questions.length * 100));
+      setSortCount(current.questions.filter(isSorted).length);
+      setSortOutput(`Gemini matched ${result.questions.map(r => {
+        const q = batch.find(question => question.id === r.id);
+        const category = q ? moleculeClassification(paper.subject, q.text) ?? r : r;
+        return `${q?.number ?? r.id}: ${category.topic} › ${category.subtopic}${r.contentPoint ? ` — ${r.contentPoint}` : ''}`;
+      }).join(' · ')}`);
+      await saveLocal(current); setActive(current);
     }
+    if (failures.length) setError(`Gemini could not classify question parts ${failures.join(', ')}. ${lastFailure} Your paper is saved; select Retry sorting to try again.`);
+    setSortActivity(stop.current ? 'Sorting stopped after the current batch.' : 'Sorting pass complete. Review any unsorted questions and retry if needed.');
     await load(); return current;
   };
   const upload = async () => {
-    if (!user || !qp || !ms) return; setBusy(true); setError(''); setPercent(0); stop.current = false;
+    if (!user || !qp || !ms) return; setBusy(true); setError(''); setPercent(0); setSortTotal(0); setSortProcessed(0); setSortCount(0); setSortActivity(''); setSortOutput(''); stop.current = false;
     try {
       const questions = await extractPair(qp, ms, setStage);
       const subject = detectSubject(`${qp.name} ${title} ${questions.slice(0, 8).map(q => q.text).join(' ')}`); setSubject(subject);
@@ -87,7 +139,7 @@ export default function PaperPractice() {
     catch(e) { setError(`Your local copy is safe. ${e instanceof Error ? e.message : 'Cloud save failed.'}`); } finally { setBusy(false); }
   };
   const open = async (p: Paper) => {
-    setSubject(p.subject); setError(''); setActive(p);
+    setSubject(p.subject); setError(''); setActive(p); setSortTotal(0); setSortActivity(''); setSortOutput('');
     if (p.extractionVersion !== 4) {
       setBusy(true);
       setStage('Improving question layout and diagrams');
@@ -124,8 +176,14 @@ export default function PaperPractice() {
   <div className="space-y-5 py-5"><header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 pb-5"><div className="flex min-w-0 items-center gap-3"><Link to="/chat" aria-label="Open AI chat" className="shrink-0"><img src={brandLogo.url} onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = fallbackLogo; }} alt="Z-Scribe" className="h-10 w-10 object-contain" /></Link><div className="min-w-0"><h1 className="text-2xl font-bold">PaperPractice</h1><p className="mt-1 text-sm text-muted-foreground">Past papers. Focused practice.</p></div></div></header>
   <Tabs value={tab} onValueChange={setTab}>{tab !== 'upload' && <Button variant="ghost" size="sm" onClick={() => setTab('upload')}>← Upload or choose a paper</Button>}
   {error && <div role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}</div>}
-  {busy && stage && tab !== 'upload' && <p role="status" className="flex items-center gap-2 py-3 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{stage}</p>}
-  <TabsContent value="upload" className="space-y-5 pt-3"><Card className="bg-card/80 backdrop-blur-xl"><CardHeader><CardTitle className="text-lg">Add a past paper</CardTitle></CardHeader><CardContent className="space-y-5"><div className="space-y-2"><Label htmlFor="paper-title">Paper title</Label><Input id="paper-title" placeholder="Optional · subject is detected automatically" maxLength={160} value={title} onChange={e => setTitle(e.target.value)} disabled={busy} /></div><div className="grid gap-5 sm:grid-cols-2">{[{ id: 'question-pdf', label: 'Question paper PDF', set: setQp, file: qp }, { id: 'scheme-pdf', label: 'Mark scheme PDF', set: setMs, file: ms }].map(f => <div key={f.id} className="space-y-3 rounded-lg border border-dashed border-primary/30 bg-primary/5 p-5"><FileText className="h-6 w-6 text-primary" /><Label htmlFor={f.id} className="block">{f.label}</Label><Input id={f.id} type="file" accept="application/pdf,.pdf" disabled={busy} onChange={e => { const file = e.target.files?.[0]; if (file && file.size > 20 * 1024 * 1024) { setError('Each PDF must be smaller than 20 MB.'); e.target.value = ''; f.set(undefined); return; } f.set(file); }} /><p className="truncate text-xs text-muted-foreground">{f.file?.name || 'Typed or scanned PDF · up to 20 MB'}</p></div>)}</div><div className="flex flex-wrap gap-3"><Button disabled={busy || !qp || !ms} onClick={upload}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}Upload & Sort</Button>{busy && <Button variant="outline" onClick={() => { stop.current = true; toast.info('Sorting will stop after the current request.'); }}>Stop sorting</Button>}</div>{busy && <div className="space-y-2"><p role="status" className="text-sm text-muted-foreground">{stage}</p><Progress value={percent} /></div>}</CardContent></Card>
+  {busy && stage && sortTotal === 0 && <p role="status" className="mt-4 flex items-center gap-2 py-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{stage}</p>}
+  {sortTotal > 0 && (busy || sortOutput) && <div role={busy ? 'status' : 'region'} aria-live="polite" className="mt-4 space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm">
+    <div className="flex items-center justify-between gap-3"><p className="flex items-center gap-2 text-foreground">{busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" /> : <Sparkles className="h-4 w-4 shrink-0 text-primary" />}{busy ? stage : sortActivity}</p><span className="shrink-0 font-semibold text-primary">{percent}%</span></div>
+    <Progress value={percent} /><p className="text-xs text-muted-foreground">{sortProcessed} / {sortTotal} question parts processed · {sortCount} sorted</p>
+    {busy && <p className="text-xs text-foreground">{sortActivity}</p>}
+    {sortOutput && <p className="text-xs leading-relaxed text-muted-foreground"><span className="font-semibold text-foreground">Gemini’s latest result: </span>{sortOutput}</p>}
+  </div>}
+  <TabsContent value="upload" className="space-y-5 pt-3"><Card className="bg-card/80 backdrop-blur-xl"><CardHeader><CardTitle className="text-lg">Add a past paper</CardTitle></CardHeader><CardContent className="space-y-5"><div className="space-y-2"><Label htmlFor="paper-title">Paper title</Label><Input id="paper-title" placeholder="Optional · subject is detected automatically" maxLength={160} value={title} onChange={e => setTitle(e.target.value)} disabled={busy} /></div><div className="grid gap-5 sm:grid-cols-2">{[{ id: 'question-pdf', label: 'Question paper PDF', set: setQp, file: qp }, { id: 'scheme-pdf', label: 'Mark scheme PDF', set: setMs, file: ms }].map(f => <div key={f.id} className="space-y-3 rounded-lg border border-dashed border-primary/30 bg-primary/5 p-5"><FileText className="h-6 w-6 text-primary" /><Label htmlFor={f.id} className="block">{f.label}</Label><Input id={f.id} type="file" accept="application/pdf,.pdf" disabled={busy} onChange={e => { const file = e.target.files?.[0]; if (file && file.size > 20 * 1024 * 1024) { setError('Each PDF must be smaller than 20 MB.'); e.target.value = ''; f.set(undefined); return; } f.set(file); }} /><p className="truncate text-xs text-muted-foreground">{f.file?.name || 'Typed or scanned PDF · up to 20 MB'}</p></div>)}</div><div className="flex flex-wrap gap-3"><Button disabled={busy || !qp || !ms} onClick={upload}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}Upload & Sort</Button>{busy && <Button variant="outline" onClick={() => { stop.current = true; toast.info('Sorting will stop after the current request.'); }}>Stop sorting</Button>}</div></CardContent></Card>
   {active && <Card className="bg-card/80 backdrop-blur-xl"><CardContent className="space-y-4 pt-6"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">{active.title}</h2><Badge variant="secondary">{active.questions.filter(q => q.classified).length} / {active.questions.length} sorted</Badge></div><Progress value={active.questions.filter(q => q.classified).length / Math.max(1, active.questions.length) * 100} /><p className="text-sm text-muted-foreground">{active.questions.filter(q => !q.markScheme.trim()).length} questions without a matched mark scheme · {active.questions.filter(q => !q.marks).length} without printed marks</p><div className="flex flex-wrap gap-3"><Button disabled={busy} onClick={() => open(active)}><Sparkles className="mr-2 h-4 w-4" />Practise this paper</Button><Button variant="outline" disabled={busy} onClick={retry}><RefreshCw className="mr-2 h-4 w-4" />Retry sorting</Button></div></CardContent></Card>}</TabsContent>
   <TabsContent value="practice" className="pt-3"><PracticeView papers={practicePapers} subject={subject}  /></TabsContent>
   <TabsContent value="upload" forceMount className={tab === 'upload' ? 'space-y-5 pt-3' : 'hidden'}><h2 className="pt-2 text-lg font-semibold">Your papers</h2><div className="flex flex-wrap items-center justify-between gap-3"><Tabs value={library} onValueChange={setLibrary}><TabsList><TabsTrigger value="local">My local papers</TabsTrigger><TabsTrigger value="shared">Shared community</TabsTrigger></TabsList></Tabs><Button variant="outline" size="icon" aria-label="Refresh paper library" onClick={load}><RefreshCw className="h-4 w-4" /></Button></div><div className="flex items-start gap-2"><Checkbox id="share-permission" checked={consent} onCheckedChange={v => setConsent(v === true)} /><Label htmlFor="share-permission" className="text-sm leading-relaxed">I have permission to share these papers and mark schemes with the community.</Label></div>

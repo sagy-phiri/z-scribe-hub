@@ -27,10 +27,9 @@ export function moleculeClassification(subject: string, text: string) {
   return undefined;
 }
 export const classificationSchema = z.object({ questions: z.array(z.object({
-  id: z.string(), topic: z.string().max(160), subtopic: z.string().max(160),
-  contentPoint: z.string().max(1000).default(''), marks: z.number().int().min(0).max(200),
-  markScheme: z.string().max(18000), modelAnswer: z.string().max(8000).default(''),
-})).max(4) });
+  id: z.string().max(80), topic: z.string().max(160), subtopic: z.string().max(160),
+  contentPoint: z.string().max(500).default(''), modelAnswer: z.string().max(2000).default(''),
+})).min(1).max(3) });
 export const gradeSchema = z.object({ awarded: z.number().int().min(0), maximum: z.number().int().min(1),
   credited: z.array(z.string()).max(50), missing: z.array(z.string()).max(50), feedback: z.string().max(12000) });
 export type Grade = z.infer<typeof gradeSchema>;

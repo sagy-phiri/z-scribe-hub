@@ -19,8 +19,11 @@ describe('PaperPractice rules', () => {
     const segments = segmentLines(lines);
     expect(segments).toHaveLength(2); expect(segments[0].text).toContain('(a)'); expect(segments[1].page).toBe(2);
   });
-  it('rejects invalid marking allocations', () => {
-    expect(classificationSchema.safeParse({ questions: [{ id: '1', topic: 'Cells', subtopic: 'Cells', marks: -1, markScheme: '' }] }).success).toBe(false);
+  it('accepts compact classifications without copying source mark schemes', () => {
+    expect(classificationSchema.safeParse({ questions: [{
+      id: '1', topic: 'Cells', subtopic: 'Cell structure', contentPoint: 'Identify cell structures',
+    }] }).success).toBe(true);
+    expect(classificationSchema.safeParse({ questions: [] }).success).toBe(false);
     expect(gradeSchema.safeParse({ awarded: -1, maximum: 2, credited: [], missing: [], feedback: '' }).success).toBe(false);
   });
 });
