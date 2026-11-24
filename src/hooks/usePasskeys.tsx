@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { rememberSignInEmail } from "@/features/auth/signInPreference";
 
 export type Passkey = { id: string; device_name: string; created_at: string; last_used_at: string | null };
 
@@ -35,6 +36,7 @@ const rememberQuickUser = async () => {
   const u = data.user;
   if (!u?.email) return;
   const name = ((u.user_metadata?.full_name as string) || "").split(" ")[0] || "Student";
+  rememberSignInEmail(u.email);
   localStorage.setItem(QUICK_KEY, JSON.stringify({ name, email: u.email }));
 };
 
@@ -84,8 +86,9 @@ export async function signInWithPasskey(): Promise<boolean> {
 }
 
 export async function hasPasskeyHere(): Promise<boolean> {
-  const { count } = await (supabase.from as any)("user_passkeys")
+  const { count, error } = await (supabase.from as any)("user_passkeys")
     .select("id", { count: "exact", head: true }).eq("rp_id", currentRpId());
+  if (error) throw new Error("Couldn't check for a passkey on this device.");
   return (count ?? 0) > 0;
 }
 

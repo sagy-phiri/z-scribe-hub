@@ -1,5 +1,8 @@
 /// <reference lib="deno.ns" />
 
+import { parseJson } from "./json.ts";
+export { parseJson } from "./json.ts";
+
 /**
  * Single AI backend for Z-Scribe: Ollama Cloud (https://ollama.com) by default.
  * Runs 24/7 without a local PC or tunnel. OLLAMA_BASE_URL may override it,
@@ -142,21 +145,6 @@ export async function ollamaChat(
   } finally {
     clearTimeout(timer);
   }
-}
-
-export function parseJson<T = any>(text: string): T | null {
-  const cleaned = String(text ?? "").replace(/```json/gi, "").replace(/```/g, "").trim();
-  try {
-    return JSON.parse(cleaned) as T;
-  } catch { /* fall through */ }
-  for (const [open, close] of [["{", "}"], ["[", "]"]] as const) {
-    const a = cleaned.indexOf(open);
-    const b = cleaned.lastIndexOf(close);
-    if (a >= 0 && b > a) {
-      try { return JSON.parse(cleaned.slice(a, b + 1)) as T; } catch { /* continue */ }
-    }
-  }
-  return null;
 }
 
 export async function ollamaJson<T = any>(

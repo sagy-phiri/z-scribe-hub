@@ -1,7 +1,9 @@
 // Gemini backup provider: rotates through all configured keys on 429/quota/auth errors.
-import { parseJson } from "./ollama.ts";
+import { parseJson } from "./json.ts";
 
 const KEY_NAMES = [
+  "Gemini_1", "Gemini_2", "Gemini_3",
+  "Germini_1", "Germini_2", "Germini_3",
   "GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3",
   "Gemini_API_Key", "Gemini_API_Key_2", "Gemini_API_Key_3",
   "Gemini_API_KEY", "Gemini_API_KEY_2", "Gemini_API_KEY_3",

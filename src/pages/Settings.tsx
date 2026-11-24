@@ -8,6 +8,7 @@ import { useProfile, type Profile } from "@/hooks/useProfile";
 import ZScribeLogo from "@/components/ZScribeLogo";
 import ThemeToggle from "@/components/ThemeToggle";
 import PasskeyManager from "@/components/PasskeyManager";
+import AuthMethodsManager from "@/components/AuthMethodsManager";
 import BottomNav from "@/components/BottomNav";
 import { subjects } from "@/data/subjects";
 import { toast } from "sonner";
@@ -17,7 +18,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-type Section = "personal" | "school" | "subjects" | "goal" | "style" | "passkeys" | "security" | "help";
+type Section = "personal" | "school" | "subjects" | "goal" | "style" | "passkeys" | "sign_in" | "security" | "help";
 
 const LEARNING_STYLES = [
   { key: "visual", label: "Visual", desc: "Diagrams & pictures" },
@@ -35,7 +36,7 @@ const Settings = () => {
 
   const [params] = useSearchParams();
   const requestedSection = params.get("open") as Section | null;
-  const allowedSections: Section[] = ["personal", "school", "subjects", "goal", "style", "passkeys", "security", "help"];
+  const allowedSections: Section[] = ["personal", "school", "subjects", "goal", "style", "passkeys", "sign_in", "security", "help"];
   const [open, setOpen] = useState<Section | null>(requestedSection && allowedSections.includes(requestedSection) ? requestedSection : null);
   const [saving, setSaving] = useState(false);
   const [fullName, setFullName] = useState("");
@@ -216,6 +217,10 @@ const Settings = () => {
     passkeys: {
       icon: Fingerprint, label: "Passkeys", desc: "Sign in with your device", detail: "Manage biometric and device-based sign-in.",
       body: <PasskeyManager />,
+    },
+    sign_in: {
+      icon: ShieldCheck, label: "Sign-in methods", desc: "Choose your preferred sign-in", detail: "Manage your PIN and the sign-in method preferred on this device.",
+      body: <AuthMethodsManager />,
     },
     security: {
       icon: Lock, label: "Password & security", desc: "Change your password", detail: "Send a secure password reset link to your email.",

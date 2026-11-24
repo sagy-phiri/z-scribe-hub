@@ -13,9 +13,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Fingerprint, ScanFace, KeyRound, GraduationCap, Mail, AlertCircle, CheckCircle2, HelpCircle, Eye, EyeOff, ArrowLeft, ArrowRight, ShieldCheck, Loader2 } from "lucide-react";
+import { Fingerprint, ScanFace, KeyRound, Mail, AlertCircle, CheckCircle2, HelpCircle, Eye, EyeOff, ArrowLeft, ArrowRight, ShieldCheck, Loader2 } from "lucide-react";
 import Seo from "@/components/Seo";
 import { signInWithPasskey, passkeysSupported, getQuickUser, forgetQuickUser, deviceUnlockKind, UNLOCK_LABEL } from "@/hooks/usePasskeys";
+import { callAuthPin } from "@/features/auth/pinAuth";
+import { getLastSignInEmail, getPreferredSignInMethod, rememberSignInEmail, clearLastSignInEmail, type PreferredSignInMethod } from "@/features/auth/signInPreference";
 
 const friendlyError = (raw: string): string => {
   const m = raw.toLowerCase();
@@ -27,11 +29,30 @@ const friendlyError = (raw: string): string => {
   return "Something went wrong. Please try again.";
 };
 
+const AuthBrand = () => (
+  <div className="flex items-center gap-2.5">
+    <ZScribeLogo size={34} linkTo={null} />
+    <span className="font-heading text-lg font-bold text-foreground">
+      Z-Scribe
+      <span className="block text-[10px] font-medium uppercase tracking-widest text-muted-foreground">Study Hub</span>
+    </span>
+  </div>
+);
+
+const AuthHeader = ({ onHome }: { onHome: () => void }) => (
+  <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between gap-3 py-6 sm:py-8">
+    <AuthBrand />
+    <Button variant="ghost" size="sm" onClick={onHome} className="text-muted-foreground">
+      <ArrowLeft strokeWidth={1.75} /> Home
+    </Button>
+  </header>
+);
+
 const Auth = () => {
   const [params] = useSearchParams();
   const initialMode = params.get("mode") === "signup" ? false : true;
   const [isLogin, setIsLogin] = useState(initialMode);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(getLastSignInEmail);
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [schoolName, setSchoolName] = useState("");
@@ -45,15 +66,31 @@ const Auth = () => {
   const [resendLoading, setResendLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const [pinLoading, setPinLoading] = useState(false);
+  const [pin, setPin] = useState("");
+  const [emailCode, setEmailCode] = useState("");
+  const [pinChallengeId, setPinChallengeId] = useState<string | null>(null);
   const canPasskey = passkeysSupported();
   const [quickUser, setQuickUser] = useState(() => (canPasskey ? getQuickUser() : null));
-  const [quickMode, setQuickMode] = useState(() => canPasskey && params.get("mode") !== "signup");
+  const [loginMethod, setLoginMethod] = useState<PreferredSignInMethod>(() => {
+    const preferred = getPreferredSignInMethod();
+    return preferred === "passkey" && !canPasskey ? "password" : preferred;
+  });
+  const [quickMode, setQuickMode] = useState(() =>
+    canPasskey
+      && params.get("mode") !== "signup"
+      && (params.get("mode") === "passkey" || getPreferredSignInMethod() === "passkey")
+  );
 
   const switchToEmail = (msg?: string) => {
     if (msg) toast.error(msg);
     if (quickUser) setEmail(quickUser.email);
     setIsLogin(true);
     setQuickMode(false);
+    setLoginMethod("password");
+    setPinChallengeId(null);
+    setPin("");
+    setEmailCode("");
   };
 
   const handlePasskey = async () => {
@@ -61,7 +98,10 @@ const Auth = () => {
     try {
       localStorage.setItem("zscribe_remember", "1");
       const ok = await signInWithPasskey();
-      if (ok) { toast.success("Welcome back!"); navigate(safeNext ?? "/dashboard"); }
+      if (ok) {
+        rememberSignInEmail(quickUser?.email || email);
+        finishSignIn();
+      }
     } catch (e: any) {
       if (quickMode) switchToEmail((e.message || "That didn't work.") + " Sign in with email instead.");
       else toast.error(e.message || "Passkey sign-in failed. Use email instead.");
@@ -72,6 +112,71 @@ const Auth = () => {
   const navigate = useNavigate();
   const rawNext = params.get("next");
   const safeNext = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
+
+  const finishSignIn = () => {
+    toast.success("Welcome back!");
+    const pending = sessionStorage.getItem("pending_buddy_code");
+    if (safeNext) navigate(safeNext);
+    else if (pending) {
+      sessionStorage.removeItem("pending_buddy_code");
+      navigate(`/buddy/${pending}`);
+    } else navigate("/dashboard");
+  };
+
+  const requestPinEmailCode = async () => {
+    if (!email.trim()) {
+      toast.error("Enter your email address first.");
+      return;
+    }
+    if (!/^\d{4}$/.test(pin)) {
+      toast.error("Enter your 4-digit PIN.");
+      return;
+    }
+    setPinLoading(true);
+    try {
+      const result = await callAuthPin<{ challengeId: string }>({
+        action: "request-code",
+        email,
+        pin,
+      });
+      setPinChallengeId(result.challengeId);
+      setEmailCode("");
+      toast.success("If the email and PIN match, a verification code is on its way.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't request a sign-in code.");
+    } finally {
+      setPinLoading(false);
+    }
+  };
+
+  const handlePinSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!pinChallengeId) {
+      await requestPinEmailCode();
+      return;
+    }
+    if (!/^\d{6}$/.test(emailCode)) {
+      toast.error("Enter the 6-digit code from your email.");
+      return;
+    }
+    setPinLoading(true);
+    try {
+      const result = await callAuthPin<{ tokenHash: string }>({
+        action: "verify-code",
+        challengeId: pinChallengeId,
+        code: emailCode,
+      });
+      const { error } = await supabase.auth.verifyOtp({ token_hash: result.tokenHash, type: "magiclink" });
+      if (error) throw error;
+      applyRememberMe();
+      rememberSignInEmail(email);
+      finishSignIn();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't verify the email code.");
+    } finally {
+      setPinLoading(false);
+    }
+  };
 
   const handleGoogle = async () => {
     setGoogleLoading(true);
@@ -165,11 +270,8 @@ const Auth = () => {
         applyRememberMe();
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        toast.success("Welcome back!");
-        const pending = sessionStorage.getItem("pending_buddy_code");
-        if (safeNext) navigate(safeNext);
-        else if (pending) { sessionStorage.removeItem("pending_buddy_code"); navigate(`/buddy/${pending}`); }
-        else navigate("/dashboard");
+        rememberSignInEmail(email);
+        finishSignIn();
       } else {
         const { error } = await supabase.auth.signUp({
           email,
@@ -191,55 +293,59 @@ const Auth = () => {
 
   if (signupSuccess) {
     return (
-      <main className="min-h-screen bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
-        <div className="w-full max-w-md">
-          <div className="bg-card rounded-2xl border border-border shadow-sm p-6 md:p-8">
-            <div className="text-center mb-5">
-              <div className="inline-flex items-center justify-center h-14 w-14 rounded-full bg-accent/10 mb-3">
-                <Mail className="h-7 w-7 text-accent" />
+      <main className="auth-surface flex min-h-[100dvh] flex-col px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8">
+        <Seo title="Verify your Z-Scribe account" description="Check your email to finish creating your Z-Scribe Study Hub account." path="/auth" />
+        <AuthHeader onHome={() => navigate("/")} />
+        <section className="relative z-10 flex flex-1 items-center justify-center py-8">
+          <div className="auth-entry w-full max-w-md">
+            <div className="rounded-3xl border border-border bg-card/90 p-6 shadow-sm backdrop-blur-sm md:p-8">
+              <div className="mb-5 text-center">
+                <div className="mb-3 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/10">
+                  <Mail className="h-7 w-7 text-accent" />
+                </div>
+                <h1 className="mb-2 text-xl font-heading font-bold text-foreground">
+                  Check your email to verify your account
+                </h1>
+                <p className="text-sm text-muted-foreground">
+                  We sent a verification link to{" "}
+                  <span className="break-all font-semibold text-foreground">{email}</span>.
+                  Open your email app and tap the confirmation link before signing in.
+                </p>
               </div>
-              <h2 className="text-xl font-heading font-bold text-foreground mb-2">
-                Check your email to verify your account
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                We sent a verification link to{" "}
-                <span className="font-semibold text-foreground break-all">{email}</span>.
-                Open your email app and tap the confirmation link before signing in.
+
+              <div className="mb-5 space-y-2 rounded-xl bg-secondary/50 p-4 text-xs text-muted-foreground">
+                {[
+                  "Open your email inbox.",
+                  "Search for \"Z-Scribe\" or \"Supabase\".",
+                  "Check Spam, Junk, Promotions, or Other if you don't see it.",
+                  "Tap the verification link.",
+                  "Return here and sign in.",
+                ].map((s, i) => (
+                  <div key={i} className="flex gap-2">
+                    <span className="font-bold text-primary">{i + 1}.</span>
+                    <span>{s}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-2">
+                <Button className="w-full" onClick={() => { setSignupSuccess(false); setIsLogin(true); }}>
+                  I verified my email — Sign In
+                </Button>
+                <Button variant="outline" className="w-full" onClick={handleResend} disabled={resendLoading}>
+                  {resendLoading ? "Sending..." : "Resend verification email"}
+                </Button>
+                <Button variant="ghost" className="w-full" onClick={() => { setSignupSuccess(false); setIsLogin(false); }}>
+                  Change email address
+                </Button>
+              </div>
+
+              <p className="mt-5 text-center text-[11px] text-muted-foreground">
+                If you used the wrong email address, go back and sign up again with the correct email.
               </p>
             </div>
-
-            <div className="bg-secondary/50 rounded-xl p-4 space-y-2 text-xs text-muted-foreground mb-5">
-              {[
-                "Open your email inbox.",
-                "Search for \"Z-Scribe\" or \"Supabase\".",
-                "Check Spam, Junk, Promotions, or Other if you don't see it.",
-                "Tap the verification link.",
-                "Return here and sign in.",
-              ].map((s, i) => (
-                <div key={i} className="flex gap-2">
-                  <span className="font-bold text-primary">{i + 1}.</span>
-                  <span>{s}</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="space-y-2">
-              <Button className="w-full" onClick={() => { setSignupSuccess(false); setIsLogin(true); }}>
-                I verified my email — Sign In
-              </Button>
-              <Button variant="outline" className="w-full" onClick={handleResend} disabled={resendLoading}>
-                {resendLoading ? "Sending..." : "Resend verification email"}
-              </Button>
-              <Button variant="ghost" className="w-full" onClick={() => { setSignupSuccess(false); setIsLogin(false); }}>
-                Change email address
-              </Button>
-            </div>
-
-            <p className="text-[11px] text-muted-foreground text-center mt-5">
-              If you used the wrong email address, go back and sign up again with the correct email.
-            </p>
           </div>
-        </div>
+        </section>
       </main>
     );
   }
@@ -251,10 +357,7 @@ const Auth = () => {
     return (
       <main className="auth-surface min-h-[100dvh] flex flex-col px-5 sm:px-10 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <Seo title="Sign in to Z-Scribe Study Hub" description="Sign in to continue your LGCSE study journey on Z-Scribe Study Hub." path="/auth" />
-        <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between gap-3 py-6 sm:py-8">
-          <div className="flex items-center gap-2.5"><ZScribeLogo size={34} linkTo={null} /><span className="font-heading text-lg font-bold text-foreground">Z-Scribe<span className="block text-[10px] font-medium uppercase tracking-widest text-muted-foreground">Study Hub</span></span></div>
-          <Button variant="ghost" size="sm" onClick={() => navigate("/")} className="text-muted-foreground"><ArrowLeft strokeWidth={1.75} /> Home</Button>
-        </header>
+        <AuthHeader onHome={() => navigate("/")} />
         <section className="relative z-10 flex flex-1 items-center justify-center py-10 sm:py-14">
           <div className="auth-entry w-full max-w-sm text-center">
             <div aria-hidden="true" className="auth-unlock-emblem relative mx-auto mb-8 flex h-28 w-28 items-center justify-center rounded-3xl border border-primary/20 bg-card">
@@ -276,7 +379,7 @@ const Auth = () => {
 
             <div className="my-6 flex items-center gap-4" aria-hidden="true"><span className="h-px flex-1 bg-border" /><span className="text-xs text-muted-foreground">or</span><span className="h-px flex-1 bg-border" /></div>
             <Button variant="outline" className="h-12 w-full gap-3 bg-card" disabled={passkeyLoading} onClick={() => switchToEmail()}><Mail strokeWidth={1.75} /> Use email and password</Button>
-            {quickUser ? <Button variant="link" className="mt-5 h-auto whitespace-normal text-xs text-muted-foreground" disabled={passkeyLoading} onClick={() => { forgetQuickUser(); setQuickUser(null); setQuickMode(false); }}>Not you? Use another account</Button> : <p className="mt-6 text-sm text-muted-foreground">New here? <Button variant="link" disabled={passkeyLoading} className="h-auto px-1 py-0 font-semibold" onClick={() => { setIsLogin(false); setQuickMode(false); }}>Create an account</Button></p>}
+            {quickUser ? <Button variant="link" className="mt-5 h-auto whitespace-normal text-xs text-muted-foreground" disabled={passkeyLoading} onClick={() => { forgetQuickUser(); clearLastSignInEmail(); setQuickUser(null); setQuickMode(false); setLoginMethod("password"); }}>Not you? Use another account</Button> : <p className="mt-6 text-sm text-muted-foreground">New here? <Button variant="link" disabled={passkeyLoading} className="h-auto px-1 py-0 font-semibold" onClick={() => { setIsLogin(false); setQuickMode(false); }}>Create an account</Button></p>}
           </div>
         </section>
         <footer className="relative z-10 flex flex-col items-center gap-2 text-center text-xs text-muted-foreground">
@@ -288,24 +391,28 @@ const Auth = () => {
   }
 
   return (
-    <main className="auth-surface min-h-screen flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+    <main className="auth-surface flex min-h-[100dvh] flex-col px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8">
       <Seo
         title={isLogin ? "Sign in to Z-Scribe Study Hub" : "Create your Z-Scribe account"}
         description={isLogin ? "Sign in to continue your LGCSE study journey on Z-Scribe Study Hub." : "Create a free Z-Scribe account to start mastering LGCSE topics with exam-style practice."}
         path="/auth"
       />
-      <div className="relative z-10 w-full max-w-md">
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-primary/10 mb-3">
-            <GraduationCap className="h-7 w-7 text-primary" />
+      <AuthHeader onHome={() => navigate("/")} />
+      <section className="relative z-10 flex flex-1 items-center justify-center py-8">
+        <div className="auth-entry w-full max-w-md">
+          <div className="mb-6 text-center">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-primary">
+              {isLogin ? "Continue your studies" : "Join the study hub"}
+            </p>
+            <h1 className="text-3xl font-heading font-bold text-foreground">
+              {isLogin ? "Welcome back." : "Create your account."}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {isLogin ? "Sign in and pick up where you left off." : "Build your LGCSE study routine with Z-Scribe."}
+            </p>
           </div>
-          <h1 className="text-3xl font-heading font-bold text-foreground">
-            Z-Scribe <span className="text-primary">Study Hub</span>
-          </h1>
-          <p className="text-muted-foreground mt-2 text-sm">LGCSE topic-by-topic mastery</p>
-        </div>
 
-        <div className="bg-card rounded-2xl border border-border shadow-sm p-5 md:p-6">
+          <div className="rounded-3xl border border-border bg-card/90 p-5 shadow-sm backdrop-blur-sm md:p-6">
 
           {!isLogin && (
             <div className="text-xs text-muted-foreground bg-primary/5 border border-primary/15 rounded-lg p-3 mb-4">
@@ -316,18 +423,24 @@ const Auth = () => {
           {isLogin && canPasskey && (
             <Button
               type="button"
-              className="w-full mb-3 h-11 gap-2"
+              className="mb-2 h-12 w-full gap-3"
               onClick={handlePasskey}
               disabled={passkeyLoading || loading}
             >
-              <Fingerprint className="h-5 w-5" />
+              {passkeyLoading ? <Loader2 className="h-5 w-5 motion-safe:animate-spin" /> : <Fingerprint className="h-5 w-5" />}
               {passkeyLoading ? "Waiting for your device..." : "Sign in with a passkey"}
+              {!passkeyLoading && <ArrowRight className="ml-auto h-4 w-4" strokeWidth={1.75} />}
             </Button>
+          )}
+          {isLogin && canPasskey && (
+            <p aria-live="polite" className="mb-3 text-center text-xs text-muted-foreground">
+              {passkeyLoading ? "Confirm in your device’s unlock window." : "Face ID, fingerprint or device PIN"}
+            </p>
           )}
           <Button
             type="button"
             variant="outline"
-            className="w-full mb-2"
+            className="mb-2 h-11 w-full gap-2 bg-background/70"
             onClick={handleGoogle}
             disabled={googleLoading || loading}
           >
@@ -337,7 +450,7 @@ const Auth = () => {
           <Button
             type="button"
             variant="outline"
-            className="w-full mb-2"
+            className="mb-2 h-11 w-full gap-2 bg-background/70"
             onClick={() => handleOAuth("microsoft", setMicrosoftLoading)}
             disabled={microsoftLoading || googleLoading || lovableLoading || loading}
           >
@@ -347,7 +460,7 @@ const Auth = () => {
           <Button
             type="button"
             variant="outline"
-            className="w-full mb-2"
+            className="mb-2 h-11 w-full gap-2 bg-background/70"
             onClick={() => handleOAuth("lovable", setLovableLoading)}
             disabled={lovableLoading || googleLoading || microsoftLoading || loading}
           >
@@ -361,11 +474,32 @@ const Auth = () => {
           <div className="relative my-4">
             <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div>
             <div className="relative flex justify-center text-[10px] uppercase tracking-wider">
-              <span className="bg-card px-2 text-muted-foreground">or use email</span>
+              <span className="bg-card px-2 text-muted-foreground">or continue with email</span>
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3">
+          {isLogin && (
+            <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl bg-secondary/60 p-1">
+              <button
+                type="button"
+                onClick={() => { setLoginMethod("password"); setPinChallengeId(null); setPin(""); setEmailCode(""); }}
+                aria-pressed={loginMethod === "password"}
+                className={`min-h-10 rounded-lg px-2 text-xs font-semibold transition-colors ${loginMethod === "password" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}
+              >
+                Password
+              </button>
+              <button
+                type="button"
+                onClick={() => { setLoginMethod("pin"); setPinChallengeId(null); setPin(""); setEmailCode(""); }}
+                aria-pressed={loginMethod === "pin"}
+                className={`min-h-10 rounded-lg px-2 text-xs font-semibold transition-colors ${loginMethod === "pin" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}
+              >
+                PIN + email code
+              </button>
+            </div>
+          )}
+
+          <form onSubmit={isLogin && loginMethod === "pin" ? handlePinSubmit : handleSubmit} className="space-y-3">
             {!isLogin && (
               <>
                 <div>
@@ -380,38 +514,98 @@ const Auth = () => {
             )}
             <div>
               <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="student@example.com" required />
+              <Input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="student@example.com"
+                required
+                disabled={isLogin && loginMethod === "pin" && Boolean(pinChallengeId)}
+              />
             </div>
-            <div>
-              <Label htmlFor="password">Password</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                  minLength={6}
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-muted-foreground hover:text-foreground rounded-md"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+            {isLogin && loginMethod === "pin" ? (
+              pinChallengeId ? (
+                <div className="space-y-3">
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    If your email and PIN match, a 6-digit sign-in code was sent to your inbox.
+                  </p>
+                  <div>
+                    <Label htmlFor="emailCode">Email verification code</Label>
+                    <Input
+                      id="emailCode"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      value={emailCode}
+                      onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      placeholder="000000"
+                      maxLength={6}
+                      pattern="[0-9]{6}"
+                      required
+                    />
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 text-xs">
+                    <button type="button" onClick={() => { setPinChallengeId(null); setPin(""); setEmailCode(""); }} className="text-muted-foreground hover:text-foreground">
+                      Change email or PIN
+                    </button>
+                    <button type="button" onClick={requestPinEmailCode} disabled={pinLoading} className="text-primary hover:underline disabled:opacity-50">
+                      {pinLoading ? "Sending..." : "Resend code"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <Label htmlFor="pin">4-digit Z-Scribe PIN</Label>
+                  <Input
+                    id="pin"
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                    placeholder="••••"
+                    maxLength={4}
+                    pattern="[0-9]{4}"
+                    required
+                  />
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                    We’ll send a one-time email code to confirm it’s you.
+                  </p>
+                </div>
+              )
+            ) : (
+              <div>
+                <Label htmlFor="password">Password</Label>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    required={!isLogin || loginMethod === "password"}
+                    minLength={6}
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground hover:text-foreground"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {isLogin && (
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                    If you just created your account, verify your email first. Check inbox, spam or junk.
+                  </p>
+                )}
               </div>
-              {isLogin && (
-                <p className="text-[11px] text-muted-foreground mt-1.5">
-                  If you just created your account, verify your email first. Check inbox, spam or junk.
-                </p>
-              )}
-            </div>
+            )}
 
-            {isLogin && (
+            {isLogin && loginMethod === "password" && (
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <button type="button" onClick={handleForgotPassword} className="text-xs text-primary hover:underline">
                   Forgot password?
@@ -419,8 +613,13 @@ const Auth = () => {
               </div>
             )}
 
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Please wait..." : isLogin ? "Sign In" : "Create Account"}
+            <Button type="submit" className="w-full" disabled={loading || pinLoading}>
+              {pinLoading
+                ? pinChallengeId ? "Checking code..." : "Sending email code..."
+                : loading ? "Please wait..."
+                  : isLogin && loginMethod === "pin"
+                    ? pinChallengeId ? "Verify and sign in" : "Send verification code"
+                    : isLogin ? "Sign In" : "Create Account"}
             </Button>
           </form>
 
@@ -441,8 +640,9 @@ const Auth = () => {
               </button>
             </div>
           )}
+          </div>
         </div>
-      </div>
+      </section>
 
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
         <DialogContent className="max-w-md">
