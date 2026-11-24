@@ -1,10 +1,10 @@
 import { supabase } from '@/integrations/supabase/client';
-import { taxonomy, type PaperQuestion } from './model';
+import type { PaperQuestion } from './model';
 import { cleanQuestionText } from './presentation';
 export async function runEngine(action: 'classify' | 'mark', subject: string, questions: PaperQuestion[], answer = ''): Promise<unknown> {
   const compact = questions.map(q => ({ id: q.id, text: cleanQuestionText(q.text), marks: q.marks, markScheme: q.markScheme, modelAnswer: q.modelAnswer }));
   const { data, error } = await supabase.functions.invoke('paper-practice-ai', { body: { action, subject,
-    taxonomy: JSON.stringify(taxonomy(subject)), questions: action === 'classify' ? compact : undefined,
+    questions: action === 'classify' ? compact : undefined,
     question: action === 'mark' ? compact[0] : undefined, answer: action === 'mark' ? answer : undefined } });
   if (error) {
     if (error.context instanceof Response) {

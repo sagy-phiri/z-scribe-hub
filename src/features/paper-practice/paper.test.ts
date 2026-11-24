@@ -1,10 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { PAPER_SUBJECTS, salvageJson, classificationSchema, gradeSchema, taxonomy } from './model';
+import { PAPER_SUBJECTS, salvageJson, classificationSchema, gradeSchema, taxonomy, detectSubject } from './model';
+import { subjects as appSubjects } from '@/data/subjects';
 import { segmentLines } from './pdf';
 describe('PaperPractice rules', () => {
-  it('supports the requested seven syllabus groups and codes', () => {
-    expect(PAPER_SUBJECTS.map(s => s.codes)).toEqual(['0610 / 0180', '0181', '0580 / 0178', '0183', '0175', '0179', '0187']);
-    for (const s of PAPER_SUBJECTS) expect(taxonomy(s.key).length).toBeGreaterThan(0);
+  it('keeps the existing syllabus codes and exposes every app subject', () => {
+    const subjectCodes = new Map(PAPER_SUBJECTS.map(s => [s.key, s.codes]));
+    expect(['biology', 'LGCSE Physical Science (0181)', 'mathematics', 'geography', 'englishLanguage', 'agriculture', 'accounting'].map(key => subjectCodes.get(key)))
+      .toEqual(['0610 / 0180', '0181', '0580 / 0178', '0183', '0175', '0179', '0187']);
+    expect(new Set(PAPER_SUBJECTS.map(s => s.key))).toEqual(new Set(Object.keys(appSubjects)));
+    for (const subject of PAPER_SUBJECTS) expect(taxonomy(subject.key).length).toBeGreaterThan(0);
+  });
+  it('detects explicitly named subjects that are not in the legacy hint list', () => {
+    expect(detectSubject('French syllabus paper')).toBe('french');
+    expect(detectSubject('Business Studies examination')).toBe('businessStudies');
   });
   it('salvages fenced or wrapped JSON without losing escaped braces', () => {
     expect(salvageJson('Here is the result: {"text":"{x}","marks":2,} End.')).toEqual({ text: '{x}', marks: 2 });
@@ -21,8 +29,12 @@ describe('PaperPractice rules', () => {
   });
   it('accepts compact classifications without copying source mark schemes', () => {
     expect(classificationSchema.safeParse({ questions: [{
-      id: '1', topic: 'Cells', subtopic: 'Cell structure', contentPoint: 'Identify cell structures',
+      id: '1', topic: 'Cells', subtopic: 'Cell structure', contentPointCode: 'biology.cells.1',
+      contentPoint: 'Identify cell structures',
     }] }).success).toBe(true);
+    expect(classificationSchema.safeParse({ questions: [{
+      id: '1', topic: 'Cells', subtopic: 'Cell structure', contentPoint: 'Identify cell structures',
+    }] }).success).toBe(false);
     expect(classificationSchema.safeParse({ questions: [] }).success).toBe(false);
     expect(gradeSchema.safeParse({ awarded: -1, maximum: 2, credited: [], missing: [], feedback: '' }).success).toBe(false);
   });

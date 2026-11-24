@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Loader2, Sparkles, ExternalLink, Image as ImageIcon, SkipForward, Award } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Sparkles, ExternalLink, Image as ImageIcon, Award } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { PracticePartCard, PracticeScenario, type PracticePartResult } from '@/components/PracticePartCard';
+import { PracticePartCard, PracticeScenario } from '@/components/PracticePartCard';
 import { Progress } from '@/components/ui/progress';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import StudentText from '@/components/StudentText';
-import { gradeSchema, moleculeClassification, type Grade, type Paper, type PaperQuestion } from './model';
+import { gradeSchema, type Grade, type Paper, type PaperQuestion } from './model';
 import { groupBySubtopic, questionContent, questionStep } from './presentation';
 import FigureViewer from './FigureViewer';
 import { figureSource, verifyFigure } from './figureValidation';
@@ -27,7 +27,7 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
       setFigures(previous => ({ ...previous, [q.id]: data.imageUrl }));
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not draw this figure.'); } finally { setBusy(false); }
   };
-  const all = useMemo(() => papers.filter(p => p.subject === subject).flatMap(p => p.questions.map(q => ({ ...q, ...moleculeClassification(subject, q.text), paper: p }))), [papers, subject]);
+  const all = useMemo(() => papers.filter(p => p.subject === subject).flatMap(p => p.questions.map(q => ({ ...q, paper: p }))), [papers, subject]);
   const topics = [...new Set(all.map(q => q.topic || 'Unsorted'))];
   const subtopics = [...new Set(all.filter(q => topic === 'all' || (q.topic || 'Unsorted') === topic).map(q => q.subtopic || 'Unsorted'))];
   const filtered = all.filter(q => (topic === 'all' || (q.topic || 'Unsorted') === topic) && (subtopic === 'all' || (q.subtopic || 'Unsorted') === subtopic));
@@ -79,42 +79,112 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
       const { data, error } = await supabase.storage.from('paper-practice').createSignedUrl(active.paper.questionFile, 60); if (error) throw error; url = data.signedUrl; window.open(url, '_blank', 'noopener');
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not open PDF.'); }
   };
-  return <div className="mx-auto max-w-4xl space-y-6"><div className="grid gap-4 border-b border-border pb-5 sm:grid-cols-2">
-    <div className="space-y-2"><Label>Topic</Label><Select value={topic} onValueChange={v => { setTopic(v); setSubtopic('all'); setIndex(0); setError(''); }} disabled={busy}><SelectTrigger aria-label="Practice topic"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All topics</SelectItem>{topics.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
-    <div className="space-y-2"><Label>Subtopic</Label><Select value={subtopic} onValueChange={v => { setSubtopic(v); setIndex(0); setError(''); }} disabled={busy}><SelectTrigger aria-label="Practice subtopic"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All subtopics</SelectItem>{subtopics.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
-  </div>
-  {!active ? <div className="py-14 text-center"><p className="font-medium">No questions in this selection yet</p><p className="mt-2 text-sm text-muted-foreground">Upload a paper pair or choose a paper from the library.</p></div> : <section className="space-y-5">
-    <div className="flex items-center justify-between gap-2">
-      <Button variant="outline" size="sm" disabled={busy || index === 0} onClick={() => { setIndex(i => i - 1); setError(''); }} className="gap-1"><ChevronLeft className="h-4 w-4" />Previous</Button>
-      <Button variant="ghost" size="sm" disabled={busy || index >= groups.length - 1} onClick={() => { setIndex(i => i + 1); setError(''); }} className="gap-1 text-muted-foreground">Skip<SkipForward className="h-4 w-4" /></Button>
-    </div>
-    <header className="space-y-1.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Badge className="rounded-full bg-primary/15 text-primary text-[11px]">Question {Math.min(index + 1, groups.length)}/{groups.length}</Badge>
-        <div className="flex flex-wrap gap-1.5"><Badge variant="outline" className="text-[11px]">{totalMarks ? `${totalMarks} marks` : 'Marks unknown'}</Badge><Badge variant="secondary" className="text-[11px]">Page {active.page}</Badge></div>
+  return <div className="mx-auto max-w-6xl space-y-6">
+    <div className="grid gap-4 border-b border-border pb-5 sm:grid-cols-2">
+      <div className="space-y-2">
+        <Label>Topic</Label>
+        <Select value={topic} onValueChange={v => { setTopic(v); setSubtopic('all'); setIndex(0); setError(''); }} disabled={busy}>
+          <SelectTrigger aria-label="Practice topic"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="all">All topics</SelectItem>{topics.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+        </Select>
       </div>
-      <h4 className="font-heading font-bold text-card-foreground text-base break-words">{active.subtopic || 'Past-paper question'}</h4>
-      <p className="text-xs text-muted-foreground break-words">{active.paper.title} · Q{group.map(q => q.number).join(', ')}{active.contentPoint ? ` · ${active.contentPoint}` : ''}</p>
-    </header>
-    {context && <PracticeScenario>{context}</PracticeScenario>}
-    {figureOwner?.figure && !figureOwner.image && !figures[figureOwner.id] && <Button variant="outline" disabled={busy} onClick={() => drawFigure(figureOwner)}><Sparkles className="mr-2 h-4 w-4" />Reconstruct missing figure</Button>}
-    {verifiedSource && verifiedSource === imageSource && <figure className="space-y-3 rounded-2xl border border-border p-3 sm:p-4"><figcaption className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><ImageIcon className="h-4 w-4" />Figure for this question</figcaption>{figures[figureOwner.id] && <Badge variant="outline">AI reconstruction · not the original printed figure</Badge>}<FigureViewer key={figureOwner.id} src={verifiedSource} alt={`Figure for question ${figureOwner.number}, page ${figureOwner.page}`} /></figure>}
-    <div className="space-y-3">{group.map((q, i) => { const g = grades[q.id]; return <div key={q.id} className="space-y-1.5">
-      <PracticePartCard part={{ id: q.id, part_label: q.number, order_index: i, command_word: '', question_text: contentOf(q).prompt, marks: q.marks, model_answer: q.modelAnswer || null }}
-        answer={answers[q.id] ?? ''} maxLength={12000} disabled={busy} onAnswerChange={value => { setAnswers(a => ({ ...a, [q.id]: value })); setGrades(gs => { const next = { ...gs }; delete next[q.id]; return next; }); }}
-        result={g ? { awarded: g.awarded, max: g.maximum, status: g.awarded === g.maximum ? 'correct' : g.awarded > 0 ? 'partial' : 'incorrect', matched: g.credited, missing: g.missing, feedback: g.feedback, modelAnswer: q.modelAnswer || null, mistakes: [] } satisfies PracticePartResult : undefined} />
-      {!q.markScheme.trim() && <p className="px-1 text-xs text-muted-foreground">No matching mark scheme was found for ({q.number}), so AI marking is unavailable for this part.</p>}
-    </div>; })}</div>
-    {!graded ? <div className="space-y-2">
-      <div className="flex items-center justify-between text-[11px] text-muted-foreground"><span>{answered}/{group.length} parts answered</span><span>{totalMarks} marks total</span></div>
-      <Progress value={group.length ? answered / group.length * 100 : 0} className="h-1.5" />
-      <Button className="w-full gap-2" onClick={markGroup} disabled={busy || !group.some(q => answers[q.id]?.trim() && q.markScheme.trim() && q.marks && !grades[q.id])}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Award className="h-4 w-4" />}{busy ? 'Marking…' : 'Submit assessment'}</Button>
-    </div> : <div className="rounded-2xl border-2 border-primary/30 bg-primary/5 p-4 space-y-3">
-      <div className="flex items-center justify-between"><span className="font-heading font-bold text-primary">Overall</span><span className="font-bold text-card-foreground">{awarded}/{maximum} ({maximum ? Math.round(awarded / maximum * 100) : 0}%)</span></div>
-      <Button className="w-full gap-2" disabled={busy || index >= groups.length - 1} onClick={() => { setIndex(i => i + 1); setError(''); }}>Next question<ChevronRight className="h-4 w-4" /></Button>
-    </div>}
-    {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
-    <Accordion type="single" collapsible><AccordionItem value="scheme"><AccordionTrigger>Mark scheme & model answer</AccordionTrigger><AccordionContent className="space-y-4">{group.map(q => <div key={q.id} className="space-y-2">{group.length > 1 && <h4 className="text-sm font-semibold">({q.number})</h4>}<StudentText>{q.markScheme || 'No matched mark scheme.'}</StudentText>{q.modelAnswer && <><h5 className="text-sm font-semibold">AI model answer</h5><StudentText>{q.modelAnswer}</StudentText></>}</div>)}</AccordionContent></AccordionItem></Accordion>
-    <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={original}><ExternalLink className="mr-2 h-4 w-4" />Original PDF</Button>
-  </section>}</div>;
+      <div className="space-y-2">
+        <Label>Subtopic</Label>
+        <Select value={subtopic} onValueChange={v => { setSubtopic(v); setIndex(0); setError(''); }} disabled={busy}>
+          <SelectTrigger aria-label="Practice subtopic"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="all">All subtopics</SelectItem>{subtopics.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>
+    </div>
+    {!active
+      ? <div className="border-y py-12 text-center"><p className="font-medium">No questions in this selection yet</p><p className="mt-2 text-sm text-muted-foreground">Upload a paper pair or choose a paper from the library.</p></div>
+      : <section className="space-y-5">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card className="h-fit">
+            <CardHeader className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <CardTitle className="text-base">Question {index + 1} of {groups.length}</CardTitle>
+                <div className="flex gap-1">
+                  <Button size="icon" variant="outline" className="h-8 w-8" aria-label="Previous question" onClick={() => { setIndex(i => i - 1); setError(''); }} disabled={busy || index === 0}><ChevronLeft className="h-4 w-4" /></Button>
+                  <Button size="icon" variant="outline" className="h-8 w-8" aria-label="Next question" onClick={() => { setIndex(i => i + 1); setError(''); }} disabled={busy || index >= groups.length - 1}><ChevronRight className="h-4 w-4" /></Button>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {group.map(q => <Badge key={q.id} variant="outline">{q.number}</Badge>)}
+                <Badge variant="secondary">{totalMarks} marks</Badge>
+                <Badge variant="outline">Page {active.page}</Badge>
+              </div>
+              <div>
+                <p className="text-sm font-semibold">{active.paper.title}</p>
+                {active.topic && <p className="mt-1 text-xs text-muted-foreground">{active.topic} › {active.subtopic}</p>}
+                {active.syllabusPointCode && <code className="mt-1 block text-xs text-muted-foreground">{active.syllabusPointCode}</code>}
+                {active.contentPoint && <StudentText className="mt-2 text-xs text-muted-foreground">{active.contentPoint}</StudentText>}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {context && <PracticeScenario>{context}</PracticeScenario>}
+              {figureOwner?.figure && !figureOwner.image && !figures[figureOwner.id] && <Button variant="outline" disabled={busy} onClick={() => void drawFigure(figureOwner)}><Sparkles className="mr-2 h-4 w-4" />Reconstruct missing figure</Button>}
+              {verifiedSource && verifiedSource === imageSource && figureOwner && <figure className="space-y-3 rounded-xl border p-3">
+                <figcaption className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><ImageIcon className="h-4 w-4" />Figure for this question</figcaption>
+                {figures[figureOwner.id] && <Badge variant="outline">AI reconstruction · not the original printed figure</Badge>}
+                <FigureViewer key={figureOwner.id} src={verifiedSource} alt={`Figure for question ${figureOwner.number}, page ${figureOwner.page}`} />
+              </figure>}
+              <div className="space-y-3">
+                {group.map((q, i) => <div key={q.id} className="space-y-1.5">
+                  <PracticePartCard part={{ id: q.id, part_label: q.number, order_index: i, command_word: '', question_text: contentOf(q).prompt, marks: q.marks, model_answer: q.modelAnswer || null }}
+                    answer={answers[q.id] ?? ''} maxLength={12000} disabled={busy}
+                    onAnswerChange={value => { setAnswers(a => ({ ...a, [q.id]: value })); setGrades(gs => { const next = { ...gs }; delete next[q.id]; return next; }); }} />
+                  {!q.markScheme.trim() && <p className="px-1 text-xs text-muted-foreground">No matching mark scheme was found for ({q.number}); AI marking is unavailable for this part.</p>}
+                </div>)}
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground"><span>{answered}/{group.length} parts answered</span><span>{totalMarks} marks total</span></div>
+                <Progress value={group.length ? answered / group.length * 100 : 0} className="h-1.5" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="h-fit">
+            <CardHeader><CardTitle className="text-base">Your marks</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              {!group.some(q => grades[q.id]) && <p className="text-sm text-muted-foreground">Answer the question and submit it to see how the mark scheme scores your response.</p>}
+              {group.some(q => grades[q.id]) && <div className="flex items-center gap-3">
+                <span className="text-3xl font-semibold">{awarded}<span className="text-lg text-muted-foreground"> / {maximum}</span></span>
+                <Badge variant={awarded === maximum ? 'default' : awarded > 0 ? 'secondary' : 'destructive'}>{awarded === maximum ? 'Correct' : awarded > 0 ? 'Partially correct' : 'Review your answer'}</Badge>
+              </div>}
+              {group.map(q => {
+                const grade = grades[q.id];
+                if (!grade) return null;
+                return <div key={q.id} className="space-y-2 border-t pt-3">
+                  <div className="flex items-center justify-between text-sm font-medium"><span>Part ({q.number})</span><span>{grade.awarded}/{grade.maximum}</span></div>
+                  <StudentText className="text-sm text-muted-foreground">{grade.feedback}</StudentText>
+                  {grade.credited.length > 0 && <div><p className="text-xs font-semibold text-stat-green">Points you got</p><ul className="list-disc space-y-1 pl-5 text-sm">{grade.credited.map((point, i) => <li key={i}><StudentText inline>{point}</StudentText></li>)}</ul></div>}
+                  {grade.missing.length > 0 && <div><p className="text-xs font-semibold text-destructive">Points to add</p><ul className="list-disc space-y-1 pl-5 text-sm">{grade.missing.map((point, i) => <li key={i}><StudentText inline>{point}</StudentText></li>)}</ul></div>}
+                </div>;
+              })}
+              {graded
+                ? <div className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
+                    <p className="font-semibold text-primary">Overall · {maximum ? Math.round(awarded / maximum * 100) : 0}%</p>
+                    <Button className="w-full gap-2" disabled={busy || index >= groups.length - 1} onClick={() => { setIndex(i => i + 1); setError(''); }}>Next question<ChevronRight className="h-4 w-4" /></Button>
+                  </div>
+                : <Button onClick={() => void markGroup()} disabled={busy || !group.some(q => answers[q.id]?.trim() && q.markScheme.trim() && q.marks && !grades[q.id])} className="w-full gap-2">
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Award className="h-4 w-4" />}{busy ? 'Marking…' : 'Mark my answer'}
+                  </Button>}
+              {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+            </CardContent>
+          </Card>
+        </div>
+        <Accordion type="single" collapsible>
+          <AccordionItem value="scheme">
+            <AccordionTrigger>Mark scheme & model answer</AccordionTrigger>
+            <AccordionContent className="space-y-4">{group.map(q => <div key={q.id} className="space-y-2">
+              {group.length > 1 && <h4 className="text-sm font-semibold">({q.number})</h4>}
+              <StudentText>{q.markScheme || 'No matched mark scheme.'}</StudentText>
+              {q.modelAnswer && <><h5 className="text-sm font-semibold">AI model answer</h5><StudentText>{q.modelAnswer}</StudentText></>}
+            </div>)}</AccordionContent>
+          </AccordionItem>
+        </Accordion>
+        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => void original()}><ExternalLink className="mr-2 h-4 w-4" />Original PDF</Button>
+      </section>}
+  </div>;
 }

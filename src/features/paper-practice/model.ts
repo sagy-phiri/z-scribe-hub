@@ -1,21 +1,28 @@
 import { z } from 'zod';
 import { subjects } from '@/data/subjects';
-export const PAPER_SUBJECTS = [
-  { key: 'biology', label: 'Biology', codes: '0610 / 0180' },
-  { key: 'LGCSE Physical Science (0181)', label: 'Physical Science', codes: '0181' },
-  { key: 'mathematics', label: 'Mathematics', codes: '0580 / 0178' },
-  { key: 'geography', label: 'Geography', codes: '0183' },
-  { key: 'englishLanguage', label: 'English', codes: '0175' },
-  { key: 'agriculture', label: 'Agriculture', codes: '0179' },
-  { key: 'accounting', label: 'Accounting', codes: '0187' },
-];
+const LEGACY_CODES: Record<string, string> = {
+  biology: '0610 / 0180',
+  'LGCSE Physical Science (0181)': '0181',
+  mathematics: '0580 / 0178',
+  geography: '0183',
+  englishLanguage: '0175',
+  agriculture: '0179',
+  accounting: '0187',
+};
+export const PAPER_SUBJECTS = Object.entries(subjects)
+  .map(([key, subject]) => ({
+    key,
+    label: key === 'LGCSE Physical Science (0181)' ? 'Physical Science' : key === 'french' ? 'French' : subject.name,
+    codes: LEGACY_CODES[key] ?? subject.code,
+  }))
+  .sort((a, b) => a.label.localeCompare(b.label));
 export function taxonomy(key: string) {
   const topics = (subjects[key]?.topics ?? []).map(t => ({ topic: t.name, subtopics: t.subtopics }));
   // 0610 papers also assess biological molecules, missing from the legacy 0180 catalogue.
   if (key === 'biology') topics.push({ topic: 'Biological Molecules', subtopics: ['Chemical Elements in Biological Molecules', 'Carbohydrates, Fats & Proteins', 'Large Molecules from Smaller Molecules', 'DNA Structure'] });
   return topics;
 }
-export const CLASSIFICATION_VERSION = 2;
+export const CLASSIFICATION_VERSION = 3;
 export function validClassification(subject: string, topic: string, subtopic: string) {
   return taxonomy(subject).some(t => t.topic === topic && t.subtopics.includes(subtopic));
 }
@@ -28,7 +35,8 @@ export function moleculeClassification(subject: string, text: string) {
 }
 export const classificationSchema = z.object({ questions: z.array(z.object({
   id: z.string().max(80), topic: z.string().max(160), subtopic: z.string().max(160),
-  contentPoint: z.string().max(500).default(''), modelAnswer: z.string().max(2000).default(''),
+  contentPointCode: z.string().min(1).max(160),
+  contentPoint: z.string().max(4000), modelAnswer: z.string().max(2000).default(''),
 })).min(1).max(3) });
 export const gradeSchema = z.object({ awarded: z.number().int().min(0), maximum: z.number().int().min(1),
   credited: z.array(z.string()).max(50), missing: z.array(z.string()).max(50), feedback: z.string().max(12000) });
@@ -36,6 +44,7 @@ export type Grade = z.infer<typeof gradeSchema>;
 export interface PaperQuestion {
   id: string; number: string; text: string; page: number; marks: number;
   topic: string; subtopic: string; contentPoint: string; markScheme: string; modelAnswer: string;
+  syllabusPointCode?: string;
   image?: string; diagramUrl?: string; diagram_image_path?: string | null; figure: boolean; classified: boolean; classificationVersion?: number;
 }
 export interface Paper {
@@ -80,6 +89,10 @@ const SUBJECT_HINTS: Record<string, RegExp[]> = {
 };
 /** Picks the paper's subject from its syllabus code, falling back to subject vocabulary. */
 export function detectSubject(text: string): string {
+  const lowered = text.toLowerCase();
+  for (const subject of PAPER_SUBJECTS.slice().sort((a, b) => b.label.length - a.label.length)) {
+    if (lowered.includes(subject.label.toLowerCase())) return subject.key;
+  }
   for (const [key, [code]] of Object.entries(SUBJECT_HINTS)) if (code.test(text)) return key;
   let best = 'biology', score = 0;
   for (const [key, [, words]] of Object.entries(SUBJECT_HINTS)) { const n = text.match(words)?.length ?? 0; if (n > score) { best = key; score = n; } }
