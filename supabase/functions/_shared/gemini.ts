@@ -26,15 +26,20 @@ export const geminiAvailable = () => geminiKeys().length > 0;
 export async function geminiJson<T = any>(
   system: string,
   user: string,
-  options: { maxOutputTokens?: number } = {},
+  options: { maxOutputTokens?: number; timeoutMs?: number; maxAttempts?: number } = {},
 ): Promise<{ data: T; model: string }> {
   const keys = geminiKeys();
   if (!keys.length) throw new Error("No Gemini API key configured");
+  const maxAttempts = options.maxAttempts ?? GEMINI_MODELS.length * keys.length;
+  const timeoutMs = options.timeoutMs ?? 90_000;
+  let attempts = 0;
   let lastErr = "";
-  for (const model of GEMINI_MODELS) {
+  modelLoop: for (const model of GEMINI_MODELS) {
     for (let i = 0; i < keys.length; i++) {
+      if (attempts >= maxAttempts) break modelLoop;
+      attempts++;
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 90_000);
+      const t = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(keys[i])}`,

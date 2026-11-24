@@ -10,7 +10,7 @@ BEGIN
       'zscribe-missing-figure-generation',
       '*/15 * * * *',
       $cron$
-        SELECT extensions.http_post(
+        SELECT net.http_post(
           url := 'https://zcywcskomwhuqtmfvwmf.supabase.co/functions/v1/generate-diagram',
           headers := jsonb_build_object(
             'Content-Type', 'application/json',

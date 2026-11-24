@@ -22,7 +22,7 @@ BEGIN
     PERFORM cron.schedule(
       'zscribe-autonomous-orchestrator',
       '*/5 * * * *',
-      $cron$SELECT extensions.http_post(
+      $cron$SELECT net.http_post(
         url := 'https://zcywcskomwhuqtmfvwmf.supabase.co/functions/v1/autonomous-orchestrator',
         headers := '{"Content-Type":"application/json"}'::jsonb,
         body := '{}'::jsonb
