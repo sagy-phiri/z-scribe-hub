@@ -13,6 +13,25 @@ const classificationResultSchema = z.object({
 const schema = z.object({ action: z.enum(['probe', 'classify', 'mark']), model: z.string().regex(/^[a-zA-Z0-9._:/-]{1,100}$/).optional(), subject: z.string().max(100).optional(), questions: z.array(questionSchema).min(1).max(3).optional(), question: questionSchema.optional(), answer: z.string().trim().min(1).max(12000).optional() });
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 type SyllabusPoint = { code: string; topic: string; subtopic: string; objective: string };
+function providerFailure(error: unknown) {
+  const detail = error instanceof Error ? error.message : '';
+  if (detail.includes('No Gemini API key configured')) {
+    return { code: 'missing_key', message: 'Gemini is not configured on the server. Your paper is saved; contact support or try again later.' };
+  }
+  if (/\b(401|403)\b/.test(detail)) {
+    return { code: 'authentication', message: 'Gemini rejected the server API key or model access. Your paper is saved; contact support.' };
+  }
+  if (/\b429\b/.test(detail)) {
+    return { code: 'quota', message: 'Gemini is rate-limited or out of quota. Your paper is saved; wait a moment and retry.' };
+  }
+  if (/\b404\b/.test(detail)) {
+    return { code: 'model_unavailable', message: 'The configured Gemini model is unavailable. Your paper is saved; retry shortly.' };
+  }
+  if (/abort|timed?\s*out/i.test(detail)) {
+    return { code: 'timeout', message: 'Gemini took too long to respond. Your paper is saved; please retry.' };
+  }
+  return { code: 'provider_error', message: 'Gemini could not complete this request. Your paper is saved; retry shortly. If this continues, contact support.' };
+}
 const PHYSICAL_SCIENCE = 'LGCSE Physical Science (0181)';
 let cachedSyllabus: { subject: string; expiresAt: number; points: SyllabusPoint[] } | undefined;
 function topicLabel(topicId: string, subjectKey: string) {
@@ -100,7 +119,7 @@ Deno.serve(async req => {
         : 'Reply JSON {ok:true}. This is a connectivity and model probe.';
     const payload = b.action === 'mark' ? { question: b.question, studentAnswer: b.answer } : b.action === 'classify' ? { subject: b.subject, syllabusPoints, questions: b.questions } : { probe: true };
     const result = await geminiJson(system, JSON.stringify(payload), b.action === 'classify'
-      ? { maxOutputTokens: 2048, timeoutMs: 30_000, maxAttempts: 3 }
+      ? { maxOutputTokens: 2048, timeoutMs: 20_000, maxAttempts: 4, maxKeysPerModel: 2 }
       : {});
     let parsed = result.data;
     if (b.action === 'classify') {
@@ -131,7 +150,8 @@ Deno.serve(async req => {
     if (!parsed) return reply({ error: 'AI returned incomplete results. Your paper is still available.' }, 502);
     return reply({ result: parsed, provider: 'gemini', model: result.model });
   } catch (e) {
-    console.warn('PaperPractice provider failure', e instanceof Error ? e.name : 'unknown');
-    return reply({ error: 'Gemini could not complete this request. Check the Gemini Edge Function secrets or try again later. No fallback has been presented as AI marking.' }, 503);
+    const failure = providerFailure(e);
+    console.warn('PaperPractice provider failure', { name: e instanceof Error ? e.name : 'unknown', code: failure.code });
+    return reply({ error: failure.message }, 503);
   }
 });

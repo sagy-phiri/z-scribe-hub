@@ -11,7 +11,13 @@ const KEY_NAMES = [
   "Germini_API_KEY", "Germini_API_KEY_2", "Germini_API_KEY_3",
   "GOOGLE_API_KEY",
 ];
-export const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-3-flash-preview"];
+export const GEMINI_MODELS = [
+  "gemini-3.8-flash",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-3-flash-preview",
+];
 
 export function geminiKeys(): string[] {
   const out: string[] = [];
@@ -26,16 +32,17 @@ export const geminiAvailable = () => geminiKeys().length > 0;
 export async function geminiJson<T = any>(
   system: string,
   user: string,
-  options: { maxOutputTokens?: number; timeoutMs?: number; maxAttempts?: number } = {},
+  options: { maxOutputTokens?: number; timeoutMs?: number; maxAttempts?: number; maxKeysPerModel?: number } = {},
 ): Promise<{ data: T; model: string }> {
   const keys = geminiKeys();
   if (!keys.length) throw new Error("No Gemini API key configured");
   const maxAttempts = options.maxAttempts ?? GEMINI_MODELS.length * keys.length;
   const timeoutMs = options.timeoutMs ?? 90_000;
+  const maxKeysPerModel = Math.min(keys.length, Math.max(1, Math.floor(options.maxKeysPerModel ?? keys.length)));
   let attempts = 0;
   let lastErr = "";
   modelLoop: for (const model of GEMINI_MODELS) {
-    for (let i = 0; i < keys.length; i++) {
+    for (let i = 0; i < maxKeysPerModel; i++) {
       if (attempts >= maxAttempts) break modelLoop;
       attempts++;
       const ctrl = new AbortController();
