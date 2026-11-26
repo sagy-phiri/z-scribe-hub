@@ -15,6 +15,9 @@ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body)
 type SyllabusPoint = { code: string; topic: string; subtopic: string; objective: string };
 function providerFailure(error: unknown) {
   const detail = error instanceof Error ? error.message : '';
+  if (detail.includes('GEMINI_BILLING_REQUIRED')) {
+    return { code: 'billing_required', message: 'Gemini billing is not enabled for the project behind your API key. Enable billing for that Google Cloud project or use a key from a billing-enabled project. Your paper is saved.' };
+  }
   if (detail.includes('No Gemini API key configured')) {
     return { code: 'missing_key', message: 'Gemini is not configured on the server. Your paper is saved; contact support or try again later.' };
   }

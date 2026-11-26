@@ -41,6 +41,7 @@ export async function geminiJson<T = any>(
   const timeoutMs = options.timeoutMs ?? 90_000;
   const maxKeysPerModel = Math.min(keys.length, Math.max(1, Math.floor(options.maxKeysPerModel ?? keys.length)));
   let attempts = 0;
+  let billingRequired = false;
   let lastErr = "";
   modelLoop: for (const model of GEMINI_MODELS) {
     for (let i = 0; i < maxKeysPerModel; i++) {
@@ -70,6 +71,9 @@ export async function geminiJson<T = any>(
         if (!res.ok) {
           lastErr = `Gemini ${model} key#${i + 1}: ${res.status} ${raw.slice(0, 160)}`;
           console.warn(lastErr);
+          if (res.status === 403 && /free tier is not available for this project|set up billing to upgrade/i.test(raw)) {
+            billingRequired = true;
+          }
           if (res.status === 404) break; // model unavailable → next model
           continue; // 429/403/401/5xx → next key
         }
@@ -85,6 +89,7 @@ export async function geminiJson<T = any>(
       }
     }
   }
+  if (billingRequired) throw new Error("GEMINI_BILLING_REQUIRED");
   throw new Error(`All Gemini keys failed — ${lastErr}`);
 }
 
