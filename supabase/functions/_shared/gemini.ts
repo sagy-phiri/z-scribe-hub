@@ -3,13 +3,14 @@ import { parseJson } from "./json.ts";
 
 const KEY_NAMES = [
   "Gemini_1", "Gemini_2", "Gemini_3",
-  "Germini_1", "Germini_2", "Germini_3",
   "GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3",
+  "GOOGLE_API_KEY",
+  "Gemini_API_KEY", "Gemini_API_KEY_2", "Gemini_API_KEY_3",
+  "Germini_1", "Germini_2", "Germini_3",
   "Gemini_API_Key", "Gemini_API_Key_2", "Gemini_API_Key_3",
   "Gemini_API_KEY", "Gemini_API_KEY_2", "Gemini_API_KEY_3",
   "GERMINI_API_KEY", "GERMINI_API_KEY_2", "GERMINI_API_KEY_3",
   "Germini_API_KEY", "Germini_API_KEY_2", "Germini_API_KEY_3",
-  "GOOGLE_API_KEY",
 ];
 export const GEMINI_MODELS = [
   "gemini-3.8-flash",

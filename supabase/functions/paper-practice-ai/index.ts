@@ -119,7 +119,7 @@ Deno.serve(async req => {
         : 'Reply JSON {ok:true}. This is a connectivity and model probe.';
     const payload = b.action === 'mark' ? { question: b.question, studentAnswer: b.answer } : b.action === 'classify' ? { subject: b.subject, syllabusPoints, questions: b.questions } : { probe: true };
     const result = await geminiJson(system, JSON.stringify(payload), b.action === 'classify'
-      ? { maxOutputTokens: 2048, timeoutMs: 20_000, maxAttempts: 4, maxKeysPerModel: 2 }
+      ? { maxOutputTokens: 2048, timeoutMs: 20_000, maxAttempts: 4, maxKeysPerModel: 3 }
       : {});
     let parsed = result.data;
     if (b.action === 'classify') {
