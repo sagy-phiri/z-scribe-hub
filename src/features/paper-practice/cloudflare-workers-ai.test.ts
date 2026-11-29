@@ -23,7 +23,7 @@ it('rejects missing or invalid Cloudflare JSON responses', () => {
 
 it('uses the configured PaperPractice secrets and requested Workers AI endpoint', async () => {
   const envGet = vi.fn((name: string) => ({
-    Zscribe_paper_practice_ID: '  test-account-id  ',
+    Zscribe_paper_practice_ID: '  0123456789abcdef0123456789abcdef  ',
     Zscribe_paper_practice_API: '  test-api-token  ',
   }[name]));
   vi.stubGlobal('Deno', { env: { get: envGet } });
@@ -37,7 +37,7 @@ it('uses the configured PaperPractice secrets and requested Workers AI endpoint'
   expect(envGet).toHaveBeenNthCalledWith(2, 'Zscribe_paper_practice_API');
 
   const [url, init] = fetchMock.mock.calls[0];
-  expect(url).toBe('https://api.cloudflare.com/client/v4/accounts/test-account-id/ai/run/@cf/meta/llama-3.1-8b-instruct-fast');
+  expect(url).toBe('https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/run/@cf/meta/llama-3.1-8b-instruct');
   expect(init?.headers).toMatchObject({ Authorization: 'Bearer test-api-token' });
   expect(JSON.parse(init?.body as string)).toEqual({
     messages: [
@@ -50,10 +50,10 @@ it('uses the configured PaperPractice secrets and requested Workers AI endpoint'
   });
 });
 
-it('retries a transient primary failure once and then uses the Qwen fallback', async () => {
+it('retries a transient primary failure once and then uses the verified fallback', async () => {
   vi.useFakeTimers();
   vi.stubGlobal('Deno', {
-    env: { get: (name: string) => name.endsWith('_ID') ? 'test-account-id' : 'test-api-token' },
+    env: { get: (name: string) => name.endsWith('_ID') ? '0123456789abcdef0123456789abcdef' : 'test-api-token' },
   });
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(new Response('primary overloaded', { status: 503 }))
@@ -68,31 +68,31 @@ it('retries a transient primary failure once and then uses the Qwen fallback', a
   await vi.advanceTimersByTimeAsync(1500);
   const result = await resultPromise;
 
-  expect(result).toEqual({ data: { ok: true }, model: '@cf/qwen/qwen2.5-7b-instruct-fast' });
+  expect(result).toEqual({ data: { ok: true }, model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' });
   expect(fetchMock).toHaveBeenCalledTimes(3);
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-    'https://api.cloudflare.com/client/v4/accounts/test-account-id/ai/run/@cf/meta/llama-3.1-8b-instruct-fast',
-    'https://api.cloudflare.com/client/v4/accounts/test-account-id/ai/run/@cf/meta/llama-3.1-8b-instruct-fast',
-    'https://api.cloudflare.com/client/v4/accounts/test-account-id/ai/run/@cf/qwen/qwen2.5-7b-instruct-fast',
+    'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/run/@cf/meta/llama-3.1-8b-instruct',
+    'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/run/@cf/meta/llama-3.1-8b-instruct',
+    'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
   ]);
 });
 
 it('preserves the final Cloudflare HTTP status and response body on failure', async () => {
   vi.stubGlobal('Deno', {
-    env: { get: (name: string) => name.endsWith('_ID') ? 'test-account-id' : 'test-api-token' },
+    env: { get: (name: string) => name.endsWith('_ID') ? '0123456789abcdef0123456789abcdef' : 'test-api-token' },
   });
   vi.stubGlobal('fetch', vi.fn(async () => new Response('model unavailable', { status: 404 })));
 
   await expect(cloudflareWorkersAiJson('system prompt', 'user prompt')).rejects.toMatchObject({
     status: 404,
     responseBody: 'model unavailable',
-    model: '@cf/meta/llama-3.1-8b-instruct-fast',
+    model: '@cf/meta/llama-3.1-8b-instruct',
   } satisfies Partial<CloudflareWorkersAiError>);
 });
 
 it('extracts Cloudflare API error entries without masking the original status', async () => {
   vi.stubGlobal('Deno', {
-    env: { get: (name: string) => name.endsWith('_ID') ? 'test-account-id' : 'test-api-token' },
+    env: { get: (name: string) => name.endsWith('_ID') ? '0123456789abcdef0123456789abcdef' : 'test-api-token' },
   });
   const errors = [{ code: 10000, message: 'Invalid account ID' }];
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ errors }), { status: 403 })));
@@ -100,6 +100,18 @@ it('extracts Cloudflare API error entries without masking the original status', 
   await expect(cloudflareWorkersAiJson('system prompt', 'user prompt')).rejects.toMatchObject({
     status: 403,
     errors,
-    model: '@cf/meta/llama-3.1-8b-instruct-fast',
+    model: '@cf/meta/llama-3.1-8b-instruct',
   } satisfies Partial<CloudflareWorkersAiError>);
+});
+
+it('rejects a swapped or malformed Account ID before making a request', async () => {
+  vi.stubGlobal('Deno', {
+    env: { get: (name: string) => name.endsWith('_ID') ? 'api-token-was-put-in-account-id' : 'test-api-token' },
+  });
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+
+  await expect(cloudflareWorkersAiJson('system prompt', 'user prompt'))
+    .rejects.toThrow('Zscribe_paper_practice_ID must be your 32-character Cloudflare Account ID, not your API token');
+  expect(fetchMock).not.toHaveBeenCalled();
 });

@@ -20,6 +20,9 @@ function providerFailure(error: unknown, provider: string) {
   if (provider === 'Cloudflare Workers AI' && detail === 'CLOUDFLARE_NOT_CONFIGURED') {
     return { code: 'missing_key', message: 'Cloudflare Workers AI is not configured on the server. Your paper is saved; contact support or try again later.' };
   }
+  if (provider === 'Cloudflare Workers AI' && detail.startsWith('Zscribe_paper_practice_ID must be')) {
+    return { code: 'invalid_account_id', message: detail };
+  }
   if (provider === 'Gemini' && detail.includes('GEMINI_BILLING_REQUIRED')) {
     return { code: 'billing_required', message: 'Gemini billing is not enabled for the project behind your API key. Enable billing for that Google Cloud project or use a key from a billing-enabled project. Your paper is saved.' };
   }

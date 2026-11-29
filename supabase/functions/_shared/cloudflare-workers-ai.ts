@@ -1,7 +1,7 @@
 import { parseJson } from './json.ts';
 
-const PRIMARY_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
-const FALLBACK_MODEL = '@cf/qwen/qwen2.5-7b-instruct-fast';
+const PRIMARY_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+const FALLBACK_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
 const RETRY_DELAY_MS = 1500;
 
@@ -45,6 +45,9 @@ export async function cloudflareWorkersAiJson<T = unknown>(system: string, user:
   const apiToken = Deno.env.get('Zscribe_paper_practice_API')?.trim();
   if (!accountId || !apiToken) {
     throw new Error('CLOUDFLARE_NOT_CONFIGURED');
+  }
+  if (!/^[a-f0-9]{32}$/i.test(accountId)) {
+    throw new Error('Zscribe_paper_practice_ID must be your 32-character Cloudflare Account ID, not your API token');
   }
 
   const url = (model: string) =>
