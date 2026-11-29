@@ -3,7 +3,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { hasPasskeyHere, passkeysSupported } from "@/hooks/usePasskeys";
 
-const OPEN_PATHS = ["/", "/landing", "/auth", "/reset-password", "/setup-passkey", "/.lovable/oauth/consent"];
+const OPEN_PATHS = ["/", "/landing", "/auth", "/reset-password", "/setup-passkey"];
 const SESSION_START_KEY = "zscribe_session_started";
 const PASSKEY_SKIPPED_KEY = "zscribe_passkey_skipped:";
 const MAX_SESSION_MS = 30 * 24 * 60 * 60 * 1000;

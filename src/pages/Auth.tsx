@@ -17,16 +17,7 @@ import Seo from "@/components/Seo";
 import { signInWithPasskey, passkeysSupported, getQuickUser, forgetQuickUser, deviceUnlockKind, UNLOCK_LABEL } from "@/hooks/usePasskeys";
 import { callAuthPin } from "@/features/auth/pinAuth";
 import { getLastSignInEmail, getPreferredSignInMethod, rememberSignInEmail, clearLastSignInEmail, type PreferredSignInMethod } from "@/features/auth/signInPreference";
-
-const friendlyError = (raw: string): string => {
-  const m = raw.toLowerCase();
-  if (m.includes("invalid login") || m.includes("invalid credentials")) return "That email or password doesn't look right. Try again or reset your password.";
-  if (m.includes("email not confirmed") || m.includes("not verified") || m.includes("not confirmed")) return "Please verify your email before signing in. Check your inbox, spam, or junk folder.";
-  if (m.includes("already registered") || m.includes("user already") || m.includes("already exists")) return "An account with this email already exists. Try signing in instead.";
-  if (m.includes("password should be") || m.includes("weak")) return "Your password is too short. Use at least 6 characters.";
-  if (m.includes("rate") || m.includes("too many")) return "Too many attempts. Please wait a minute and try again.";
-  return "Something went wrong. Please try again.";
-};
+import { friendlyAuthError } from "@/features/auth/authErrors";
 
 const AuthBrand = () => (
   <div className="flex items-center gap-2.5">
@@ -186,16 +177,16 @@ const Auth = () => {
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: safeNext ? window.location.origin + safeNext : window.location.origin,
+          redirectTo: `${window.location.origin}/`,
           ...(provider === "azure" ? { scopes: "email" } : {}),
         },
       });
       if (error) {
-        toast.error(friendlyError(error.message));
+        toast.error(friendlyAuthError(error.message, provider));
         setBusy(false);
       }
     } catch (error) {
-      toast.error(friendlyError(error instanceof Error ? error.message : ""));
+      toast.error(friendlyAuthError(error instanceof Error ? error.message : "", provider));
       setBusy(false);
     }
   };
@@ -219,7 +210,7 @@ const Auth = () => {
       if (error) throw error;
       toast.success("Verification email sent. Check your inbox, spam, junk, promotions, or other folder.");
     } catch (err: any) {
-      toast.error(friendlyError(err.message || ""));
+      toast.error(friendlyAuthError(err.message || ""));
     } finally {
       setResendLoading(false);
     }
@@ -237,7 +228,7 @@ const Auth = () => {
       if (error) throw error;
       toast.success("Password reset link sent. Check your inbox or spam folder.");
     } catch (err: any) {
-      toast.error(friendlyError(err.message || ""));
+      toast.error(friendlyAuthError(err.message || ""));
     }
   };
 
@@ -264,7 +255,7 @@ const Auth = () => {
         setSignupSuccess(true);
       }
     } catch (err: any) {
-      toast.error(friendlyError(err.message || ""));
+      toast.error(friendlyAuthError(err.message || ""));
     } finally {
       setLoading(false);
     }
