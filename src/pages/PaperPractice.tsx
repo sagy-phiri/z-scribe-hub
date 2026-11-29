@@ -130,7 +130,31 @@ export default function PaperPractice() {
   const retry = async () => { if (!active) return; setBusy(true); setError(''); try { await sort(active); } catch(e) { setError(e instanceof Error ? e.message : 'Sorting failed.'); } finally { setBusy(false); setStage(''); } };
   const changeSubject = async (p: Paper, next: string) => {
     if (next === p.subject || busy) return; setBusy(true); setError('');
-    try { const reset: Paper = { ...p, subject: next, questions: p.questions.map(q => ({ ...q, classified: false, topic: 'Unsorted', subtopic: 'Unsorted', contentPoint: '', syllabusPointCode: undefined, modelAnswer: '', classificationVersion: undefined })) }; await saveLocal(reset); setSubject(next); const sorted = await sort(reset); if (sortedPointCount(sorted) === sorted.questions.length) toast.success('Subject changed and paper re-sorted'); else toast.info('Subject changed; some questions still need sorting.'); }
+    try {
+      const reset: Paper = {
+        ...p,
+        subject: next,
+        synced: false,
+        questions: p.questions.map(q => ({
+          ...q,
+          classified: false,
+          topic: 'Unsorted',
+          subtopic: 'Unsorted',
+          contentPoint: '',
+          syllabusPointCode: undefined,
+          modelAnswer: '',
+          classificationVersion: undefined,
+        })),
+      };
+      await saveLocal(reset);
+      setSubject(next);
+      const sorted = await sort(reset);
+      const updated = p.synced ? await syncPaper(sorted, p.isShared) : sorted;
+      setActive(updated);
+      await load();
+      if (sortedPointCount(updated) === updated.questions.length) toast.success('Subject changed and paper re-sorted');
+      else toast.info('Subject changed; some questions still need sorting.');
+    }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not change the subject.'); } finally { setBusy(false); setStage(''); }
   };
   const share = async (p: Paper, shared: boolean) => {

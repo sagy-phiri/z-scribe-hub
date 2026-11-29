@@ -164,8 +164,16 @@ Deno.serve(async req => {
       console.error('Cloudflare Workers AI request failed', {
         status: e.status,
         responseBody: e.responseBody,
+        errors: e.errors,
         model: e.model,
       });
+      return reply({
+        error: 'Cloudflare Workers AI request failed.',
+        status: e.status,
+        errors: e.errors,
+        responseBody: e.responseBody,
+        model: e.model,
+      }, e.status);
     }
     const failure = providerFailure(e, provider);
     console.warn('PaperPractice provider failure', { name: e instanceof Error ? e.name : 'unknown', code: failure.code });

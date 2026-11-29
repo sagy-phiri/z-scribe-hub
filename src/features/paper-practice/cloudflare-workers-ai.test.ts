@@ -23,8 +23,8 @@ it('rejects missing or invalid Cloudflare JSON responses', () => {
 
 it('uses the configured PaperPractice secrets and requested Workers AI endpoint', async () => {
   const envGet = vi.fn((name: string) => ({
-    Zscribe_paper_practice_ID: 'test-account-id',
-    Zscribe_paper_practice_API: 'test-api-token',
+    Zscribe_paper_practice_ID: '  test-account-id  ',
+    Zscribe_paper_practice_API: '  test-api-token  ',
   }[name]));
   vi.stubGlobal('Deno', { env: { get: envGet } });
   const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
@@ -41,10 +41,12 @@ it('uses the configured PaperPractice secrets and requested Workers AI endpoint'
   expect(init?.headers).toMatchObject({ Authorization: 'Bearer test-api-token' });
   expect(JSON.parse(init?.body as string)).toEqual({
     messages: [
-      { role: 'system', content: 'system prompt' },
+      {
+        role: 'system',
+        content: 'system prompt\n\nReturn valid JSON only. Do not include markdown fences or text outside the JSON object.',
+      },
       { role: 'user', content: 'user prompt' },
     ],
-    response_format: { type: 'json_object' },
   });
 });
 
@@ -84,6 +86,20 @@ it('preserves the final Cloudflare HTTP status and response body on failure', as
   await expect(cloudflareWorkersAiJson('system prompt', 'user prompt')).rejects.toMatchObject({
     status: 404,
     responseBody: 'model unavailable',
+    model: '@cf/meta/llama-3.1-8b-instruct-fast',
+  } satisfies Partial<CloudflareWorkersAiError>);
+});
+
+it('extracts Cloudflare API error entries without masking the original status', async () => {
+  vi.stubGlobal('Deno', {
+    env: { get: (name: string) => name.endsWith('_ID') ? 'test-account-id' : 'test-api-token' },
+  });
+  const errors = [{ code: 10000, message: 'Invalid account ID' }];
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ errors }), { status: 403 })));
+
+  await expect(cloudflareWorkersAiJson('system prompt', 'user prompt')).rejects.toMatchObject({
+    status: 403,
+    errors,
     model: '@cf/meta/llama-3.1-8b-instruct-fast',
   } satisfies Partial<CloudflareWorkersAiError>);
 });

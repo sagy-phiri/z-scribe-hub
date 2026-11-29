@@ -90,6 +90,7 @@ const SUBJECT_HINTS: Record<string, RegExp[]> = {
 /** Picks the paper's subject from its syllabus code, falling back to subject vocabulary. */
 export function detectSubject(text: string): string {
   const lowered = text.toLowerCase();
+  if (/(?<!\d)0652(?!\d)|\bphysical\s+science\b/i.test(text)) return 'LGCSE Physical Science (0181)';
   for (const subject of PAPER_SUBJECTS.slice().sort((a, b) => b.label.length - a.label.length)) {
     if (lowered.includes(subject.label.toLowerCase())) return subject.key;
   }

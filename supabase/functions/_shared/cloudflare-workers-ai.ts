@@ -6,6 +6,8 @@ const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
 const RETRY_DELAY_MS = 1500;
 
 export class CloudflareWorkersAiError extends Error {
+  readonly errors: unknown[];
+
   constructor(
     readonly status: number,
     readonly responseBody: string,
@@ -13,6 +15,8 @@ export class CloudflareWorkersAiError extends Error {
   ) {
     super(`Cloudflare Workers AI ${model} returned HTTP ${status}: ${responseBody}`);
     this.name = 'CloudflareWorkersAiError';
+    const body = parseJson<{ errors?: unknown }>(responseBody);
+    this.errors = Array.isArray(body?.errors) ? body.errors : [];
   }
 }
 
@@ -37,8 +41,8 @@ export function parseCloudflareResponse<T>(payload: unknown): T {
 }
 
 export async function cloudflareWorkersAiJson<T = unknown>(system: string, user: string) {
-  const accountId = Deno.env.get('Zscribe_paper_practice_ID');
-  const apiToken = Deno.env.get('Zscribe_paper_practice_API');
+  const accountId = Deno.env.get('Zscribe_paper_practice_ID')?.trim();
+  const apiToken = Deno.env.get('Zscribe_paper_practice_API')?.trim();
   if (!accountId || !apiToken) {
     throw new Error('CLOUDFLARE_NOT_CONFIGURED');
   }
@@ -54,10 +58,12 @@ export async function cloudflareWorkersAiJson<T = unknown>(system: string, user:
       },
       body: JSON.stringify({
         messages: [
-          { role: 'system', content: system },
+          {
+            role: 'system',
+            content: `${system}\n\nReturn valid JSON only. Do not include markdown fences or text outside the JSON object.`,
+          },
           { role: 'user', content: user },
         ],
-        response_format: { type: 'json_object' },
       }),
     });
 

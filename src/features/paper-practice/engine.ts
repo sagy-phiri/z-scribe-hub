@@ -9,7 +9,12 @@ export async function runEngine(action: 'classify' | 'mark', subject: string, qu
   if (error) {
     if (error.context instanceof Response) {
       const body = await error.context.json().catch(() => null);
-      if (typeof body?.error === 'string') throw new Error(body.error);
+      if (typeof body?.error === 'string') {
+        const status = Number.isInteger(body.status) ? body.status : error.context.status;
+        const cloudflareErrors = Array.isArray(body.errors) ? JSON.stringify(body.errors) : '';
+        const detail = cloudflareErrors || (typeof body.responseBody === 'string' ? body.responseBody : '');
+        throw new Error(`${body.error} (HTTP ${status})${body.model ? ` · ${body.model}` : ''}${detail ? `: ${detail}` : ''}`);
+      }
       if (error.context.status === 546 || body?.code === 'WORKER_RESOURCE_LIMIT') {
         throw new Error('Cloudflare Workers AI temporarily ran out of resources. Your paper and answers are saved; retry sorting shortly.');
       }
