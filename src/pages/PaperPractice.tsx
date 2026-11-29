@@ -58,7 +58,7 @@ export default function PaperPractice() {
     setSortTotal(total); setSortProcessed(processed); setSortCount(processed);
     setPercent(total ? Math.round(processed / total * 100) : 0);
     setStage(processed === total ? 'All questions are already sorted.' : 'Preparing classification…');
-    setSortActivity('Gemini is preparing to match question parts with stored syllabus objectives.');
+    setSortActivity('Cloudflare Workers AI is preparing to match question parts with stored syllabus objectives.');
     setSortOutput('');
     for (let i = 0; i < paper.questions.length; i += 3) {
       if (stop.current) break;
@@ -69,8 +69,8 @@ export default function PaperPractice() {
       for (let attempt = 0; attempt < 2 && !result; attempt++) {
         setStage(`${attempt ? 'Retrying' : 'Sorting'} question parts ${partNames} · batch ${Math.floor(i / 3) + 1} of ${Math.ceil(paper.questions.length / 3)}`);
         setSortActivity(attempt
-          ? 'Gemini returned an incomplete result. Retrying this batch once.'
-          : 'Gemini is matching each part to a stored syllabus objective.');
+          ? 'Cloudflare Workers AI returned an incomplete result. Retrying this batch once.'
+          : 'Cloudflare Workers AI is matching each part to a stored syllabus objective.');
         try {
           const parsed = classificationSchema.safeParse(await runEngine('classify', paper.subject, batch));
           const expectedIds = new Set(batch.map(q => q.id));
@@ -81,9 +81,9 @@ export default function PaperPractice() {
           const hasSyllabusPoints = parsed.success && parsed.data.questions.every(r =>
             !!r.contentPointCode.trim() && !!r.topic.trim() && !!r.subtopic.trim() && !!r.contentPoint.trim());
           if (parsed.success && hasExactIds && hasSyllabusPoints) result = parsed.data;
-          else lastError = 'Gemini returned an incomplete result or a point outside the stored syllabus.';
+          else lastError = 'Cloudflare Workers AI returned an incomplete result or a point outside the stored syllabus.';
         } catch (e) {
-          lastError = e instanceof Error ? e.message : 'Gemini could not classify this batch.';
+          lastError = e instanceof Error ? e.message : 'Cloudflare Workers AI could not classify this batch.';
           if (lastError.includes('temporarily ran out of resources')) break;
         }
       }
@@ -94,7 +94,7 @@ export default function PaperPractice() {
         failures.push(...batch.map(q => q.number));
         lastFailure = lastError;
         setSortActivity(lastError);
-        setSortOutput(`Gemini could not classify question parts ${partNames}. Their extracted text and mark schemes are unchanged.`);
+        setSortOutput(`Cloudflare Workers AI could not classify question parts ${partNames}. Their extracted text and mark schemes are unchanged.`);
         console.warn('PaperPractice classification batch skipped', lastError);
         continue;
       }
@@ -104,14 +104,14 @@ export default function PaperPractice() {
         return { ...q, topic: r.topic, subtopic: r.subtopic, syllabusPointCode: r.contentPointCode, contentPoint: r.contentPoint, modelAnswer: q.markScheme ? r.modelAnswer : '', classified: true, classificationVersion: CLASSIFICATION_VERSION };
       }) };
       setSortCount(current.questions.filter(isSorted).length);
-      setSortOutput(`Gemini matched ${result.questions.map(r => {
+      setSortOutput(`Cloudflare Workers AI matched ${result.questions.map(r => {
         const q = batch.find(question => question.id === r.id);
         const objective = r.contentPoint.length > 180 ? `${r.contentPoint.slice(0, 177)}…` : r.contentPoint;
         return `${q?.number ?? r.id}: ${r.topic} › ${r.subtopic} · ${r.contentPointCode}${objective ? ` — ${objective}` : ''}`;
       }).join(' · ')}`);
       await saveLocal(current); setActive(current);
     }
-    if (failures.length) setError(`Gemini could not classify question parts ${failures.join(', ')}. ${lastFailure} Your paper is saved; select Retry sorting to try again.`);
+    if (failures.length) setError(`Cloudflare Workers AI could not classify question parts ${failures.join(', ')}. ${lastFailure} Your paper is saved; select Retry sorting to try again.`);
     setSortActivity(stop.current ? 'Sorting stopped after the current batch.' : 'Sorting pass complete. Review any unsorted questions and retry if needed.');
     await load(); return current;
   };
@@ -180,7 +180,7 @@ export default function PaperPractice() {
     <div className="flex items-center justify-between gap-3"><p className="flex items-center gap-2 text-foreground">{busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" /> : <Sparkles className="h-4 w-4 shrink-0 text-primary" />}{busy ? stage : sortActivity}</p><span className="shrink-0 font-semibold text-primary">{percent}%</span></div>
     <Progress value={percent} /><p className="text-xs text-muted-foreground">{sortProcessed} / {sortTotal} question parts processed · {sortCount} sorted</p>
     {busy && <p className="text-xs text-foreground">{sortActivity}</p>}
-    {sortOutput && <p className="text-xs leading-relaxed text-muted-foreground"><span className="font-semibold text-foreground">Gemini’s latest result: </span>{sortOutput}</p>}
+    {sortOutput && <p className="text-xs leading-relaxed text-muted-foreground"><span className="font-semibold text-foreground">Latest classification: </span>{sortOutput}</p>}
   </div>}
   <TabsContent value="upload" className="space-y-5 pt-3">
     <Card className="bg-card/80 backdrop-blur-xl">
