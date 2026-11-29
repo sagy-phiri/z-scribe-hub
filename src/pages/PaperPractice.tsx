@@ -23,7 +23,8 @@ import { cloudPapers, listLocal, saveLocal, syncPaper, removePaper } from '@/fea
 import { runEngine } from '@/features/paper-practice/engine';
 import { supabase } from '@/integrations/supabase/client';
 import PracticeView from '@/features/paper-practice/PracticeView';
-const CLASSIFICATION_BATCH_SIZE = 5;
+const CLASSIFICATION_BATCH_SIZE = 4;
+const CLASSIFICATION_REQUEST_INTERVAL_MS = 3500;
 const sortedPointCount = (paper: Paper) => paper.questions.filter(q =>
   q.classified && q.classificationVersion === CLASSIFICATION_VERSION && !!q.syllabusPointCode).length;
 export default function PaperPractice() {
@@ -61,28 +62,56 @@ export default function PaperPractice() {
     setStage(processed === total ? 'All questions are already sorted.' : 'Preparing classification…');
     setSortActivity('Cloudflare Workers AI is preparing to match question parts with stored syllabus objectives.');
     setSortOutput('');
+    let lastClassificationResponseAt = 0;
     for (let i = 0; i < paper.questions.length; i += CLASSIFICATION_BATCH_SIZE) {
       if (stop.current) break;
       const batch = paper.questions.slice(i, i + CLASSIFICATION_BATCH_SIZE).filter(q => !isSorted(q)); if (!batch.length) continue;
-      const partNames = batch.map(q => q.number).join(', ');
-      let result: ReturnType<typeof classificationSchema.parse> | undefined;
+      let pending = batch;
       let lastError = '';
-      for (let attempt = 0; attempt < 2 && !result; attempt++) {
+      for (let attempt = 0; attempt < 2 && pending.length; attempt++) {
+        const partNames = pending.map(q => q.number).join(', ');
         setStage(`${attempt ? 'Retrying' : 'Sorting'} question parts ${partNames} · batch ${Math.floor(i / CLASSIFICATION_BATCH_SIZE) + 1} of ${Math.ceil(paper.questions.length / CLASSIFICATION_BATCH_SIZE)}`);
         setSortActivity(attempt
-          ? 'Cloudflare Workers AI returned an incomplete result. Retrying this batch once.'
+          ? 'Cloudflare Workers AI returned an incomplete result. Retrying unresolved parts once.'
           : 'Cloudflare Workers AI is matching each part to a stored syllabus objective.');
         try {
-          const parsed = classificationSchema.safeParse(await runEngine('classify', paper.subject, batch));
-          const expectedIds = new Set(batch.map(q => q.id));
-          const actualIds = parsed.success ? parsed.data.questions.map(q => q.id) : [];
-          const hasExactIds = parsed.success && actualIds.length === expectedIds.size
-            && new Set(actualIds).size === actualIds.length
-            && actualIds.every(id => expectedIds.has(id));
-          const hasSyllabusPoints = parsed.success && parsed.data.questions.every(r =>
-            !!r.contentPointCode.trim() && !!r.topic.trim() && !!r.subtopic.trim() && !!r.contentPoint.trim());
-          if (parsed.success && hasExactIds && hasSyllabusPoints) result = parsed.data;
-          else lastError = 'Cloudflare Workers AI returned an incomplete result or a point outside the stored syllabus.';
+          const waitMs = Math.max(0, CLASSIFICATION_REQUEST_INTERVAL_MS - (Date.now() - lastClassificationResponseAt));
+          if (lastClassificationResponseAt && waitMs) await new Promise(resolve => window.setTimeout(resolve, waitMs));
+          if (stop.current) break;
+          let parsed: ReturnType<typeof classificationSchema.safeParse>;
+          try {
+            parsed = classificationSchema.safeParse(await runEngine('classify', paper.subject, pending));
+          } finally {
+            lastClassificationResponseAt = Date.now();
+          }
+          const expectedIds = new Set(pending.map(q => q.id));
+          const validRows = parsed.success
+            ? parsed.data.questions.filter((row, index, rows) =>
+              expectedIds.has(row.id)
+              && rows.findIndex(candidate => candidate.id === row.id) === index
+              && !!row.contentPointCode.trim() && !!row.topic.trim() && !!row.subtopic.trim() && !!row.contentPoint.trim())
+            : [];
+          if (!validRows.length) {
+            lastError = 'Cloudflare Workers AI returned no valid classifications or a point outside the stored syllabus.';
+            continue;
+          }
+          const classifiedIds = new Set(validRows.map(row => row.id));
+          const results = { questions: validRows };
+          current = { ...current, synced: false, questions: current.questions.map(q => {
+            const r = results.questions.find(r => r.id === q.id); if (!r || !batch.some(b => b.id === q.id)) return q;
+            // Keep printed question/scheme/marks as source evidence; the AI may only add classification and a labelled model answer.
+            return { ...q, topic: r.topic, subtopic: r.subtopic, syllabusPointCode: r.contentPointCode, contentPoint: r.contentPoint, modelAnswer: q.markScheme ? r.modelAnswer : '', classified: true, classificationVersion: CLASSIFICATION_VERSION };
+          }) };
+          setSortCount(current.questions.filter(isSorted).length);
+          setSortOutput(`Cloudflare Workers AI matched ${results.questions.map(r => {
+            const q = batch.find(question => question.id === r.id);
+            const objective = r.contentPoint.length > 180 ? `${r.contentPoint.slice(0, 177)}…` : r.contentPoint;
+            return `${q?.number ?? r.id}: ${r.topic} › ${r.subtopic} · ${r.contentPointCode}${objective ? ` — ${objective}` : ''}`;
+          }).join(' · ')}`);
+          await saveLocal(current); setActive(current);
+          pending = pending.filter(q => !classifiedIds.has(q.id));
+          if (!pending.length) break;
+          lastError = 'Cloudflare Workers AI returned an incomplete result. Retrying unresolved parts once.';
         } catch (e) {
           lastError = e instanceof Error ? e.message : 'Cloudflare Workers AI could not classify this batch.';
           if (lastError.includes('temporarily ran out of resources')) break;
@@ -91,26 +120,13 @@ export default function PaperPractice() {
       processed += batch.length;
       setSortProcessed(processed);
       setPercent(total ? Math.round(processed / total * 100) : 0);
-      if (!result) {
-        failures.push(...batch.map(q => q.number));
+      if (pending.length && !stop.current) {
+        failures.push(...pending.map(q => q.number));
         lastFailure = lastError;
         setSortActivity(lastError);
-        setSortOutput(`Cloudflare Workers AI could not classify question parts ${partNames}. Their extracted text and mark schemes are unchanged.`);
+        setSortOutput(`Cloudflare Workers AI could not classify question parts ${pending.map(q => q.number).join(', ')}. Their extracted text and mark schemes are unchanged.`);
         console.warn('PaperPractice classification batch skipped', lastError);
-        continue;
       }
-      current = { ...current, synced: false, questions: current.questions.map(q => {
-        const r = result.questions.find(r => r.id === q.id); if (!r || !batch.some(b => b.id === q.id)) return q;
-        // Keep printed question/scheme/marks as source evidence; the AI may only add classification and a labelled model answer.
-        return { ...q, topic: r.topic, subtopic: r.subtopic, syllabusPointCode: r.contentPointCode, contentPoint: r.contentPoint, modelAnswer: q.markScheme ? r.modelAnswer : '', classified: true, classificationVersion: CLASSIFICATION_VERSION };
-      }) };
-      setSortCount(current.questions.filter(isSorted).length);
-      setSortOutput(`Cloudflare Workers AI matched ${result.questions.map(r => {
-        const q = batch.find(question => question.id === r.id);
-        const objective = r.contentPoint.length > 180 ? `${r.contentPoint.slice(0, 177)}…` : r.contentPoint;
-        return `${q?.number ?? r.id}: ${r.topic} › ${r.subtopic} · ${r.contentPointCode}${objective ? ` — ${objective}` : ''}`;
-      }).join(' · ')}`);
-      await saveLocal(current); setActive(current);
     }
     if (failures.length) setError(`Cloudflare Workers AI could not classify question parts ${failures.join(', ')}. ${lastFailure} Your paper is saved; select Retry sorting to try again.`);
     setSortActivity(stop.current ? 'Sorting stopped after the current batch.' : 'Sorting pass complete. Review any unsorted questions and retry if needed.');

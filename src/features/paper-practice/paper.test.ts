@@ -39,19 +39,19 @@ describe('PaperPractice rules', () => {
     expect(classificationSchema.safeParse({ questions: [] }).success).toBe(false);
     expect(gradeSchema.safeParse({ awarded: -1, maximum: 2, credited: [], missing: [], feedback: '' }).success).toBe(false);
   });
-  it('accepts classification batches of up to five question parts', () => {
+  it('accepts classification batches of up to four question parts', () => {
     const makeQuestion = (id: string) => ({
       id, topic: 'Cells', subtopic: 'Cell structure', contentPointCode: 'biology.cells.1',
       contentPoint: 'Identify cell structures',
     });
     expect(classificationSchema.safeParse({
-      questions: Array.from({ length: 5 }, (_, index) => makeQuestion(String(index))),
+      questions: Array.from({ length: 4 }, (_, index) => makeQuestion(String(index))),
     }).success).toBe(true);
     expect(classificationSchema.safeParse({
-      questions: Array.from({ length: 6 }, (_, index) => makeQuestion(String(index))),
+      questions: Array.from({ length: 5 }, (_, index) => makeQuestion(String(index))),
     }).success).toBe(false);
   });
-  it('limits each classification question and mark scheme to 800 characters', () => {
+  it('limits each classification question and mark scheme to 500 characters', () => {
     const compact = compactQuestionForClassification({
       id: 'q1',
       number: '1(a)',
@@ -66,7 +66,7 @@ describe('PaperPractice rules', () => {
       figure: false,
       classified: false,
     });
-    expect(compact.text).toHaveLength(800);
-    expect(compact.markScheme).toHaveLength(800);
+    expect(compact.text).toHaveLength(500);
+    expect(compact.markScheme).toHaveLength(500);
   });
 });

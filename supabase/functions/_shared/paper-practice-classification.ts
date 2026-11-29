@@ -1,10 +1,10 @@
 type SyllabusPoint = { code: string; topic: string; subtopic: string; objective: string };
 type QuestionEvidence = { text: string; markScheme: string };
 
-export const MAX_COMPACT_SYLLABUS_CHARS = 12000;
+export const MAX_COMPACT_SYLLABUS_CHARS = 1500;
 
 export function compactQuestionText(value: string) {
-  return value.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 800);
+  return value.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
 }
 
 export function compactSyllabusPoints(points: SyllabusPoint[], questions: QuestionEvidence[]) {

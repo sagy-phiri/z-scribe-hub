@@ -26,7 +26,7 @@ it('sends only bounded compact syllabus code/title pairs, prioritizing relevant 
   expect(compact.every(point => /^[^:]+: /.test(point))).toBe(true);
 });
 
-it('normalizes and truncates each question evidence field to 800 characters', () => {
-  expect(compactQuestionText(`Question\u0000 ${'x'.repeat(1000)}`)).toHaveLength(800);
+it('normalizes and truncates question evidence to 500 characters', () => {
+  expect(compactQuestionText(`Question\u0000 ${'x'.repeat(1000)}`)).toHaveLength(500);
   expect(compactQuestionText('Part one\n\nPart two')).toBe('Part one Part two');
 });

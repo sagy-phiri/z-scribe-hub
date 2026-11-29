@@ -5,9 +5,9 @@ import { cleanQuestionText } from './presentation';
 export function compactQuestionForClassification(question: PaperQuestion) {
   return {
     id: question.id,
-    text: cleanQuestionText(question.text).slice(0, 800),
+    text: cleanQuestionText(question.text).slice(0, 500),
     marks: question.marks,
-    markScheme: question.markScheme.slice(0, 800),
+    markScheme: question.markScheme.slice(0, 500),
   };
 }
 

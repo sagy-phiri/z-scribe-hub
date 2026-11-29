@@ -6,15 +6,13 @@ import { CloudflareAndGroqError } from '../_shared/cloudflare-workers-ai.ts';
 import { cloudflareQuestionJson } from '../_shared/question-provider.ts';
 import { compactQuestionText, compactSyllabusPoints } from '../_shared/paper-practice-classification.ts';
 const questionSchema = z.object({ id: z.string().max(80), text: z.string().max(24000), marks: z.number().int().min(0).max(200), markScheme: z.string().max(18000), modelAnswer: z.string().max(8000).optional() });
-const classificationQuestionSchema = z.object({ id: z.string().max(80), text: z.string().max(800), marks: z.number().int().min(0).max(200), markScheme: z.string().max(800) });
-const classificationResultSchema = z.object({
-  questions: z.array(z.object({
-    id: z.string().max(80),
-    contentPointCode: z.string().min(1).max(160),
-    modelAnswer: z.string().max(2000).default(''),
-  })).min(1).max(5),
+const classificationQuestionSchema = z.object({ id: z.string().max(80), text: z.string().max(500), marks: z.number().int().min(0).max(200), markScheme: z.string().max(500) });
+const classificationQuestionResultSchema = z.object({
+  id: z.string().max(80),
+  contentPointCode: z.string().min(1).max(160),
+  modelAnswer: z.string().max(2000).default(''),
 });
-const schema = z.object({ action: z.enum(['probe', 'classify', 'mark']), model: z.string().regex(/^[a-zA-Z0-9._:/-]{1,100}$/).optional(), subject: z.string().max(100).optional(), questions: z.array(classificationQuestionSchema).min(1).max(5).optional(), question: questionSchema.optional(), answer: z.string().trim().min(1).max(12000).optional() });
+const schema = z.object({ action: z.enum(['probe', 'classify', 'mark']), model: z.string().regex(/^[a-zA-Z0-9._:/-]{1,100}$/).optional(), subject: z.string().max(100).optional(), questions: z.array(classificationQuestionSchema).min(1).max(4).optional(), question: questionSchema.optional(), answer: z.string().trim().min(1).max(12000).optional() });
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 type SyllabusPoint = { code: string; topic: string; subtopic: string; objective: string };
 function providerFailure(error: unknown, provider: string) {
@@ -154,18 +152,25 @@ Deno.serve(async req => {
       : b.action === 'classify' ? 'cloudflare-workers-ai' : 'gemini';
     let parsed = result.data;
     if (b.action === 'classify') {
-      const validated = classificationResultSchema.safeParse(parsed);
       const expectedIds = new Set(b.questions!.map(question => question.id));
-      const actualIds = validated.success ? validated.data.questions.map(question => question.id) : [];
       const pointCodes = new Set(syllabusPoints.map(point => point.code));
-      if (!validated.success || actualIds.length !== expectedIds.size
-        || new Set(actualIds).size !== actualIds.length || actualIds.some(id => !expectedIds.has(id))
-        || validated.data.questions.some(question => !pointCodes.has(question.contentPointCode))) {
-        return reply({ error: `${resultProvider} returned incomplete classifications. Your extracted paper is still saved; retry sorting.` }, 502);
+      const returnedQuestions = parsed && typeof parsed === 'object' && 'questions' in parsed && Array.isArray(parsed.questions)
+        ? parsed.questions
+        : [];
+      const seenIds = new Set<string>();
+      const validQuestions = returnedQuestions.flatMap(question => {
+        const validated = classificationQuestionResultSchema.safeParse(question);
+        if (!validated.success || !expectedIds.has(validated.data.id)
+          || seenIds.has(validated.data.id) || !pointCodes.has(validated.data.contentPointCode)) return [];
+        seenIds.add(validated.data.id);
+        return [validated.data];
+      });
+      if (!validQuestions.length) {
+        return reply({ error: `${resultProvider} returned no valid classifications. Your extracted paper is still saved; retry sorting.` }, 502);
       }
       const pointByCode = new Map(syllabusPoints.map(point => [point.code, point]));
       parsed = {
-        questions: validated.data.questions.map(question => {
+        questions: validQuestions.map(question => {
           const point = pointByCode.get(question.contentPointCode)!;
           return {
             id: question.id,

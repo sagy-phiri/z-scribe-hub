@@ -1,7 +1,9 @@
 import { parseJson } from './json.ts';
 
 const PRIMARY_MODEL = '@cf/meta/llama-3.1-8b-instruct';
-const GROQ_MODELS = ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'];
+const GROQ_MODELS = ['qwen/qwen3.8-27b', 'openai/gpt-oss-20b', 'openai/gpt-oss-120b'];
+const MAX_RETRY_AFTER_SECONDS = 12;
+const RETRY_AFTER_PADDING_MS = 500;
 
 export class CloudflareWorkersAiError extends Error {
   readonly errors: unknown[];
@@ -34,12 +36,67 @@ class GroqApiError extends Error {
     readonly model: string,
     readonly status: number | undefined,
     readonly responseBody: string,
+    readonly retryAfter?: string | null,
   ) {
     super(`Groq ${model}${status ? ` returned HTTP ${status}` : ' request failed'}: ${responseBody}`);
     this.name = 'GroqApiError';
     const body = parseJson<{ errors?: unknown }>(responseBody);
     this.errors = Array.isArray(body?.errors) ? body.errors : [];
   }
+}
+
+function parseModelJson<T>(text: string): T | null {
+  const parsed = parseJson<T>(text);
+  if (parsed !== null) return parsed;
+
+  const questionKey = text.indexOf('"questions"');
+  const arrayStart = questionKey >= 0 ? text.indexOf('[', questionKey) : -1;
+  if (arrayStart < 0) return null;
+
+  const questions: unknown[] = [];
+  let objectDepth = 0;
+  let objectStart = -1;
+  let inString = false;
+  let escaped = false;
+  for (let i = arrayStart + 1; i < text.length; i++) {
+    const char = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+    } else if (char === '{') {
+      if (objectDepth === 0) objectStart = i;
+      objectDepth++;
+    } else if (char === '}' && objectDepth > 0) {
+      objectDepth--;
+      if (objectDepth === 0 && objectStart >= 0) {
+        const question = parseJson(text.slice(objectStart, i + 1));
+        if (question && typeof question === 'object' && !Array.isArray(question)) questions.push(question);
+        objectStart = -1;
+      }
+    } else if (char === ']' && objectDepth === 0) {
+      break;
+    }
+  }
+  return questions.length ? ({ questions } as T) : null;
+}
+
+function retryDelayMs(error: GroqApiError) {
+  const header = error.retryAfter?.trim();
+  let seconds = header ? Number(header) : Number.NaN;
+  if (!Number.isFinite(seconds) && header) {
+    const retryAt = Date.parse(header);
+    if (Number.isFinite(retryAt)) seconds = Math.max(0, (retryAt - Date.now()) / 1000);
+  }
+  if (!Number.isFinite(seconds)) {
+    const bodyDelay = error.responseBody.match(/Please try again in\s+([\d.]+)\s*s/i);
+    seconds = bodyDelay ? Number(bodyDelay[1]) : 1.5;
+  }
+  return Math.min(MAX_RETRY_AFTER_SECONDS, Math.max(0, seconds)) * 1000 + RETRY_AFTER_PADDING_MS;
 }
 
 export class CloudflareAndGroqError extends Error {
@@ -92,7 +149,7 @@ export function parseCloudflareResponse<T>(payload: unknown): T {
     throw new Error('Cloudflare Workers AI returned an empty response.');
   }
 
-  const parsed = parseJson<T>(response);
+  const parsed = parseModelJson<T>(response);
   if (parsed === null) {
     throw new Error('Cloudflare Workers AI returned invalid JSON.');
   }
@@ -125,7 +182,8 @@ export async function cloudflareWorkersAiJson<T = unknown>(system: string, user:
             },
             { role: 'user', content: user },
           ],
-          max_tokens: 1500,
+          max_tokens: 2500,
+          temperature: 0.1,
         }),
       },
     );
@@ -157,50 +215,60 @@ export async function cloudflareWorkersAiJson<T = unknown>(system: string, user:
 
   const groqErrors: GroqApiError[] = [];
   for (const model of GROQ_MODELS) {
-    try {
-      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+    let retriedRateLimit = false;
+    while (true) {
+      try {
+        const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model,
+            messages: [
+              {
+                role: 'system',
+                content: `${system}\n\nReturn valid JSON only. Do not include markdown fences or text outside the JSON object.`,
+              },
+              { role: 'user', content: user },
+            ],
+            max_tokens: 2500,
+            temperature: 0.1,
+          }),
+        });
+
+        if (!response.ok) {
+          throw new GroqApiError(model, response.status, await response.text(), response.headers.get('retry-after'));
+        }
+
+        const body = await response.json();
+        const content = body?.choices?.[0]?.message?.content;
+        if (typeof content !== 'string') {
+          throw new GroqApiError(model, undefined, 'Groq response did not contain choices[0].message.content');
+        }
+        const data = parseModelJson<T>(content);
+        if (data === null) {
+          throw new GroqApiError(model, undefined, 'Groq response content was not valid JSON');
+        }
+        return { data, model, provider: 'groq' };
+      } catch (error) {
+        const failure = error instanceof GroqApiError
+          ? error
+          : new GroqApiError(model, undefined, error instanceof Error ? error.message : String(error));
+        groqErrors.push(failure);
+        console.warn('Groq fallback model failed', {
           model,
-          messages: [
-            {
-              role: 'system',
-              content: `${system}\n\nReturn valid JSON only. Do not include markdown fences or text outside the JSON object.`,
-            },
-            { role: 'user', content: user },
-          ],
-          max_tokens: 1500,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new GroqApiError(model, response.status, await response.text());
+          status: failure.status,
+          responseBody: failure.responseBody,
+        });
+        if (failure.status === 429 && !retriedRateLimit) {
+          retriedRateLimit = true;
+          await new Promise(resolve => setTimeout(resolve, retryDelayMs(failure)));
+          continue;
+        }
+        break;
       }
-
-      const body = await response.json();
-      const content = body?.choices?.[0]?.message?.content;
-      if (typeof content !== 'string') {
-        throw new GroqApiError(model, undefined, 'Groq response did not contain choices[0].message.content');
-      }
-      const data = parseJson<T>(content);
-      if (data === null) {
-        throw new GroqApiError(model, undefined, 'Groq response content was not valid JSON');
-      }
-      return { data, model, provider: 'groq' };
-    } catch (error) {
-      const failure = error instanceof GroqApiError
-        ? error
-        : new GroqApiError(model, undefined, error instanceof Error ? error.message : String(error));
-      groqErrors.push(failure);
-      console.warn('Groq fallback model failed', {
-        model,
-        status: failure.status,
-        responseBody: failure.responseBody,
-      });
     }
   }
 
