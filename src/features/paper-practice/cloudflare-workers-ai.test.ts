@@ -47,6 +47,7 @@ it('uses the configured PaperPractice secrets and requested Workers AI endpoint'
       },
       { role: 'user', content: 'user prompt' },
     ],
+    max_tokens: 1500,
   });
 });
 
@@ -75,6 +76,9 @@ it('retries a transient primary failure once and then uses the verified fallback
     'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/run/@cf/meta/llama-3.1-8b-instruct',
     'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
   ]);
+  for (const [, init] of fetchMock.mock.calls) {
+    expect(JSON.parse(init?.body as string).max_tokens).toBe(1500);
+  }
 });
 
 it('preserves the final Cloudflare HTTP status and response body on failure', async () => {

@@ -1,8 +1,26 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { PaperQuestion } from './model';
 import { cleanQuestionText } from './presentation';
+
+export function compactQuestionForClassification(question: PaperQuestion) {
+  return {
+    id: question.id,
+    text: cleanQuestionText(question.text).slice(0, 800),
+    marks: question.marks,
+    markScheme: question.markScheme.slice(0, 800),
+  };
+}
+
 export async function runEngine(action: 'classify' | 'mark', subject: string, questions: PaperQuestion[], answer = ''): Promise<unknown> {
-  const compact = questions.map(q => ({ id: q.id, text: cleanQuestionText(q.text), marks: q.marks, markScheme: q.markScheme, modelAnswer: q.modelAnswer }));
+  const compact = action === 'classify'
+    ? questions.map(compactQuestionForClassification)
+    : questions.map(q => ({
+      id: q.id,
+      text: cleanQuestionText(q.text),
+      marks: q.marks,
+      markScheme: q.markScheme,
+      modelAnswer: q.modelAnswer,
+    }));
   const { data, error } = await supabase.functions.invoke('paper-practice-ai', { body: { action, subject,
     questions: action === 'classify' ? compact : undefined,
     question: action === 'mark' ? compact[0] : undefined, answer: action === 'mark' ? answer : undefined } });

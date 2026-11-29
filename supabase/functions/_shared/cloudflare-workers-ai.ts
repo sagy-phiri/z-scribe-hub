@@ -67,6 +67,7 @@ export async function cloudflareWorkersAiJson<T = unknown>(system: string, user:
           },
           { role: 'user', content: user },
         ],
+        max_tokens: 1500,
       }),
     });
 

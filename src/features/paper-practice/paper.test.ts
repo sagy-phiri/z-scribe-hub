@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { PAPER_SUBJECTS, salvageJson, classificationSchema, gradeSchema, taxonomy, detectSubject } from './model';
 import { subjects as appSubjects } from '@/data/subjects';
 import { segmentLines } from './pdf';
+import { compactQuestionForClassification } from './engine';
 describe('PaperPractice rules', () => {
   it('keeps the existing syllabus codes and exposes every app subject', () => {
     const subjectCodes = new Map(PAPER_SUBJECTS.map(s => [s.key, s.codes]));
@@ -38,7 +39,7 @@ describe('PaperPractice rules', () => {
     expect(classificationSchema.safeParse({ questions: [] }).success).toBe(false);
     expect(gradeSchema.safeParse({ awarded: -1, maximum: 2, credited: [], missing: [], feedback: '' }).success).toBe(false);
   });
-  it('accepts classification batches of up to eight question parts', () => {
+  it('accepts classification batches of up to five question parts', () => {
     const makeQuestion = (id: string) => ({
       id, topic: 'Cells', subtopic: 'Cell structure', contentPointCode: 'biology.cells.1',
       contentPoint: 'Identify cell structures',
@@ -47,7 +48,25 @@ describe('PaperPractice rules', () => {
       questions: Array.from({ length: 5 }, (_, index) => makeQuestion(String(index))),
     }).success).toBe(true);
     expect(classificationSchema.safeParse({
-      questions: Array.from({ length: 9 }, (_, index) => makeQuestion(String(index))),
+      questions: Array.from({ length: 6 }, (_, index) => makeQuestion(String(index))),
     }).success).toBe(false);
+  });
+  it('limits each classification question and mark scheme to 800 characters', () => {
+    const compact = compactQuestionForClassification({
+      id: 'q1',
+      number: '1(a)',
+      text: 'Q'.repeat(1000),
+      page: 1,
+      marks: 2,
+      topic: '',
+      subtopic: '',
+      contentPoint: '',
+      markScheme: 'M'.repeat(1000),
+      modelAnswer: '',
+      figure: false,
+      classified: false,
+    });
+    expect(compact.text).toHaveLength(800);
+    expect(compact.markScheme).toHaveLength(800);
   });
 });

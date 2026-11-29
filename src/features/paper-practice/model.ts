@@ -37,7 +37,7 @@ export const classificationSchema = z.object({ questions: z.array(z.object({
   id: z.string().max(80), topic: z.string().max(160), subtopic: z.string().max(160),
   contentPointCode: z.string().min(1).max(160),
   contentPoint: z.string().max(4000), modelAnswer: z.string().max(2000).default(''),
-})).min(1).max(8) });
+})).min(1).max(5) });
 export const gradeSchema = z.object({ awarded: z.number().int().min(0), maximum: z.number().int().min(1),
   credited: z.array(z.string()).max(50), missing: z.array(z.string()).max(50), feedback: z.string().max(12000) });
 export type Grade = z.infer<typeof gradeSchema>;
