@@ -1,12 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import {
-  CloudflareWorkersAiError,
+  CloudflareAndGroqError,
   cloudflareWorkersAiJson,
   parseCloudflareResponse,
 } from '../../../supabase/functions/_shared/cloudflare-workers-ai.ts';
 
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -32,7 +31,7 @@ it('uses the configured PaperPractice secrets and requested Workers AI endpoint'
   vi.stubGlobal('fetch', fetchMock);
 
   const result = await cloudflareWorkersAiJson<{ ok: boolean }>('system prompt', 'user prompt');
-  expect(result.data).toEqual({ ok: true });
+  expect(result).toMatchObject({ data: { ok: true }, provider: 'cloudflare-workers-ai' });
   expect(envGet).toHaveBeenNthCalledWith(1, 'Zscribe_paper_practice_ID');
   expect(envGet).toHaveBeenNthCalledWith(2, 'Zscribe_paper_practice_API');
 
@@ -51,66 +50,126 @@ it('uses the configured PaperPractice secrets and requested Workers AI endpoint'
   });
 });
 
-it('retries a transient primary failure once and then uses the verified fallback', async () => {
-  vi.useFakeTimers();
+it('falls back to Groq when Cloudflare reaches its neuron quota', async () => {
   vi.stubGlobal('Deno', {
-    env: { get: (name: string) => name.endsWith('_ID') ? '0123456789abcdef0123456789abcdef' : 'test-api-token' },
+    env: {
+      get: (name: string) => ({
+        Zscribe_paper_practice_ID: '0123456789abcdef0123456789abcdef',
+        Zscribe_paper_practice_API: 'test-cloudflare-token',
+        GROQ_API_KEY: 'test-groq-token',
+      }[name]),
+    },
   });
   const fetchMock = vi.fn()
-    .mockResolvedValueOnce(new Response('primary overloaded', { status: 503 }))
-    .mockResolvedValueOnce(new Response('primary still overloaded', { status: 503 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({
+      errors: [{ code: 4006, message: 'Daily neuron limit reached' }],
+    }), { status: 429 }))
     .mockResolvedValueOnce(new Response(
-      JSON.stringify({ result: { response: '{"ok":true}' } }),
+      JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }),
       { status: 200 },
     ));
   vi.stubGlobal('fetch', fetchMock);
 
-  const resultPromise = cloudflareWorkersAiJson<{ ok: boolean }>('system prompt', 'user prompt');
-  await vi.advanceTimersByTimeAsync(1500);
-  const result = await resultPromise;
+  const result = await cloudflareWorkersAiJson<{ ok: boolean }>('system prompt', 'user prompt');
 
-  expect(result).toEqual({ data: { ok: true }, model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' });
-  expect(fetchMock).toHaveBeenCalledTimes(3);
-  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+  expect(result).toEqual({ data: { ok: true }, model: 'openai/gpt-oss-20b', provider: 'groq' });
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
     'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/run/@cf/meta/llama-3.1-8b-instruct',
-    'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/run/@cf/meta/llama-3.1-8b-instruct',
-    'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    'https://api.groq.com/openai/v1/chat/completions',
   ]);
-  for (const [, init] of fetchMock.mock.calls) {
-    expect(JSON.parse(init?.body as string).max_tokens).toBe(1500);
+  const [groqUrl, groqInit] = fetchMock.mock.calls[1];
+  expect(groqUrl).toBe('https://api.groq.com/openai/v1/chat/completions');
+  expect(groqInit?.headers).toMatchObject({ Authorization: 'Bearer test-groq-token' });
+  expect(JSON.parse(groqInit?.body as string)).toMatchObject({
+    model: 'openai/gpt-oss-20b',
+    max_tokens: 1500,
+  });
+});
+
+it('tries Groq secondary model if the first Groq model fails', async () => {
+  vi.stubGlobal('Deno', {
+    env: {
+      get: (name: string) => ({
+        Zscribe_paper_practice_ID: '0123456789abcdef0123456789abcdef',
+        Zscribe_paper_practice_API: 'test-cloudflare-token',
+        GROQ_API_KEY: 'test-groq-token',
+      }[name]),
+    },
+  });
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response('Cloudflare busy', { status: 503 }))
+    .mockResolvedValueOnce(new Response('Groq model unavailable', { status: 404 }))
+    .mockResolvedValueOnce(new Response(
+      JSON.stringify({ choices: [{ message: { content: '```json\n{"ok":true}\n```' } }] }),
+      { status: 200 },
+    ));
+  vi.stubGlobal('fetch', fetchMock);
+
+  const result = await cloudflareWorkersAiJson<{ ok: boolean }>('system prompt', 'user prompt');
+  expect(result).toEqual({ data: { ok: true }, model: 'openai/gpt-oss-120b', provider: 'groq' });
+  for (const [index, model] of [[1, 'openai/gpt-oss-20b'], [2, 'openai/gpt-oss-120b']] as const) {
+    const body = JSON.parse(fetchMock.mock.calls[index][1]?.body as string);
+    expect(body.model).toBe(model);
+    expect(body.max_tokens).toBe(1500);
   }
 });
 
-it('preserves the final Cloudflare HTTP status and response body on failure', async () => {
+it('falls back to Groq when Cloudflare returns an invalid JSON payload', async () => {
   vi.stubGlobal('Deno', {
-    env: { get: (name: string) => name.endsWith('_ID') ? '0123456789abcdef0123456789abcdef' : 'test-api-token' },
+    env: {
+      get: (name: string) => ({
+        Zscribe_paper_practice_ID: '0123456789abcdef0123456789abcdef',
+        Zscribe_paper_practice_API: 'test-cloudflare-token',
+        GROQ_API_KEY: 'test-groq-token',
+      }[name]),
+    },
   });
-  vi.stubGlobal('fetch', vi.fn(async () => new Response('model unavailable', { status: 404 })));
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ result: { response: 'not JSON' } }), { status: 200 }))
+    .mockResolvedValueOnce(new Response(
+      JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }),
+      { status: 200 },
+    )));
 
-  await expect(cloudflareWorkersAiJson('system prompt', 'user prompt')).rejects.toMatchObject({
-    status: 404,
-    responseBody: 'model unavailable',
-    model: '@cf/meta/llama-3.1-8b-instruct',
-  } satisfies Partial<CloudflareWorkersAiError>);
+  const result = await cloudflareWorkersAiJson<{ ok: boolean }>('system prompt', 'user prompt');
+  expect(result).toEqual({ data: { ok: true }, model: 'openai/gpt-oss-20b', provider: 'groq' });
 });
 
-it('extracts Cloudflare API error entries without masking the original status', async () => {
+it('throws a combined diagnostic only after Cloudflare and both Groq models fail', async () => {
   vi.stubGlobal('Deno', {
-    env: { get: (name: string) => name.endsWith('_ID') ? '0123456789abcdef0123456789abcdef' : 'test-api-token' },
+    env: {
+      get: (name: string) => ({
+        Zscribe_paper_practice_ID: '0123456789abcdef0123456789abcdef',
+        Zscribe_paper_practice_API: 'test-cloudflare-token',
+        GROQ_API_KEY: 'test-groq-token',
+      }[name]),
+    },
   });
-  const errors = [{ code: 10000, message: 'Invalid account ID' }];
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ errors }), { status: 403 })));
+  const cloudflareErrors = [{ code: 4006, message: 'Daily neuron limit reached' }];
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ errors: cloudflareErrors }), { status: 429 }))
+    .mockResolvedValueOnce(new Response('Groq 20b failed', { status: 503 }))
+    .mockResolvedValueOnce(new Response('Groq 120b failed', { status: 503 })));
 
   await expect(cloudflareWorkersAiJson('system prompt', 'user prompt')).rejects.toMatchObject({
-    status: 403,
-    errors,
-    model: '@cf/meta/llama-3.1-8b-instruct',
-  } satisfies Partial<CloudflareWorkersAiError>);
+    name: 'CloudflareAndGroqError',
+    cloudflare: { status: 429, errors: cloudflareErrors },
+    groq: [
+      { status: 503, model: 'openai/gpt-oss-20b' },
+      { status: 503, model: 'openai/gpt-oss-120b' },
+    ],
+  } satisfies Partial<CloudflareAndGroqError>);
 });
 
 it('rejects a swapped or malformed Account ID before making a request', async () => {
   vi.stubGlobal('Deno', {
-    env: { get: (name: string) => name.endsWith('_ID') ? 'api-token-was-put-in-account-id' : 'test-api-token' },
+    env: {
+      get: (name: string) => ({
+        Zscribe_paper_practice_ID: 'api-token-was-put-in-account-id',
+        Zscribe_paper_practice_API: 'test-cloudflare-token',
+      }[name]),
+    },
   });
   const fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);

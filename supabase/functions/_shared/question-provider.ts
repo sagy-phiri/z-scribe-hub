@@ -17,6 +17,5 @@ export async function questionJson(system: string, user: string, options: Ollama
 }
 
 export async function cloudflareQuestionJson(system: string, user: string) {
-  const result = await cloudflareWorkersAiJson(system, user);
-  return { ...result, provider: 'cloudflare-workers-ai' };
+  return cloudflareWorkersAiJson(system, user);
 }

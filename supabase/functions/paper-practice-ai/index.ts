@@ -2,7 +2,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
 import { geminiJson } from '../_shared/gemini.ts';
-import { CloudflareWorkersAiError } from '../_shared/cloudflare-workers-ai.ts';
+import { CloudflareAndGroqError } from '../_shared/cloudflare-workers-ai.ts';
 import { cloudflareQuestionJson } from '../_shared/question-provider.ts';
 import { compactQuestionText, compactSyllabusPoints } from '../_shared/paper-practice-classification.ts';
 const questionSchema = z.object({ id: z.string().max(80), text: z.string().max(24000), marks: z.number().int().min(0).max(200), markScheme: z.string().max(18000), modelAnswer: z.string().max(8000).optional() });
@@ -149,6 +149,9 @@ Deno.serve(async req => {
     const result = b.action === 'classify'
       ? await cloudflareQuestionJson(system, JSON.stringify(payload))
       : await geminiJson(system, JSON.stringify(payload));
+    const resultProvider = b.action === 'classify' && 'provider' in result
+      ? result.provider
+      : b.action === 'classify' ? 'cloudflare-workers-ai' : 'gemini';
     let parsed = result.data;
     if (b.action === 'classify') {
       const validated = classificationResultSchema.safeParse(parsed);
@@ -158,7 +161,7 @@ Deno.serve(async req => {
       if (!validated.success || actualIds.length !== expectedIds.size
         || new Set(actualIds).size !== actualIds.length || actualIds.some(id => !expectedIds.has(id))
         || validated.data.questions.some(question => !pointCodes.has(question.contentPointCode))) {
-        return reply({ error: 'Cloudflare Workers AI returned incomplete classifications. Your extracted paper is still saved; retry sorting.' }, 502);
+        return reply({ error: `${resultProvider} returned incomplete classifications. Your extracted paper is still saved; retry sorting.` }, 502);
       }
       const pointByCode = new Map(syllabusPoints.map(point => [point.code, point]));
       parsed = {
@@ -176,22 +179,17 @@ Deno.serve(async req => {
       };
     }
     if (!parsed) return reply({ error: 'AI returned incomplete results. Your paper is still available.' }, 502);
-    return reply({ result: parsed, provider: b.action === 'classify' ? 'cloudflare-workers-ai' : 'gemini', model: result.model });
+    return reply({ result: parsed, provider: resultProvider, model: result.model });
   } catch (e) {
-    if (e instanceof CloudflareWorkersAiError) {
-      console.error('Cloudflare Workers AI request failed', {
-        status: e.status,
-        responseBody: e.responseBody,
-        errors: e.errors,
-        model: e.model,
+    if (e instanceof CloudflareAndGroqError) {
+      console.error('Cloudflare Workers AI and Groq fallback failed', {
+        cloudflare: e.cloudflare,
+        groq: e.groq,
       });
       return reply({
-        error: 'Cloudflare Workers AI request failed.',
-        status: e.status,
-        errors: e.errors,
-        responseBody: e.responseBody,
-        model: e.model,
-      }, e.status);
+        error: e.message,
+        providerErrors: { cloudflare: e.cloudflare, groq: e.groq },
+      }, 503);
     }
     const failure = providerFailure(e, provider);
     console.warn('PaperPractice provider failure', { name: e instanceof Error ? e.name : 'unknown', code: failure.code });
