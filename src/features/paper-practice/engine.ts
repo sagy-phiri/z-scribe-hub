@@ -11,7 +11,7 @@ export async function runEngine(action: 'classify' | 'mark', subject: string, qu
       const body = await error.context.json().catch(() => null);
       if (typeof body?.error === 'string') throw new Error(body.error);
       if (error.context.status === 546 || body?.code === 'WORKER_RESOURCE_LIMIT') {
-        throw new Error('Gemini temporarily ran out of resources. Your paper and answers are saved; retry sorting shortly.');
+        throw new Error('Cloudflare Workers AI temporarily ran out of resources. Your paper and answers are saved; retry sorting shortly.');
       }
     }
     throw new Error('AI could not connect. Your paper and answer are preserved.');

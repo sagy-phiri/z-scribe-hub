@@ -23,6 +23,7 @@ import { cloudPapers, listLocal, saveLocal, syncPaper, removePaper } from '@/fea
 import { runEngine } from '@/features/paper-practice/engine';
 import { supabase } from '@/integrations/supabase/client';
 import PracticeView from '@/features/paper-practice/PracticeView';
+const CLASSIFICATION_BATCH_SIZE = 5;
 const sortedPointCount = (paper: Paper) => paper.questions.filter(q =>
   q.classified && q.classificationVersion === CLASSIFICATION_VERSION && !!q.syllabusPointCode).length;
 export default function PaperPractice() {
@@ -60,14 +61,14 @@ export default function PaperPractice() {
     setStage(processed === total ? 'All questions are already sorted.' : 'Preparing classification…');
     setSortActivity('Cloudflare Workers AI is preparing to match question parts with stored syllabus objectives.');
     setSortOutput('');
-    for (let i = 0; i < paper.questions.length; i += 3) {
+    for (let i = 0; i < paper.questions.length; i += CLASSIFICATION_BATCH_SIZE) {
       if (stop.current) break;
-      const batch = paper.questions.slice(i, i + 3).filter(q => !isSorted(q)); if (!batch.length) continue;
+      const batch = paper.questions.slice(i, i + CLASSIFICATION_BATCH_SIZE).filter(q => !isSorted(q)); if (!batch.length) continue;
       const partNames = batch.map(q => q.number).join(', ');
       let result: ReturnType<typeof classificationSchema.parse> | undefined;
       let lastError = '';
       for (let attempt = 0; attempt < 2 && !result; attempt++) {
-        setStage(`${attempt ? 'Retrying' : 'Sorting'} question parts ${partNames} · batch ${Math.floor(i / 3) + 1} of ${Math.ceil(paper.questions.length / 3)}`);
+        setStage(`${attempt ? 'Retrying' : 'Sorting'} question parts ${partNames} · batch ${Math.floor(i / CLASSIFICATION_BATCH_SIZE) + 1} of ${Math.ceil(paper.questions.length / CLASSIFICATION_BATCH_SIZE)}`);
         setSortActivity(attempt
           ? 'Cloudflare Workers AI returned an incomplete result. Retrying this batch once.'
           : 'Cloudflare Workers AI is matching each part to a stored syllabus objective.');

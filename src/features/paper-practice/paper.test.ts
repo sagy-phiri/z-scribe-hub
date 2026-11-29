@@ -38,4 +38,16 @@ describe('PaperPractice rules', () => {
     expect(classificationSchema.safeParse({ questions: [] }).success).toBe(false);
     expect(gradeSchema.safeParse({ awarded: -1, maximum: 2, credited: [], missing: [], feedback: '' }).success).toBe(false);
   });
+  it('accepts classification batches of up to eight question parts', () => {
+    const makeQuestion = (id: string) => ({
+      id, topic: 'Cells', subtopic: 'Cell structure', contentPointCode: 'biology.cells.1',
+      contentPoint: 'Identify cell structures',
+    });
+    expect(classificationSchema.safeParse({
+      questions: Array.from({ length: 5 }, (_, index) => makeQuestion(String(index))),
+    }).success).toBe(true);
+    expect(classificationSchema.safeParse({
+      questions: Array.from({ length: 9 }, (_, index) => makeQuestion(String(index))),
+    }).success).toBe(false);
+  });
 });

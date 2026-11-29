@@ -2,6 +2,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
 import { geminiJson } from '../_shared/gemini.ts';
+import { CloudflareWorkersAiError } from '../_shared/cloudflare-workers-ai.ts';
 import { cloudflareQuestionJson } from '../_shared/question-provider.ts';
 const questionSchema = z.object({ id: z.string().max(80), text: z.string().max(24000), marks: z.number().int().min(0).max(200), markScheme: z.string().max(18000), modelAnswer: z.string().max(8000).optional() });
 const classificationResultSchema = z.object({
@@ -9,9 +10,9 @@ const classificationResultSchema = z.object({
     id: z.string().max(80),
     contentPointCode: z.string().min(1).max(160),
     modelAnswer: z.string().max(2000).default(''),
-  })).min(1).max(3),
+  })).min(1).max(8),
 });
-const schema = z.object({ action: z.enum(['probe', 'classify', 'mark']), model: z.string().regex(/^[a-zA-Z0-9._:/-]{1,100}$/).optional(), subject: z.string().max(100).optional(), questions: z.array(questionSchema).min(1).max(3).optional(), question: questionSchema.optional(), answer: z.string().trim().min(1).max(12000).optional() });
+const schema = z.object({ action: z.enum(['probe', 'classify', 'mark']), model: z.string().regex(/^[a-zA-Z0-9._:/-]{1,100}$/).optional(), subject: z.string().max(100).optional(), questions: z.array(questionSchema).min(1).max(8).optional(), question: questionSchema.optional(), answer: z.string().trim().min(1).max(12000).optional() });
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 type SyllabusPoint = { code: string; topic: string; subtopic: string; objective: string };
 function providerFailure(error: unknown, provider: string) {
@@ -159,6 +160,13 @@ Deno.serve(async req => {
     if (!parsed) return reply({ error: 'AI returned incomplete results. Your paper is still available.' }, 502);
     return reply({ result: parsed, provider: b.action === 'classify' ? 'cloudflare-workers-ai' : 'gemini', model: result.model });
   } catch (e) {
+    if (e instanceof CloudflareWorkersAiError) {
+      console.error('Cloudflare Workers AI request failed', {
+        status: e.status,
+        responseBody: e.responseBody,
+        model: e.model,
+      });
+    }
     const failure = providerFailure(e, provider);
     console.warn('PaperPractice provider failure', { name: e instanceof Error ? e.name : 'unknown', code: failure.code });
     return reply({ error: failure.message }, 503);

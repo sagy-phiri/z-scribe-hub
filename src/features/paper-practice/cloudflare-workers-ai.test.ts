@@ -1,10 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import {
+  CloudflareWorkersAiError,
   cloudflareWorkersAiJson,
   parseCloudflareResponse,
 } from '../../../supabase/functions/_shared/cloudflare-workers-ai.ts';
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -35,7 +37,7 @@ it('uses the configured PaperPractice secrets and requested Workers AI endpoint'
   expect(envGet).toHaveBeenNthCalledWith(2, 'Zscribe_paper_practice_API');
 
   const [url, init] = fetchMock.mock.calls[0];
-  expect(url).toBe('https://api.cloudflare.com/client/v4/accounts/test-account-id/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast');
+  expect(url).toBe('https://api.cloudflare.com/client/v4/accounts/test-account-id/ai/run/@cf/meta/llama-3.1-8b-instruct-fast');
   expect(init?.headers).toMatchObject({ Authorization: 'Bearer test-api-token' });
   expect(JSON.parse(init?.body as string)).toEqual({
     messages: [
@@ -44,4 +46,44 @@ it('uses the configured PaperPractice secrets and requested Workers AI endpoint'
     ],
     response_format: { type: 'json_object' },
   });
+});
+
+it('retries a transient primary failure once and then uses the Qwen fallback', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('Deno', {
+    env: { get: (name: string) => name.endsWith('_ID') ? 'test-account-id' : 'test-api-token' },
+  });
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response('primary overloaded', { status: 503 }))
+    .mockResolvedValueOnce(new Response('primary still overloaded', { status: 503 }))
+    .mockResolvedValueOnce(new Response(
+      JSON.stringify({ result: { response: '{"ok":true}' } }),
+      { status: 200 },
+    ));
+  vi.stubGlobal('fetch', fetchMock);
+
+  const resultPromise = cloudflareWorkersAiJson<{ ok: boolean }>('system prompt', 'user prompt');
+  await vi.advanceTimersByTimeAsync(1500);
+  const result = await resultPromise;
+
+  expect(result).toEqual({ data: { ok: true }, model: '@cf/qwen/qwen2.5-7b-instruct-fast' });
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+    'https://api.cloudflare.com/client/v4/accounts/test-account-id/ai/run/@cf/meta/llama-3.1-8b-instruct-fast',
+    'https://api.cloudflare.com/client/v4/accounts/test-account-id/ai/run/@cf/meta/llama-3.1-8b-instruct-fast',
+    'https://api.cloudflare.com/client/v4/accounts/test-account-id/ai/run/@cf/qwen/qwen2.5-7b-instruct-fast',
+  ]);
+});
+
+it('preserves the final Cloudflare HTTP status and response body on failure', async () => {
+  vi.stubGlobal('Deno', {
+    env: { get: (name: string) => name.endsWith('_ID') ? 'test-account-id' : 'test-api-token' },
+  });
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('model unavailable', { status: 404 })));
+
+  await expect(cloudflareWorkersAiJson('system prompt', 'user prompt')).rejects.toMatchObject({
+    status: 404,
+    responseBody: 'model unavailable',
+    model: '@cf/meta/llama-3.1-8b-instruct-fast',
+  } satisfies Partial<CloudflareWorkersAiError>);
 });
