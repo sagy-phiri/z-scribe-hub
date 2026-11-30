@@ -3,19 +3,19 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
 const EXPECTED_SUPABASE_ORIGIN = 'https://ofxmyiyepfnkohmmvsng.supabase.co';
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_URL =
+  import.meta.env.VITE_SUPABASE_URL || EXPECTED_SUPABASE_ORIGIN;
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
-  || import.meta.env.VITE_SUPABASE_ANON_KEY;
+  || import.meta.env.VITE_SUPABASE_ANON_KEY
+  || 'sb_publishable_3AVnX_PbY27cauYlW0ruaA_NHGkVwjs';
 
-if (!SUPABASE_URL || new URL(SUPABASE_URL).origin !== EXPECTED_SUPABASE_ORIGIN) {
-  throw new Error(`VITE_SUPABASE_URL must point to ${EXPECTED_SUPABASE_ORIGIN}.`);
-}
-
-if (!SUPABASE_PUBLISHABLE_KEY) {
-  throw new Error('Set VITE_SUPABASE_PUBLISHABLE_KEY (or VITE_SUPABASE_ANON_KEY) to use the app.');
-}
-
-export const SUPABASE_PROJECT_REF = new URL(SUPABASE_URL).hostname.split('.')[0];
+export const SUPABASE_PROJECT_REF = (() => {
+  try {
+    return new URL(SUPABASE_URL).hostname.split('.')[0] || 'ofxmyiyepfnkohmmvsng';
+  } catch {
+    return 'ofxmyiyepfnkohmmvsng';
+  }
+})();
 
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
