@@ -1,5 +1,12 @@
 const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-export const GEMINI_MODEL = "gemini-2.5-flash";
+export const GEMINI_MODELS = [
+  "gemini-3.8-flash",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-3-flash-preview",
+] as const;
+export const GEMINI_MODEL = GEMINI_MODELS[0];
 
 type RuntimeEnv = typeof globalThis & {
   process?: { env?: Record<string, string | undefined> };
@@ -51,49 +58,58 @@ export async function geminiJson(opts: {
   const system = `${opts.systemPrompt ?? ""}\n\nReply with valid JSON only.`.trim();
   const started = Date.now();
   let lastError: GeminiApiError | undefined;
-  for (const key of uniqueKeys) {
-    const response = await fetch(GEMINI_ENDPOINT, {
-      method: "POST",
-      signal: opts.signal,
-      headers: {
-        "content-type": "application/json",
-        Authorization: `Bearer ${key}`,
-      },
-      body: JSON.stringify({
-        model: GEMINI_MODEL,
-        temperature: 0.1,
-        max_tokens: 4096,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: opts.prompt },
-        ],
-      }),
-    });
-    const responseText = await response.text();
-    if (!response.ok) {
-      lastError = new GeminiApiError(responseText, response.status);
-      if ([400, 401, 403, 429, 500, 502, 503, 504].includes(response.status)) continue;
-      throw lastError;
-    }
+  for (const model of GEMINI_MODELS) {
+    for (const key of uniqueKeys) {
+      const response = await fetch(GEMINI_ENDPOINT, {
+        method: "POST",
+        signal: opts.signal,
+        headers: {
+          "content-type": "application/json",
+          Authorization: `Bearer ${key}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          max_tokens: 4096,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: opts.prompt },
+          ],
+        }),
+      });
+      const responseText = await response.text();
+      if (!response.ok) {
+        lastError = new GeminiApiError(responseText, response.status);
+        const modelUnavailable =
+          response.status === 404 ||
+          (response.status === 400 &&
+            /model.{0,100}(no longer available|not available|not found|unsupported)|update your code to use models\//i.test(
+              responseText,
+            ));
+        if (modelUnavailable) break;
+        if ([400, 401, 403, 429, 500, 502, 503, 504].includes(response.status)) continue;
+        throw lastError;
+      }
 
-    let result: { choices?: Array<{ message?: { content?: unknown } }> };
-    try {
-      result = JSON.parse(responseText);
-    } catch {
-      throw new GeminiApiError("Gemini returned an invalid JSON response.");
-    }
-    const content = result.choices?.[0]?.message?.content;
-    if (typeof content !== "string") {
-      throw new GeminiApiError("Gemini response did not contain text content.");
-    }
+      let result: { choices?: Array<{ message?: { content?: unknown } }> };
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        throw new GeminiApiError("Gemini returned an invalid JSON response.");
+      }
+      const content = result.choices?.[0]?.message?.content;
+      if (typeof content !== "string") {
+        throw new GeminiApiError("Gemini response did not contain text content.");
+      }
 
-    return {
-      content,
-      latencyMs: Date.now() - started,
-      model: GEMINI_MODEL,
-      promptChars: system.length + opts.prompt.length,
-    };
+      return {
+        content,
+        latencyMs: Date.now() - started,
+        model,
+        promptChars: system.length + opts.prompt.length,
+      };
+    }
   }
 
   throw lastError ?? new GeminiApiError("Gemini request failed.", 502);

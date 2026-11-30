@@ -25,7 +25,7 @@ describe("Gemini classifier provider", () => {
     }));
     const request = fetchMock.mock.calls[0][1];
     expect(JSON.parse(String(request?.body))).toMatchObject({
-      model: "gemini-2.5-flash",
+      model: "gemini-3.8-flash",
       response_format: { type: "json_object" },
     });
   });
@@ -71,7 +71,7 @@ describe("Gemini classifier provider", () => {
 
   it("preserves Gemini HTTP status and raw error response", async () => {
     vi.stubGlobal("Deno", { env: { get: (name: string) => name === "GEMINI_API_KEY" ? "test-key" : undefined } });
-    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async () =>
       new Response('{"error":"quota exceeded"}', { status: 429 }),
     ));
 
@@ -130,5 +130,26 @@ describe("Gemini classifier provider", () => {
       "content-type": "application/json",
       Authorization: "Bearer valid-key",
     });
+  });
+
+  it("falls back to the next Gemini model when the API retires a model", async () => {
+    vi.stubGlobal("Deno", {
+      env: {
+        get: (name: string) => name === "Gemini_1" ? "valid-key" : undefined,
+      },
+    });
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(
+        '{"error":{"message":"This model models/gemini-3.8-flash is no longer available. Please update your code to use models/gemini-3.6-flash."}}',
+        { status: 400 },
+      ))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ message: { content: '{"questions":[]}' } }] }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await geminiJson({ prompt: "Question." });
+
+    expect(result.model).toBe("gemini-3.6-flash");
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).model).toBe("gemini-3.8-flash");
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body)).model).toBe("gemini-3.6-flash");
   });
 });
