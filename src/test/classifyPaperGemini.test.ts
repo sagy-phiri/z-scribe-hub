@@ -81,4 +81,29 @@ describe("Gemini classifier provider", () => {
       message: '{"error":"quota exceeded"}',
     });
   });
+
+  it("rotates from a Gemini 400 invalid-key response to Gemini_2", async () => {
+    vi.stubGlobal("Deno", {
+      env: {
+        get: (name: string) => {
+          if (name === "Gemini_1") return "expired-key";
+          if (name === "Gemini_2") return "valid-key";
+          return undefined;
+        },
+      },
+    });
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('{"error":{"message":"Please pass a valid API key"}}', { status: 400 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ message: { content: '{"questions":[]}' } }] }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await geminiJson({ prompt: "Question." });
+
+    expect(result.content).toBe('{"questions":[]}');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][1]?.headers).toEqual({
+      "content-type": "application/json",
+      Authorization: "Bearer valid-key",
+    });
+  });
 });

@@ -70,7 +70,7 @@ export async function geminiJson(opts: {
     const responseText = await response.text();
     if (!response.ok) {
       lastError = new GeminiApiError(responseText, response.status);
-      if ([401, 403, 429, 500, 502, 503, 504].includes(response.status)) continue;
+      if ([400, 401, 403, 429, 500, 502, 503, 504].includes(response.status)) continue;
       throw lastError;
     }
 
