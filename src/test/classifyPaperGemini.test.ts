@@ -39,10 +39,34 @@ describe("Gemini classifier provider", () => {
       {
         name: "GeminiApiError",
         status: 500,
-        message: "GEMINI_API_KEY is not configured.",
+        message: "No Gemini API key is configured (Gemini_1, Gemini_2, Gemini_3, or GEMINI_API_KEY).",
       } satisfies Partial<GeminiApiError>,
     );
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("prefers an existing Gemini_1 secret over the legacy placeholder key", async () => {
+    vi.stubGlobal("Deno", {
+      env: {
+        get: (name: string) => {
+          if (name === "Gemini_1") return "real-gemini-key";
+          if (name === "GEMINI_API_KEY") return "<YOUR_EXISTING_GEMINI_KEY>";
+          return undefined;
+        },
+      },
+    });
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ choices: [{ message: { content: '{"questions":[]}' } }] })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await geminiJson({ prompt: "Question." });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1]?.headers).toEqual({
+      "content-type": "application/json",
+      Authorization: "Bearer real-gemini-key",
+    });
   });
 
   it("preserves Gemini HTTP status and raw error response", async () => {

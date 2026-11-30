@@ -26,49 +26,72 @@ export async function geminiJson(opts: {
   prompt: string;
   signal?: AbortSignal;
 }): Promise<{ content: string; latencyMs: number; model: string; promptChars: number }> {
-  const key = getEnv("GEMINI_API_KEY")?.trim();
-  if (!key) throw new GeminiApiError("GEMINI_API_KEY is not configured.", 500);
+  const keyNames = [
+    "Gemini_1",
+    "Gemini_2",
+    "Gemini_3",
+    "GEMINI_API_KEY",
+    "GEMINI_API_KEY_2",
+    "GEMINI_API_KEY_3",
+  ];
+  const keys = keyNames
+    .map((name) => getEnv(name)?.trim())
+    .filter((value): value is string => Boolean(value));
+  const uniqueKeys = [...new Set(keys)];
+  if (uniqueKeys.length === 0) {
+    throw new GeminiApiError(
+      "No Gemini API key is configured (Gemini_1, Gemini_2, Gemini_3, or GEMINI_API_KEY).",
+      500,
+    );
+  }
 
   const system = `${opts.systemPrompt ?? ""}\n\nReply with valid JSON only.`.trim();
   const started = Date.now();
-  const response = await fetch(GEMINI_ENDPOINT, {
-    method: "POST",
-    signal: opts.signal,
-    headers: {
-      "content-type": "application/json",
-      Authorization: `Bearer ${key}`,
-    },
-    body: JSON.stringify({
+  let lastError: GeminiApiError | undefined;
+  for (const key of uniqueKeys) {
+    const response = await fetch(GEMINI_ENDPOINT, {
+      method: "POST",
+      signal: opts.signal,
+      headers: {
+        "content-type": "application/json",
+        Authorization: `Bearer ${key}`,
+      },
+      body: JSON.stringify({
+        model: GEMINI_MODEL,
+        temperature: 0.1,
+        max_tokens: 4096,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: opts.prompt },
+        ],
+      }),
+    });
+    const responseText = await response.text();
+    if (!response.ok) {
+      lastError = new GeminiApiError(responseText, response.status);
+      if ([401, 403, 429, 500, 502, 503, 504].includes(response.status)) continue;
+      throw lastError;
+    }
+
+    let result: { choices?: Array<{ message?: { content?: unknown } }> };
+    try {
+      result = JSON.parse(responseText);
+    } catch {
+      throw new GeminiApiError("Gemini returned an invalid JSON response.");
+    }
+    const content = result.choices?.[0]?.message?.content;
+    if (typeof content !== "string") {
+      throw new GeminiApiError("Gemini response did not contain text content.");
+    }
+
+    return {
+      content,
+      latencyMs: Date.now() - started,
       model: GEMINI_MODEL,
-      temperature: 0.1,
-      max_tokens: 4096,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: opts.prompt },
-      ],
-    }),
-  });
-  const responseText = await response.text();
-  if (!response.ok) {
-    throw new GeminiApiError(responseText, response.status);
+      promptChars: system.length + opts.prompt.length,
+    };
   }
 
-  let result: { choices?: Array<{ message?: { content?: unknown } }> };
-  try {
-    result = JSON.parse(responseText);
-  } catch {
-    throw new GeminiApiError("Gemini returned an invalid JSON response.");
-  }
-  const content = result.choices?.[0]?.message?.content;
-  if (typeof content !== "string") {
-    throw new GeminiApiError("Gemini response did not contain text content.");
-  }
-
-  return {
-    content,
-    latencyMs: Date.now() - started,
-    model: GEMINI_MODEL,
-    promptChars: system.length + opts.prompt.length,
-  };
+  throw lastError ?? new GeminiApiError("Gemini request failed.", 502);
 }
