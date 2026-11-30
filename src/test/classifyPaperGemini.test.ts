@@ -1,0 +1,60 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { geminiJson, GEMINI_MODEL, GeminiApiError } from "../../supabase/functions/classify-paper-api/lib/lovable-ai.server.ts";
+
+const endpoint = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("Gemini classifier provider", () => {
+  it("uses the direct Gemini OpenAI-compatible endpoint and configured model", async () => {
+    vi.stubGlobal("Deno", { env: { get: (name: string) => name === "GEMINI_API_KEY" ? "test-key" : undefined } });
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ choices: [{ message: { content: '{"questions":[]}' } }] })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await geminiJson({ systemPrompt: "Classify.", prompt: "Question." });
+
+    expect(result.content).toBe('{"questions":[]}');
+    expect(result.model).toBe(GEMINI_MODEL);
+    expect(fetchMock).toHaveBeenCalledWith(endpoint, expect.objectContaining({
+      method: "POST",
+      headers: { "content-type": "application/json", Authorization: "Bearer test-key" },
+    }));
+    const request = fetchMock.mock.calls[0][1];
+    expect(JSON.parse(String(request?.body))).toMatchObject({
+      model: "gemini-2.5-flash",
+      response_format: { type: "json_object" },
+    });
+  });
+
+  it("reports a missing Gemini key instead of calling another provider", async () => {
+    vi.stubGlobal("Deno", { env: { get: () => undefined } });
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(geminiJson({ prompt: "Question." })).rejects.toMatchObject(
+      {
+        name: "GeminiApiError",
+        status: 500,
+        message: "GEMINI_API_KEY is not configured.",
+      } satisfies Partial<GeminiApiError>,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("preserves Gemini HTTP status and raw error response", async () => {
+    vi.stubGlobal("Deno", { env: { get: (name: string) => name === "GEMINI_API_KEY" ? "test-key" : undefined } });
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(
+      new Response('{"error":"quota exceeded"}', { status: 429 }),
+    ));
+
+    await expect(geminiJson({ prompt: "Question." })).rejects.toMatchObject({
+      name: "GeminiApiError",
+      status: 429,
+      message: '{"error":"quota exceeded"}',
+    });
+  });
+});
