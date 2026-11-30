@@ -27,6 +27,9 @@ export async function geminiJson(opts: {
   signal?: AbortSignal;
 }): Promise<{ content: string; latencyMs: number; model: string; promptChars: number }> {
   const keyNames = [
+    "Germini_1",
+    "Germini_2",
+    "Germini_3",
     "Gemini_1",
     "Gemini_2",
     "Gemini_3",
@@ -40,7 +43,7 @@ export async function geminiJson(opts: {
   const uniqueKeys = [...new Set(keys)];
   if (uniqueKeys.length === 0) {
     throw new GeminiApiError(
-      "No Gemini API key is configured (Gemini_1, Gemini_2, Gemini_3, or GEMINI_API_KEY).",
+      "No Gemini API key is configured (Germini_1, Gemini_1, Gemini_2, Gemini_3, or GEMINI_API_KEY).",
       500,
     );
   }
