@@ -49,81 +49,46 @@ Deno.serve(async req => {
     if (b.action === 'classify' && (!b.questions || !b.subject)) return reply({ error: 'Select a subject and extract a paper first.' }, 400);
     if (b.action === 'mark' && (!b.question || !b.answer || !b.question.markScheme.trim() || b.question.marks < 1)) return reply({ error: 'A matched mark scheme and known mark allocation are required.' }, 400);
     if (b.action === 'classify') {
-      const serviceUrl = Deno.env.get('CLASSIFIER_SERVICE_URL')?.trim();
-      const apiKey = Deno.env.get('ZSCRIBE_CLASSIFIER_API_KEY')?.trim();
-      if (!serviceUrl || !apiKey) {
-        return reply({ error: 'Missing CLASSIFIER_SERVICE_URL or ZSCRIBE_CLASSIFIER_API_KEY in main app secrets' }, 500);
+      const { classifyQuestions, supportsSubject } = await import('../classify-paper-api/lib/classifier.ts');
+      if (!supportsSubject(b.subject!)) return reply({ error: `No syllabus found for subject "${b.subject}".` }, 400);
+      const markScheme = b.questions!.map((question, index) => `Question ${index + 1}\n${question.markScheme}`).join('\n\n');
+      const results = await classifyQuestions(
+        b.subject!,
+        b.questions!.map(({ id, text, marks }, index) => ({
+          id,
+          number: String(index + 1),
+          text,
+          marks,
+        })),
+        markScheme,
+        req.signal,
+        { preserveInputIds: true },
+      );
+      const returnedQuestions = results.map(question => ({
+        id: question.id,
+        topic: question.topic,
+        subtopic: question.subtopic,
+        contentPointCode: question.subtopicCode,
+        contentPoint: question.contentPoint,
+        modelAnswer: question.markSchemeAnswer,
+      }));
+      const validated = z.array(classifiedQuestionSchema).min(1).max(4).safeParse(returnedQuestions);
+      if (!validated.success) {
+        console.error('PaperPractice classifier returned invalid classifications', validated.error.issues);
+        return reply({ error: 'The classifier could not match the questions to valid syllabus objectives. Your paper is saved; retry sorting.' }, 502);
       }
-      console.info('Forwarding PaperPractice classification to syllabus-mapper', { targetUrl: serviceUrl });
-      try {
-        const upstream = await fetch(serviceUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey },
-          body: JSON.stringify({
-            subject: b.subject,
-            questions: b.questions!.map(({ id, text, marks }) => ({ id, text, marks })),
-            markScheme: b.questions!.map(({ id, markScheme }) => `[${id}]\n${markScheme}`).join('\n\n'),
-          }),
-        });
-        const upstreamText = await upstream.text();
-        if (!upstream.ok) {
-          console.error('syllabus-mapper returned an error', {
-            status: upstream.status,
-            targetUrl: serviceUrl,
-            responseBody: upstreamText,
-          });
-          return reply({
-            error: `syllabus-mapper error (HTTP ${upstream.status}): ${upstreamText}`,
-            source: 'syllabus-mapper',
-            targetUrl: serviceUrl,
-          }, upstream.status);
-        }
-        let upstreamBody: unknown;
-        try {
-          upstreamBody = JSON.parse(upstreamText);
-        } catch {
-          return reply({
-            error: 'syllabus-mapper returned invalid JSON.',
-            source: 'syllabus-mapper',
-            targetUrl: serviceUrl,
-          }, 502);
-        }
-        const returnedQuestions = upstreamBody && typeof upstreamBody === 'object' && 'classifiedQuestions' in upstreamBody
-          ? upstreamBody.classifiedQuestions
-          : undefined;
-        const validated = z.array(classifiedQuestionSchema).min(1).max(4).safeParse(returnedQuestions);
-        if (!validated.success) {
-          console.error('syllabus-mapper returned invalid classifiedQuestions', validated.error.issues);
-          return reply({
-            error: 'syllabus-mapper returned invalid classifiedQuestions.',
-            source: 'syllabus-mapper',
-            targetUrl: serviceUrl,
-          }, 502);
-        }
-        const classifiedQuestions = validated.data;
-        const requestedIds = new Set(b.questions!.map(question => question.id));
-        if (new Set(classifiedQuestions.map(question => question.id)).size !== classifiedQuestions.length
-          || classifiedQuestions.some(question => !requestedIds.has(question.id))) {
-          return reply({
-            error: 'syllabus-mapper returned duplicate or unexpected question IDs.',
-            source: 'syllabus-mapper',
-            targetUrl: serviceUrl,
-          }, 502);
-        }
-        return reply({
-          result: { questions: classifiedQuestions },
-          provider: 'syllabus-mapper',
-          classifiedBy: 'syllabus-mapper',
-        });
-      } catch (error) {
-        const detail = error instanceof Error ? error.message : 'Unknown request error.';
-        console.error('syllabus-mapper request failed', { targetUrl: serviceUrl, detail });
-        return reply({
-          error: `syllabus-mapper request failed: ${detail}`,
-          source: 'syllabus-mapper',
-          targetUrl: serviceUrl,
-        }, 502);
+      const classifiedQuestions = validated.data;
+      const requestedIds = new Set(b.questions!.map(question => question.id));
+      if (new Set(classifiedQuestions.map(question => question.id)).size !== classifiedQuestions.length
+        || classifiedQuestions.length !== requestedIds.size
+        || classifiedQuestions.some(question => !requestedIds.has(question.id))) {
+        return reply({ error: 'The classifier returned duplicate or unexpected question IDs. Your paper is saved; retry sorting.' }, 502);
       }
+      return reply({
+        result: { questions: classifiedQuestions },
+        provider: 'gemini',
+        classifiedBy: 'syllabus-mapper',
+      });
     }
     const { data: quota, error: quotaError } = await client.rpc('consume_ai_quota', { p_user_id: user.id, p_task_type: 'paper-practice' });
     if (quotaError || !quota?.allowed) return reply({ error: 'AI usage is currently unavailable or your daily allowance has been reached. Your paper and answer are preserved.' }, 429);
