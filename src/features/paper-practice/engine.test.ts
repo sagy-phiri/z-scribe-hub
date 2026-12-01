@@ -10,15 +10,21 @@ describe('live Paper Practice API', () => {
   it('fetches and validates the live question list with the API key header', async () => {
     vi.stubEnv('VITE_PAPER_PRACTICE_API_KEY', 'test-api-key');
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify([{
-      paperId: 'paper-1', questionNumber: '2(a)', text: 'Define osmosis.', marks: 2,
+      paperId: 'paper-1', questionNumber: '2(a)', questionText: 'Define osmosis.', maxMarks: 2,
       diagramUrl: null, topicCode: 'cells', subtopicCode: 'osmosis',
+      subject: { code: 'BIO', title: 'Biology' },
+    }, {
+      paperId: 'paper-1', questionNumber: '3', text: 'Name a cell structure.', marks: 1,
     }]), { status: 200, headers: { 'Content-Type': 'application/json' } }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(fetchLiveQuestions()).resolves.toEqual([{
-      paperId: 'paper-1', questionNumber: '2(a)', text: 'Define osmosis.', marks: 2,
-      diagramUrl: null, topicCode: 'cells', subtopicCode: 'osmosis',
-    }]);
+    const questions = await fetchLiveQuestions();
+    expect(questions).toHaveLength(2);
+    expect(questions[0]).toMatchObject({
+      questionText: 'Define osmosis.', maxMarks: 2, text: 'Define osmosis.', marks: 2,
+      subject: { code: 'BIO', title: 'Biology' },
+    });
+    expect(questions[1]).toMatchObject({ text: 'Name a cell structure.', marks: 1 });
     expect(fetchMock).toHaveBeenCalledWith('https://zscribe-s.lovable.app/api/public/v1/questions', expect.objectContaining({
       method: 'GET',
       headers: { 'x-api-key': 'test-api-key' },

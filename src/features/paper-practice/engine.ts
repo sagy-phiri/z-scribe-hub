@@ -8,12 +8,19 @@ const API_BASE_URL = 'https://zscribe-s.lovable.app';
 const liveQuestionSchema = z.object({
   paperId: z.union([z.string().min(1), z.number().int().transform(String)]),
   questionNumber: z.union([z.string().min(1), z.number().int().transform(String)]),
-  text: z.string().min(1),
-  marks: z.number().int().nonnegative(),
+  text: z.string().optional(),
+  questionText: z.string().optional(),
+  marks: z.number().int().nonnegative().optional(),
+  maxMarks: z.number().int().nonnegative().optional(),
   diagramUrl: z.string().nullable().optional(),
   topicCode: z.string().nullable().optional(),
   subtopicCode: z.string().nullable().optional(),
-});
+  subject: z.object({ code: z.string(), title: z.string() }).optional(),
+}).transform(question => ({
+  ...question,
+  text: question.questionText ?? question.text ?? '',
+  marks: question.maxMarks ?? question.marks ?? 0,
+}));
 
 const liveQuestionsSchema = z.union([
   z.array(liveQuestionSchema),
