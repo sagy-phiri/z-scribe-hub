@@ -1,7 +1,7 @@
 import { extractQuestionItems } from "./json-salvage.ts";
 import { markSchemeSliceFor } from "./question-chunks.ts";
 import { compactTaxonomy, contentPointsFor, taxonomyPromptBlock } from "./taxonomy-compact.ts";
-import { SYLLABI } from "./syllabi.ts";
+import { loadSyllabus, supportsSubject } from "./taxonomy-catalog.ts";
 import { geminiJson } from "./lovable-ai.server.ts";
 
 const UNSORTED = "UNSORTED";
@@ -32,21 +32,6 @@ type ClassifierOptions = {
   preserveInputIds?: boolean;
 };
 
-function findSyllabus(subject: string) {
-  const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const normalized = normalize(subject);
-  return SYLLABI.find((syllabus) => {
-    const data = syllabus.data as { subject_code?: string; subject_name?: string };
-    return [syllabus.id, syllabus.label, data.subject_code, data.subject_name].some(
-      (value) => value && normalize(value) === normalized,
-    );
-  });
-}
-
-export function supportsSubject(subject: string): boolean {
-  return Boolean(findSyllabus(subject));
-}
-
 function snapContentPoint(candidate: string | null | undefined, points: string[]): string | null {
   if (points.length === 0 || !candidate) return null;
   const words = new Set(candidate.toLowerCase().split(/\W+/).filter((word) => word.length > 3));
@@ -74,10 +59,9 @@ export async function classifyQuestions(
   signal?: AbortSignal,
   options: ClassifierOptions = {},
 ): Promise<Array<Record<string, unknown>>> {
-  const syllabus = findSyllabus(subject);
-  if (!syllabus) throw new Error(`No syllabus found for subject "${subject}".`);
+  const taxonomy = await loadSyllabus(subject);
+  if (!taxonomy || !supportsSubject(subject)) throw new Error(`No syllabus found for subject "${subject}".`);
 
-  const taxonomy = syllabus.data;
   const compact = compactTaxonomy(taxonomy);
   const subtopicList = taxonomyPromptBlock(compact);
   const validSubtopics = new Set(Object.keys(compact.subtopics));

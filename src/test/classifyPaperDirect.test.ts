@@ -1,11 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { classifyQuestions } from "../../supabase/functions/classify-paper-api/lib/classifier.ts";
+import { loadSyllabus, supportsSubject } from "../../supabase/functions/classify-paper-api/lib/taxonomy-catalog.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 describe("in-process PaperPractice classifier", () => {
+  it("recognizes subjects without eagerly loading taxonomy data", async () => {
+    expect(supportsSubject("Biology")).toBe(true);
+    expect(supportsSubject("0183")).toBe(true);
+    expect(supportsSubject("unknown")).toBe(false);
+
+    const biology = await loadSyllabus("Biology");
+    expect(biology?.subject_code).toBe("0180");
+    expect(biology?.topics?.length).toBeGreaterThan(0);
+  });
+
   it("keeps the submitted question ID and sends only the selected subject taxonomy", async () => {
     vi.stubGlobal("Deno", {
       env: { get: (name: string) => name === "Gemini_1" ? "test-key" : undefined },

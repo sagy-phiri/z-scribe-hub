@@ -49,7 +49,8 @@ Deno.serve(async req => {
     if (b.action === 'classify' && (!b.questions || !b.subject)) return reply({ error: 'Select a subject and extract a paper first.' }, 400);
     if (b.action === 'mark' && (!b.question || !b.answer || !b.question.markScheme.trim() || b.question.marks < 1)) return reply({ error: 'A matched mark scheme and known mark allocation are required.' }, 400);
     if (b.action === 'classify') {
-      const { classifyQuestions, supportsSubject } = await import('../classify-paper-api/lib/classifier.ts');
+      const { classifyQuestions } = await import('../classify-paper-api/lib/classifier.ts');
+      const { supportsSubject } = await import('../classify-paper-api/lib/taxonomy-catalog.ts');
       if (!supportsSubject(b.subject!)) return reply({ error: `No syllabus found for subject "${b.subject}".` }, 400);
       const markScheme = b.questions!.map((question, index) => `Question ${index + 1}\n${question.markScheme}`).join('\n\n');
       const results = await classifyQuestions(

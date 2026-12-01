@@ -1,8 +1,9 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 
-import { classifyQuestions, supportsSubject } from "./lib/classifier.ts";
+import { classifyQuestions } from "./lib/classifier.ts";
 import { GeminiApiError } from "./lib/lovable-ai.server.ts";
+import { supportsSubject } from "./lib/taxonomy-catalog.ts";
 
 const inputQuestionSchema = z
   .union([
