@@ -7,18 +7,41 @@ import { Progress } from '@/components/ui/progress';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import StudentText from '@/components/StudentText';
 import { gradeSchema, type Grade, type Paper, type PaperQuestion } from './model';
 import { groupBySubtopic, questionContent, questionStep } from './presentation';
 import FigureViewer from './FigureViewer';
 import { figureSource, verifyFigure } from './figureValidation';
-import { runEngine } from './engine';
+import { fetchLiveQuestions, markAnswer, type LivePracticeQuestion } from './engine';
 import { supabase } from '@/integrations/supabase/client';
+
+type PracticeItem = PaperQuestion & {
+  paper: Paper;
+  liveApi?: { paperId: string; questionNumber: string };
+};
+
 export default function PracticeView({ papers, subject }: { papers: Paper[]; subject: string }) {
   const [topic, setTopic] = useState('all'); const [subtopic, setSubtopic] = useState('all'); const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({}); const [grades, setGrades] = useState<Record<string, Grade>>({});
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   const [figures, setFigures] = useState<Record<string, string>>({});
+  const [questionSource, setQuestionSource] = useState<'local' | 'live'>('local');
+  const [liveQuestions, setLiveQuestions] = useState<LivePracticeQuestion[]>([]);
+  const [loadingLiveQuestions, setLoadingLiveQuestions] = useState(true);
+  const [liveQuestionsError, setLiveQuestionsError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+    void fetchLiveQuestions(controller.signal).then(questions => {
+      if (!cancelled) setLiveQuestions(questions);
+    }).catch(e => {
+      if (!cancelled && !controller.signal.aborted) setLiveQuestionsError(e instanceof Error ? e.message : 'Could not load live questions.');
+    }).finally(() => {
+      if (!cancelled) setLoadingLiveQuestions(false);
+    });
+    return () => { cancelled = true; controller.abort(); };
+  }, []);
   const drawFigure = async (q: PaperQuestion) => {
     setBusy(true); setError('');
     try {
@@ -27,7 +50,29 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
       setFigures(previous => ({ ...previous, [q.id]: data.imageUrl }));
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not draw this figure.'); } finally { setBusy(false); }
   };
-  const all = useMemo(() => papers.filter(p => p.subject === subject).flatMap(p => p.questions.map(q => ({ ...q, paper: p }))), [papers, subject]);
+  const all = useMemo<PracticeItem[]>(() => {
+    if (questionSource === 'local') return papers.filter(p => p.subject === subject).flatMap(p => p.questions.map(q => ({ ...q, paper: p })));
+    return liveQuestions.map(q => {
+      const questionNumber = String(q.questionNumber);
+      return {
+        id: `${q.paperId}:${questionNumber}`,
+        number: questionNumber,
+        text: q.text,
+        page: 1,
+        marks: q.marks,
+        topic: q.topicCode || '',
+        subtopic: q.subtopicCode || '',
+        contentPoint: '',
+        markScheme: '',
+        modelAnswer: '',
+        diagramUrl: q.diagramUrl || undefined,
+        figure: !!q.diagramUrl,
+        classified: true,
+        paper: { id: String(q.paperId), ownerId: '', title: `Paper ${q.paperId}`, subject, createdAt: '', questions: [], isShared: false, synced: true },
+        liveApi: { paperId: String(q.paperId), questionNumber },
+      };
+    });
+  }, [papers, subject, questionSource, liveQuestions]);
   const topics = [...new Set(all.map(q => q.topic || 'Unsorted'))];
   const subtopics = [...new Set(all.filter(q => topic === 'all' || (q.topic || 'Unsorted') === topic).map(q => q.subtopic || 'Unsorted'))];
   const filtered = all.filter(q => (topic === 'all' || (q.topic || 'Unsorted') === topic) && (subtopic === 'all' || (q.subtopic || 'Unsorted') === subtopic));
@@ -64,11 +109,11 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
   }, [busy, index, groups.length]);
   const markGroup = async () => {
     setBusy(true); setError('');
-    try { for (const q of group) if (!grades[q.id] && answers[q.id]?.trim() && q.markScheme.trim() && q.marks) await mark(q); } finally { setBusy(false); }
+    try { for (const q of group) if (!grades[q.id] && answers[q.id]?.trim() && (q.liveApi || q.markScheme.trim()) && q.marks) await mark(q); } finally { setBusy(false); }
   };
-  const mark = async (q: PaperQuestion) => {
-    try { const result = gradeSchema.parse(await runEngine('mark', subject, [q], answers[q.id] ?? ''));
-      if (result.maximum !== q.marks || result.awarded > q.marks) throw new Error('AI returned an inconsistent score. Please try again; your answer is preserved.');
+  const mark = async (q: PracticeItem) => {
+    try { const result = gradeSchema.parse(await markAnswer(q.liveApi?.paperId ?? q.paper.id, q.liveApi?.questionNumber ?? q.number, answers[q.id] ?? ''));
+      if (result.maximum !== q.marks || result.awarded > q.marks) throw new Error('The marking service returned an inconsistent score. Please try again; your answer is preserved.');
       setGrades(g => ({ ...g, [q.id]: result }));
     } catch (e) { setError(e instanceof Error ? e.message : 'Marking failed. Your answer is preserved.'); }
   };
@@ -80,6 +125,14 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not open PDF.'); }
   };
   return <div className="mx-auto max-w-6xl space-y-6">
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Practice question source">
+        <Button type="button" variant={questionSource === 'local' ? 'default' : 'outline'} aria-pressed={questionSource === 'local'} onClick={() => { setQuestionSource('local'); setTopic('all'); setSubtopic('all'); setIndex(0); setAnswers({}); setGrades({}); setError(''); }}>My papers</Button>
+        <Button type="button" variant={questionSource === 'live' ? 'default' : 'outline'} aria-pressed={questionSource === 'live'} onClick={() => { setQuestionSource('live'); setTopic('all'); setSubtopic('all'); setIndex(0); setAnswers({}); setGrades({}); setError(''); }}>Live questions{liveQuestions.length ? ` (${liveQuestions.length})` : ''}</Button>
+      </div>
+      {questionSource === 'live' && loadingLiveQuestions && <p role="status" className="text-sm text-muted-foreground">Loading live questions…</p>}
+      {questionSource === 'live' && liveQuestionsError && <p role="alert" className="text-sm text-destructive">{liveQuestionsError}</p>}
+    </div>
     <div className="grid gap-4 border-b border-border pb-5 sm:grid-cols-2">
       <div className="space-y-2">
         <Label>Topic</Label>
@@ -97,7 +150,7 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
       </div>
     </div>
     {!active
-      ? <div className="border-y py-12 text-center"><p className="font-medium">No questions in this selection yet</p><p className="mt-2 text-sm text-muted-foreground">Upload a paper pair or choose a paper from the library.</p></div>
+      ? <div className="border-y py-12 text-center"><p className="font-medium">{questionSource === 'live' ? 'No live questions in this selection yet' : 'No questions in this selection yet'}</p><p className="mt-2 text-sm text-muted-foreground">{questionSource === 'live' ? 'Try refreshing the page after the question service is available.' : 'Upload a paper pair or choose a paper from the library.'}</p></div>
       : <section className="space-y-5">
         <div className="grid gap-6 lg:grid-cols-2">
           <Card className="h-fit">
@@ -123,7 +176,7 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
             </CardHeader>
             <CardContent className="space-y-4">
               {context && <PracticeScenario>{context}</PracticeScenario>}
-              {figureOwner?.figure && !figureOwner.image && !figures[figureOwner.id] && <Button variant="outline" disabled={busy} onClick={() => void drawFigure(figureOwner)}><Sparkles className="mr-2 h-4 w-4" />Reconstruct missing figure</Button>}
+              {figureOwner?.figure && !figureOwner.image && !figureSource(figureOwner) && !figures[figureOwner.id] && <Button variant="outline" disabled={busy} onClick={() => void drawFigure(figureOwner)}><Sparkles className="mr-2 h-4 w-4" />Reconstruct missing figure</Button>}
               {verifiedSource && verifiedSource === imageSource && figureOwner && <figure className="space-y-3 rounded-xl border p-3">
                 <figcaption className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><ImageIcon className="h-4 w-4" />Figure for this question</figcaption>
                 {figures[figureOwner.id] && <Badge variant="outline">AI reconstruction · not the original printed figure</Badge>}
@@ -134,7 +187,7 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
                   <PracticePartCard part={{ id: q.id, part_label: q.number, order_index: i, command_word: '', question_text: contentOf(q).prompt, marks: q.marks, model_answer: q.modelAnswer || null }}
                     answer={answers[q.id] ?? ''} maxLength={12000} disabled={busy}
                     onAnswerChange={value => { setAnswers(a => ({ ...a, [q.id]: value })); setGrades(gs => { const next = { ...gs }; delete next[q.id]; return next; }); }} />
-                  {!q.markScheme.trim() && <p className="px-1 text-xs text-muted-foreground">No matching mark scheme was found for ({q.number}); AI marking is unavailable for this part.</p>}
+                  {!q.liveApi && !q.markScheme.trim() && <p className="px-1 text-xs text-muted-foreground">No matching mark scheme was found for ({q.number}); AI marking is unavailable for this part.</p>}
                 </div>)}
               </div>
               <div className="space-y-2">
@@ -167,7 +220,7 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
                     <p className="font-semibold text-primary">Overall · {maximum ? Math.round(awarded / maximum * 100) : 0}%</p>
                     <Button className="w-full gap-2" disabled={busy || index >= groups.length - 1} onClick={() => { setIndex(i => i + 1); setError(''); }}>Next question<ChevronRight className="h-4 w-4" /></Button>
                   </div>
-                : <Button onClick={() => void markGroup()} disabled={busy || !group.some(q => answers[q.id]?.trim() && q.markScheme.trim() && q.marks && !grades[q.id])} className="w-full gap-2">
+                : <Button onClick={() => void markGroup()} disabled={busy || !group.some(q => answers[q.id]?.trim() && (q.liveApi || q.markScheme.trim()) && q.marks && !grades[q.id])} className="w-full gap-2">
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Award className="h-4 w-4" />}{busy ? 'Marking…' : 'Mark my answer'}
                   </Button>}
               {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
@@ -184,7 +237,7 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
             </div>)}</AccordionContent>
           </AccordionItem>
         </Accordion>
-        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => void original()}><ExternalLink className="mr-2 h-4 w-4" />Original PDF</Button>
+        {questionSource === 'local' && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => void original()}><ExternalLink className="mr-2 h-4 w-4" />Original PDF</Button>}
       </section>}
   </div>;
 }
