@@ -5,6 +5,17 @@ const GROQ_MODELS = ['qwen/qwen3.8-27b', 'openai/gpt-oss-20b', 'openai/gpt-oss-1
 const MAX_RETRY_AFTER_SECONDS = 12;
 const RETRY_AFTER_PADDING_MS = 500;
 
+type RuntimeEnv = typeof globalThis & {
+  process?: { env?: Record<string, string | undefined> };
+  Deno?: { env?: { get?: (name: string) => string | undefined } };
+};
+
+function getEnv(name: string): string | undefined {
+  const runtime = globalThis as RuntimeEnv;
+  if (runtime.Deno?.env?.get) return runtime.Deno.env.get(name);
+  return runtime.process?.env?.[name];
+}
+
 export class CloudflareWorkersAiError extends Error {
   readonly errors: unknown[];
 
@@ -159,8 +170,8 @@ export function parseCloudflareResponse<T>(payload: unknown): T {
 export async function cloudflareWorkersAiJson<T = unknown>(system: string, user: string) {
   let cloudflareError: unknown;
   try {
-    const accountId = Deno.env.get('Zscribe_paper_practice_ID')?.trim();
-    const apiToken = Deno.env.get('Zscribe_paper_practice_API')?.trim();
+    const accountId = getEnv('Zscribe_paper_practice_ID')?.trim();
+    const apiToken = getEnv('Zscribe_paper_practice_API')?.trim();
     if (!accountId || !apiToken) throw new Error('CLOUDFLARE_NOT_CONFIGURED');
     if (!/^[a-f0-9]{32}$/i.test(accountId)) {
       throw new Error('Zscribe_paper_practice_ID must be your 32-character Cloudflare Account ID, not your API token');
@@ -206,7 +217,7 @@ export async function cloudflareWorkersAiJson<T = unknown>(system: string, user:
     });
   }
 
-  const apiKey = Deno.env.get('GROQ_API_KEY')?.trim();
+  const apiKey = getEnv('GROQ_API_KEY')?.trim();
   if (!apiKey) {
     throw new CloudflareAndGroqError(cloudflareError, [
       new GroqApiError(GROQ_MODELS[0], undefined, 'GROQ_API_KEY is not configured'),

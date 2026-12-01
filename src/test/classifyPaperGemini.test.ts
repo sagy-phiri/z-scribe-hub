@@ -32,6 +32,7 @@ describe("Gemini classifier provider", () => {
 
   it("reports a missing Gemini key instead of calling another provider", async () => {
     vi.stubGlobal("Deno", { env: { get: () => undefined } });
+    vi.stubGlobal("process", { env: {} });
     const fetchMock = vi.fn<typeof fetch>();
     vi.stubGlobal("fetch", fetchMock);
 
@@ -66,6 +67,27 @@ describe("Gemini classifier provider", () => {
     expect(fetchMock.mock.calls[0][1]?.headers).toEqual({
       "content-type": "application/json",
       Authorization: "Bearer real-gemini-key",
+    });
+  });
+
+  it("uses the existing Gemini_API_Key secret variants", async () => {
+    vi.stubGlobal("Deno", {
+      env: {
+        get: (name: string) => name === "Gemini_API_Key_2" ? "second-valid-key" : undefined,
+      },
+    });
+    vi.stubGlobal("process", { env: {} });
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ choices: [{ message: { content: '{"questions":[]}' } }] })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await geminiJson({ prompt: "Question." });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1]?.headers).toEqual({
+      "content-type": "application/json",
+      Authorization: "Bearer second-valid-key",
     });
   });
 
@@ -130,6 +152,24 @@ describe("Gemini classifier provider", () => {
       "content-type": "application/json",
       Authorization: "Bearer valid-key",
     });
+  });
+
+  it("caps provider rotation at eight failed attempts", async () => {
+    vi.stubGlobal("Deno", {
+      env: {
+        get: (name: string) => ({
+          Gemini_API_Key: "first-key",
+          Gemini_API_Key_2: "second-key",
+        }[name]),
+      },
+    });
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () =>
+      new Response('{"error":"temporarily unavailable"}', { status: 503 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(geminiJson({ prompt: "Question." })).rejects.toMatchObject({ status: 503 });
+    expect(fetchMock).toHaveBeenCalledTimes(8);
   });
 
   it("falls back to the next Gemini model when the API retires a model", async () => {

@@ -2,6 +2,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
 import { geminiJson } from '../_shared/gemini.ts';
+import { ClassificationApiError, requestPaperClassification } from './classifier-api.ts';
 const questionSchema = z.object({ id: z.string().max(80), text: z.string().max(24000), marks: z.number().int().min(0).max(200), markScheme: z.string().max(18000), modelAnswer: z.string().max(8000).optional() });
 const classificationQuestionSchema = z.object({ id: z.string().max(80), text: z.string().max(500), marks: z.number().int().min(0).max(200), markScheme: z.string().max(500) });
 const classifiedQuestionSchema = z.object({
@@ -39,7 +40,6 @@ function providerFailure(error: unknown) {
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return reply({ error: 'Use POST.' }, 405);
-  let provider = 'Gemini';
   try {
     const auth = req.headers.get('Authorization'); if (!auth?.startsWith('Bearer ')) return reply({ error: 'Sign in to use AI sorting and marking.' }, 401);
     const client = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '', { global: { headers: { Authorization: auth } } });
@@ -49,28 +49,33 @@ Deno.serve(async req => {
     if (b.action === 'classify' && (!b.questions || !b.subject)) return reply({ error: 'Select a subject and extract a paper first.' }, 400);
     if (b.action === 'mark' && (!b.question || !b.answer || !b.question.markScheme.trim() || b.question.marks < 1)) return reply({ error: 'A matched mark scheme and known mark allocation are required.' }, 400);
     if (b.action === 'classify') {
-      const { classifyQuestions } = await import('../classify-paper-api/lib/classifier.ts');
-      const { supportsSubject } = await import('../classify-paper-api/lib/taxonomy-catalog.ts');
-      if (!supportsSubject(b.subject!)) return reply({ error: `No syllabus found for subject "${b.subject}".` }, 400);
-      const markScheme = b.questions!.map((question, index) => `Question ${index + 1}\n${question.markScheme}`).join('\n\n');
-      const results = await classifyQuestions(
-        b.subject!,
-        b.questions!.map(({ id, text, marks }, index) => ({
-          id,
-          number: String(index + 1),
-          text,
-          marks,
-        })),
-        markScheme,
-        req.signal,
-        { preserveInputIds: true },
-      );
-      const returnedQuestions = results.map(question => ({
+      const apiResponseSchema = z.object({
+        classifiedQuestions: z.array(z.object({
+          id: z.string().max(80),
+          topic: z.string().max(160),
+          subtopic: z.string().max(160),
+          subtopicCode: z.string().max(160),
+          contentPoint: z.string().max(4000).nullable(),
+          markSchemeAnswer: z.string().max(2000),
+        })).min(1).max(4),
+      });
+      const apiResponse = apiResponseSchema.safeParse(await requestPaperClassification({
+        baseUrl: Deno.env.get('SUPABASE_URL') ?? '',
+        apiKey: Deno.env.get('ZSCRIBE_CLASSIFIER_API_KEY') ?? '',
+        subject: b.subject!,
+        questions: b.questions!,
+        signal: req.signal,
+      }));
+      if (!apiResponse.success) {
+        console.error('PaperPractice classification API returned an invalid result', apiResponse.error.issues);
+        return reply({ error: 'The paper-sorting API returned an invalid result. Your paper is saved; retry sorting.' }, 502);
+      }
+      const returnedQuestions = apiResponse.data.classifiedQuestions.map(question => ({
         id: question.id,
         topic: question.topic,
         subtopic: question.subtopic,
         contentPointCode: question.subtopicCode,
-        contentPoint: question.contentPoint,
+        contentPoint: question.contentPoint ?? '',
         modelAnswer: question.markSchemeAnswer,
       }));
       const validated = z.array(classifiedQuestionSchema).min(1).max(4).safeParse(returnedQuestions);
@@ -87,8 +92,8 @@ Deno.serve(async req => {
       }
       return reply({
         result: { questions: classifiedQuestions },
-        provider: 'gemini',
-        classifiedBy: 'syllabus-mapper',
+        provider: 'paper-practice-router',
+        classifiedBy: 'classify-paper-api',
       });
     }
     const { data: quota, error: quotaError } = await client.rpc('consume_ai_quota', { p_user_id: user.id, p_task_type: 'paper-practice' });
@@ -106,6 +111,10 @@ Deno.serve(async req => {
     if (!result.data) return reply({ error: 'AI returned incomplete results. Your paper is still available.' }, 502);
     return reply({ result: result.data, provider: 'gemini', model: result.model });
   } catch (e) {
+    if (e instanceof ClassificationApiError) {
+      console.warn('PaperPractice classification API failure', { status: e.status });
+      return reply({ error: e.message }, e.status);
+    }
     const failure = providerFailure(e);
     console.warn('PaperPractice provider failure', { name: e instanceof Error ? e.name : 'unknown', code: failure.code });
     return reply({ error: failure.message }, 503);

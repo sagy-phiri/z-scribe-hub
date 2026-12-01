@@ -60,7 +60,7 @@ export default function PaperPractice() {
     setSortTotal(total); setSortProcessed(processed); setSortCount(processed);
     setPercent(total ? Math.round(processed / total * 100) : 0);
     setStage(processed === total ? 'All questions are already sorted.' : 'Preparing classification…');
-    setSortActivity('Gemini is preparing to match question parts with stored syllabus objectives.');
+    setSortActivity('AI is preparing to match question parts with stored syllabus objectives.');
     setSortOutput('');
     let lastClassificationResponseAt = 0;
     for (let i = 0; i < paper.questions.length; i += CLASSIFICATION_BATCH_SIZE) {
@@ -72,8 +72,8 @@ export default function PaperPractice() {
         const partNames = pending.map(q => q.number).join(', ');
         setStage(`${attempt ? 'Retrying' : 'Sorting'} question parts ${partNames} · batch ${Math.floor(i / CLASSIFICATION_BATCH_SIZE) + 1} of ${Math.ceil(paper.questions.length / CLASSIFICATION_BATCH_SIZE)}`);
         setSortActivity(attempt
-          ? 'Gemini returned an incomplete result. Retrying unresolved parts once.'
-          : 'Gemini is matching each part to a stored syllabus objective.');
+          ? 'AI returned an incomplete result. Retrying unresolved parts once.'
+          : 'AI is matching each part to a stored syllabus objective.');
         try {
           const waitMs = Math.max(0, CLASSIFICATION_REQUEST_INTERVAL_MS - (Date.now() - lastClassificationResponseAt));
           if (lastClassificationResponseAt && waitMs) await new Promise(resolve => window.setTimeout(resolve, waitMs));
@@ -92,7 +92,7 @@ export default function PaperPractice() {
               && !!row.contentPointCode.trim() && !!row.topic.trim() && !!row.subtopic.trim() && !!row.contentPoint.trim())
             : [];
           if (!validRows.length) {
-            lastError = 'Gemini returned no valid classifications or a point outside the stored syllabus.';
+            lastError = 'AI returned no valid classifications or a point outside the stored syllabus.';
             continue;
           }
           const classifiedIds = new Set(validRows.map(row => row.id));
@@ -103,7 +103,7 @@ export default function PaperPractice() {
             return { ...q, topic: r.topic, subtopic: r.subtopic, syllabusPointCode: r.contentPointCode, contentPoint: r.contentPoint, modelAnswer: q.markScheme ? r.modelAnswer : '', classified: true, classificationVersion: CLASSIFICATION_VERSION };
           }) };
           setSortCount(current.questions.filter(isSorted).length);
-          setSortOutput(`Gemini matched ${results.questions.map(r => {
+          setSortOutput(`AI matched ${results.questions.map(r => {
             const q = batch.find(question => question.id === r.id);
             const objective = r.contentPoint.length > 180 ? `${r.contentPoint.slice(0, 177)}…` : r.contentPoint;
             return `${q?.number ?? r.id}: ${r.topic} › ${r.subtopic} · ${r.contentPointCode}${objective ? ` — ${objective}` : ''}`;
@@ -111,9 +111,9 @@ export default function PaperPractice() {
           await saveLocal(current); setActive(current);
           pending = pending.filter(q => !classifiedIds.has(q.id));
           if (!pending.length) break;
-          lastError = 'Gemini returned an incomplete result. Retrying unresolved parts once.';
+          lastError = 'AI returned an incomplete result. Retrying unresolved parts once.';
         } catch (e) {
-          lastError = e instanceof Error ? e.message : 'Gemini could not classify this batch.';
+          lastError = e instanceof Error ? e.message : 'AI could not classify this batch.';
           if (lastError.includes('temporarily ran out of resources')) break;
         }
       }
@@ -124,11 +124,11 @@ export default function PaperPractice() {
         failures.push(...pending.map(q => q.number));
         lastFailure = lastError;
         setSortActivity(lastError);
-        setSortOutput(`Gemini could not classify question parts ${pending.map(q => q.number).join(', ')}. Their extracted text and mark schemes are unchanged.`);
+        setSortOutput(`AI could not classify question parts ${pending.map(q => q.number).join(', ')}. Their extracted text and mark schemes are unchanged.`);
         console.warn('PaperPractice classification batch skipped', lastError);
       }
     }
-    if (failures.length) setError(`Gemini could not classify question parts ${failures.join(', ')}. ${lastFailure} Your paper is saved; select Retry sorting to try again.`);
+    if (failures.length) setError(`AI could not classify question parts ${failures.join(', ')}. ${lastFailure} Your paper is saved; select Retry sorting to try again.`);
     setSortActivity(stop.current ? 'Sorting stopped after the current batch.' : 'Sorting pass complete. Review any unsorted questions and retry if needed.');
     await load(); return current;
   };

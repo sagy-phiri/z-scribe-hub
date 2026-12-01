@@ -12,9 +12,9 @@ export type CompactTaxonomy = {
   parents: Record<string, string>;
 };
 
-type RawSubtopic = { code?: string; title?: string; content_points?: string[] };
-type RawTopic = { code?: string; title?: string; subtopics?: RawSubtopic[] };
-type RawSyllabus = { subject_name?: string; subject_code?: string; topics?: RawTopic[] };
+type RawSubtopic = { code?: string; title?: string; content_points?: readonly string[] };
+type RawTopic = { code?: string; title?: string; subtopics?: readonly RawSubtopic[] };
+type RawSyllabus = { subject_name?: string; subject_code?: string; topics?: readonly RawTopic[] };
 
 export function compactTaxonomy(raw: unknown): CompactTaxonomy {
   const data = (typeof raw === "string" ? safeParse(raw) : raw) as RawSyllabus | null;
@@ -48,7 +48,7 @@ export function contentPointsFor(raw: unknown, subtopicCode: string): string[] {
   const data = (typeof raw === "string" ? safeParse(raw) : raw) as RawSyllabus | null;
   for (const topic of data?.topics ?? []) {
     for (const sub of topic.subtopics ?? []) {
-      if (sub?.code === subtopicCode) return sub.content_points ?? [];
+      if (sub?.code === subtopicCode) return [...(sub.content_points ?? [])];
     }
   }
   return [];

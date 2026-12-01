@@ -68,6 +68,42 @@ describe("in-process PaperPractice classifier", () => {
     expect(prompt).not.toContain("Plate tectonics");
   });
 
+  it("uses the PaperPractice Cloudflare/Groq route before Gemini", async () => {
+    vi.stubGlobal("Deno", {
+      env: { get: (name: string) => name === "GROQ_API_KEY" ? "groq-test-key" : undefined },
+    });
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () =>
+      new Response(JSON.stringify({
+        choices: [{
+          message: {
+            content: JSON.stringify({ questions: [{
+              question_number: "1",
+              question_text: "Define photosynthesis.",
+              max_marks: 1,
+              mark_scheme_answer: "Photosynthesis",
+              topic_code: "B6",
+              subtopic_code: "B6.1",
+              assessment_objective: "AO1",
+            }] }),
+          },
+        }],
+      })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const results = await classifyQuestions(
+      "Biology",
+      [{ id: "original-question-id", text: "Define photosynthesis.", marks: 1 }],
+      "Question 1\nPhotosynthesis [1]",
+      undefined,
+      { preserveInputIds: true },
+    );
+
+    expect(results[0]).toMatchObject({ id: "original-question-id", subtopicCode: "B6.1" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toBe("https://api.groq.com/openai/v1/chat/completions");
+  });
+
   it("rejects multiple generated parts when they cannot retain one unique input ID", async () => {
     vi.stubGlobal("Deno", {
       env: { get: (name: string) => name === "Gemini_1" ? "test-key" : undefined },

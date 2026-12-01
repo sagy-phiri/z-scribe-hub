@@ -225,11 +225,11 @@ it('throws a combined diagnostic only after Cloudflare and all Groq models fail'
 
   await expect(cloudflareWorkersAiJson('system prompt', 'user prompt')).rejects.toMatchObject({
     name: 'CloudflareAndGroqError',
-    cloudflare: { status: 429, errors: cloudflareErrors },
+    cloudflare: { provider: 'Cloudflare Workers AI', message: expect.any(String), status: 429, errors: cloudflareErrors },
     groq: [
-      { status: 503, model: 'qwen/qwen3.8-27b' },
-      { status: 503, model: 'openai/gpt-oss-20b' },
-      { status: 503, model: 'openai/gpt-oss-120b' },
+      { provider: 'Groq', message: expect.any(String), status: 503, model: 'qwen/qwen3.8-27b' },
+      { provider: 'Groq', message: expect.any(String), status: 503, model: 'openai/gpt-oss-20b' },
+      { provider: 'Groq', message: expect.any(String), status: 503, model: 'openai/gpt-oss-120b' },
     ],
   } satisfies Partial<CloudflareAndGroqError>);
 });

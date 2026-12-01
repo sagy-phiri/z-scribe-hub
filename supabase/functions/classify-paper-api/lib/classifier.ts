@@ -3,6 +3,7 @@ import { markSchemeSliceFor } from "./question-chunks.ts";
 import { compactTaxonomy, contentPointsFor, taxonomyPromptBlock } from "./taxonomy-compact.ts";
 import { loadSyllabus, supportsSubject } from "./taxonomy-catalog.ts";
 import { geminiJson } from "./lovable-ai.server.ts";
+import { cloudflareWorkersAiJson } from "../../_shared/cloudflare-workers-ai.ts";
 
 const UNSORTED = "UNSORTED";
 
@@ -80,11 +81,24 @@ export async function classifyQuestions(
       "[MARKERS' REPORT / MARK SCHEME SLICE]",
       markSchemeSliceFor(markScheme, label),
     ].join("\n");
-    const { content } = await geminiJson({
-      prompt,
-      systemPrompt: SYSTEM_PROMPT,
-      signal,
-    });
+    let content: string;
+    try {
+      const result = await cloudflareWorkersAiJson<{ questions: Array<Record<string, unknown>> }>(
+        SYSTEM_PROMPT,
+        prompt,
+      );
+      content = JSON.stringify(result.data);
+    } catch (providerError) {
+      console.warn("PaperPractice Cloudflare/Groq classification failed; trying Gemini", {
+        name: providerError instanceof Error ? providerError.name : "unknown",
+      });
+      const result = await geminiJson({
+        prompt,
+        systemPrompt: SYSTEM_PROMPT,
+        signal,
+      });
+      content = result.content;
+    }
     const items = extractQuestionItems(content) as Array<Record<string, unknown>>;
     if (items.length === 0) throw new Error(`Could not parse classification for question ${label}.`);
     if (options.preserveInputIds && items.length !== 1) {

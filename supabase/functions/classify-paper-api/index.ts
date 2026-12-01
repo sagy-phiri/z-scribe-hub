@@ -48,6 +48,7 @@ const requestSchema = z.object({
   subject: z.string().trim().min(1).max(160),
   questions: z.array(inputQuestionSchema).min(1).max(50),
   markScheme: z.string().trim().min(1).max(500_000),
+  preserveInputIds: z.boolean().optional().default(false),
 });
 
 const headers = {
@@ -80,7 +81,7 @@ Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers });
   if (request.method !== "POST") return reply({ error: "Use POST." }, 405);
 
-  const expectedKey = Deno.env.get("ZSCRIBE_CLASSIFIER_API_KEY");
+  const expectedKey = Deno.env.get("ZSCRIBE_CLASSIFIER_API_KEY") ?? "";
   const suppliedKey = request.headers.get("x-api-key") ?? "";
   if (!expectedKey || !suppliedKey || !(await matchesApiKey(suppliedKey, expectedKey))) {
     return reply({ error: "Unauthorized" }, 401);
@@ -106,6 +107,7 @@ Deno.serve(async (request) => {
       parsed.data.questions,
       parsed.data.markScheme,
       request.signal,
+      { preserveInputIds: parsed.data.preserveInputIds },
     );
     return reply({ classifiedQuestions });
   } catch (error) {
