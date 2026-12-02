@@ -1,10 +1,28 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchLiveQuestions, markAnswer } from './engine';
+import { fetchLiveQuestions, getPaperPracticeApiKey, hasCustomApiKey, markAnswer, setPaperPracticeApiKey } from './engine';
+import { clearActivity, getActivitySnapshot, getConnectionSnapshot } from './ActivityReporter';
 
 describe('live Paper Practice API', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+    localStorage.removeItem('zscribe_paper_practice_api_key');
+  });
+
+  it('resolves the API key from the build environment before local storage', () => {
+    setPaperPracticeApiKey('saved-key');
+    vi.stubEnv('VITE_PAPER_PRACTICE_API_KEY', 'build-key');
+
+    expect(getPaperPracticeApiKey()).toBe('build-key');
+    expect(hasCustomApiKey()).toBe(true);
+  });
+
+  it('uses the saved browser key when the build environment key is absent', () => {
+    vi.stubEnv('VITE_PAPER_PRACTICE_API_KEY', '');
+    setPaperPracticeApiKey('saved-key');
+
+    expect(getPaperPracticeApiKey()).toBe('saved-key');
+    expect(hasCustomApiKey()).toBe(true);
   });
 
   it('fetches and validates the live question list with the API key header', async () => {
@@ -54,10 +72,27 @@ describe('live Paper Practice API', () => {
 
   it('reports missing API configuration instead of silently falling back to Supabase', async () => {
     vi.stubEnv('VITE_PAPER_PRACTICE_API_KEY', '');
+    localStorage.removeItem('zscribe_paper_practice_api_key');
     const fetchMock = vi.fn<typeof fetch>();
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(fetchLiveQuestions()).rejects.toThrow('VITE_PAPER_PRACTICE_API_KEY');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('logs outbound and inbound events and records live connection status', async () => {
+    clearActivity();
+    vi.stubEnv('VITE_PAPER_PRACTICE_API_KEY', 'test-api-key');
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify([]), {
+      status: 200, headers: { 'Content-Type': 'application/json' },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await fetchLiveQuestions();
+
+    const events = getActivitySnapshot().filter(event => event.endpoint === '/api/public/v1/questions');
+    expect(events.map(event => event.kind)).toEqual(['pending', 'success']);
+    expect(events[1]).toMatchObject({ method: 'GET', status: 200, summary: 'Received 0 catalogue question(s)' });
+    expect(getConnectionSnapshot()).toMatchObject({ state: 'connected', status: 200 });
   });
 });

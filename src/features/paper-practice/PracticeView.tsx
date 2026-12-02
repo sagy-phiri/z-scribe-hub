@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import StudentText from '@/components/StudentText';
-import { gradeSchema, type Grade, type Paper, type PaperQuestion } from './model';
+import { gradeSchema, PAPER_SUBJECTS, type Grade, type Paper, type PaperQuestion } from './model';
 import { groupBySubtopic, questionContent, questionStep } from './presentation';
 import FigureViewer from './FigureViewer';
 import { figureSource, verifyFigure } from './figureValidation';
@@ -26,7 +26,7 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
   const [answers, setAnswers] = useState<Record<string, string>>({}); const [grades, setGrades] = useState<Record<string, Grade>>({});
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   const [figures, setFigures] = useState<Record<string, string>>({});
-  const [questionSource, setQuestionSource] = useState<'local' | 'live'>('local');
+  const [questionSource, setQuestionSource] = useState<'local' | 'live'>('live');
   const [liveQuestions, setLiveQuestions] = useState<LivePracticeQuestion[]>([]);
   const [loadingLiveQuestions, setLoadingLiveQuestions] = useState(true);
   const [liveQuestionsError, setLiveQuestionsError] = useState('');
@@ -52,7 +52,19 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
   };
   const all = useMemo<PracticeItem[]>(() => {
     if (questionSource === 'local') return papers.filter(p => p.subject === subject).flatMap(p => p.questions.map(q => ({ ...q, paper: p })));
-    return liveQuestions.map(q => {
+    const normalizeSubject = (value: string) => value.toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
+    const catalogueSubject = PAPER_SUBJECTS.find(item => item.key === subject);
+    const subjectAliases = [
+      subject,
+      catalogueSubject?.label ?? '',
+      ...(catalogueSubject?.codes.replace(/\//g, ' ').split(/[,\s]+/) ?? []),
+    ].map(normalizeSubject).filter(Boolean);
+    return liveQuestions.filter(q => {
+      if (!q.subject) return true;
+      const title = normalizeSubject(q.subject.title);
+      const code = normalizeSubject(q.subject.code);
+      return subjectAliases.some(alias => title === alias || title.startsWith(alias) || code === alias);
+    }).map(q => {
       const questionNumber = String(q.questionNumber);
       return {
         id: `${q.paperId}:${questionNumber}`,

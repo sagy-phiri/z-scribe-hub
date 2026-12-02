@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { BookOpen, Upload, Sparkles, Loader2, CloudUpload, Trash2, RefreshCw, Download, FileText } from 'lucide-react';
@@ -23,12 +23,14 @@ import { cloudPapers, listLocal, saveLocal, syncPaper, removePaper } from '@/fea
 import { runEngine } from '@/features/paper-practice/engine';
 import { supabase } from '@/integrations/supabase/client';
 import PracticeView from '@/features/paper-practice/PracticeView';
+import ActivityLog from '@/features/paper-practice/ActivityLog';
 const CLASSIFICATION_BATCH_SIZE = 4;
 const CLASSIFICATION_REQUEST_INTERVAL_MS = 3500;
 const sortedPointCount = (paper: Paper) => paper.questions.filter(q =>
   q.classified && q.classificationVersion === CLASSIFICATION_VERSION && !!q.syllabusPointCode).length;
 export default function PaperPractice() {
-  const { user, loading } = useAuth(); const [tab, setTab] = useState('upload'); const [subject, setSubject] = useState('biology');
+  const { user, loading } = useAuth(); const [tab, setTab] = useState('practice'); const [subject, setSubject] = useState('biology');
+  const userId = user?.id;
   const [uploadSubject, setUploadSubject] = useState('auto');
   const [title, setTitle] = useState(''); const [qp, setQp] = useState<File>(); const [ms, setMs] = useState<File>();
   const [papers, setPapers] = useState<Paper[]>([]); const [community, setCommunity] = useState<Paper[]>([]); const [library, setLibrary] = useState('local');
@@ -37,17 +39,21 @@ export default function PaperPractice() {
   const [sortProcessed, setSortProcessed] = useState(0); const [sortTotal, setSortTotal] = useState(0);
   const [sortCount, setSortCount] = useState(0); const [sortActivity, setSortActivity] = useState(''); const [sortOutput, setSortOutput] = useState('');
   const [consent, setConsent] = useState(false); const [deleting, setDeleting] = useState<Paper>(); const stop = useRef(false);
-  const load = async () => {
-    if (!user) return;
+  const load = useCallback(async () => {
+    if (!userId) return;
     try {
-      const local = await listLocal(user.id); setPapers(local);
+      const local = await listLocal(userId); setPapers(local);
       try {
-        const [own, shared] = await Promise.all([cloudPapers(user.id), cloudPapers(user.id, true)]);
+        const [own, shared] = await Promise.all([cloudPapers(userId), cloudPapers(userId, true)]);
         setPapers([...local, ...own.filter(p => !local.some(l => l.id === p.id))]); setCommunity(shared);
       } catch { setError('Community papers could not load. Your local papers are still available.'); }
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not load papers.'); }
-  };
-  useEffect(() => { void load(); return () => { stop.current = true; }; }, [user?.id]);
+  }, [userId]);
+  useEffect(() => {
+    if (userId) void load();
+    else { setPapers([]); setCommunity([]); setActive(undefined); }
+    return () => { stop.current = true; };
+  }, [load, userId]);
   const sort = async (paper: Paper) => {
     let current = paper; stop.current = false;
     const total = paper.questions.length;
@@ -209,11 +215,11 @@ export default function PaperPractice() {
   };
   const download = async (p: Paper) => { if (!user) return; try { await saveLocal({ ...p, ownerId: user.id, id: crypto.randomUUID(), synced: false, isShared: false, questionFile: undefined, schemeFile: undefined }); await load(); toast.success('Questions saved to this device'); } catch(e) { setError(e instanceof Error ? e.message : 'Local save failed.'); } };
   if (loading) return <LivingLayout><div className="py-20 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin" /></div></LivingLayout>;
-  if (!user) return <LivingLayout><div className="space-y-4 py-20 text-center"><h1 className="text-2xl font-semibold">PaperPractice</h1><p className="text-muted-foreground">Sign in to keep your papers private and practise with AI marking.</p><Button asChild><Link to="/auth">Sign in</Link></Button></div></LivingLayout>;
   const shown = library === 'local' ? papers : community;
   const practicePapers = active ? [active] : papers;
   return <LivingLayout><Helmet><title>PaperPractice | Z-Scribe</title><meta name="description" content="Upload past papers and mark schemes, classify questions against stored syllabus objectives, and practise with AI marking in Z-Scribe." /></Helmet>
-  <div className="space-y-5 py-5"><header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 pb-5"><div className="flex min-w-0 items-center gap-3"><Link to="/chat" aria-label="Open AI chat" className="shrink-0"><img src={brandLogo.url} onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = fallbackLogo; }} alt="Z-Scribe" className="h-10 w-10 object-contain" /></Link><div className="min-w-0"><h1 className="text-2xl font-bold">PaperPractice</h1><p className="mt-1 text-sm text-muted-foreground">Past papers. Focused practice.</p></div></div></header>
+  <div className="space-y-5 py-5"><header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 pb-5"><div className="flex min-w-0 items-center gap-3"><Link to="/chat" aria-label="Open AI chat" className="shrink-0"><img src={brandLogo.url} onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = fallbackLogo; }} alt="Z-Scribe" className="h-10 w-10 object-contain" /></Link><div className="min-w-0"><h1 className="text-2xl font-bold">PaperPractice</h1><p className="mt-1 text-sm text-muted-foreground">Live questions. Focused practice.</p></div></div></header>
+  <ActivityLog />
   <Tabs value={tab} onValueChange={setTab}>{tab !== 'upload' && <Button variant="ghost" size="sm" onClick={() => setTab('upload')}>← Upload or choose a paper</Button>}
   {error && <div role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}</div>}
   {busy && stage && sortTotal === 0 && <p role="status" className="mt-4 flex items-center gap-2 py-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{stage}</p>}
@@ -224,6 +230,10 @@ export default function PaperPractice() {
     {sortOutput && <p className="text-xs leading-relaxed text-muted-foreground"><span className="font-semibold text-foreground">Latest classification: </span>{sortOutput}</p>}
   </div>}
   <TabsContent value="upload" className="space-y-5 pt-3">
+    {!user && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm">
+      <span>Sign in to upload papers, save your personal library, and keep it synced.</span>
+      <Button asChild size="sm"><Link to="/auth">Sign in</Link></Button>
+    </div>}
     <Card className="bg-card/80 backdrop-blur-xl">
       <CardHeader><CardTitle className="text-lg">Add a past paper</CardTitle></CardHeader>
       <CardContent className="space-y-5">
@@ -259,7 +269,7 @@ export default function PaperPractice() {
           ))}
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button disabled={busy || !qp || !ms} onClick={upload}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}Upload & Sort</Button>
+          <Button disabled={!user || busy || !qp || !ms} onClick={upload}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}Upload & Sort</Button>
           {busy && <Button variant="outline" onClick={() => { stop.current = true; toast.info('Sorting will stop after the current request.'); }}>Stop sorting</Button>}
         </div>
       </CardContent>
