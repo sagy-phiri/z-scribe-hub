@@ -86,9 +86,11 @@ export async function classifyQuestions(
       const result = await cloudflareWorkersAiJson<{ questions: Array<Record<string, unknown>> }>(
         SYSTEM_PROMPT,
         prompt,
+        { signal },
       );
       content = JSON.stringify(result.data);
     } catch (providerError) {
+      if (signal?.aborted) throw new Error('Paper classification timed out or was cancelled.');
       console.warn("PaperPractice Cloudflare/Groq classification failed; trying Gemini", {
         name: providerError instanceof Error ? providerError.name : "unknown",
       });

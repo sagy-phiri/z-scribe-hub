@@ -80,6 +80,9 @@ async function matchesApiKey(supplied: string, expected: string): Promise<boolea
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers });
   if (request.method !== "POST") return reply({ error: "Use POST." }, 405);
+  const requestId = request.headers.get('x-request-id')?.replace(/[^a-zA-Z0-9-]/g, '').slice(0, 80) || crypto.randomUUID();
+  const started = Date.now();
+  console.info('[classify-paper-api] request received', { requestId });
 
   const expectedKey = Deno.env.get("ZSCRIBE_CLASSIFIER_API_KEY") ?? "";
   const suppliedKey = request.headers.get("x-api-key") ?? "";
@@ -102,19 +105,25 @@ Deno.serve(async (request) => {
   }
 
   try {
+    console.info('[classify-paper-api] classification started', { requestId, subject: parsed.data.subject, count: parsed.data.questions.length });
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(65_000)]);
     const classifiedQuestions = await classifyQuestions(
       parsed.data.subject,
       parsed.data.questions,
       parsed.data.markScheme,
-      request.signal,
+      signal,
       { preserveInputIds: parsed.data.preserveInputIds },
     );
-    return reply({ classifiedQuestions });
+    console.info('[classify-paper-api] classification complete', { requestId, count: classifiedQuestions.length, elapsedMs: Date.now() - started });
+    return reply({ classifiedQuestions, requestId });
   } catch (error) {
     console.error(
       "[classify-paper-api] classification failed",
-      error instanceof Error ? error.message : "unknown error",
+      { requestId, elapsedMs: Date.now() - started, name: error instanceof Error ? error.name : 'unknown' },
     );
+    if (error instanceof Error && /timed out|cancelled|abort/i.test(error.message)) {
+      return reply({ error: 'The syllabus API timed out. Completed parts are saved; retry sorting.', requestId }, 504);
+    }
     if (error instanceof GeminiApiError) {
       return reply(
         {

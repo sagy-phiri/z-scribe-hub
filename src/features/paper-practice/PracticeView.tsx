@@ -13,7 +13,8 @@ import { gradeSchema, type Grade, type Paper, type PaperQuestion } from './model
 import { groupBySubtopic, questionContent, questionStep } from './presentation';
 import FigureViewer from './FigureViewer';
 import { figureSource, verifyFigure } from './figureValidation';
-import { fetchLiveQuestions, markAnswer, type LivePracticeQuestion } from './engine';
+import { fetchLiveQuestions, markAnswer, markUploadedAnswer, type LivePracticeQuestion } from './engine';
+import type { ActivityReporter } from './activity';
 import { supabase } from '@/integrations/supabase/client';
 
 type PracticeItem = PaperQuestion & {
@@ -21,7 +22,7 @@ type PracticeItem = PaperQuestion & {
   liveApi?: { paperId: string; questionNumber: string };
 };
 
-export default function PracticeView({ papers, subject }: { papers: Paper[]; subject: string }) {
+export default function PracticeView({ papers, subject, onActivity }: { papers: Paper[]; subject: string; onActivity?: ActivityReporter }) {
   const [topic, setTopic] = useState('all'); const [subtopic, setSubtopic] = useState('all'); const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({}); const [grades, setGrades] = useState<Record<string, Grade>>({});
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
@@ -30,25 +31,34 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
   const [liveQuestions, setLiveQuestions] = useState<LivePracticeQuestion[]>([]);
   const [loadingLiveQuestions, setLoadingLiveQuestions] = useState(true);
   const [liveQuestionsError, setLiveQuestionsError] = useState('');
+  const [liveRefresh, setLiveRefresh] = useState(0);
   useEffect(() => {
+    if (questionSource !== 'live') return;
     const controller = new AbortController();
     let cancelled = false;
+    setLoadingLiveQuestions(true); setLiveQuestionsError('');
+    onActivity?.({ kind: 'pending', message: 'Loading questions from the live catalogue API.' });
     void fetchLiveQuestions(controller.signal).then(questions => {
-      if (!cancelled) setLiveQuestions(questions);
+      if (!cancelled) { setLiveQuestions(questions); onActivity?.({ kind: 'success', message: `${questions.length} live questions loaded.` }); }
     }).catch(e => {
-      if (!cancelled && !controller.signal.aborted) setLiveQuestionsError(e instanceof Error ? e.message : 'Could not load live questions.');
+      if (!cancelled && !controller.signal.aborted) {
+        const message = e instanceof Error ? e.message : 'Could not load live questions.';
+        setLiveQuestionsError(message); onActivity?.({ kind: 'error', message });
+      }
     }).finally(() => {
       if (!cancelled) setLoadingLiveQuestions(false);
     });
     return () => { cancelled = true; controller.abort(); };
-  }, []);
+  }, [questionSource, liveRefresh]);
   const drawFigure = async (q: PaperQuestion) => {
     setBusy(true); setError('');
+    onActivity?.({ kind: 'pending', message: `Reconstructing the missing figure for part ${q.number}.` });
     try {
       const { data, error } = await supabase.functions.invoke('generate-diagram', { body: { paperFigure: { text: q.text, subject } } });
       if (error || !data?.imageUrl) throw new Error(data?.error || 'The figure could not be generated. The original PDF is still available.');
       setFigures(previous => ({ ...previous, [q.id]: data.imageUrl }));
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not draw this figure.'); } finally { setBusy(false); }
+      onActivity?.({ kind: 'success', message: 'Figure reconstruction received; checking it before display.' });
+    } catch (e) { const message = e instanceof Error ? e.message : 'Could not draw this figure.'; setError(message); onActivity?.({ kind: 'error', message }); } finally { setBusy(false); }
   };
   const all = useMemo<PracticeItem[]>(() => {
     if (questionSource === 'local') return papers.filter(p => p.subject === subject).flatMap(p => p.questions.map(q => ({ ...q, paper: p })));
@@ -112,10 +122,14 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
     try { for (const q of group) if (!grades[q.id] && answers[q.id]?.trim() && (q.liveApi || q.markScheme.trim()) && q.marks) await mark(q); } finally { setBusy(false); }
   };
   const mark = async (q: PracticeItem) => {
-    try { const result = gradeSchema.parse(await markAnswer(q.liveApi?.paperId ?? q.paper.id, q.liveApi?.questionNumber ?? q.number, answers[q.id] ?? ''));
+    if (q.liveApi) onActivity?.({ kind: 'pending', message: `Marking live catalogue part ${q.number}.` });
+    try { const result = gradeSchema.parse(q.liveApi
+      ? await markAnswer(q.liveApi.paperId, q.liveApi.questionNumber, answers[q.id] ?? '')
+      : await markUploadedAnswer(subject, q, answers[q.id] ?? '', onActivity));
       if (result.maximum !== q.marks || result.awarded > q.marks) throw new Error('The marking service returned an inconsistent score. Please try again; your answer is preserved.');
       setGrades(g => ({ ...g, [q.id]: result }));
-    } catch (e) { setError(e instanceof Error ? e.message : 'Marking failed. Your answer is preserved.'); }
+      onActivity?.({ kind: 'success', message: `Part ${q.number} marked: ${result.awarded}/${result.maximum}. Feedback is ready.` });
+    } catch (e) { const message = e instanceof Error ? e.message : 'Marking failed. Your answer is preserved.'; setError(message); onActivity?.({ kind: 'error', message }); }
   };
   const original = async () => { if (!active) return; setError('');
     try { let url: string;
@@ -132,6 +146,7 @@ export default function PracticeView({ papers, subject }: { papers: Paper[]; sub
       </div>
       {questionSource === 'live' && loadingLiveQuestions && <p role="status" className="text-sm text-muted-foreground">Loading live questions…</p>}
       {questionSource === 'live' && liveQuestionsError && <p role="alert" className="text-sm text-destructive">{liveQuestionsError}</p>}
+      {questionSource === 'live' && <Button variant="ghost" size="sm" disabled={loadingLiveQuestions || busy} onClick={() => setLiveRefresh(value => value + 1)}>Retry loading live questions</Button>}
     </div>
     <div className="grid gap-4 border-b border-border pb-5 sm:grid-cols-2">
       <div className="space-y-2">

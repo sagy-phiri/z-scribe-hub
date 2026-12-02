@@ -167,7 +167,10 @@ export function parseCloudflareResponse<T>(payload: unknown): T {
   return parsed;
 }
 
-export async function cloudflareWorkersAiJson<T = unknown>(system: string, user: string) {
+export async function cloudflareWorkersAiJson<T = unknown>(system: string, user: string, options: { signal?: AbortSignal; timeoutMs?: number } = {}) {
+  const deadline = AbortSignal.timeout(options.timeoutMs ?? 45_000);
+  const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+  const attemptSignal = () => AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
   let cloudflareError: unknown;
   try {
     const accountId = getEnv('Zscribe_paper_practice_ID')?.trim();
@@ -181,6 +184,7 @@ export async function cloudflareWorkersAiJson<T = unknown>(system: string, user:
       `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${PRIMARY_MODEL}`,
       {
         method: 'POST',
+        signal: attemptSignal(),
         headers: {
           Authorization: `Bearer ${apiToken}`,
           'Content-Type': 'application/json',
@@ -209,6 +213,7 @@ export async function cloudflareWorkersAiJson<T = unknown>(system: string, user:
       provider: 'cloudflare-workers-ai',
     };
   } catch (error) {
+    if (signal.aborted) throw new Error('Paper AI provider request timed out or was cancelled.');
     cloudflareError = error;
     console.warn('Cloudflare Workers AI failed; falling back to Groq', {
       error: error instanceof Error ? error.message : String(error),
@@ -231,6 +236,7 @@ export async function cloudflareWorkersAiJson<T = unknown>(system: string, user:
       try {
         const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
+          signal: attemptSignal(),
           headers: {
             Authorization: `Bearer ${apiKey}`,
             'Content-Type': 'application/json',
@@ -264,6 +270,7 @@ export async function cloudflareWorkersAiJson<T = unknown>(system: string, user:
         }
         return { data, model, provider: 'groq' };
       } catch (error) {
+        if (signal.aborted) throw new Error('Paper AI provider request timed out or was cancelled.');
         const failure = error instanceof GroqApiError
           ? error
           : new GroqApiError(model, undefined, error instanceof Error ? error.message : String(error));

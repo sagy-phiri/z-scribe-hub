@@ -12,6 +12,7 @@ type ClassificationRequest = {
   questions: PaperClassificationInput[];
   signal?: AbortSignal;
   timeoutMs?: number;
+  requestId?: string;
 };
 
 export class ClassificationApiError extends Error {
@@ -47,6 +48,7 @@ export async function requestPaperClassification({
   questions,
   signal,
   timeoutMs = 75_000,
+  requestId,
 }: ClassificationRequest): Promise<unknown> {
   if (!baseUrl || !apiKey) {
     throw new ClassificationApiError(
@@ -76,6 +78,7 @@ export async function requestPaperClassification({
       headers: {
         "Content-Type": "application/json",
         "x-api-key": apiKey,
+        ...(requestId ? { 'x-request-id': requestId } : {}),
       },
       body: JSON.stringify({
         subject,
@@ -100,6 +103,7 @@ export async function requestPaperClassification({
       const providerAuthenticationFailure = responseBody?.source === "gemini"
         && (response.status === 401 || response.status === 403);
       console.warn("PaperPractice classification API request failed", {
+        requestId,
         status: response.status,
         source: responseBody?.source === "gemini" ? "gemini" : "api",
       });
@@ -109,7 +113,7 @@ export async function requestPaperClassification({
           : providerAuthenticationFailure
             ? "Gemini rejected the configured API keys or model access. Your paper is saved; contact support."
             : errorMessage(response.status),
-        response.status === 400 ? 400 : 503,
+        response.status === 400 ? 400 : response.status === 429 ? 429 : response.status === 504 ? 504 : 503,
       );
     }
     if (!body || typeof body !== "object" || !Array.isArray((body as { classifiedQuestions?: unknown }).classifiedQuestions)) {
