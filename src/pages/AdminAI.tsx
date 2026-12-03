@@ -54,6 +54,8 @@ const FEATURE_TOGGLES: { key: keyof AiSettings; label: string; hint: string }[] 
   { key: "scanner_enabled", label: "Scanner (OCR)", hint: "Photo → text (OCR only, no vision AI)" },
 ];
 
+const OLLAMA_TUNNEL_URL = "https://swept-scenic-reassure.ngrok-free.dev";
+
 const MetricCard = ({
   icon: Icon,
   label,
@@ -173,8 +175,8 @@ const AdminAI = () => {
             Active provider: Ollama Local API
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Text AI features use the configured Ollama server. The default is <code>http://localhost:11434</code>;
-            for hosted Edge Functions, configure a reachable server URL or ngrok tunnel.
+            Lovable Cloud Ollama tunnel: <code>{OLLAMA_TUNNEL_URL}</code>. Hosted AI requests use this only after
+            <code> OLLAMA_BASE_URL</code> is set in the Lovable Cloud Edge Function environment.
           </p>
         </div>
 
@@ -197,7 +199,8 @@ const AdminAI = () => {
             <div className="rounded-xl border border-border/60 bg-muted/30 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
               These values live in backend environment variables (<code>OLLAMA_BASE_URL</code>, <code>OLLAMA_MODEL</code>,{" "}
               <code>OLLAMA_API_KEY</code>, and optional <code>OLLAMA_NUM_CTX</code>) so keys are never exposed to the browser.
-              Local servers need no API key; requests are limited to a 4,096-token context.
+              Local servers need no API key; requests are limited to a 4,096-token context. The endpoint shown above in
+              connection metrics is the value currently active on the Edge Function.
             </div>
           </CardContent>
         </Card>
