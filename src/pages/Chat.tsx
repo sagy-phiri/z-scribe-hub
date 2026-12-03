@@ -67,6 +67,7 @@ const Chat = () => {
   const [copied, setCopied] = useState<number | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const activeRequestThreadRef = useRef<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -80,7 +81,10 @@ const Chat = () => {
   useEffect(() => { loadThreads(); }, [loadThreads]);
 
   useEffect(() => {
-    abortRef.current?.abort();
+    if (activeRequestThreadRef.current !== (threadId ?? null)) {
+      abortRef.current?.abort();
+      abortRef.current = null;
+    }
     setEditingIdx(null);
     if (!threadId) { setMessages([]); inputRef.current?.focus(); return; }
     let cancelled = false;
@@ -124,6 +128,7 @@ const Chat = () => {
     setMessages([...convo, { role: "assistant", content: "" }]);
     const controller = new AbortController();
     abortRef.current = controller;
+    activeRequestThreadRef.current = tid;
     let text = "";
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -160,7 +165,13 @@ const Chat = () => {
     } catch (e: any) {
       if (e?.name !== "AbortError") {
         toast.error("Z-Scribe couldn't reply", { description: e?.message });
-        if (!text) { setMessages(convo); setStreaming(false); return; }
+        if (!text) {
+          setMessages(convo);
+          setStreaming(false);
+          abortRef.current = null;
+          activeRequestThreadRef.current = null;
+          return;
+        }
       }
     }
     setStreaming(false);
@@ -172,6 +183,8 @@ const Chat = () => {
       loadThreads();
     }
     inputRef.current?.focus();
+    abortRef.current = null;
+    activeRequestThreadRef.current = null;
   };
 
   const runProviderTests = async (tid: string, convo: Msg[], prompt: string) => {
@@ -179,6 +192,7 @@ const Chat = () => {
     setMessages([...convo, { role: "assistant", content: "" }]);
     const controller = new AbortController();
     abortRef.current = controller;
+    activeRequestThreadRef.current = tid;
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const res = await fetch(`${SUPABASE_URL}/functions/v1/ai`, {
@@ -245,6 +259,7 @@ const Chat = () => {
     } finally {
       setStreaming(false);
       abortRef.current = null;
+      activeRequestThreadRef.current = null;
       inputRef.current?.focus();
     }
   };
