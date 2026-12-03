@@ -385,8 +385,8 @@ const AdminAI = () => {
                   </div>
                 ))}
                 <p className="text-[11px] text-muted-foreground">
-                  Diagram generation remains off. Chat photo analysis uses Ollama and requires a vision-capable model;
-                  cached diagrams and OCR still work.
+                  Chat photo analysis uses Ollama and requires a vision-capable model. Diagram image generation uses a
+                  separate image provider; cached diagrams and OCR still work.
                 </p>
               </>
             )}
