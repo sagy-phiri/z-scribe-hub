@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
-import type { Grade, PaperQuestion } from './model';
+import { gradeSchema, type Grade, type PaperQuestion } from './model';
 import { cleanQuestionText } from './presentation';
 import { reportActivity, setLiveConnectionStatus } from './ActivityReporter';
+import { PaperServiceError, type ActivityReporter } from './activity';
 
 const API_BASE_URL = 'https://zscribe-s.lovable.app';
 const API_KEY_STORAGE = 'zscribe_paper_practice_api_key';
@@ -203,26 +204,44 @@ export async function fetchLiveQuestions(signal?: AbortSignal): Promise<LivePrac
   return parsed.data;
 }
 
-export async function runEngine(action: 'classify', subject: string, questions: PaperQuestion[]): Promise<unknown> {
-  const compact = questions.map(compactQuestionForClassification);
-  const { data, error } = await supabase.functions.invoke('paper-practice-ai', { body: { action, subject, questions: compact } });
+async function invokePaperService(body: Record<string, unknown>, report?: ActivityReporter): Promise<unknown> {
+  const requestId = crypto.randomUUID();
+  const started = Date.now();
+  report?.({ kind: 'pending', message: body.action === 'classify' ? 'Sorting request sent. Waiting for the syllabus API.' : 'Answer sent for marking against this paper’s mark scheme.', requestId });
+  try {
+  const { data, error } = await supabase.functions.invoke('paper-practice-ai', { body: { ...body, requestId }, signal: AbortSignal.timeout(85000) });
   if (error) {
     if (error.context instanceof Response) {
       const body = await error.context.json().catch(() => null);
-      if (typeof body?.error === 'string') {
-        const status = Number.isInteger(body.status) ? body.status : error.context.status;
-        const cloudflareErrors = Array.isArray(body.errors) ? JSON.stringify(body.errors) : '';
-        const detail = cloudflareErrors || (typeof body.responseBody === 'string' ? body.responseBody : '');
-        throw new Error(`${body.error} (HTTP ${status})${body.model ? ` · ${body.model}` : ''}${detail ? `: ${detail}` : ''}`);
-      }
       if (error.context.status === 546 || body?.code === 'WORKER_RESOURCE_LIMIT') {
-        throw new Error('PaperPractice AI temporarily ran out of resources. Your paper and answers are saved; retry sorting shortly.');
+        throw new PaperServiceError('The sorting service ran out of resources before returning a result. Your paper is saved.', 546, requestId);
       }
+      if (typeof body?.error === 'string') {
+        throw new PaperServiceError(body.error, error.context.status, requestId);
+      }
+      throw new PaperServiceError('The paper service could not complete this request. Your paper and answer are preserved.', error.context.status, requestId);
     }
-    throw new Error('AI could not connect. Your paper and answer are preserved.');
+    throw new PaperServiceError('The paper service could not be reached or timed out. Your paper and answer are preserved.', undefined, requestId);
   }
-  if (data?.error) throw new Error(data.error);
+  if (data?.error) throw new PaperServiceError(data.error, undefined, requestId);
+  if (!data?.result) throw new PaperServiceError('The paper service returned no result.', 502, requestId);
+  report?.({ kind: 'success', message: `API response received in ${((Date.now() - started) / 1000).toFixed(1)}s. Checking the result.`, requestId });
   return data?.result;
+  } catch (error) {
+    report?.({ kind: 'error', message: `${error instanceof Error ? error.message : 'Paper request failed.'}${error instanceof PaperServiceError && error.status ? ` (HTTP ${error.status})` : ''}`, requestId });
+    throw error;
+  }
+}
+
+export async function runEngine(action: 'classify', subject: string, questions: PaperQuestion[], report?: ActivityReporter): Promise<unknown> {
+  return invokePaperService({ action, subject, questions: questions.map(compactQuestionForClassification) }, report);
+}
+
+export async function markUploadedAnswer(subject: string, question: PaperQuestion, answer: string, report?: ActivityReporter): Promise<Grade> {
+  const result = gradeSchema.parse(await invokePaperService({ action: 'mark', subject,
+    question: { id: question.id, text: question.text, marks: question.marks, markScheme: question.markScheme }, answer }, report));
+  if (result.maximum !== question.marks || result.awarded > question.marks) throw new Error('The marking service returned an inconsistent score. Your answer is preserved.');
+  return result;
 }
 
 export async function markAnswer(paperId: string, questionNumber: string, studentAnswer: string): Promise<Grade> {

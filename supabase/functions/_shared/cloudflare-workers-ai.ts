@@ -5,6 +5,17 @@ const GROQ_MODELS = ['qwen/qwen3.8-27b', 'openai/gpt-oss-20b', 'openai/gpt-oss-1
 const MAX_RETRY_AFTER_SECONDS = 12;
 const RETRY_AFTER_PADDING_MS = 500;
 
+type RuntimeEnv = typeof globalThis & {
+  process?: { env?: Record<string, string | undefined> };
+  Deno?: { env?: { get?: (name: string) => string | undefined } };
+};
+
+function getEnv(name: string): string | undefined {
+  const runtime = globalThis as RuntimeEnv;
+  if (runtime.Deno?.env?.get) return runtime.Deno.env.get(name);
+  return runtime.process?.env?.[name];
+}
+
 export class CloudflareWorkersAiError extends Error {
   readonly errors: unknown[];
 
@@ -156,11 +167,14 @@ export function parseCloudflareResponse<T>(payload: unknown): T {
   return parsed;
 }
 
-export async function cloudflareWorkersAiJson<T = unknown>(system: string, user: string) {
+export async function cloudflareWorkersAiJson<T = unknown>(system: string, user: string, options: { signal?: AbortSignal; timeoutMs?: number } = {}) {
+  const deadline = AbortSignal.timeout(options.timeoutMs ?? 45_000);
+  const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+  const attemptSignal = () => AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
   let cloudflareError: unknown;
   try {
-    const accountId = Deno.env.get('Zscribe_paper_practice_ID')?.trim();
-    const apiToken = Deno.env.get('Zscribe_paper_practice_API')?.trim();
+    const accountId = getEnv('Zscribe_paper_practice_ID')?.trim();
+    const apiToken = getEnv('Zscribe_paper_practice_API')?.trim();
     if (!accountId || !apiToken) throw new Error('CLOUDFLARE_NOT_CONFIGURED');
     if (!/^[a-f0-9]{32}$/i.test(accountId)) {
       throw new Error('Zscribe_paper_practice_ID must be your 32-character Cloudflare Account ID, not your API token');
@@ -170,6 +184,7 @@ export async function cloudflareWorkersAiJson<T = unknown>(system: string, user:
       `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${PRIMARY_MODEL}`,
       {
         method: 'POST',
+        signal: attemptSignal(),
         headers: {
           Authorization: `Bearer ${apiToken}`,
           'Content-Type': 'application/json',
@@ -198,6 +213,7 @@ export async function cloudflareWorkersAiJson<T = unknown>(system: string, user:
       provider: 'cloudflare-workers-ai',
     };
   } catch (error) {
+    if (signal.aborted) throw new Error('Paper AI provider request timed out or was cancelled.');
     cloudflareError = error;
     console.warn('Cloudflare Workers AI failed; falling back to Groq', {
       error: error instanceof Error ? error.message : String(error),
@@ -206,7 +222,7 @@ export async function cloudflareWorkersAiJson<T = unknown>(system: string, user:
     });
   }
 
-  const apiKey = Deno.env.get('GROQ_API_KEY')?.trim();
+  const apiKey = getEnv('GROQ_API_KEY')?.trim();
   if (!apiKey) {
     throw new CloudflareAndGroqError(cloudflareError, [
       new GroqApiError(GROQ_MODELS[0], undefined, 'GROQ_API_KEY is not configured'),
@@ -220,6 +236,7 @@ export async function cloudflareWorkersAiJson<T = unknown>(system: string, user:
       try {
         const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
+          signal: attemptSignal(),
           headers: {
             Authorization: `Bearer ${apiKey}`,
             'Content-Type': 'application/json',
@@ -253,6 +270,7 @@ export async function cloudflareWorkersAiJson<T = unknown>(system: string, user:
         }
         return { data, model, provider: 'groq' };
       } catch (error) {
+        if (signal.aborted) throw new Error('Paper AI provider request timed out or was cancelled.');
         const failure = error instanceof GroqApiError
           ? error
           : new GroqApiError(model, undefined, error instanceof Error ? error.message : String(error));

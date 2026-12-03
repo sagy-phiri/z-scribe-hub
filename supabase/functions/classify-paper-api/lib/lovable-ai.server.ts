@@ -1,4 +1,7 @@
 const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+const MAX_PROVIDER_ATTEMPTS = 8;
+const PROVIDER_DEADLINE_MS = 55_000;
+const ATTEMPT_TIMEOUT_MS = 12_000;
 export const GEMINI_MODELS = [
   "gemini-3.8-flash",
   "gemini-3.6-flash",
@@ -15,7 +18,8 @@ type RuntimeEnv = typeof globalThis & {
 
 function getEnv(name: string): string | undefined {
   const runtime = globalThis as RuntimeEnv;
-  return runtime.Deno?.env?.get?.(name) ?? runtime.process?.env?.[name];
+  if (runtime.Deno?.env?.get) return runtime.Deno.env.get(name);
+  return runtime.process?.env?.[name];
 }
 
 export class GeminiApiError extends Error {
@@ -40,9 +44,19 @@ export async function geminiJson(opts: {
     "Gemini_1",
     "Gemini_2",
     "Gemini_3",
+    "Gemini_API_Key",
+    "Gemini_API_Key_2",
+    "Gemini_API_Key_3",
+    "Gemini_API_KEY",
+    "Gemini_API_KEY_2",
+    "Gemini_API_KEY_3",
+    "Germini_API_KEY",
+    "Germini_API_KEY_2",
+    "Germini_API_KEY_3",
     "GEMINI_API_KEY",
     "GEMINI_API_KEY_2",
     "GEMINI_API_KEY_3",
+    "GOOGLE_API_KEY",
   ];
   const keys = keyNames
     .map((name) => getEnv(name)?.trim())
@@ -57,27 +71,54 @@ export async function geminiJson(opts: {
 
   const system = `${opts.systemPrompt ?? ""}\n\nReply with valid JSON only.`.trim();
   const started = Date.now();
+  const deadline = started + PROVIDER_DEADLINE_MS;
+  let attempts = 0;
   let lastError: GeminiApiError | undefined;
-  for (const model of GEMINI_MODELS) {
+  modelLoop: for (const model of GEMINI_MODELS) {
     for (const key of uniqueKeys) {
-      const response = await fetch(GEMINI_ENDPOINT, {
-        method: "POST",
-        signal: opts.signal,
-        headers: {
-          "content-type": "application/json",
-          Authorization: `Bearer ${key}`,
-        },
-        body: JSON.stringify({
-          model,
-          temperature: 0.1,
-          max_tokens: 4096,
-          response_format: { type: "json_object" },
-          messages: [
-            { role: "system", content: system },
-            { role: "user", content: opts.prompt },
-          ],
-        }),
-      });
+      if (attempts >= MAX_PROVIDER_ATTEMPTS || Date.now() >= deadline) break modelLoop;
+      attempts++;
+      const controller = new AbortController();
+      const abortFromRequest = () => controller.abort(opts.signal?.reason);
+      if (opts.signal?.aborted) abortFromRequest();
+      opts.signal?.addEventListener("abort", abortFromRequest, { once: true });
+      const timeout = setTimeout(
+        () => controller.abort("timeout"),
+        Math.max(1, Math.min(ATTEMPT_TIMEOUT_MS, deadline - Date.now())),
+      );
+
+      let response: Response;
+      try {
+        response = await fetch(GEMINI_ENDPOINT, {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            "content-type": "application/json",
+            Authorization: `Bearer ${key}`,
+          },
+          body: JSON.stringify({
+            model,
+            temperature: 0.1,
+            max_tokens: 4096,
+            response_format: { type: "json_object" },
+            messages: [
+              { role: "system", content: system },
+              { role: "user", content: opts.prompt },
+            ],
+          }),
+        });
+      } catch (error) {
+        if (opts.signal?.aborted) throw new GeminiApiError("Gemini request was cancelled.", 408);
+        lastError = new GeminiApiError(
+          controller.signal.aborted ? "Gemini request timed out." : "Gemini could not be reached.",
+          controller.signal.aborted ? 504 : 502,
+        );
+        continue;
+      } finally {
+        clearTimeout(timeout);
+        opts.signal?.removeEventListener("abort", abortFromRequest);
+      }
+
       const responseText = await response.text();
       if (!response.ok) {
         lastError = new GeminiApiError(responseText, response.status);
@@ -112,5 +153,6 @@ export async function geminiJson(opts: {
     }
   }
 
+  if (Date.now() >= deadline) throw new GeminiApiError("Gemini request timed out.", 504);
   throw lastError ?? new GeminiApiError("Gemini request failed.", 502);
 }

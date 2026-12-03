@@ -20,3 +20,5 @@
 - The public landing demo is marked by `mark-assessment` demo mode: fixed server-side question, AI-only (no keyword fallback), hashed-IP rate limit, answers never stored.
 
 - PaperPractice and AI-generated assessment parts share PracticePartCard and PracticeScenario so question, answer and marking presentation stays consistent while each retains its own data and marking service.
+- PaperPractice reports request-scoped activity without document/answer payloads, counts only saved classifications as progress, and sends uploaded answers with their mark schemes to the authenticated paper service; live catalogue IDs stay on the public API path to prevent cross-library marking.
+- Paper classification uses one-part frontend requests and bounded provider deadlines so stalled provider calls cannot hold an entire paper or falsely finish its progress.

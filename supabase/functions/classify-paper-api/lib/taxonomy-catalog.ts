@@ -1,10 +1,10 @@
 type SyllabusData = {
   subject_code?: string;
   subject_name?: string;
-  topics?: Array<{
+  topics?: ReadonlyArray<{
     code?: string;
     title?: string;
-    subtopics?: Array<{ code?: string; title?: string; content_points?: string[] }>;
+    subtopics?: ReadonlyArray<{ code?: string; title?: string; content_points?: readonly string[] }>;
   }>;
 };
 
