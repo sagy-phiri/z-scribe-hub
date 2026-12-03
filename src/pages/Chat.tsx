@@ -7,6 +7,7 @@ import StudentText from "@/components/StudentText";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "@/integrations/supabase/client";
+import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { subjects } from "@/data/subjects";
 import { toast } from "sonner";
 import {
@@ -52,6 +53,8 @@ const compressImage = (file: File): Promise<string> =>
 const Chat = () => {
   const { threadId } = useParams();
   const navigate = useNavigate();
+  const { isSuperAdmin, hasPermission } = useAdminAccess();
+  const canTestProviders = isSuperAdmin || hasPermission("ai");
   const [threads, setThreads] = useState<Thread[]>([]);
   const [search, setSearch] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -171,9 +174,93 @@ const Chat = () => {
     inputRef.current?.focus();
   };
 
+  const runProviderTests = async (tid: string, convo: Msg[], prompt: string) => {
+    setStreaming(true);
+    setMessages([...convo, { role: "assistant", content: "" }]);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/ai`, {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${session?.access_token}`,
+        },
+        body: JSON.stringify({ action: "test-providers", prompt }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok || !payload.success) {
+        throw new Error(payload.error?.message || "Provider tests could not be completed.");
+      }
+
+      const results = payload.data.results as Array<{
+        provider: string;
+        secretName: string;
+        status: "success" | "error" | "missing";
+        latencyMs: number;
+        httpStatus?: number;
+        model?: string;
+        output?: string;
+        error?: string;
+      }>;
+      const report = [
+        `Provider key test results for: ${JSON.stringify(prompt)}`,
+        "",
+        ...results.flatMap((result) => {
+          const label = `${result.provider} / ${result.secretName}`;
+          if (result.status === "success") {
+            return [
+              `### PASS — ${label}`,
+              `HTTP ${result.httpStatus ?? "unknown"} · ${result.latencyMs} ms · ${result.model ?? "model unknown"}`,
+              "",
+              "```text",
+              result.output ?? "",
+              "```",
+              "",
+            ];
+          }
+          if (result.status === "missing") {
+            return [`### NOT CONFIGURED — ${label}`, result.error ?? "", ""];
+          }
+          return [
+            `### FAIL — ${label}`,
+            `HTTP ${result.httpStatus ?? "unknown"} · ${result.latencyMs} ms`,
+            result.error ?? "The provider request failed without a reason.",
+            "",
+          ];
+        }),
+        "Only text-generation provider secrets are tested here. Image-generation, email, search, and other service credentials require separate checks.",
+      ].join("\n");
+      const id = await saveMessage(tid, { role: "assistant", content: report });
+      setMessages([...convo, { id, role: "assistant", content: report }]);
+      await supabase.from("chat_threads").update({ updated_at: new Date().toISOString() }).eq("id", tid);
+      loadThreads();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Provider tests could not be completed.";
+      toast.error("Provider test failed", { description: message });
+      setMessages(convo);
+    } finally {
+      setStreaming(false);
+      abortRef.current = null;
+      inputRef.current?.focus();
+    }
+  };
+
   const send = async (override?: string) => {
     const content = (override ?? input).trim();
     if ((!content && !images.length) || streaming) return;
+    const testCommand = content.match(/^\/test-providers(?:\s+([\s\S]*))?$/i);
+    if (testCommand && !canTestProviders) {
+      toast.error("Only AI administrators can test provider keys.");
+      return;
+    }
+    if (testCommand && images.length) {
+      toast.error("Remove attached images before running a provider test.");
+      return;
+    }
     const tid = await ensureThread(content);
     if (!tid) return;
     let base = messages;
@@ -189,6 +276,10 @@ const Chat = () => {
     setMessages(convo);
     userMsg.id = await saveMessage(tid, userMsg);
     if (!threadId) { navigate(`/chat/${tid}`, { replace: true }); loadThreads(); }
+    if (testCommand) {
+      await runProviderTests(tid, convo, testCommand[1]?.trim() || "hi");
+      return;
+    }
     await run(tid, convo);
   };
 
@@ -400,7 +491,7 @@ const Chat = () => {
                   onChange={(e) => setInput(e.target.value)}
                   onPaste={(e) => { if (e.clipboardData.files.length) onFiles(e.clipboardData.files); }}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-                  placeholder={mode === "quiz" ? "Name a topic and I'll test you…" : "Ask Z-Scribe anything…"}
+                  placeholder={mode === "quiz" ? "Name a topic and I'll test you…" : canTestProviders ? "Ask Z-Scribe anything… · /test-providers hi" : "Ask Z-Scribe anything…"}
                   className="max-h-40 min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
                   rows={1}
                 />

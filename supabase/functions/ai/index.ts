@@ -3,7 +3,11 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { AiError, clampTemperature, sanitizeMessages } from "../_shared/ai/provider.ts";
-import { callWithFallback, getConfiguredTextProviderNames } from "../_shared/ai-providers.ts";
+import {
+  callWithFallback,
+  getConfiguredTextProviderNames,
+  testConfiguredTextProviderKeys,
+} from "../_shared/ai-providers.ts";
 import { chatEndpoint, getOllamaRuntimeConfig, ollamaApiKeySet, ollamaHealth } from "../_shared/ollama.ts";
 
 const corsHeaders = {
@@ -53,6 +57,28 @@ serve(async (req) => {
 
     const body = req.method === "GET" ? {} : await req.json().catch(() => ({}));
     const action = String((body as any).action ?? "chat");
+
+    if (action === "test-providers") {
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!serviceKey) {
+        return json({ success: false, error: { code: "AI_CONFIGURATION_ERROR", message: "Provider diagnostics are unavailable." } }, 500);
+      }
+      const admin = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey);
+      const [{ data: isAdmin }, { data: canManageAi }] = await Promise.all([
+        admin.rpc("is_super_admin", { _user_id: user.id }),
+        admin.rpc("has_permission", { _user_id: user.id, _permission: "ai" }),
+      ]);
+      if (!isAdmin && !canManageAi) {
+        return json({ success: false, error: { code: "AI_FORBIDDEN", message: "Only AI administrators can test provider keys." } }, 403);
+      }
+
+      const prompt = typeof (body as any).prompt === "string" ? (body as any).prompt.trim() : "hi";
+      if (!prompt || prompt.length > 120) {
+        return json({ success: false, error: { code: "AI_BAD_REQUEST", message: "Enter a test prompt of 1-120 characters." } }, 400);
+      }
+      const results = await testConfiguredTextProviderKeys(prompt);
+      return json({ success: true, data: { prompt, results } });
+    }
 
     if (action === "health") {
       const configuredProviders = getConfiguredTextProviderNames().filter((name) => name !== "ollama");
