@@ -20,6 +20,7 @@ import {
   Settings as SettingsIcon,
   X,
 } from "lucide-react";
+import DatabaseSwitcher from "@/components/DatabaseSwitcher";
 
 const primary = [
   { label: "Hub", icon: Home, path: "/dashboard" },
@@ -164,6 +165,9 @@ const BottomNav = () => {
                   </div>
                 </div>
               )}
+              <div className="mt-4 border-t border-slate-200 pt-3">
+                <DatabaseSwitcher />
+              </div>
             </div>
           </motion.div>
         )}

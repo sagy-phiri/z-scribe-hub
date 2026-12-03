@@ -2,27 +2,56 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
-const EXPECTED_SUPABASE_ORIGIN = 'https://ofxmyiyepfnkohmmvsng.supabase.co';
-const SUPABASE_URL =
-  import.meta.env.VITE_SUPABASE_URL || EXPECTED_SUPABASE_ORIGIN;
-const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
-  || import.meta.env.VITE_SUPABASE_ANON_KEY
-  || 'sb_publishable_3AVnX_PbY27cauYlW0ruaA_NHGkVwjs';
+export type DatabaseTarget = 'lovable' | 'external';
 
-export const SUPABASE_PROJECT_REF = (() => {
+export const DATABASE_CONFIGS: Record<DatabaseTarget, {
+  name: string;
+  url: string;
+  anonKey: string;
+  projectRef: string;
+}> = {
+  lovable: {
+    name: 'Lovable Cloud',
+    url: import.meta.env.VITE_SUPABASE_URL || 'https://zcywcskomwhuqtmfvwmf.supabase.co',
+    anonKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+    projectRef: 'zcywcskomwhuqtmfvwmf',
+  },
+  external: {
+    name: 'Personal Supabase',
+    url: 'https://ofxmyiyepfnkohmmvsng.supabase.co',
+    anonKey: 'sb_publishable_3AVnX_PbY27cauYlW0ruaA_NHGkVwjs',
+    projectRef: 'ofxmyiyepfnkohmmvsng',
+  },
+};
+
+const DB_STORAGE_KEY = 'zscribe_active_database';
+
+export function getActiveDatabase(): DatabaseTarget {
+  if (typeof window === 'undefined') return 'lovable';
   try {
-    return new URL(SUPABASE_URL).hostname.split('.')[0] || 'ofxmyiyepfnkohmmvsng';
+    return window.localStorage.getItem(DB_STORAGE_KEY) === 'external' ? 'external' : 'lovable';
   } catch {
-    return 'ofxmyiyepfnkohmmvsng';
+    return 'lovable';
   }
-})();
+}
 
-// Import the supabase client like this:
-// import { supabase } from "@/integrations/supabase/client";
+export function setActiveDatabase(target: DatabaseTarget): void {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(DB_STORAGE_KEY, target);
+  window.location.reload();
+}
+
+const activeTarget = getActiveDatabase();
+const activeConfig = DATABASE_CONFIGS[activeTarget];
+
+export const SUPABASE_URL = activeConfig.url;
+export const SUPABASE_PUBLISHABLE_KEY = activeConfig.anonKey;
+export const SUPABASE_PROJECT_REF = activeConfig.projectRef;
 
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
-  }
+    storageKey: `sb-${activeConfig.projectRef}-auth-token`,
+  },
 });
