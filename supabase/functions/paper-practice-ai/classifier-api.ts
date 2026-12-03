@@ -36,7 +36,7 @@ function errorMessage(status: number): string {
     return "The paper-sorting API temporarily ran out of resources. Your paper is saved; retry sorting shortly.";
   }
   if (status === 504) {
-    return "Gemini took too long to sort this batch. Your paper is saved; retry sorting shortly.";
+    return "Ollama took too long to sort this batch. Your paper is saved; check the server and retry shortly.";
   }
   return "The paper-sorting API is temporarily unavailable. Your paper is saved; retry sorting shortly.";
 }
@@ -47,7 +47,7 @@ export async function requestPaperClassification({
   subject,
   questions,
   signal,
-  timeoutMs = 75_000,
+  timeoutMs = 135_000,
   requestId,
 }: ClassificationRequest): Promise<unknown> {
   if (!baseUrl || !apiKey) {
@@ -100,18 +100,17 @@ export async function requestPaperClassification({
         ? body as { error?: unknown; source?: unknown }
         : null;
       const internalAuthenticationFailure = response.status === 401 && responseBody?.error === "Unauthorized";
-      const providerAuthenticationFailure = responseBody?.source === "gemini"
-        && (response.status === 401 || response.status === 403);
+      const ollamaFailure = responseBody?.source === "ollama" && typeof responseBody.error === "string";
       console.warn("PaperPractice classification API request failed", {
         requestId,
         status: response.status,
-        source: responseBody?.source === "gemini" ? "gemini" : "api",
+        source: responseBody?.source === "ollama" ? "ollama" : "api",
       });
       throw new ClassificationApiError(
         internalAuthenticationFailure
           ? errorMessage(response.status)
-          : providerAuthenticationFailure
-            ? "Gemini rejected the configured API keys or model access. Your paper is saved; contact support."
+          : ollamaFailure
+            ? responseBody.error as string
             : errorMessage(response.status),
         response.status === 400 ? 400 : response.status === 429 ? 429 : response.status === 504 ? 504 : 503,
       );

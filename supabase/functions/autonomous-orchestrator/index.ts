@@ -7,7 +7,6 @@
 //   5. Update engine state.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { ollamaHealth } from "../_shared/ollama.ts";
-import { geminiAvailable } from "../_shared/gemini.ts";
 import { canRunAutonomous } from "../_shared/autonomy.ts";
 import { generationScope } from "./target.ts";
 
@@ -62,13 +61,7 @@ Deno.serve(async (req) => {
     if ((!state?.running || !(await canRunAutonomous(admin, "questions"))) && !manual) return json(200, { ok: true, skipped: "paused", reason: state?.paused_reason });
 
     const health = await ollamaHealth();
-    if (!health.ok && geminiAvailable()) {
-      await admin.from("autonomous_engine_state").update({
-        paused_reason: null,
-        current_stage: "gemini_backup",
-        updated_at: new Date().toISOString(),
-      }).eq("id", 1);
-    } else if (!health.ok) {
+    if (!health.ok) {
       // Keep `running` on so the cron tick acts as a reconnect watcher; the
       // self-chain stops because we return before triggering the next cycle.
       await admin.from("autonomous_engine_state").update({

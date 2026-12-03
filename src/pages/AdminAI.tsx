@@ -173,8 +173,8 @@ const AdminAI = () => {
             Active provider: Ollama Local API
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            All app queries are routed through Ollama. Start <code>ollama serve</code> locally or verify your ngrok
-            tunnel before testing.
+            Text AI features use the configured Ollama server. The default is <code>http://localhost:11434</code>;
+            for hosted Edge Functions, configure a reachable server URL or ngrok tunnel.
           </p>
         </div>
 
@@ -195,9 +195,9 @@ const AdminAI = () => {
               </div>
             </div>
             <div className="rounded-xl border border-border/60 bg-muted/30 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-              These values live in secure backend secrets (<code>OLLAMA_BASE_URL</code>, <code>OLLAMA_MODEL</code>,{" "}
-              <code>OLLAMA_API_KEY</code>) so keys are never exposed to the browser. When the server has an API key set
-              via <code>OLLAMA_API_KEY</code>, the app sends it as a Bearer token.
+              These values live in backend environment variables (<code>OLLAMA_BASE_URL</code>, <code>OLLAMA_MODEL</code>,{" "}
+              <code>OLLAMA_API_KEY</code>, and optional <code>OLLAMA_NUM_CTX</code>) so keys are never exposed to the browser.
+              Local servers need no API key; requests are limited to a 4,096-token context.
             </div>
           </CardContent>
         </Card>
@@ -385,8 +385,8 @@ const AdminAI = () => {
                   </div>
                 ))}
                 <p className="text-[11px] text-muted-foreground">
-                  AI diagram generation and photo-vision reading are permanently off in Ollama-only mode — the text
-                  model cannot produce or read images. Cached diagrams and OCR still work.
+                  Diagram generation remains off. Chat photo analysis uses Ollama and requires a vision-capable model;
+                  cached diagrams and OCR still work.
                 </p>
               </>
             )}

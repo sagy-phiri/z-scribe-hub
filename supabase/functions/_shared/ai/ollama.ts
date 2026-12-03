@@ -28,13 +28,14 @@ export class OllamaProvider implements AIProvider {
         model: options.model,
         temperature: clampTemperature(options.temperature),
         maxTokens: options.maxTokens,
+        signal: options.signal,
       });
       return { text: out.text, provider: this.name, model: out.model };
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       throw new AiError(
         "AI_PROVIDER_UNAVAILABLE",
-        "The AI server is not reachable right now. Please try again shortly.",
+        msg,
         503,
         msg,
       );

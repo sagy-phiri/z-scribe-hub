@@ -4,7 +4,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { AiError, clampTemperature, sanitizeMessages } from "../_shared/ai/provider.ts";
 import { getConfiguredProviderId, getProvider } from "../_shared/ai/registry.ts";
-import { chatEndpoint, ollamaBaseUrl, ollamaChat, ollamaHealth, ollamaModel } from "../_shared/ollama.ts";
+import { chatEndpoint, ollamaApiKeySet, ollamaBaseUrl, ollamaChat, ollamaHealth, ollamaModel } from "../_shared/ollama.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -66,7 +66,7 @@ serve(async (req) => {
     // Admin connection test: returns latency + token metrics, never the API key.
     if (action === "test") {
       const promptText = String((body as any).prompt ?? "Reply with: Z-Scribe AI connection OK.");
-      const keySet = !!Deno.env.get("OLLAMA_API_KEY");
+      const keySet = ollamaApiKeySet();
       try {
         const out = await ollamaChat([{ role: "user", content: promptText }], { maxTokens: 200 });
         return json({
@@ -123,6 +123,7 @@ serve(async (req) => {
       model: typeof (body as any).model === "string" ? (body as any).model : undefined,
       temperature: clampTemperature((body as any).temperature),
       maxTokens: Number.isFinite((body as any).maxTokens) ? Number((body as any).maxTokens) : undefined,
+      signal: req.signal,
     });
 
     // Safe logging: no prompts, no tokens, no user content.

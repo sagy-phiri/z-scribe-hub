@@ -59,9 +59,9 @@ describe("PaperPractice classification API client", () => {
     await expect(request).rejects.not.toThrow("internal detail");
   });
 
-  it("distinguishes Gemini authentication failures from internal API credentials", async () => {
+  it("surfaces Ollama errors separately from internal API credentials", async () => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(
-      new Response('{"error":"Provider rejected the key","source":"gemini"}', { status: 403 }),
+      new Response('{"error":"Cannot reach your local Ollama server.","source":"ollama"}', { status: 503 }),
     ));
 
     await expect(requestPaperClassification({
@@ -69,7 +69,7 @@ describe("PaperPractice classification API client", () => {
       apiKey: "server-secret",
       subject: "Biology",
       questions: [{ id: "part-1", text: "Question", marks: 1, markScheme: "Answer [1]" }],
-    })).rejects.toThrow("Gemini rejected the configured API keys or model access.");
+    })).rejects.toThrow("Cannot reach your local Ollama server.");
   });
 
   it("does not call the API without server credentials", async () => {

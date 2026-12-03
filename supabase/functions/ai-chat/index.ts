@@ -1,9 +1,15 @@
 /// <reference lib="deno.ns" />
-// Z-Scribe chat: streams Ollama (OLLAMA_API_KEY_3) replies, grounded in the syllabus and the
-// student's weak areas. Photos are read with Lovable AI vision first.
+// Z-Scribe chat: streams Ollama replies, grounded in the syllabus and the student's weak areas.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
-import { chatEndpoint, isCloud, ollamaModel } from "../_shared/ollama.ts";
+import {
+  chatEndpoint,
+  ollamaErrorMessage,
+  ollamaHeaders,
+  ollamaModel,
+  ollamaNumCtx,
+  ollamaTimeoutMs,
+} from "../_shared/ollama.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -47,41 +53,14 @@ CONTENT:
 - At the very end, add a line exactly like: FOLLOWUPS: first idea | second idea | third idea
   (three short next questions the student could ask, max 8 words each).`;
 
-async function readImages(images: string[], apiKey: string | undefined): Promise<string> {
-  if (!images.length || !apiKey) return "";
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
-    method: "POST",
-    headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch", "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: "openai/gpt-6-astra",
-      stream: true,
-      store: false,
-      reasoning: { effort: "low" },
-      input: [{
-        role: "user",
-        content: [
-          { type: "input_text", text: "A student sent these images to their tutor. Transcribe all text, questions, numbers, formulas and working exactly, and briefly describe any diagram, graph or table. Output only that." },
-          ...images.slice(0, 3).map((u) => ({ type: "input_image", image_url: u })),
-        ],
-      }],
-    }),
+function ollamaImages(images: unknown): string[] {
+  if (!Array.isArray(images)) return [];
+  return images.slice(0, 3).map((image) => {
+    if (typeof image !== "string") throw new Error("The attached image could not be read. Please upload it again.");
+    const match = /^data:image\/(?:jpe?g|png|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(image);
+    if (!match) throw new Error("Chat images must be valid JPEG, PNG, or WebP attachments.");
+    return match[1];
   });
-  if (!res.ok || !res.body) return res.status === 402 ? "__NO_CREDITS__" : "";
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = "", text = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    const lines = buf.split("\n");
-    buf = lines.pop() ?? "";
-    for (const l of lines) {
-      if (!l.startsWith("data:")) continue;
-      try { const ev = JSON.parse(l.slice(5).trim()); if (ev.type === "response.output_text.delta") text += ev.delta ?? ""; } catch { /* skip */ }
-    }
-  }
-  return text.trim();
 }
 
 serve(async (req) => {
@@ -103,13 +82,11 @@ serve(async (req) => {
       .map((m: any) => ({ role: m.role, content: String(m.content).slice(0, 8000), images: Array.isArray(m.images) ? m.images : [] }));
     const last = history[history.length - 1];
 
-    // 1) Photos → text (Lovable AI)
-    let imageNote = "";
-    if (last?.role === "user" && last.images.length) {
-      const read = await readImages(last.images, Deno.env.get("LOVABLE_API_KEY"));
-      imageNote = read === "__NO_CREDITS__"
-        ? "\n\n[The student attached a photo, but photo reading is unavailable right now. Ask them to type the question.]"
-        : read ? `\n\n[Content of the attached photo]\n${read}` : "\n\n[A photo was attached but could not be read. Ask the student to type it.]";
+    let images: string[];
+    try {
+      images = last?.role === "user" ? ollamaImages(last.images) : [];
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : "The attached image is invalid." }, 400);
     }
 
     // 2) Syllabus grounding + weak areas
@@ -139,24 +116,53 @@ ${syllabus ? `RELEVANT LGCSE SYLLABUS POINTS (stay aligned to these):\n${syllabu
 
     const ollamaMessages = [
       { role: "system", content: system },
-      ...history.map((m, i) => ({ role: m.role, content: i === history.length - 1 ? m.content + imageNote : m.content })),
+      ...history.map((m, i) => ({
+        role: m.role,
+        content: m.content,
+        ...(i === history.length - 1 && images.length ? { images } : {}),
+      })),
     ];
 
-    const key = Deno.env.get("OLLAMA_API_KEY_3");
-    if (!key) return json({ error: "The chat AI key is not configured." }, 500);
     const endpoint = chatEndpoint();
-    const native = endpoint.endsWith("/api/chat");
-    const upstream = await fetch(endpoint, {
-      method: "POST",
-      signal: req.signal,
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, ...(isCloud() ? {} : { "ngrok-skip-browser-warning": "true" }) },
-      body: JSON.stringify(native
-        ? { model: ollamaModel(), messages: ollamaMessages, stream: true, options: { temperature: 0.6 } }
-        : { model: ollamaModel(), messages: ollamaMessages, stream: true, temperature: 0.6 }),
-    });
-    if (!upstream.ok || !upstream.body) {
-      const status = upstream.status === 429 ? 429 : 503;
-      return json({ error: status === 429 ? "Z-Scribe is busy right now. Try again in a moment." : "The AI tutor is offline right now. Try again shortly." }, status);
+    const requestController = new AbortController();
+    const abortFromRequest = () => requestController.abort(req.signal.reason);
+    if (req.signal.aborted) abortFromRequest();
+    else req.signal.addEventListener("abort", abortFromRequest, { once: true });
+    const timeout = setTimeout(() => requestController.abort("timeout"), ollamaTimeoutMs());
+    const cleanupRequest = () => {
+      clearTimeout(timeout);
+      req.signal.removeEventListener("abort", abortFromRequest);
+    };
+
+    let upstream: Response;
+    try {
+      upstream = await fetch(endpoint, {
+        method: "POST",
+        signal: requestController.signal,
+        headers: ollamaHeaders("OLLAMA_API_KEY_3"),
+        body: JSON.stringify({
+          model: ollamaModel(),
+          messages: ollamaMessages,
+          stream: true,
+          options: { num_ctx: ollamaNumCtx(), temperature: 0.2 },
+        }),
+      });
+    } catch (error) {
+      cleanupRequest();
+      const message = requestController.signal.aborted
+        ? "Ollama took too long to respond. Check the server and tunnel, then retry."
+        : "Cannot reach your local Ollama server. Check that both `ollama serve` and your tunnel (ngrok) are running.";
+      console.error("ai-chat Ollama request failed", error instanceof Error ? error.message : String(error));
+      return json({ error: message }, 503);
+    }
+
+    if (!upstream.ok || !upstream.body || upstream.headers.get("content-type")?.includes("text/html")) {
+      try {
+        const raw = await upstream.text();
+        return json({ error: ollamaErrorMessage(upstream.status, raw) }, 503);
+      } finally {
+        cleanupRequest();
+      }
     }
 
     const enc = new TextEncoder();
@@ -165,7 +171,7 @@ ${syllabus ? `RELEVANT LGCSE SYLLABUS POINTS (stay aligned to these):\n${syllabu
         const reader = upstream.body!.getReader();
         const dec = new TextDecoder();
         let buf = "";
-        const send = (t: string) => controller.enqueue(enc.encode(`data: ${JSON.stringify({ t })}\n\n`));
+        const send = (value: unknown) => controller.enqueue(enc.encode(`data: ${JSON.stringify(value)}\n\n`));
         try {
           while (true) {
             const { done, value } = await reader.read();
@@ -178,16 +184,30 @@ ${syllabus ? `RELEVANT LGCSE SYLLABUS POINTS (stay aligned to these):\n${syllabu
               if (!line) continue;
               if (line.startsWith("data:")) line = line.slice(5).trim();
               if (line === "[DONE]") continue;
-              try {
-                const ev = JSON.parse(line);
-                const t = ev?.message?.content ?? ev?.choices?.[0]?.delta?.content ?? "";
-                if (t) send(t);
-              } catch { /* partial */ }
+              const event = JSON.parse(line);
+              const content = event?.message?.content ?? event?.choices?.[0]?.delta?.content ?? "";
+              if (content) send({ t: content });
+              if (event?.error) send({ t: ollamaErrorMessage(500, String(event.error)) });
             }
           }
+          if (buf.trim()) {
+            const event = JSON.parse(buf.trim());
+            const content = event?.message?.content ?? event?.choices?.[0]?.delta?.content ?? "";
+            if (content) send({ t: content });
+            if (event?.error) send({ t: ollamaErrorMessage(500, String(event.error)) });
+          }
           controller.enqueue(enc.encode("data: [DONE]\n\n"));
-        } catch { /* aborted */ }
-        controller.close();
+        } catch (error) {
+          const message = requestController.signal.aborted
+            ? "Ollama took too long to respond. Check the server and tunnel, then retry."
+            : error instanceof Error ? error.message : "The Ollama response stream ended unexpectedly.";
+          send({ t: `\n\n${message}` });
+          controller.enqueue(enc.encode("data: [DONE]\n\n"));
+        } finally {
+          cleanupRequest();
+          reader.releaseLock();
+          controller.close();
+        }
       },
     });
     return new Response(stream, { headers: { ...corsHeaders, "Content-Type": "text/event-stream", "Cache-Control": "no-cache" } });

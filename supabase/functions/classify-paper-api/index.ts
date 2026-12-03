@@ -2,8 +2,8 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 
 import { classifyQuestions } from "./lib/classifier.ts";
-import { GeminiApiError } from "./lib/lovable-ai.server.ts";
 import { supportsSubject } from "./lib/taxonomy-catalog.ts";
+import { OllamaUnavailableError } from "../_shared/ollama.ts";
 
 const inputQuestionSchema = z
   .union([
@@ -106,7 +106,7 @@ Deno.serve(async (request) => {
 
   try {
     console.info('[classify-paper-api] classification started', { requestId, subject: parsed.data.subject, count: parsed.data.questions.length });
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(65_000)]);
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(135_000)]);
     const classifiedQuestions = await classifyQuestions(
       parsed.data.subject,
       parsed.data.questions,
@@ -124,20 +124,13 @@ Deno.serve(async (request) => {
     if (error instanceof Error && /timed out|cancelled|abort/i.test(error.message)) {
       return reply({ error: 'The syllabus API timed out. Completed parts are saved; retry sorting.', requestId }, 504);
     }
-    if (error instanceof GeminiApiError) {
-      return reply(
-        {
-          error: `Gemini API error${error.status ? ` (HTTP ${error.status})` : ""}: ${error.message}`,
-          source: "gemini",
-          targetUrl: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-        },
-        error.status ?? 502,
-      );
+    if (error instanceof OllamaUnavailableError) {
+      return reply({ error: error.message, source: "ollama", requestId }, 503);
     }
     return reply({
-      error: `Gemini classification failed: ${error instanceof Error ? error.message : "unknown error"}`,
-      source: "gemini",
-    }, 502);
+      error: `Ollama classification failed: ${error instanceof Error ? error.message : "unknown error"}`,
+      source: "ollama",
+    }, 503);
   }
 
 });

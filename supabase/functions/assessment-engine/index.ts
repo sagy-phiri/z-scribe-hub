@@ -14,9 +14,8 @@ const corsHeaders = {
 const json = (s: number, b: unknown) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-import { ollamaJson, ollamaModel } from "../_shared/ollama.ts";
+import { ollamaModel } from "../_shared/ollama.ts";
 import { mathsStandard } from "./maths-standard.ts";
-import { geminiAvailable, geminiJson } from "../_shared/gemini.ts";
 import { boundedQuestionChain, remainingQuestionSlots } from "./question-target.ts";
 import { questionJson } from '../_shared/question-provider.ts';
 import { canRunAutonomous } from '../_shared/autonomy.ts';
@@ -50,20 +49,8 @@ async function ai(system: string, user: string): Promise<any> {
     const result = await questionJson(sys, user);
     out = result.data; LAST_AI.provider = result.provider; LAST_AI.model = result.model;
   } catch (e) {
-    if (!geminiAvailable()) {
-      await live({ current_stage: "error", current_output: `Error: ${(e as Error).message}` });
-      throw e;
-    }
-    console.warn("Ollama failed, falling back to Gemini:", (e as Error).message);
-    await live({ current_stage: "waiting_for_gemini", current_output: null });
-    try {
-      const g = await geminiJson(sys, user);
-      out = g.data;
-      LAST_AI.provider = "gemini"; LAST_AI.model = g.model;
-    } catch (ge) {
-      await live({ current_stage: "error", current_output: `Error: ${(ge as Error).message}` });
-      throw ge;
-    }
+    await live({ current_stage: "error", current_output: `Error: ${e instanceof Error ? e.message : String(e)}` });
+    throw e;
   }
   await live({ current_stage: "evaluating", current_output: JSON.stringify(out, null, 2).slice(0, 20000) });
   return out;

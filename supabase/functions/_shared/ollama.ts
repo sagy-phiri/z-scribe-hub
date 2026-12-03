@@ -3,41 +3,72 @@
 import { parseJson } from "./json.ts";
 export { parseJson } from "./json.ts";
 
-/**
- * Single AI backend for Z-Scribe: Ollama Cloud (https://ollama.com) by default.
- * Runs 24/7 without a local PC or tunnel. OLLAMA_BASE_URL may override it,
- * but legacy ngrok tunnel URLs are ignored in favour of the cloud.
- */
+export type ChatMsg = { role: "system" | "user" | "assistant" | string; content: string; images?: string[] };
 
-export type ChatMsg = { role: "system" | "user" | "assistant" | string; content: string };
+export const DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
+export const DEFAULT_OLLAMA_MODEL = "llama3.2:latest";
+export const DEFAULT_OLLAMA_NUM_CTX = 2048;
+export const OLLAMA_TIMEOUT_MS = 120_000;
 
-export const DEFAULT_OLLAMA_BASE_URL = "https://ollama.com";
-export const DEFAULT_OLLAMA_MODEL = "gpt-oss:120b";
+type RuntimeEnv = typeof globalThis & {
+  Deno?: { env?: { get?: (name: string) => string | undefined } };
+  process?: { env?: Record<string, string | undefined> };
+};
 
-const TIMEOUT_MS = Number(Deno.env.get("OLLAMA_TIMEOUT_MS") || 120000);
+function getEnv(name: string): string | undefined {
+  const runtime = globalThis as RuntimeEnv;
+  return runtime.Deno?.env?.get?.(name) ?? runtime.process?.env?.[name];
+}
 
 export function ollamaBaseUrl(): string {
-  const env = (Deno.env.get("OLLAMA_BASE_URL") || "").trim();
-  const base = env && !/ngrok/i.test(env) ? env : DEFAULT_OLLAMA_BASE_URL;
+  const env = (getEnv("OLLAMA_BASE_URL") || "").trim();
+  const base = env || DEFAULT_OLLAMA_BASE_URL;
   return base.replace(/\/+$/, "").replace(/\/(api|v1)$/, "");
 }
 
 export function isCloud(): boolean {
-  return /(^|\.)ollama\.com$/i.test(new URL(ollamaBaseUrl()).hostname);
+  try {
+    return /(^|\.)ollama\.com$/i.test(new URL(ollamaBaseUrl()).hostname);
+  } catch {
+    return false;
+  }
 }
 
 export function ollamaModel(): string {
-  const m = Deno.env.get("OLLAMA_MODEL") || DEFAULT_OLLAMA_MODEL;
+  const m = getEnv("OLLAMA_MODEL")?.trim() || DEFAULT_OLLAMA_MODEL;
   // On ollama.com the "-cloud" suffix (used by local proxies) is not part of the name.
   return isCloud() ? m.replace(/[-:]cloud$/i, "") : m;
 }
 
-function headers(apiKeyEnv = "OLLAMA_API_KEY"): Record<string, string> {
-  const h: Record<string, string> = { "Content-Type": "application/json" };
-  if (!isCloud()) h["ngrok-skip-browser-warning"] = "true";
-  const key = Deno.env.get(apiKeyEnv);
-  if (apiKeyEnv !== "OLLAMA_API_KEY" && !key) throw new OllamaUnavailableError(`${apiKeyEnv} is not configured`);
-  if (key) h["Authorization"] = `Bearer ${key}`;
+export function ollamaNumCtx(): number {
+  const raw = getEnv("OLLAMA_NUM_CTX")?.trim();
+  if (!raw) return DEFAULT_OLLAMA_NUM_CTX;
+  const configured = Number(raw);
+  if (!Number.isFinite(configured)) return DEFAULT_OLLAMA_NUM_CTX;
+  return Math.max(512, Math.min(4096, Math.floor(configured)));
+}
+
+export function ollamaTimeoutMs(): number {
+  const configured = Number(getEnv("OLLAMA_TIMEOUT_MS"));
+  return Number.isFinite(configured) ? Math.max(OLLAMA_TIMEOUT_MS, configured) : OLLAMA_TIMEOUT_MS;
+}
+
+export function ollamaApiKeySet(): boolean {
+  return Boolean(getEnv("OLLAMA_API_KEY") || getEnv("OLLAMA_API_KEY_3"));
+}
+
+export function ollamaHeaders(apiKeyEnv?: string): Record<string, string> {
+  const key = (apiKeyEnv ? getEnv(apiKeyEnv) : undefined)
+    || getEnv("OLLAMA_API_KEY")
+    || getEnv("OLLAMA_API_KEY_3");
+  if (isCloud() && !key) {
+    throw new OllamaUnavailableError("OLLAMA_API_KEY is required when using Ollama Cloud.");
+  }
+  const h: Record<string, string> = {
+    "Content-Type": "application/json",
+    "ngrok-skip-browser-warning": "true",
+  };
+  if (key) h.Authorization = `Bearer ${key}`;
   return h;
 }
 
@@ -47,12 +78,42 @@ function looksLikeHtml(body: string): boolean {
 }
 
 function describeBadBody(status: number, body: string): string {
-  if (status === 401 || status === 403) return `ollama ${status}: API key missing or invalid (OLLAMA_API_KEY)`;
-  if (!isCloud() && /ERR_NGROK_3200/i.test(body)) {
-    return "the ngrok tunnel is offline — start `ollama serve` and re-open the tunnel";
+  if (status === 401 || status === 403) return `Ollama rejected the API key (HTTP ${status}). Check OLLAMA_API_KEY.`;
+  if (/does not support images|images? (are )?not supported|vision (is )?(not supported|disabled)/i.test(body)) {
+    return `Model '${ollamaModel()}' cannot analyze images. Set OLLAMA_MODEL to a vision-capable Ollama model.`;
   }
-  if (looksLikeHtml(body)) return `endpoint returned an HTML page (status ${status}) instead of JSON — check the base URL`;
-  return `ollama ${status}: ${body.slice(0, 300)}`;
+  if (/ggml_backend_cpu_buffer_type_alloc_buffer|kv cache|failed to allocate buffer|out of memory/i.test(body)) {
+    return "Ollama ran out of memory. Select a smaller model or lower OLLAMA_NUM_CTX (maximum 4096).";
+  }
+  if (/ERR_NGROK_3200/i.test(body) || status === 502 || status === 503 || status === 504) {
+    return "Cannot reach your local Ollama server. Check that both `ollama serve` and your tunnel (ngrok) are running.";
+  }
+  if (status === 404 || /model.{0,80}(not found|does not exist|not available)/i.test(body)) {
+    return `Model '${ollamaModel()}' not found on your Ollama server. Run \`ollama pull ${ollamaModel()}\` locally.`;
+  }
+  if (looksLikeHtml(body)) {
+    return "Cannot reach your local Ollama server. Check that both `ollama serve` and your tunnel (ngrok) are running.";
+  }
+  return `Ollama returned HTTP ${status}: ${body.slice(0, 300)}`;
+}
+
+export function ollamaErrorMessage(status: number, body: string): string {
+  return describeBadBody(status, body);
+}
+
+function requestSignal(parent: AbortSignal | undefined, timeoutMs: number): { signal: AbortSignal; cleanup: () => void } {
+  const controller = new AbortController();
+  const abortParent = () => controller.abort(parent?.reason);
+  if (parent?.aborted) abortParent();
+  else parent?.addEventListener("abort", abortParent, { once: true });
+  const timeout = setTimeout(() => controller.abort("timeout"), timeoutMs);
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timeout);
+      parent?.removeEventListener("abort", abortParent);
+    },
+  };
 }
 
 export class OllamaUnavailableError extends Error {
@@ -66,8 +127,10 @@ export interface OllamaChatOptions {
   model?: string;
   temperature?: number;
   maxTokens?: number;
+  numCtx?: number;
   json?: boolean;
   timeoutMs?: number;
+  signal?: AbortSignal;
   /** Secret name holding the Ollama key for this feature (default OLLAMA_API_KEY). */
   apiKeyEnv?: string;
 }
@@ -81,9 +144,8 @@ export interface OllamaChatResult {
   latencyMs: number;
 }
 
-/** Cloud uses native /api/chat; custom hosts use OpenAI-compatible /v1/chat/completions. */
 export function chatEndpoint(): string {
-  return `${ollamaBaseUrl()}${isCloud() ? "/api/chat" : "/v1/chat/completions"}`;
+  return `${ollamaBaseUrl()}/api/chat`;
 }
 
 export async function ollamaChat(
@@ -92,32 +154,27 @@ export async function ollamaChat(
 ): Promise<OllamaChatResult> {
   const model = (options.model || ollamaModel()).replace(isCloud() ? /[-:]cloud$/i : /$^/, "");
   const url = chatEndpoint();
-  const native = url.endsWith("/api/chat");
   const started = Date.now();
-  const temperature = typeof options.temperature === "number" ? options.temperature : 0.7;
-
-  const body = native
-    ? {
-      model,
-      messages,
-      stream: false,
-      ...(options.json ? { format: "json" } : {}),
-      options: { temperature, ...(options.maxTokens ? { num_predict: options.maxTokens } : {}) },
-    }
-    : {
-      model,
-      messages,
-      stream: false,
+  const temperature = typeof options.temperature === "number" ? options.temperature : 0.2;
+  const requestedNumCtx = Number(options.numCtx ?? ollamaNumCtx());
+  const numCtx = Number.isFinite(requestedNumCtx)
+    ? Math.max(512, Math.min(4096, Math.floor(requestedNumCtx)))
+    : DEFAULT_OLLAMA_NUM_CTX;
+  const timeout = requestSignal(options.signal, Math.max(OLLAMA_TIMEOUT_MS, options.timeoutMs ?? ollamaTimeoutMs()));
+  const body = {
+    model,
+    messages,
+    stream: false,
+    ...(options.json ? { format: "json" } : {}),
+    options: {
+      num_ctx: numCtx,
       temperature,
-      ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
-      ...(options.json ? { response_format: { type: "json_object" } } : {}),
-    };
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? TIMEOUT_MS);
+      ...(options.maxTokens ? { num_predict: options.maxTokens } : {}),
+    },
+  };
 
   try {
-    const res = await fetch(url, { method: "POST", headers: headers(options.apiKeyEnv), signal: controller.signal, body: JSON.stringify(body) });
+    const res = await fetch(url, { method: "POST", headers: ollamaHeaders(options.apiKeyEnv), signal: timeout.signal, body: JSON.stringify(body) });
     const raw = await res.text();
     if (!res.ok || looksLikeHtml(raw)) throw new OllamaUnavailableError(describeBadBody(res.status, raw));
 
@@ -138,12 +195,15 @@ export async function ollamaChat(
     };
   } catch (e) {
     if (e instanceof OllamaUnavailableError) throw e;
-    const msg = e instanceof Error ? e.message : String(e);
     throw new OllamaUnavailableError(
-      msg.includes("aborted") ? "ollama request timed out" : `ollama unreachable: ${msg.slice(0, 200)}`,
+      timeout.signal.aborted
+        ? options.signal?.aborted
+          ? "Ollama request was cancelled."
+          : "Ollama took too long to respond. Check the server and tunnel, then retry."
+        : "Cannot reach your local Ollama server. Check that both `ollama serve` and your tunnel (ngrok) are running.",
     );
   } finally {
-    clearTimeout(timer);
+    timeout.cleanup();
   }
 }
 
@@ -169,12 +229,18 @@ export async function ollamaHealth() {
   const base = ollamaBaseUrl();
   const model = ollamaModel();
   const cloud = isCloud();
-  const apiKeySet = !!Deno.env.get("OLLAMA_API_KEY");
+  const apiKeySet = ollamaApiKeySet();
   if (cloud && !apiKeySet) {
     return { provider: "ollama", ok: false, model, baseUrl: base, apiKeySet, message: "OLLAMA_API_KEY is not set for Ollama Cloud." };
   }
   try {
-    const res = await fetch(`${base}${cloud ? "/api/tags" : "/v1/models"}`, { headers: headers() });
+    const timeout = requestSignal(undefined, 10_000);
+    let res: Response;
+    try {
+      res = await fetch(`${base}/api/tags`, { headers: ollamaHeaders(), signal: timeout.signal });
+    } finally {
+      timeout.cleanup();
+    }
     const raw = await res.text();
     if (!res.ok || looksLikeHtml(raw)) {
       return { provider: "ollama", ok: false, model, baseUrl: base, apiKeySet, message: `Could not reach Ollama: ${describeBadBody(res.status, raw)}.` };
@@ -183,7 +249,7 @@ export async function ollamaHealth() {
     try { data = JSON.parse(raw); } catch { /* tolerate */ }
     const list = Array.isArray(data?.models) ? data.models : Array.isArray(data?.data) ? data.data : [];
     const models: string[] = list.map((m: any) => String(m?.name ?? m?.model ?? m?.id ?? "")).filter(Boolean);
-    const modelAvailable = models.length === 0 || models.includes(model) || models.some((m) => m.startsWith(model));
+    const modelAvailable = models.includes(model) || models.some((m) => m.startsWith(model));
     return {
       provider: "ollama",
       ok: true,
@@ -203,7 +269,7 @@ export async function ollamaHealth() {
       model,
       baseUrl: base,
       apiKeySet,
-      message: `Could not reach Ollama: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}`,
+      message: "Cannot reach your local Ollama server. Check that both `ollama serve` and your tunnel (ngrok) are running.",
     };
   }
 }

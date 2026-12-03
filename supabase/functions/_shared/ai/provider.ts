@@ -110,6 +110,9 @@ export async function fetchWithTimeout(
   providerName: string,
 ): Promise<Response> {
   const controller = new AbortController();
+  const abortParent = () => controller.abort(init.signal?.reason);
+  if (init.signal?.aborted) abortParent();
+  else init.signal?.addEventListener("abort", abortParent, { once: true });
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { ...init, signal: controller.signal });
@@ -126,5 +129,6 @@ export async function fetchWithTimeout(
     );
   } finally {
     clearTimeout(timer);
+    init.signal?.removeEventListener("abort", abortParent);
   }
 }

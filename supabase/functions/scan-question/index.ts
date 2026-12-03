@@ -1,6 +1,7 @@
-// Scanner: Lovable AI reads the photo first; OCR.space is a backup.
+// Scanner: Ollama vision reads the photo first; OCR.space is a backup.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { ollamaChat } from "../_shared/ollama.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,47 +11,15 @@ const corsHeaders = {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-async function lovableRead(imageDataUrl: string, apiKey: string): Promise<string> {
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
-    method: "POST",
-    headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch", "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: "openai/gpt-6-astra",
-      stream: true,
-      store: false,
-      reasoning: { effort: "low" },
-      input: [{
-        role: "user",
-        content: [
-          { type: "input_text", text: "Transcribe the exam/homework question in this photo exactly, including all parts, numbers, units and formulas. Output only the question text. If there is no readable question, output NONE." },
-          { type: "input_image", image_url: imageDataUrl },
-        ],
-      }],
-    }),
-  });
-  if (!res.ok || !res.body) {
-    const err = new Error(`lovable ${res.status}`) as Error & { status?: number };
-    err.status = res.status;
-    throw err;
-  }
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = "", text = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    const lines = buf.split("\n");
-    buf = lines.pop() ?? "";
-    for (const line of lines) {
-      if (!line.startsWith("data:")) continue;
-      try {
-        const ev = JSON.parse(line.slice(5).trim());
-        if (ev.type === "response.output_text.delta") text += ev.delta ?? "";
-      } catch { /* ignore keep-alives */ }
-    }
-  }
-  text = text.trim();
+async function ollamaRead(imageDataUrl: string, signal?: AbortSignal): Promise<string> {
+  const image = /^data:image\/(?:jpe?g|png|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(imageDataUrl);
+  if (!image) throw new Error("The uploaded image must be a valid JPEG, PNG, or WebP data URL.");
+  const result = await ollamaChat([{
+    role: "user",
+    content: "Transcribe the exam/homework question in this photo exactly, including all parts, numbers, units and formulas. Output only the question text. If there is no readable question, output NONE.",
+    images: [image[1]],
+  }], { signal, temperature: 0.2 });
+  const text = result.text.trim();
   if (!text || text === "NONE") throw new Error("empty vision result");
   return text;
 }
@@ -89,19 +58,12 @@ serve(async (req) => {
       return json(200, { fallback: true, message: "Scanner is currently disabled. You can type your question instead." });
     }
 
-    // 1) Lovable AI vision
-    const lovableKey = Deno.env.get("LOVABLE_API_KEY");
-    if (lovableKey) {
-      try {
-        const text = await lovableRead(image, lovableKey);
-        return json(200, { source: "lovable", text, needs_review: true });
-      } catch (e) {
-        const status = (e as any)?.status;
-        console.error("Lovable vision failed:", e);
-        if (status === 402 || status === 403) {
-          // Credits or workspace limit — try OCR backup, then tell the student.
-        }
-      }
+    // 1) Ollama vision
+    try {
+      const text = await ollamaRead(image, req.signal);
+      return json(200, { source: "ollama", text, needs_review: true });
+    } catch (e) {
+      console.error("Ollama vision failed:", e instanceof Error ? e.message : String(e));
     }
 
     // 2) OCR.space backup
