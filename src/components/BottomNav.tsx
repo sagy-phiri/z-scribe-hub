@@ -163,11 +163,11 @@ const BottomNav = () => {
                       </motion.button>
                     ))}
                   </div>
+                  <div className="mt-3 border-t border-border pt-3">
+                    <DatabaseSwitcher />
+                  </div>
                 </div>
               )}
-              <div className="mt-4 border-t border-slate-200 pt-3">
-                <DatabaseSwitcher />
-              </div>
             </div>
           </motion.div>
         )}
