@@ -1,6 +1,5 @@
 /// <reference lib="deno.ns" />
-// Batch summary dispatcher. Uses OLLAMA_API_KEY_2 (Ollama Cloud) and only fills
-// subtopics that have no row in zscribe_summaries yet.
+// Batch summary dispatcher. Only fills subtopics that have no row in zscribe_summaries yet.
 // Actions:
 //   start { subject, items: [{topic, subtopic}] } -> creates job, queues missing items
 //   run   { job_id }                              -> processes a bounded batch (BATCH_SIZE)
@@ -12,8 +11,6 @@ import { z } from "npm:zod@3";
 const BATCH_SIZE = 1;
 const MAX_CHAIN = 5000; // enough for a full all-subject pass at one summary per second
 const LEASE_MS = 5 * 60 * 1000;
-const BASE_URL = "https://ollama.com";
-const MODEL = (Deno.env.get("OLLAMA_MODEL") || "gpt-oss:120b").replace(/[-:]cloud$/i, "");
 
 const Body = z.discriminatedUnion("action", [
   z.object({
@@ -25,6 +22,7 @@ const Body = z.discriminatedUnion("action", [
   z.object({ action: z.enum(["run", "pause", "resume"]), job_id: z.string().uuid() }),
 ]);
 import { canRunAutonomous } from "../_shared/autonomy.ts";
+import { callWithFallback, type ProviderResult } from "../_shared/ai-providers.ts";
 const Tick = z.object({ action: z.literal("tick"), depth: z.number().int().min(0).max(5000).optional() });
 
 const json = (status: number, body: unknown) =>
@@ -111,30 +109,49 @@ function parseJson(text: string): any {
   return null;
 }
 
-async function generate(subject: string, topic: string, subtopic: string, syllabusPoints: string[], onOutput?: (t: string) => void) {
-  const key = Deno.env.get("OLLAMA_API_KEY_2");
-  if (!key) throw new HaltError(401, "OLLAMA_API_KEY_2 is not configured.");
-  const res = await fetch(`${BASE_URL}/api/chat`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: JSON.stringify({
-      model: MODEL, stream: false, format: "json",
-      messages: [
-         { role: "system", content: "You are an expert LGCSE teacher. Reply with valid JSON only. Write mathematical and scientific notation in clear LaTeX wrapped in $...$, and never use programming notation for student formulas." },
-        { role: "user", content: prompt(subject, topic, subtopic, syllabusPoints) },
-      ],
-      options: { temperature: 0.5 },
-    }),
-  });
-  const raw = await res.text();
-  if ([401, 402, 403, 429].includes(res.status) || res.status >= 500) {
-    throw new HaltError(res.status, `AI server responded ${res.status}: ${raw.slice(0, 200)}`);
+async function recordProviderStatus(db: any, provider: string, success: boolean, error?: string) {
+  const message = (error || "").toLowerCase();
+  try {
+    const result = success
+      ? await db.rpc("record_provider_success", { p_provider: provider })
+      : await db.rpc("record_provider_failure", {
+        p_provider: provider,
+        p_error: error || "error",
+        p_rate_limited: message.includes("429") || message.includes("rate") || message.includes("quota") || message.includes("limit"),
+        p_balance_issue: message.includes("402") || message.includes("balance") || message.includes("credit") || message.includes("billing") || message.includes("insufficient"),
+      });
+    if (result.error) console.error("Provider status RPC failed:", result.error.message);
+  } catch (error) {
+    console.error("Provider status RPC failed:", error);
   }
-  if (!res.ok) throw new Error(`AI error ${res.status}: ${raw.slice(0, 200)}`);
-  const data = parseJson(raw);
-  const content = String(data?.message?.content ?? "");
-  onOutput?.(content);
-  const out = parseJson(content);
+}
+
+async function generate(db: any, subject: string, topic: string, subtopic: string, syllabusPoints: string[], onOutput?: (t: string) => void) {
+  let result: ProviderResult;
+  try {
+    result = await callWithFallback([
+      {
+        role: "system",
+        content: "You are an expert LGCSE teacher. Reply with valid JSON only. Write mathematical and scientific notation in clear LaTeX wrapped in $...$, and never use programming notation for student formulas.",
+      },
+      { role: "user", content: prompt(subject, topic, subtopic, syllabusPoints) },
+    ], {
+      functionName: "batch-generate-summaries",
+      json: true,
+      maxTokens: 4096,
+      recordStatus: (provider, success, error) => {
+        void recordProviderStatus(db, provider, success, error);
+      },
+    });
+  } catch (error) {
+    if ((error as Error & { code?: string }).code === "AI_PROVIDER_UNAVAILABLE") {
+      throw new HaltError(503, (error as Error).message);
+    }
+    throw error;
+  }
+
+  onOutput?.(result.text);
+  const out = parseJson(result.text);
   if (!out || !out.short_summary) throw new Error("AI returned an incomplete summary.");
   const row: Record<string, unknown> = {
     subject, topic, subtopic,
@@ -146,8 +163,8 @@ async function generate(subject: string, topic: string, subtopic: string, syllab
     read_time_minutes: Number.isFinite(Number(out.read_time_minutes)) ? Math.round(Number(out.read_time_minutes)) : null,
     syllabus_alignment_notes: out.syllabus_alignment_notes ?? null,
     status: "needs_review",
-    generated_by_provider: "ollama",
-    generated_by_model: MODEL,
+    generated_by_provider: result.provider,
+    generated_by_model: result.model,
   };
   for (const f of ARRAY_FIELDS) row[f] = Array.isArray(out[f]) ? out[f] : [];
   if (out.quick_recap && typeof out.quick_recap === "object") row.quick_recap = out.quick_recap;
@@ -197,7 +214,7 @@ async function runJob(db: any, job: any) {
          prompt: humanPrompt,
       }).eq("id", item.id);
       try {
-        const row = await generate(item.subject, item.topic, item.subtopic, syllabusPoints, (t) => { output = t; });
+        const row = await generate(db, item.subject, item.topic, item.subtopic, syllabusPoints, (t) => { output = t; });
         const { data: ins, error } = await db.from("zscribe_summaries").insert({ ...row, created_by: job.created_by }).select("id").single();
         if (error) throw new Error(error.message);
         generated++;
@@ -306,7 +323,7 @@ Deno.serve(async (req) => {
 
       const { data: job, error } = await db.from("batch_generation_jobs").insert({
         job_type: "summaries", subject: body.subject, created_by: user.id, status: "running",
-        total_count: uniq.size, skipped_count: skipped, options: { provider: "ollama", key: "OLLAMA_API_KEY_2", subject_key: body.subject_key },
+        total_count: uniq.size, skipped_count: skipped, options: { provider: "ai-router", subject_key: body.subject_key },
       }).select().single();
       if (error) throw error;
       const { error: iErr } = await db.from("batch_generation_items").insert(

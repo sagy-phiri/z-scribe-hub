@@ -41,7 +41,7 @@ type AiSettings = {
   auto_summary_generation_enabled: boolean;
   auto_question_generation_enabled: boolean;
   scanner_enabled: boolean;
-  ollama_mode: "cloud" | "custom";
+  ollama_mode: "custom";
   ollama_base_url: string;
   ollama_model: string;
   ollama_temperature: number;
@@ -60,7 +60,6 @@ const FEATURE_TOGGLES: { key: keyof AiSettings; label: string; hint: string }[] 
   { key: "scanner_enabled", label: "Scanner (OCR)", hint: "Photo → text (OCR only, no vision AI)" },
 ];
 
-const OLLAMA_CLOUD_URL = "https://ollama.com";
 const OLLAMA_CUSTOM_DEFAULT = "https://swept-scenic-reassure.ngrok-free.dev";
 
 const MetricCard = ({
@@ -97,8 +96,8 @@ const AdminAI = () => {
   const [settings, setSettings] = useState<AiSettings | null>(null);
   const [saving, setSaving] = useState(false);
   const [ollamaDraft, setOllamaDraft] = useState<OllamaConfigDraft>({
-    ollama_mode: "cloud",
-    ollama_base_url: OLLAMA_CLOUD_URL,
+    ollama_mode: "custom",
+    ollama_base_url: OLLAMA_CUSTOM_DEFAULT,
     ollama_model: "llama3.2:latest",
     ollama_temperature: 0.2,
   });
@@ -115,8 +114,10 @@ const AdminAI = () => {
       const saved = data as unknown as AiSettings;
       setSettings(saved);
       setOllamaDraft({
-        ollama_mode: saved.ollama_mode ?? "cloud",
-        ollama_base_url: saved.ollama_base_url || (saved.ollama_mode === "custom" ? OLLAMA_CUSTOM_DEFAULT : OLLAMA_CLOUD_URL),
+        ollama_mode: "custom",
+        ollama_base_url: saved.ollama_mode === "custom" && saved.ollama_base_url
+          ? saved.ollama_base_url
+          : OLLAMA_CUSTOM_DEFAULT,
         ollama_model: saved.ollama_model || "llama3.2:latest",
         ollama_temperature: Number.isFinite(saved.ollama_temperature) ? saved.ollama_temperature : 0.2,
       });
@@ -240,7 +241,7 @@ const AdminAI = () => {
         <div className="rounded-2xl border border-amber-300/60 bg-amber-50/60 px-4 py-3.5 dark:border-amber-500/30 dark:bg-amber-500/10">
           <p className="flex items-center gap-2 text-sm font-semibold">
             <Zap className="h-4 w-4 text-amber-600 dark:text-amber-400" strokeWidth={1.75} />
-            Ollama route: {ollamaDraft.ollama_mode === "cloud" ? "Ollama Cloud" : "My own server"}
+            Ollama route: My own server
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             Text generation tries this Ollama endpoint first, then enabled providers with keys configured in Edge Function secrets.
@@ -254,32 +255,6 @@ const AdminAI = () => {
             <CardTitle className="text-base">Provider and server</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Ollama server mode">
-              <Button
-                type="button"
-                variant={ollamaDraft.ollama_mode === "cloud" ? "default" : "outline"}
-                disabled={saving}
-                onClick={() => setOllamaDraft((current) => ({
-                  ...current,
-                  ollama_mode: "cloud",
-                  ollama_base_url: current.ollama_mode === "cloud" ? current.ollama_base_url : OLLAMA_CLOUD_URL,
-                }))}
-              >
-                Ollama Cloud
-              </Button>
-              <Button
-                type="button"
-                variant={ollamaDraft.ollama_mode === "custom" ? "default" : "outline"}
-                disabled={saving}
-                onClick={() => setOllamaDraft((current) => ({
-                  ...current,
-                  ollama_mode: "custom",
-                  ollama_base_url: current.ollama_mode === "custom" ? current.ollama_base_url : OLLAMA_CUSTOM_DEFAULT,
-                }))}
-              >
-                My own server
-              </Button>
-            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="ollama-model" className="text-xs">Model name</Label>
@@ -317,7 +292,7 @@ const AdminAI = () => {
             </div>
             <div className="rounded-xl border border-border/60 bg-muted/30 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
               Cloud Edge Functions cannot reach <code>localhost</code> on your computer. For your own server, use its public HTTPS tunnel URL.
-              Ollama Cloud credentials and other provider keys stay in Edge Function secrets; local requests use a bounded context.
+              Provider keys stay in Edge Function secrets; local requests use a bounded context.
             </div>
             <div className="flex justify-end">
               <Button onClick={saveOllamaConfig} disabled={saving} className="gap-2">
@@ -357,7 +332,7 @@ const AdminAI = () => {
               {model}
             </MetricCard>
             <MetricCard icon={KeyRound} label="API key status">
-              {apiKeySet ? "Ollama key set" : ollamaDraft.ollama_mode === "cloud" ? "Ollama key missing" : "Not required for local"}
+              {apiKeySet ? "Optional server key set" : "Not required for local"}
             </MetricCard>
             <MetricCard icon={Link2} label="Endpoint / base URL">
               {baseUrl}

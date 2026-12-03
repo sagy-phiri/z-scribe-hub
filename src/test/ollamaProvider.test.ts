@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   DEFAULT_OLLAMA_BASE_URL,
+  DEFAULT_OLLAMA_LOCAL_URL,
   DEFAULT_OLLAMA_MODEL,
   OLLAMA_TIMEOUT_MS,
   chatEndpoint,
@@ -14,7 +15,11 @@ import {
   ollamaNumCtx,
   ollamaTimeoutMs,
 } from '../../supabase/functions/_shared/ollama';
-import { callWithFallback } from '../../supabase/functions/_shared/ai-providers';
+import {
+  DEFAULT_TEXT_PRIORITY,
+  callWithFallback,
+  mergeTextProviderPriority,
+} from '../../supabase/functions/_shared/ai-providers';
 
 describe('shared Ollama provider', () => {
   let env: Record<string, string>;
@@ -106,6 +111,81 @@ describe('shared Ollama provider', () => {
     expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get('authorization')).toBe('Bearer server-only-key');
   });
 
+  it('replaces legacy Ollama Cloud settings with the local tunnel', async () => {
+    env.SUPABASE_URL = 'https://project.supabase.co';
+    env.SUPABASE_SERVICE_ROLE_KEY = 'server-only-key';
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify([{
+      ollama_mode: 'cloud',
+      ollama_base_url: 'https://ollama.com',
+      ollama_model: 'llama3.2:latest',
+      ollama_temperature: 0.2,
+    }]), { status: 200 })));
+
+    await expect(getOllamaRuntimeConfig()).resolves.toMatchObject({
+      mode: 'custom',
+      baseUrl: DEFAULT_OLLAMA_LOCAL_URL,
+    });
+  });
+
+  it('keeps Ollama first and appends every known provider to saved routing', () => {
+    const priority = mergeTextProviderPriority(['groq', 'openai', 'groq']);
+
+    expect(priority[0]).toBe('ollama');
+    expect(priority[1]).toBe('groq');
+    expect(new Set(priority).size).toBe(priority.length);
+    expect(priority).toEqual(expect.arrayContaining(DEFAULT_TEXT_PRIORITY));
+    expect(priority).toEqual(expect.arrayContaining(['openai', 'nvidia', 'cohere', 'replicate_text']));
+  });
+
+  it('loads live provider-status columns and falls back after the local tunnel is unavailable', async () => {
+    env.SUPABASE_URL = 'https://project.supabase.co';
+    env.SUPABASE_SERVICE_ROLE_KEY = 'server-only-key';
+    env.GROQ_API_KEY = 'server-only-groq-key';
+    let statusUrl = '';
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/rest/v1/ai_provider_status')) {
+        statusUrl = url;
+        return new Response(JSON.stringify([
+          { provider: 'ollama', enabled: true },
+          { provider: 'groq', enabled: true },
+        ]), { status: 200 });
+      }
+      if (url.includes('/rest/v1/ai_settings') && url.includes('default_provider_priority')) {
+        return new Response(JSON.stringify([{
+          default_provider_priority: ['groq'],
+          lovable_ai_fallback_enabled: true,
+        }]), { status: 200 });
+      }
+      if (url.includes('/rest/v1/ai_settings')) {
+        return new Response(JSON.stringify([{
+          ollama_mode: 'custom',
+          ollama_base_url: 'http://localhost:11434',
+          ollama_model: DEFAULT_OLLAMA_MODEL,
+          ollama_temperature: 0.2,
+        }]), { status: 200 });
+      }
+      if (url === 'http://localhost:11434/api/chat') {
+        return new Response('ERR_NGROK_3200', { status: 502 });
+      }
+      if (url === 'https://api.groq.com/openai/v1/chat/completions') {
+        return new Response(JSON.stringify({
+          choices: [{ message: { content: 'fallback response' } }],
+        }), { status: 200 });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(callWithFallback([{ role: 'user', content: 'hello' }])).resolves.toMatchObject({
+      text: 'fallback response',
+      provider: 'groq',
+    });
+    expect(statusUrl).toContain('rate_limited,balance_issue');
+    expect(statusUrl).not.toContain('billing_required');
+    expect(statusUrl).not.toContain('model_unavailable');
+  });
+
   it('falls back to the next enabled provider when Ollama is unavailable', async () => {
     env.OLLAMA_BASE_URL = 'http://localhost:11434';
     env.GROQ_API_KEY = 'server-only-groq-key';
@@ -136,7 +216,8 @@ describe('shared Ollama provider', () => {
       enabledMap: new Map([['gemini', true], ['groq', true]]),
       allowLovable: true,
     })).rejects.toThrow('No fallback AI provider API keys are configured');
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${DEFAULT_OLLAMA_BASE_URL}/api/chat`);
   });
 
   it('explains unavailable models, tunnel failures, and memory errors', () => {

@@ -9,10 +9,9 @@ export const DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
 export const DEFAULT_OLLAMA_MODEL = "llama3.2:latest";
 export const DEFAULT_OLLAMA_NUM_CTX = 2048;
 export const OLLAMA_TIMEOUT_MS = 120_000;
-export const DEFAULT_OLLAMA_CLOUD_URL = "https://ollama.com";
 export const DEFAULT_OLLAMA_LOCAL_URL = "https://swept-scenic-reassure.ngrok-free.dev";
 
-export type OllamaMode = "cloud" | "custom";
+export type OllamaMode = "custom";
 export type OllamaRuntimeConfig = {
   mode: OllamaMode;
   baseUrl: string;
@@ -98,9 +97,7 @@ function describeBadBody(status: number, body: string): string {
 }
 
 function serverUnavailableMessage(baseUrl: string): string {
-  return isCloud(baseUrl)
-    ? "Cannot reach Ollama Cloud. Check the Cloud service and API key."
-    : "Cannot reach your local Ollama server. Check that both `ollama serve` and your tunnel (ngrok) are running.";
+  return `Cannot reach your Ollama server at ${baseUrl}. Check that \`ollama serve\` is running and, if remote, the tunnel (ngrok) is online.`;
 }
 
 function describeBadBodyForModel(status: number, body: string, model: string, baseUrl: string): string {
@@ -189,9 +186,8 @@ function normalizeBaseUrl(value: unknown): string {
 
 export async function getOllamaRuntimeConfig(): Promise<OllamaRuntimeConfig> {
   const envBaseUrl = ollamaBaseUrl();
-  const envMode: OllamaMode = isCloud(envBaseUrl) ? "cloud" : "custom";
   const fallback: OllamaRuntimeConfig = {
-    mode: envMode,
+    mode: "custom",
     baseUrl: envBaseUrl,
     model: ollamaModel(),
     temperature: 0.2,
@@ -225,11 +221,12 @@ export async function getOllamaRuntimeConfig(): Promise<OllamaRuntimeConfig> {
   const row = Array.isArray(rows) ? rows[0] : null;
   if (!row) return fallback;
 
-  const mode: OllamaMode = row.ollama_mode === "custom" ? "custom" : "cloud";
-  const modeDefault = mode === "cloud" ? DEFAULT_OLLAMA_CLOUD_URL : DEFAULT_OLLAMA_LOCAL_URL;
+  const savedBaseUrl = String(row.ollama_base_url || "").trim();
+  const mode: OllamaMode = "custom";
+  const useLocalDefault = row.ollama_mode === "cloud" || isCloud(savedBaseUrl);
   let baseUrl: string;
   try {
-    baseUrl = normalizeBaseUrl(row.ollama_base_url || modeDefault);
+    baseUrl = normalizeBaseUrl(useLocalDefault ? DEFAULT_OLLAMA_LOCAL_URL : savedBaseUrl || DEFAULT_OLLAMA_LOCAL_URL);
   } catch (error) {
     throw error instanceof OllamaUnavailableError
       ? error
@@ -351,7 +348,7 @@ export async function ollamaHealth() {
       mode: config.mode,
       temperature: config.temperature,
       apiKeySet,
-      message: "OLLAMA_API_KEY is not set for Ollama Cloud.",
+      message: "OLLAMA_API_KEY is required when the configured Ollama server is ollama.com.",
     };
   }
   try {
@@ -381,9 +378,9 @@ export async function ollamaHealth() {
       mode: config.mode,
       temperature: config.temperature,
       apiKeySet,
-      message: cloud
-        ? `Connected to Ollama Cloud. Model ${model}${modelAvailable ? " is available" : " not listed"}.`
-        : modelAvailable ? `Connected. Model ${model} is available.` : `Connected, but ${model} is not pulled.`,
+      message: modelAvailable
+        ? `Connected. Model ${model} is available.`
+        : `Connected, but ${model} is not pulled.`,
     };
   } catch (e) {
     return {

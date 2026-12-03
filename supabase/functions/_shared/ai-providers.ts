@@ -763,8 +763,17 @@ export const DEFAULT_TEXT_PRIORITY = [
   "fireworks",
   "cerebras",
   "huggingface",
+  "openai",
+  "nvidia",
+  "cohere",
+  "replicate_text",
   "lovable",
 ];
+
+export function mergeTextProviderPriority(configuredPriority: string[] = []): string[] {
+  return [...new Set(["ollama", ...configuredPriority, ...DEFAULT_TEXT_PRIORITY])];
+}
+
 const ROUTING_CACHE_MS = 3000;
 let routingCache: { expiresAt: number; value: { priority: string[]; allowLovable: boolean; enabledMap: Map<string, boolean> } } | undefined;
 
@@ -798,7 +807,7 @@ async function loadProviderRouting() {
   try {
     [settingsResponse, statusResponse] = await Promise.all([
       fetch(`${base}/rest/v1/ai_settings?id=eq.1&select=default_provider_priority,lovable_ai_fallback_enabled`, { headers, signal: controller.signal }),
-      fetch(`${base}/rest/v1/ai_provider_status?select=provider,enabled,cooldown_until,billing_required,model_unavailable`, { headers, signal: controller.signal }),
+      fetch(`${base}/rest/v1/ai_provider_status?select=provider,enabled,cooldown_until,rate_limited,balance_issue`, { headers, signal: controller.signal }),
     ]);
   } finally {
     clearTimeout(timeout);
@@ -815,14 +824,14 @@ async function loadProviderRouting() {
     const coolingDown = row.cooldown_until && new Date(row.cooldown_until).getTime() > now;
     enabledMap.set(
       String(row.provider),
-      Boolean(row.enabled) && !coolingDown && !Boolean(row.billing_required) && !Boolean(row.model_unavailable),
+      Boolean(row.enabled) && !coolingDown && !Boolean(row.rate_limited) && !Boolean(row.balance_issue),
     );
   }
   const configuredPriority = Array.isArray(settings?.default_provider_priority)
     ? settings.default_provider_priority.filter((value: unknown): value is string => typeof value === "string")
     : DEFAULT_TEXT_PRIORITY;
   const value = {
-    priority: configuredPriority.length ? configuredPriority : DEFAULT_TEXT_PRIORITY,
+    priority: mergeTextProviderPriority(configuredPriority),
     allowLovable: settings?.lovable_ai_fallback_enabled !== false,
     enabledMap,
   };
@@ -859,7 +868,7 @@ export async function callWithFallback(
   const routing = opts.priority?.length && opts.enabledMap && opts.allowLovable !== undefined
     ? { priority: opts.priority, enabledMap: opts.enabledMap, allowLovable: opts.allowLovable }
     : await loadProviderRouting();
-  const priority = opts.priority?.length ? opts.priority : routing.priority;
+  const priority = mergeTextProviderPriority(opts.priority?.length ? opts.priority : routing.priority);
   const enabledMap = opts.enabledMap ?? routing.enabledMap;
   const allowLovable = opts.allowLovable ?? routing.allowLovable;
   const errors: Record<string, string> = {};

@@ -405,7 +405,7 @@ serve(async (req) => {
 
     const { data: statusRows, error: statusError } = await admin
       .from("ai_provider_status")
-      .select("provider, enabled, cooldown_until, billing_required, model_unavailable");
+      .select("provider, enabled, cooldown_until, rate_limited, balance_issue");
 
     if (statusError) {
       console.error("ai_provider_status lookup error:", statusError.message);
@@ -417,10 +417,10 @@ serve(async (req) => {
     (statusRows ?? []).forEach((row: any) => {
       const cooldownActive = row.cooldown_until && new Date(row.cooldown_until).getTime() > now;
 
-      const blockedByBilling = Boolean(row.billing_required);
-      const blockedByModel = Boolean(row.model_unavailable);
+      const blockedByBalance = Boolean(row.balance_issue);
+      const blockedByRateLimit = Boolean(row.rate_limited);
 
-      enabledMap.set(row.provider, Boolean(row.enabled) && !cooldownActive && !blockedByBilling && !blockedByModel);
+      enabledMap.set(row.provider, Boolean(row.enabled) && !cooldownActive && !blockedByBalance && !blockedByRateLimit);
     });
 
     const allowLovable = settings?.lovable_ai_fallback_enabled !== false;
