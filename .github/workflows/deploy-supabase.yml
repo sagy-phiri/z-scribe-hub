@@ -34,3 +34,6 @@ jobs:
 
       - name: Deploy all Edge Functions
         run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_ID" --use-api --yes
+
+      - name: Deploy AI function to Lovable Cloud
+        run: supabase functions deploy ai --project-ref zcywcskomwhuqtmfvwmf --use-api --yes
