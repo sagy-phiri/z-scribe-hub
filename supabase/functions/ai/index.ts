@@ -3,8 +3,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { AiError, clampTemperature, sanitizeMessages } from "../_shared/ai/provider.ts";
-import { getConfiguredProviderId, getProvider } from "../_shared/ai/registry.ts";
-import { chatEndpoint, ollamaApiKeySet, ollamaBaseUrl, ollamaChat, ollamaHealth, ollamaModel } from "../_shared/ollama.ts";
+import { callWithFallback, getConfiguredTextProviderNames } from "../_shared/ai-providers.ts";
+import { chatEndpoint, getOllamaRuntimeConfig, ollamaApiKeySet, ollamaHealth } from "../_shared/ollama.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -54,56 +54,80 @@ serve(async (req) => {
     const body = req.method === "GET" ? {} : await req.json().catch(() => ({}));
     const action = String((body as any).action ?? "chat");
 
-    // Provider is chosen by server config only — clients cannot pass URLs.
-    const providerId = getConfiguredProviderId();
-    const provider = getProvider(providerId);
-
     if (action === "health") {
-      const health = await ollamaHealth();
-      return json({ success: true, data: health });
-    }
-
-    // Admin connection test: returns latency + token metrics, never the API key.
-    if (action === "test") {
-      const promptText = String((body as any).prompt ?? "Reply with: Z-Scribe AI connection OK.");
-      const keySet = ollamaApiKeySet();
+      const configuredProviders = getConfiguredTextProviderNames().filter((name) => name !== "ollama");
       try {
-        const out = await ollamaChat([{ role: "user", content: promptText }], { maxTokens: 200 });
+        const health = await ollamaHealth();
+        return json({ success: true, data: { ...health, configuredProviders } });
+      } catch (error) {
         return json({
           success: true,
           data: {
             provider: "ollama",
+            ok: false,
+            model: "unknown",
+            configuredProviders,
+            message: error instanceof Error ? error.message : "Could not load the saved AI provider settings.",
+          },
+        });
+      }
+    }
+
+    // Test the same shared provider chain used by application features.
+    if (action === "test") {
+      const promptText = String((body as any).prompt ?? "Reply with: Z-Scribe AI connection OK.");
+      const keySet = ollamaApiKeySet();
+      const started = Date.now();
+      try {
+        const out = await callWithFallback([{ role: "user", content: promptText }], {
+          maxTokens: 200,
+          signal: req.signal,
+          functionName: "ai-settings-test",
+        });
+        const ollamaConfig = out.provider === "ollama" ? await getOllamaRuntimeConfig() : null;
+        return json({
+          success: true,
+          data: {
+            provider: out.provider,
             model: out.model,
-            baseUrl: ollamaBaseUrl(),
-            endpoint: chatEndpoint(),
+            baseUrl: ollamaConfig?.baseUrl,
+            endpoint: ollamaConfig ? `${ollamaConfig.baseUrl}/api/chat` : "Configured provider endpoint",
             apiKeySet: keySet,
-            authHeaderSent: keySet ? "Bearer •••" : "none",
-            headerSource: keySet ? "OLLAMA_API_KEY" : "none",
+            authHeaderSent: out.provider === "ollama"
+              ? keySet ? "Bearer •••" : "none"
+              : "Provider-specific authentication",
+            headerSource: out.provider === "ollama" ? (keySet ? "Ollama server secret" : "none") : "Edge Function secret",
             httpStatus: 200,
-            latencyMs: out.latencyMs,
-            promptTokens: out.promptTokens ?? null,
-            completionTokens: out.completionTokens ?? null,
-            totalTokens: (out.promptTokens ?? 0) + (out.completionTokens ?? 0) || null,
+            latencyMs: Date.now() - started,
+            promptTokens: null,
+            completionTokens: null,
+            totalTokens: null,
             output: out.text,
           },
         });
       } catch (e) {
         const detail = e instanceof Error ? e.message : String(e);
         const statusMatch = detail.match(/\b(\d{3})\b/);
+        let runtimeConfig: Awaited<ReturnType<typeof getOllamaRuntimeConfig>> | null = null;
+        try {
+          runtimeConfig = await getOllamaRuntimeConfig();
+        } catch {
+          // Keep the provider failure as the primary diagnostic.
+        }
         return json({
           success: false,
           error: {
             code: "AI_PROVIDER_UNAVAILABLE",
-            message: "Could not reach the Ollama endpoint. Check that the server or tunnel is running.",
+            message: "All configured AI providers failed. Check the Ollama server and provider secrets.",
             detail,
           },
           data: {
-            baseUrl: ollamaBaseUrl(),
-            endpoint: chatEndpoint(),
-            model: ollamaModel(),
+            baseUrl: runtimeConfig?.baseUrl,
+            endpoint: runtimeConfig ? `${runtimeConfig.baseUrl}/api/chat` : chatEndpoint(),
+            model: runtimeConfig?.model ?? "unknown",
             apiKeySet: keySet,
             authHeaderSent: keySet ? "Bearer •••" : "none",
-            headerSource: keySet ? "OLLAMA_API_KEY" : "none",
+            headerSource: keySet ? "Ollama server secret" : "none",
             httpStatus: statusMatch ? Number(statusMatch[1]) : null,
           },
         }, 200);
@@ -119,11 +143,12 @@ serve(async (req) => {
       : sanitizeMessages((body as any).messages);
 
     const started = Date.now();
-    const result = await provider.chat(messages, {
+    const result = await callWithFallback(messages, {
       model: typeof (body as any).model === "string" ? (body as any).model : undefined,
-      temperature: clampTemperature((body as any).temperature),
+      temperature: Number.isFinite((body as any).temperature) ? clampTemperature((body as any).temperature) : undefined,
       maxTokens: Number.isFinite((body as any).maxTokens) ? Number((body as any).maxTokens) : undefined,
       signal: req.signal,
+      functionName: "ai-chat-api",
     });
 
     // Safe logging: no prompts, no tokens, no user content.

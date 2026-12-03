@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 
-import { ollamaChat, ollamaModel, OllamaUnavailableError } from "./ollama.ts";
+import { OLLAMA_TIMEOUT_MS, ollamaChat, ollamaModel, OllamaUnavailableError } from "./ollama.ts";
 
 // Shared provider chain used by all Z-Scribe AI edge functions.
 // Text: callWithFallback(...)
@@ -32,7 +32,7 @@ export type ImageProviderResult = {
 
 type TextProviderDefinition = {
   envKeys: string[];
-  call: (messages: ChatMsg[], key: string) => Promise<{ text: string; model: string }>;
+  call?: (messages: ChatMsg[], key: string) => Promise<{ text: string; model: string }>;
 };
 
 type ImageProviderDefinition = {
@@ -41,6 +41,7 @@ type ImageProviderDefinition = {
 };
 
 const REQUEST_TIMEOUT_MS = 20000;
+const MAX_PROVIDER_CHAIN_MS = 145_000;
 const IMAGE_REQUEST_TIMEOUT_MS = 90000;
 
 async function withTimeout<T>(promise: Promise<T>, ms: number, providerName: string): Promise<T> {
@@ -132,45 +133,6 @@ async function callOpenAIStyle(opts: {
   };
 }
 
-async function callOllama(messages: ChatMsg[], baseUrl: string): Promise<{ text: string; model: string }> {
-  const model = Deno.env.get("OLLAMA_MODEL") || "llama3.2:latest";
-  const url = `${baseUrl.replace(/\/+$/, "")}/api/chat`;
-  const accessClientId = Deno.env.get("CLOUDFLARE_ACCESS_CLIENT_ID");
-  const accessClientSecret = Deno.env.get("CLOUDFLARE_ACCESS_CLIENT_SECRET");
-
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(accessClientId && accessClientSecret
-        ? {
-            "CF-Access-Client-Id": accessClientId,
-            "CF-Access-Client-Secret": accessClientSecret,
-          }
-        : {}),
-    },
-    body: JSON.stringify({
-      model,
-      messages: cleanMessages(messages),
-      stream: false,
-      options: { temperature: 0.7, num_predict: 2200 },
-    }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`ollama ${res.status}: ${(await res.text()).slice(0, 500)}`);
-  }
-
-  const data = await res.json();
-  const text = data.message?.content ?? "";
-
-  if (!String(text).trim()) {
-    throw new Error("ollama empty response");
-  }
-
-  return { text: String(text), model: String(data.model || model) };
-}
-
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
   let binary = "";
@@ -199,12 +161,7 @@ async function fetchImageUrlAsBase64(url: string): Promise<{ base64: string; mim
 }
 
 export const PROVIDERS: Record<string, TextProviderDefinition> = {
-  // OLLAMA_BASE_URL is an Edge Function setting containing the HTTPS tunnel URL,
-  // never a browser-visible value. Ollama itself does not require an API key.
-  ollama: {
-    envKeys: ["OLLAMA_BASE_URL"],
-    call: (messages, baseUrl) => callOllama(messages, baseUrl),
-  },
+  ollama: { envKeys: [] },
 
   groq: {
     envKeys: ["GROQ_API_KEY"],
@@ -794,11 +751,26 @@ export const IMAGE_PROVIDERS: Record<string, ImageProviderDefinition> = {
   },
 };
 
-export const DEFAULT_TEXT_PRIORITY = ["ollama"];
+export const DEFAULT_TEXT_PRIORITY = [
+  "ollama",
+  "groq",
+  "gemini",
+  "openrouter",
+  "mistral",
+  "deepseek",
+  "qwen",
+  "together",
+  "fireworks",
+  "cerebras",
+  "huggingface",
+  "lovable",
+];
+const ROUTING_CACHE_MS = 3000;
+let routingCache: { expiresAt: number; value: { priority: string[]; allowLovable: boolean; enabledMap: Map<string, boolean> } } | undefined;
 
 export const DEFAULT_IMAGE_PRIORITY = ["openai", "gemini", "replicate", "together", "huggingface", "lovable"];
 
-// Text generation is intentionally routed directly through the local Ollama service.
+// Text generation uses the saved provider order, with Ollama first by default.
 export const LOCAL_TEXT_PROVIDER = "ollama";
 export const LOCAL_IMAGE_PROVIDERS: string[] = [];
 export const DEFAULT_PRIORITY = DEFAULT_TEXT_PRIORITY;
@@ -807,7 +779,56 @@ export const FRIENDLY_CREDITS_MESSAGE =
   "AI help is temporarily paused. Z-Scribe still works — keep using saved summaries, practice questions and progress tracking.";
 
 export const AI_OFFLINE_MESSAGE =
-  "The Ollama AI server is not reachable right now. Start `ollama serve` or check your tunnel, then try again.";
+  "All enabled AI providers are unavailable right now. Check the configured server and provider secrets, then try again.";
+
+async function loadProviderRouting() {
+  if (routingCache && routingCache.expiresAt > Date.now()) return routingCache.value;
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceKey) {
+    return { priority: DEFAULT_TEXT_PRIORITY, allowLovable: true, enabledMap: new Map<string, boolean>() };
+  }
+
+  const base = supabaseUrl.replace(/\/+$/, "");
+  const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort("routing-settings-timeout"), 5000);
+  let settingsResponse: Response;
+  let statusResponse: Response;
+  try {
+    [settingsResponse, statusResponse] = await Promise.all([
+      fetch(`${base}/rest/v1/ai_settings?id=eq.1&select=default_provider_priority,lovable_ai_fallback_enabled`, { headers, signal: controller.signal }),
+      fetch(`${base}/rest/v1/ai_provider_status?select=provider,enabled,cooldown_until,billing_required,model_unavailable`, { headers, signal: controller.signal }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+  if (!settingsResponse.ok || !statusResponse.ok) {
+    throw new Error("Could not load the shared AI provider routing settings.");
+  }
+
+  const [settingsRows, statusRows] = await Promise.all([settingsResponse.json(), statusResponse.json()]);
+  const settings = Array.isArray(settingsRows) ? settingsRows[0] : null;
+  const now = Date.now();
+  const enabledMap = new Map<string, boolean>();
+  for (const row of Array.isArray(statusRows) ? statusRows : []) {
+    const coolingDown = row.cooldown_until && new Date(row.cooldown_until).getTime() > now;
+    enabledMap.set(
+      String(row.provider),
+      Boolean(row.enabled) && !coolingDown && !Boolean(row.billing_required) && !Boolean(row.model_unavailable),
+    );
+  }
+  const configuredPriority = Array.isArray(settings?.default_provider_priority)
+    ? settings.default_provider_priority.filter((value: unknown): value is string => typeof value === "string")
+    : DEFAULT_TEXT_PRIORITY;
+  const value = {
+    priority: configuredPriority.length ? configuredPriority : DEFAULT_TEXT_PRIORITY,
+    allowLovable: settings?.lovable_ai_fallback_enabled !== false,
+    enabledMap,
+  };
+  routingCache = { expiresAt: Date.now() + ROUTING_CACHE_MS, value };
+  return value;
+}
 
 export function safeJSON<T = any>(text: string): T | null {
   try {
@@ -831,35 +852,124 @@ export async function callWithFallback(
     model?: string;
     json?: boolean;
     apiKeyEnv?: string;
+    timeoutMs?: number;
+    signal?: AbortSignal;
   } = {},
 ): Promise<ProviderResult> {
-  try {
-    const out = await ollamaChat(messages, {
-      model: opts.model || ollamaModel(),
-      temperature: opts.temperature,
-      maxTokens: opts.maxTokens,
-      json: opts.json,
-      apiKeyEnv: opts.apiKeyEnv,
-    });
-    opts.recordStatus?.("ollama", true);
-    console.log(`[ai] ollama ok fn=${opts.functionName ?? "-"} model=${out.model} ms=${out.latencyMs}`);
-    return { text: out.text, provider: "ollama", model: out.model };
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    opts.recordStatus?.("ollama", false, msg);
-    console.error(`[ai] ollama failed fn=${opts.functionName ?? "-"}: ${msg}`);
-    const err = new Error(AI_OFFLINE_MESSAGE) as Error & { code?: string; detail?: string };
-    err.code = "AI_PROVIDER_UNAVAILABLE";
-    err.detail = msg;
-    throw err;
+  const routing = opts.priority?.length && opts.enabledMap && opts.allowLovable !== undefined
+    ? { priority: opts.priority, enabledMap: opts.enabledMap, allowLovable: opts.allowLovable }
+    : await loadProviderRouting();
+  const priority = opts.priority?.length ? opts.priority : routing.priority;
+  const enabledMap = opts.enabledMap ?? routing.enabledMap;
+  const allowLovable = opts.allowLovable ?? routing.allowLovable;
+  const errors: Record<string, string> = {};
+  const configured = new Set(getConfiguredTextProviderNames());
+  const chainStartedAt = Date.now();
+
+  for (const name of priority) {
+    const remainingMs = MAX_PROVIDER_CHAIN_MS - (Date.now() - chainStartedAt);
+    if (remainingMs <= 0) break;
+    if (name === "lovable" && !allowLovable) continue;
+    if (enabledMap.get(name) === false) continue;
+
+    const provider = PROVIDERS[name];
+    if (!provider) continue;
+    if (name !== "ollama" && !configured.has(name)) {
+      errors[name] = "not configured";
+      continue;
+    }
+    if (name === "ollama" && remainingMs < OLLAMA_TIMEOUT_MS) {
+      errors[name] = "skipped because the shared AI request time budget is nearly exhausted";
+      continue;
+    }
+
+    try {
+      const out = name === "ollama"
+        ? await ollamaChat(messages, {
+            model: opts.model,
+            temperature: opts.temperature,
+            maxTokens: opts.maxTokens,
+            json: opts.json,
+            apiKeyEnv: opts.apiKeyEnv,
+            signal: opts.signal,
+            timeoutMs: opts.timeoutMs,
+          })
+        : await withTimeout(
+            provider.call!(messages, getKey(provider.envKeys) || ""),
+            Math.min(REQUEST_TIMEOUT_MS, remainingMs),
+            name,
+          );
+      if (opts.json && safeJSON(out.text) === null) {
+        throw new Error(`${name} returned invalid JSON.`);
+      }
+      opts.recordStatus?.(name, true);
+      console.info(`[ai] provider ok fn=${opts.functionName ?? "-"} provider=${name} model=${out.model}`);
+      return { text: out.text, provider: name, model: out.model };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      errors[name] = message.slice(0, 500);
+      opts.recordStatus?.(name, false, message);
+      console.warn(`[ai] provider failed fn=${opts.functionName ?? "-"} provider=${name}: ${message}`);
+    }
   }
+
+  const hasKeyedProvider = [...configured].some((name) => name !== "ollama");
+  const err = new Error(
+    !hasKeyedProvider
+      ? "No fallback AI provider API keys are configured in the Edge Function secrets."
+      : `${AI_OFFLINE_MESSAGE} ${JSON.stringify(errors)}`,
+  ) as Error & { code?: string; providerErrors?: Record<string, string> };
+  err.code = "AI_PROVIDER_UNAVAILABLE";
+  err.providerErrors = errors;
+  throw err;
+}
+
+export function getConfiguredTextProviderNames(): string[] {
+  return Object.entries(PROVIDERS)
+    .filter(([name, provider]) => name === "ollama" || Boolean(getKey(provider.envKeys)))
+    .map(([name]) => name);
 }
 
 export async function callJsonWithFallback<T = any>(
   systemPrompt: string,
   userPrompt: string,
-  opts: { functionName?: string; userId?: string; priority?: string[]; model?: string; apiKeyEnv?: string } = {},
+  opts: {
+    functionName?: string;
+    userId?: string;
+    priority?: string[];
+    enabledMap?: Map<string, boolean>;
+    allowLovable?: boolean;
+    model?: string;
+    apiKeyEnv?: string;
+    temperature?: number;
+    maxTokens?: number;
+    timeoutMs?: number;
+    signal?: AbortSignal;
+    recordStatus?: (provider: string, success: boolean, error?: string) => void;
+  } = {},
 ): Promise<T> {
+  const result = await callJsonResultWithFallback<T>(systemPrompt, userPrompt, opts);
+  return result.data;
+}
+
+export async function callJsonResultWithFallback<T = any>(
+  systemPrompt: string,
+  userPrompt: string,
+  opts: {
+    functionName?: string;
+    userId?: string;
+    priority?: string[];
+    enabledMap?: Map<string, boolean>;
+    allowLovable?: boolean;
+    model?: string;
+    apiKeyEnv?: string;
+    temperature?: number;
+    maxTokens?: number;
+    timeoutMs?: number;
+    signal?: AbortSignal;
+    recordStatus?: (provider: string, success: boolean, error?: string) => void;
+  } = {},
+): Promise<{ data: T; provider: string; model: string }> {
   const out = await callWithFallback(
     [
       {
@@ -879,7 +989,7 @@ No explanation outside JSON.`,
 
   const parsed = safeJSON<T>(out.text);
   if (parsed === null) throw new Error("Invalid JSON response from AI");
-  return parsed;
+  return { data: parsed, provider: out.provider, model: out.model };
 }
 
 /**

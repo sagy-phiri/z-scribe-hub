@@ -9,11 +9,10 @@ import {
   AiMessage,
   clampTemperature,
 } from "./provider.ts";
-import { ollamaBaseUrl, ollamaChat, ollamaHealth, ollamaModel } from "../ollama.ts";
+import { ollamaChat, ollamaHealth, ollamaModel } from "../ollama.ts";
 
 /**
- * Ollama provider — the single AI backend for Z-Scribe.
- * Endpoint and model come from server-side env vars only (OLLAMA_BASE_URL / OLLAMA_MODEL).
+ * Ollama provider used for the configured Ollama route, including vision requests.
  */
 export class OllamaProvider implements AIProvider {
   readonly name = "ollama";
@@ -54,7 +53,7 @@ export class OllamaProvider implements AIProvider {
       model: h.model,
       models: (h as any).models,
       modelAvailable: (h as any).modelAvailable,
-      message: `${h.message} (${ollamaBaseUrl()})`,
+      message: `${h.message} (${(h as any).baseUrl ?? "configured endpoint"})`,
     };
   }
 }

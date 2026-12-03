@@ -12,11 +12,10 @@ const corsHeaders = {
 const json = (s: number, b: unknown) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-import { ollamaJson, ollamaModel } from "../_shared/ollama.ts";
-const MODEL = ollamaModel();
+import { callJsonWithFallback } from "../_shared/ai-providers.ts";
 
 async function ai(system: string, user: string): Promise<any> {
-  return await ollamaJson(system, user);
+  return await callJsonWithFallback(system, user, { functionName: "assessment-improve" });
 }
 
 async function reviseOne(admin: any, ao: any) {

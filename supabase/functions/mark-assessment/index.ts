@@ -3,7 +3,7 @@
 // Primary: AI examiner (Ollama, OLLAMA_API_KEY_4) marks for meaning against the mark scheme.
 // Fallback: strict whole-word coverage check (no marks for blanks or single shared words).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
-import { ollamaJson } from "../_shared/ollama.ts";
+import { callJsonWithFallback } from "../_shared/ai-providers.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -75,7 +75,12 @@ Rules:
 Return JSON: {"results":[{"ref":number,"awarded":number,"matched":[mark-scheme points credited, verbatim],"missing":[points not credited, verbatim],"feedback":string}]}`;
   const user = `Scenario:\n${scenario || "(none)"}\n\nParts to mark:\n${JSON.stringify(payload, null, 2)}`;
   try {
-    const out = await ollamaJson<{ results: any[] }>(system, user, { temperature: 0.1, timeoutMs: 45000, apiKeyEnv: "OLLAMA_API_KEY_4" });
+    const out = await callJsonWithFallback<{ results: any[] }>(system, user, {
+      temperature: 0.1,
+      timeoutMs: 120_000,
+      apiKeyEnv: "OLLAMA_API_KEY_4",
+      functionName: "mark-assessment",
+    });
     const map: Record<string, PartOut> = {};
     for (const r of out?.results ?? []) {
       const p = toMark[Number(r.ref)];

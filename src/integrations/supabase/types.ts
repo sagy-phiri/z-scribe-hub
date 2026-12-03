@@ -192,6 +192,10 @@ export type Database = {
           free_daily_text_limit: number
           id: number
           lovable_ai_fallback_enabled: boolean
+          ollama_base_url: string
+          ollama_mode: string
+          ollama_model: string
+          ollama_temperature: number
           question_generation_enabled: boolean
           scanner_enabled: boolean
           summary_generation_enabled: boolean
@@ -218,6 +222,10 @@ export type Database = {
           id?: number
           lovable_ai_fallback_enabled?: boolean
           question_generation_enabled?: boolean
+          ollama_base_url?: string
+          ollama_mode?: string
+          ollama_model?: string
+          ollama_temperature?: number
           scanner_enabled?: boolean
           summary_generation_enabled?: boolean
           teacher_daily_text_limit?: number
@@ -241,6 +249,10 @@ export type Database = {
           free_daily_text_limit?: number
           id?: number
           lovable_ai_fallback_enabled?: boolean
+          ollama_base_url?: string
+          ollama_mode?: string
+          ollama_model?: string
+          ollama_temperature?: number
           question_generation_enabled?: boolean
           scanner_enabled?: boolean
           summary_generation_enabled?: boolean

@@ -5,6 +5,7 @@ import {
   DEFAULT_OLLAMA_MODEL,
   OLLAMA_TIMEOUT_MS,
   chatEndpoint,
+  getOllamaRuntimeConfig,
   ollamaBaseUrl,
   ollamaChat,
   ollamaErrorMessage,
@@ -13,6 +14,7 @@ import {
   ollamaNumCtx,
   ollamaTimeoutMs,
 } from '../../supabase/functions/_shared/ollama';
+import { callWithFallback } from '../../supabase/functions/_shared/ai-providers';
 
 describe('shared Ollama provider', () => {
   let env: Record<string, string>;
@@ -81,6 +83,60 @@ describe('shared Ollama provider', () => {
     const body = JSON.parse(String(init?.body));
     expect(body.options).toMatchObject({ num_ctx: 4096, temperature: 0.2 });
     expect(body.messages[0].images).toEqual(['encoded-image']);
+  });
+
+  it('loads the saved server mode, URL, model, and temperature from AI settings', async () => {
+    env.SUPABASE_URL = 'https://project.supabase.co';
+    env.SUPABASE_SERVICE_ROLE_KEY = 'server-only-key';
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify([{
+      ollama_mode: 'custom',
+      ollama_base_url: 'https://my-tunnel.ngrok-free.dev///',
+      ollama_model: 'qwen2.5:3b',
+      ollama_temperature: 0.6,
+    }]), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getOllamaRuntimeConfig()).resolves.toMatchObject({
+      mode: 'custom',
+      baseUrl: 'https://my-tunnel.ngrok-free.dev',
+      model: 'qwen2.5:3b',
+      temperature: 0.6,
+    });
+    expect(fetchMock.mock.calls[0][0]).toContain('/rest/v1/ai_settings?id=eq.1');
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get('authorization')).toBe('Bearer server-only-key');
+  });
+
+  it('falls back to the next enabled provider when Ollama is unavailable', async () => {
+    env.OLLAMA_BASE_URL = 'http://localhost:11434';
+    env.GROQ_API_KEY = 'server-only-groq-key';
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('ERR_NGROK_3200', { status: 502 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        choices: [{ message: { content: 'fallback response' } }],
+      }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(callWithFallback([{ role: 'user', content: 'hello' }], {
+      priority: ['ollama', 'groq'],
+      enabledMap: new Map([['ollama', true], ['groq', true]]),
+      allowLovable: true,
+    })).resolves.toMatchObject({
+      text: 'fallback response',
+      provider: 'groq',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips fallback providers whose server-side API secrets are missing', async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(callWithFallback([{ role: 'user', content: 'hello' }], {
+      priority: ['gemini', 'groq'],
+      enabledMap: new Map([['gemini', true], ['groq', true]]),
+      allowLovable: true,
+    })).rejects.toThrow('No fallback AI provider API keys are configured');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('explains unavailable models, tunnel failures, and memory errors', () => {

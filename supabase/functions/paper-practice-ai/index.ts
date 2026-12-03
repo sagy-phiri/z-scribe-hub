@@ -1,7 +1,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
-import { ollamaJson, ollamaModel } from '../_shared/ollama.ts';
+import { callJsonResultWithFallback } from '../_shared/ai-providers.ts';
 import { ClassificationApiError, requestPaperClassification } from './classifier-api.ts';
 const questionSchema = z.object({ id: z.string().max(80), text: z.string().max(24000), marks: z.number().int().min(0).max(200), markScheme: z.string().max(18000), modelAnswer: z.string().max(8000).optional() });
 const classificationQuestionSchema = z.object({ id: z.string().max(80), text: z.string().max(500), marks: z.number().int().min(0).max(200), markScheme: z.string().max(500) });
@@ -21,7 +21,7 @@ function providerFailure(error: unknown) {
     return { code: 'out_of_memory', message: 'Ollama ran out of memory. Select a smaller model or lower OLLAMA_NUM_CTX (maximum 4096). Your paper is saved.' };
   }
   if (/model.*not found|HTTP 404/i.test(detail)) {
-    return { code: 'model_not_found', message: `Model '${ollamaModel()}' not found on your Ollama server. Run \`ollama pull ${ollamaModel()}\` locally. Your paper is saved.` };
+    return { code: 'model_not_found', message: 'The selected AI model is not available. Check the model name in AI Settings. Your paper is saved.' };
   }
   if (/ERR_NGROK_3200|HTTP 502|Ollama unreachable|Cannot reach/i.test(detail)) {
     return { code: 'server_unreachable', message: 'Cannot reach your local Ollama server. Check that both `ollama serve` and your tunnel (ngrok) are running. Your paper is saved.' };
@@ -29,7 +29,7 @@ function providerFailure(error: unknown) {
   if (/abort|timed?\s*out/i.test(detail)) {
     return { code: 'timeout', message: 'Ollama took too long to respond. Your paper is saved; check the server and tunnel, then retry.' };
   }
-  return { code: 'provider_error', message: 'Ollama could not complete this request. Your paper is saved; check the server and retry.' };
+  return { code: 'provider_error', message: 'All enabled AI providers failed. Your paper is saved; check AI Settings and provider secrets.' };
 }
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -111,14 +111,15 @@ Deno.serve(async req => {
     const payload = b.action === 'mark'
       ? { question: b.question, studentAnswer: b.answer }
       : { probe: true };
-    const result = await ollamaJson(system, JSON.stringify(payload), {
+    const routed = await callJsonResultWithFallback(system, JSON.stringify(payload), {
       signal: req.signal,
       timeoutMs: 120_000,
-      temperature: 0.2,
       maxTokens: 2500,
+      functionName: 'paper-practice-ai',
     });
+    const result = routed.data;
     if (!result) return respond({ error: 'Ollama returned incomplete results. Your paper is still available.' }, 502);
-    return respond({ result, provider: 'ollama', model: ollamaModel() });
+    return respond({ result, provider: routed.provider, model: routed.model });
   } catch (e) {
     if (e instanceof ClassificationApiError) {
       console.warn('PaperPractice classification API failure', { requestId, status: e.status });

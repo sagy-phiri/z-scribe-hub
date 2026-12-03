@@ -26,10 +26,13 @@ export interface AiHealth {
   provider: string;
   ok: boolean;
   model: string;
+  mode?: "cloud" | "custom";
+  temperature?: number;
   models?: string[];
   modelAvailable?: boolean;
   baseUrl?: string;
   apiKeySet?: boolean;
+  configuredProviders?: string[];
   message?: string;
 }
 
@@ -58,16 +61,17 @@ const GENERIC_FAILURE: AiChatFailure = {
   message: "AI help is temporarily unavailable. You can keep studying saved summaries and questions.",
 };
 
-function unwrapError(error: unknown, data: any): AiChatFailure {
-  const payload = data?.error;
-  if (payload?.message) {
-    return { ok: false, code: String(payload.code ?? "AI_ERROR"), message: String(payload.message) };
+function unwrapError(error: unknown, data: unknown): AiChatFailure {
+  const payload = data && typeof data === "object" && "error" in data ? data.error : undefined;
+  if (payload && typeof payload === "object" && "message" in payload && payload.message) {
+    const code = "code" in payload ? payload.code : undefined;
+    return { ok: false, code: String(code ?? "AI_ERROR"), message: String(payload.message) };
   }
   if (error) return GENERIC_FAILURE;
   return GENERIC_FAILURE;
 }
 
-/** Provider-agnostic chat call (routes to Ollama). Never throws. */
+/** Provider-agnostic chat call using the server-side provider fallback chain. Never throws. */
 export async function aiChat(
   messages: AiMessage[],
   options: { model?: string; temperature?: number; maxTokens?: number } = {},

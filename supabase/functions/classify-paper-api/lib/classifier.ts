@@ -2,7 +2,7 @@ import { extractQuestionItems } from "./json-salvage.ts";
 import { markSchemeSliceFor } from "./question-chunks.ts";
 import { compactTaxonomy, contentPointsFor, taxonomyPromptBlock } from "./taxonomy-compact.ts";
 import { loadSyllabus, supportsSubject } from "./taxonomy-catalog.ts";
-import { ollamaJson } from "../../_shared/ollama.ts";
+import { callJsonWithFallback } from "../../_shared/ai-providers.ts";
 
 const UNSORTED = "UNSORTED";
 
@@ -80,10 +80,15 @@ export async function classifyQuestions(
       "[MARKERS' REPORT / MARK SCHEME SLICE]",
       markSchemeSliceFor(markScheme, label),
     ].join("\n");
-    const result = await ollamaJson<{ questions: Array<Record<string, unknown>> }>(
+    const result = await callJsonWithFallback<{ questions: Array<Record<string, unknown>> }>(
       SYSTEM_PROMPT,
       prompt,
-      { signal, timeoutMs: 120_000, temperature: 0.2, maxTokens: 2500 },
+      {
+        signal,
+        timeoutMs: 120_000,
+        maxTokens: 2500,
+        functionName: "classify-paper-api",
+      },
     );
     const content = JSON.stringify(result);
     const items = extractQuestionItems(content) as Array<Record<string, unknown>>;

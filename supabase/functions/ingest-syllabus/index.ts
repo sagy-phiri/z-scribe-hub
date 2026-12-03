@@ -18,8 +18,7 @@ interface Body {
   source_filename?: string; raw_markdown: string; page_count?: number;
 }
 
-import { ollamaJson, ollamaModel } from "../_shared/ollama.ts";
-const MODEL = ollamaModel();
+import { callJsonWithFallback } from "../_shared/ai-providers.ts";
 
 const SYSTEM = `You are an LGCSE (Examinations Council of Lesotho) curriculum
 architect. Extract EVERY assessable learning objective from the syllabus text
@@ -74,7 +73,10 @@ ${md}
 }
 
 async function callGemini(prompt: string): Promise<any> {
-  return await ollamaJson(SYSTEM, prompt, { apiKeyEnv: "OLLAMA_API_KEY_3" });
+  return await callJsonWithFallback(SYSTEM, prompt, {
+    apiKeyEnv: "OLLAMA_API_KEY_3",
+    functionName: "ingest-syllabus",
+  });
 }
 
 Deno.serve(async (req) => {

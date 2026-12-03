@@ -2,14 +2,8 @@
 // Z-Scribe chat: streams Ollama replies, grounded in the syllabus and the student's weak areas.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
-import {
-  chatEndpoint,
-  ollamaErrorMessage,
-  ollamaHeaders,
-  ollamaModel,
-  ollamaNumCtx,
-  ollamaTimeoutMs,
-} from "../_shared/ollama.ts";
+import { callWithFallback, AI_OFFLINE_MESSAGE } from "../_shared/ai-providers.ts";
+import { ollamaChat, OllamaUnavailableError } from "../_shared/ollama.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -123,91 +117,43 @@ ${syllabus ? `RELEVANT LGCSE SYLLABUS POINTS (stay aligned to these):\n${syllabu
       })),
     ];
 
-    const endpoint = chatEndpoint();
-    const requestController = new AbortController();
-    const abortFromRequest = () => requestController.abort(req.signal.reason);
-    if (req.signal.aborted) abortFromRequest();
-    else req.signal.addEventListener("abort", abortFromRequest, { once: true });
-    const timeout = setTimeout(() => requestController.abort("timeout"), ollamaTimeoutMs());
-    const cleanupRequest = () => {
-      clearTimeout(timeout);
-      req.signal.removeEventListener("abort", abortFromRequest);
-    };
-
-    let upstream: Response;
+    let responseText: string;
+    let provider: string;
+    let model: string;
     try {
-      upstream = await fetch(endpoint, {
-        method: "POST",
-        signal: requestController.signal,
-        headers: ollamaHeaders("OLLAMA_API_KEY_3"),
-        body: JSON.stringify({
-          model: ollamaModel(),
-          messages: ollamaMessages,
-          stream: true,
-          options: { num_ctx: ollamaNumCtx(), temperature: 0.2 },
-        }),
-      });
-    } catch (error) {
-      cleanupRequest();
-      const message = requestController.signal.aborted
-        ? "Ollama took too long to respond. Check the server and tunnel, then retry."
-        : "Cannot reach your local Ollama server. Check that both `ollama serve` and your tunnel (ngrok) are running.";
-      console.error("ai-chat Ollama request failed", error instanceof Error ? error.message : String(error));
-      return json({ error: message }, 503);
-    }
-
-    if (!upstream.ok || !upstream.body || upstream.headers.get("content-type")?.includes("text/html")) {
-      try {
-        const raw = await upstream.text();
-        return json({ error: ollamaErrorMessage(upstream.status, raw) }, 503);
-      } finally {
-        cleanupRequest();
+      if (images.length) {
+        const result = await ollamaChat(ollamaMessages, {
+          apiKeyEnv: "OLLAMA_API_KEY_3",
+          signal: req.signal,
+        });
+        responseText = result.text;
+        provider = result.provider;
+        model = result.model;
+      } else {
+        const result = await callWithFallback(ollamaMessages, {
+          apiKeyEnv: "OLLAMA_API_KEY_3",
+          signal: req.signal,
+          functionName: "ai-chat",
+        });
+        responseText = result.text;
+        provider = result.provider;
+        model = result.model;
       }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      console.error("ai-chat provider chain failed", detail);
+      return json({
+        error: error instanceof OllamaUnavailableError ? detail : AI_OFFLINE_MESSAGE,
+      }, 503);
     }
 
     const enc = new TextEncoder();
     const stream = new ReadableStream({
-      async start(controller) {
-        const reader = upstream.body!.getReader();
-        const dec = new TextDecoder();
-        let buf = "";
-        const send = (value: unknown) => controller.enqueue(enc.encode(`data: ${JSON.stringify(value)}\n\n`));
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            buf += dec.decode(value, { stream: true });
-            const lines = buf.split("\n");
-            buf = lines.pop() ?? "";
-            for (let line of lines) {
-              line = line.trim();
-              if (!line) continue;
-              if (line.startsWith("data:")) line = line.slice(5).trim();
-              if (line === "[DONE]") continue;
-              const event = JSON.parse(line);
-              const content = event?.message?.content ?? event?.choices?.[0]?.delta?.content ?? "";
-              if (content) send({ t: content });
-              if (event?.error) send({ t: ollamaErrorMessage(500, String(event.error)) });
-            }
-          }
-          if (buf.trim()) {
-            const event = JSON.parse(buf.trim());
-            const content = event?.message?.content ?? event?.choices?.[0]?.delta?.content ?? "";
-            if (content) send({ t: content });
-            if (event?.error) send({ t: ollamaErrorMessage(500, String(event.error)) });
-          }
-          controller.enqueue(enc.encode("data: [DONE]\n\n"));
-        } catch (error) {
-          const message = requestController.signal.aborted
-            ? "Ollama took too long to respond. Check the server and tunnel, then retry."
-            : error instanceof Error ? error.message : "The Ollama response stream ended unexpectedly.";
-          send({ t: `\n\n${message}` });
-          controller.enqueue(enc.encode("data: [DONE]\n\n"));
-        } finally {
-          cleanupRequest();
-          reader.releaseLock();
-          controller.close();
-        }
+      start(controller) {
+        console.info(`[ai-chat] completed provider=${provider} model=${model}`);
+        controller.enqueue(enc.encode(`data: ${JSON.stringify({ t: responseText })}\n\n`));
+        controller.enqueue(enc.encode("data: [DONE]\n\n"));
+        controller.close();
       },
     });
     return new Response(stream, { headers: { ...corsHeaders, "Content-Type": "text/event-stream", "Cache-Control": "no-cache" } });

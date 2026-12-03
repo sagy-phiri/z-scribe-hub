@@ -18,11 +18,13 @@ const corsHeaders = {
 const json = (s: number, b: unknown) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-import { ollamaJson, ollamaModel } from "../_shared/ollama.ts";
-const MODEL = ollamaModel();
+import { callJsonWithFallback } from "../_shared/ai-providers.ts";
 
 async function callGemini(system: string, user: string): Promise<any> {
-  return await ollamaJson(system, user, { apiKeyEnv: "OLLAMA_API_KEY_3" });
+  return await callJsonWithFallback(system, user, {
+    apiKeyEnv: "OLLAMA_API_KEY_3",
+    functionName: "ingest-syllabus-chunked",
+  });
 }
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");

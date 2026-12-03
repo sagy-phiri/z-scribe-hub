@@ -10,8 +10,8 @@ const corsHeaders = {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-import { ollamaJson, ollamaModel } from "../_shared/ollama.ts";
-const MODEL = ollamaModel();
+import { callJsonWithFallback } from "../_shared/ai-providers.ts";
+const MODEL = "configured provider";
 const BATCH = 5; // jobs per run — keep small to protect global quota
 
 const SYSTEM = `You are a senior LGCSE examiner writing ORIGINAL practice
@@ -48,7 +48,7 @@ Return JSON: { "questions": [ {
 }
 
 async function callGemini(userPrompt: string): Promise<any> {
-  return await ollamaJson(SYSTEM, userPrompt);
+  return await callJsonWithFallback(SYSTEM, userPrompt, { functionName: "examiner-engine" });
 }
 
 Deno.serve(async (req) => {
