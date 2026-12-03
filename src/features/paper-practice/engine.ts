@@ -52,7 +52,7 @@ function storedApiKey(): string {
       endpoint: 'localStorage',
       summary: 'Browser storage is unavailable, so the saved Paper Practice API key cannot be read.',
     });
-    throw new Error('Browser storage is unavailable, so the saved Paper Practice API key cannot be read.', { cause: error });
+    throw Object.assign(new Error('Browser storage is unavailable, so the saved Paper Practice API key cannot be read.'), { cause: error });
   }
 }
 

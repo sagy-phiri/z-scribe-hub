@@ -27,11 +27,12 @@ export const DATABASE_CONFIGS: Record<DatabaseTarget, {
 const DB_STORAGE_KEY = 'zscribe_active_database';
 
 export function getActiveDatabase(): DatabaseTarget {
-  if (typeof window === 'undefined') return 'lovable';
+  const defaultTarget: DatabaseTarget = DATABASE_CONFIGS.lovable.anonKey.trim() ? 'lovable' : 'external';
+  if (typeof window === 'undefined') return defaultTarget;
   try {
-    return window.localStorage.getItem(DB_STORAGE_KEY) === 'external' ? 'external' : 'lovable';
+    return window.localStorage.getItem(DB_STORAGE_KEY) === 'external' ? 'external' : defaultTarget;
   } catch {
-    return 'lovable';
+    return defaultTarget;
   }
 }
 

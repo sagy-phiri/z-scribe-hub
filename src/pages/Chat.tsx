@@ -6,7 +6,7 @@ import ZScribeLogo from "@/components/ZScribeLogo";
 import StudentText from "@/components/StudentText";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "@/integrations/supabase/client";
 import { subjects } from "@/data/subjects";
 import { toast } from "sonner";
 import {
@@ -124,12 +124,12 @@ const Chat = () => {
     let text = "";
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-chat`, {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/ai-chat`, {
         method: "POST",
         signal: controller.signal,
         headers: {
           "Content-Type": "application/json",
-          apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+          apikey: SUPABASE_PUBLISHABLE_KEY,
           Authorization: `Bearer ${session?.access_token}`,
         },
         body: JSON.stringify({ messages: convo.map(({ role, content, images }) => ({ role, content, images })), mode, subject: subject || undefined }),
