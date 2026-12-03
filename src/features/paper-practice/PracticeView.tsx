@@ -49,7 +49,7 @@ export default function PracticeView({ papers, subject, onActivity }: { papers: 
       if (!cancelled) setLoadingLiveQuestions(false);
     });
     return () => { cancelled = true; controller.abort(); };
-  }, [questionSource, liveRefresh]);
+  }, [onActivity, questionSource, liveRefresh]);
   const drawFigure = async (q: PaperQuestion) => {
     setBusy(true); setError('');
     onActivity?.({ kind: 'pending', message: `Reconstructing the missing figure for part ${q.number}.` });

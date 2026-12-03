@@ -42,7 +42,9 @@ export default function PaperPractice() {
   const [sortCount, setSortCount] = useState(0); const [sortActivity, setSortActivity] = useState(''); const [sortOutput, setSortOutput] = useState('');
   const [consent, setConsent] = useState(false); const [deleting, setDeleting] = useState<Paper>(); const stop = useRef(false);
   const [activity, setActivity] = useState<PaperActivity[]>([]);
-  const report: ActivityReporter = event => setActivity(previous => [...previous.slice(-99), { ...event, id: crypto.randomUUID(), time: Date.now() }]);
+  const report: ActivityReporter = useCallback(event => {
+    setActivity(previous => [...previous.slice(-99), { ...event, id: crypto.randomUUID(), time: Date.now() }]);
+  }, []);
   const extractionProgress = (message: string) => { setStage(message); report({ kind: 'info', message }); };
   const load = useCallback(async () => {
     if (!userId) return;
