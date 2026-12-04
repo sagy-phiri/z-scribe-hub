@@ -417,10 +417,7 @@ serve(async (req) => {
     (statusRows ?? []).forEach((row: any) => {
       const cooldownActive = row.cooldown_until && new Date(row.cooldown_until).getTime() > now;
 
-      const blockedByBalance = Boolean(row.balance_issue);
-      const blockedByRateLimit = Boolean(row.rate_limited);
-
-      enabledMap.set(row.provider, Boolean(row.enabled) && !cooldownActive && !blockedByBalance && !blockedByRateLimit);
+      enabledMap.set(row.provider, Boolean(row.enabled) && !cooldownActive);
     });
 
     const allowLovable = settings?.lovable_ai_fallback_enabled !== false;

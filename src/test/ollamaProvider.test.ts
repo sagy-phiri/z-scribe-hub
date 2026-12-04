@@ -127,11 +127,11 @@ describe('shared Ollama provider', () => {
     });
   });
 
-  it('keeps Ollama first and appends every known provider to saved routing', () => {
+  it('honors saved routing and appends every known text provider', () => {
     const priority = mergeTextProviderPriority(['groq', 'openai', 'groq']);
 
-    expect(priority[0]).toBe('ollama');
-    expect(priority[1]).toBe('groq');
+    expect(priority[0]).toBe('groq');
+    expect(priority[1]).toBe('openai');
     expect(new Set(priority).size).toBe(priority.length);
     expect(priority).toEqual(expect.arrayContaining(DEFAULT_TEXT_PRIORITY));
     expect(priority).toEqual(expect.arrayContaining(['openai', 'nvidia', 'cohere', 'replicate_text']));
@@ -173,6 +173,7 @@ describe('shared Ollama provider', () => {
           choices: [{ message: { content: 'fallback response' } }],
         }), { status: 200 });
       }
+      if (url.includes('/rest/v1/ai_model_health_logs') || url.includes('/rest/v1/rpc/record_provider_')) return new Response(null, { status: 204 });
       throw new Error(`Unexpected request: ${url}`);
     });
     vi.stubGlobal('fetch', fetchMock);

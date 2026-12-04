@@ -24,3 +24,6 @@
 - PaperPractice and AI-generated assessment parts share PracticePartCard and PracticeScenario so question, answer and marking presentation stays consistent while each retains its own data and marking service.
 - PaperPractice reports request-scoped activity without document/answer payloads, counts only saved classifications as progress, and sends uploaded answers with their mark schemes to the authenticated paper service; live catalogue IDs stay on the public API path to prevent cross-library marking.
 - Paper classification uses one-part frontend requests and bounded provider deadlines so stalled provider calls cannot hold an entire paper or falsely finish its progress.
+
+- All text and vision callers use `_shared/ai-providers.ts`; image generation alone may use Cloudflare, and per-key diagnostics share production calls and durable model health logs so test results reflect actual fallback behavior.
+- Gateway text streams through the typed SDK without deadline/replay wrappers; independent keyed providers have bounded attempts, rotate keys, and recover after cooldown expiry so one dead endpoint cannot block fallback.

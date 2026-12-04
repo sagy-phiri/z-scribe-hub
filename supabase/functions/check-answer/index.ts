@@ -441,7 +441,7 @@ serve(async (req) => {
     (statusRows ?? []).forEach((row: any) => {
       const cooldownActive = row.cooldown_until && new Date(row.cooldown_until).getTime() > now;
       enabledMap.set(row.provider,
-        Boolean(row.enabled) && !cooldownActive && !Boolean(row.rate_limited) && !Boolean(row.balance_issue));
+        Boolean(row.enabled) && !cooldownActive);
     });
 
     const priority = normalizePriority(settings?.default_provider_priority);

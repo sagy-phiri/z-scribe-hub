@@ -1006,7 +1006,7 @@ async function generateWithHuggingFace(prompt: string): Promise<ImageResult> {
 
   const model = Deno.env.get("HUGGINGFACE_IMAGE_MODEL") || "black-forest-labs/FLUX.1-schnell";
 
-  const res = await fetch(`https://api-inference.huggingface.co/models/${model}`, {
+  const res = await fetch(`https://router.huggingface.co/hf-inference/models/${model}`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
@@ -1318,7 +1318,6 @@ async function verifyDiagramFit(args: {
   candidate: FigureCandidate;
   labelLetters: string[];
 }): Promise<DiagramVerdict> {
-  if (!geminiAvailable()) return { suitable: true, reason: "no verifier configured" };
   try {
     const labelNote = args.labelLetters.length
       ? `The diagram must show ONLY the letter labels ${args.labelLetters.join(", ")} pointing at the correct parts.`

@@ -13,8 +13,6 @@ const KEY_NAMES = [
   "Germini_API_KEY", "Germini_API_KEY_2", "Germini_API_KEY_3",
 ];
 export const GEMINI_MODELS = [
-  "gemini-3.8-flash",
-  "gemini-3.6-flash",
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
   "gemini-3-flash-preview",
@@ -100,51 +98,10 @@ export async function geminiImageJson<T = any>(
   imageBase64: string,
   imageMimeType = "image/jpeg",
 ): Promise<{ data: T; model: string }> {
-  const keys = geminiKeys();
-  if (!keys.length) throw new Error("No Gemini API key configured");
-  let lastErr = "";
-  for (const model of GEMINI_MODELS) {
-    for (let i = 0; i < keys.length; i++) {
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 90_000);
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(keys[i])}`,
-          {
-            method: "POST",
-            signal: ctrl.signal,
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: `${system}\n\nReply with VALID JSON ONLY.` }] },
-              contents: [{
-                role: "user",
-                parts: [
-                  { text: userText },
-                  { inline_data: { mime_type: imageMimeType, data: imageBase64 } },
-                ],
-              }],
-              generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
-            }),
-          },
-        );
-        const raw = await res.text();
-        if (!res.ok) {
-          lastErr = `Gemini ${model} key#${i + 1}: ${res.status} ${raw.slice(0, 160)}`;
-          console.warn(lastErr);
-          if (res.status === 404) break;
-          continue;
-        }
-        const body = JSON.parse(raw);
-        const text = body?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "";
-        const data = parseJson<T>(text);
-        if (data === null) { lastErr = `Gemini ${model}: invalid JSON`; continue; }
-        return { data, model };
-      } catch (e) {
-        lastErr = `Gemini ${model} key#${i + 1}: ${(e as Error).message}`;
-      } finally {
-        clearTimeout(t);
-      }
-    }
-  }
-  throw new Error(`All Gemini keys failed — ${lastErr}`);
+  const { callJsonResultWithFallback } = await import("./ai-providers.ts");
+  const result = await callJsonResultWithFallback<T>(system, userText, {
+    functionName: "diagram-vision-review",
+    images: [imageBase64], imageMimeType,
+  });
+  return { data: result.data, model: result.model };
 }

@@ -1,5 +1,3 @@
-/// <reference lib="deno.ns" />
-
 import { parseJson } from "./json.ts";
 export { parseJson } from "./json.ts";
 
@@ -27,7 +25,7 @@ type RuntimeEnv = typeof globalThis & {
 
 function getEnv(name: string): string | undefined {
   const runtime = globalThis as RuntimeEnv;
-  return runtime.Deno?.env?.get?.(name) ?? runtime.process?.env?.[name];
+  return runtime.Deno?.env?.get ? runtime.Deno.env.get(name) : runtime.process?.env?.[name];
 }
 
 export function ollamaBaseUrl(): string {
@@ -255,7 +253,7 @@ export async function ollamaChat(
   const numCtx = Number.isFinite(requestedNumCtx)
     ? Math.max(512, Math.min(4096, Math.floor(requestedNumCtx)))
     : DEFAULT_OLLAMA_NUM_CTX;
-  const timeout = requestSignal(options.signal, Math.max(OLLAMA_TIMEOUT_MS, options.timeoutMs ?? ollamaTimeoutMs()));
+  const timeout = requestSignal(options.signal, options.timeoutMs ?? ollamaTimeoutMs());
   const body = {
     model,
     messages,

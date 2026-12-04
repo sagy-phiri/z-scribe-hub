@@ -1,0 +1,1 @@
+ALTER TABLE public.ai_settings ADD COLUMN IF NOT EXISTS ollama_mode text, ADD COLUMN IF NOT EXISTS ollama_base_url text, ADD COLUMN IF NOT EXISTS ollama_model text, ADD COLUMN IF NOT EXISTS ollama_temperature numeric;

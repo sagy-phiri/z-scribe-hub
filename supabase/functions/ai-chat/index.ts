@@ -121,24 +121,14 @@ ${syllabus ? `RELEVANT LGCSE SYLLABUS POINTS (stay aligned to these):\n${syllabu
     let provider: string;
     let model: string;
     try {
-      if (images.length) {
-        const result = await ollamaChat(ollamaMessages, {
-          apiKeyEnv: "OLLAMA_API_KEY_3",
-          signal: req.signal,
-        });
-        responseText = result.text;
-        provider = result.provider;
-        model = result.model;
-      } else {
-        const result = await callWithFallback(ollamaMessages, {
-          apiKeyEnv: "OLLAMA_API_KEY_3",
-          signal: req.signal,
-          functionName: "ai-chat",
-        });
-        responseText = result.text;
-        provider = result.provider;
-        model = result.model;
-      }
+      const result = await callWithFallback(ollamaMessages, {
+        apiKeyEnv: "OLLAMA_API_KEY_3",
+        signal: req.signal,
+        functionName: "ai-chat",
+      });
+      responseText = result.text;
+      provider = result.provider;
+      model = result.model;
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       console.error("ai-chat provider chain failed", detail);

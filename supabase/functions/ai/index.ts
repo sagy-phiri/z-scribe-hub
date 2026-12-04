@@ -6,6 +6,7 @@ import { AiError, clampTemperature, sanitizeMessages } from "../_shared/ai/provi
 import {
   callWithFallback,
   getConfiguredTextProviderNames,
+  getProviderTestTargets,
   testConfiguredTextProviderKeys,
 } from "../_shared/ai-providers.ts";
 import { chatEndpoint, getOllamaRuntimeConfig, ollamaApiKeySet, ollamaHealth } from "../_shared/ollama.ts";
@@ -58,7 +59,7 @@ serve(async (req) => {
     const body = req.method === "GET" ? {} : await req.json().catch(() => ({}));
     const action = String((body as any).action ?? "chat");
 
-    if (action === "test-providers") {
+    if (action === "test-providers" || action === "provider-catalog") {
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
       if (!serviceKey) {
         return json({ success: false, error: { code: "AI_CONFIGURATION_ERROR", message: "Provider diagnostics are unavailable." } }, 500);
@@ -72,11 +73,16 @@ serve(async (req) => {
         return json({ success: false, error: { code: "AI_FORBIDDEN", message: "Only AI administrators can test provider keys." } }, 403);
       }
 
+      if (action === "provider-catalog") return json({ success: true, data: { targets: getProviderTestTargets() } });
       const prompt = typeof (body as any).prompt === "string" ? (body as any).prompt.trim() : "hi";
       if (!prompt || prompt.length > 120) {
         return json({ success: false, error: { code: "AI_BAD_REQUEST", message: "Enter a test prompt of 1-120 characters." } }, 400);
       }
-      const results = await testConfiguredTextProviderKeys(prompt);
+      const selection = body.provider || body.secretName ? { provider: body.provider, secretName: body.secretName } : undefined;
+      if (selection && (!getProviderTestTargets().some(target => target.provider === selection.provider && target.secretName === selection.secretName))) {
+        return json({ success: false, error: { message: "Unknown provider test target." } }, 400);
+      }
+      const results = await testConfiguredTextProviderKeys(prompt, selection);
       return json({ success: true, data: { prompt, results } });
     }
 

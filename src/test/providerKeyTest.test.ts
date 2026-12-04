@@ -31,10 +31,10 @@ describe("text provider key diagnostics", () => {
         }), { status: 200 });
       }
       if (url.includes("api.cloudflare.com")) {
-        expect(JSON.parse(String(init?.body)).max_tokens).toBe(32);
+        expect(JSON.parse(String(init?.body)).max_tokens).toBe(512);
         return new Response(JSON.stringify({ result: { response: "cloudflare says hi" } }), { status: 200 });
       }
-      expect(JSON.parse(String(init?.body)).max_tokens).toBe(32);
+      expect(JSON.parse(String(init?.body)).max_tokens).toBe(512);
       return new Response(JSON.stringify({
         choices: [{ message: { content: "groq says hi" } }],
       }), { status: 200 });
@@ -43,21 +43,20 @@ describe("text provider key diagnostics", () => {
 
     const results = await testConfiguredTextProviderKeys("hi");
 
-    expect(results).toHaveLength(5);
+    expect(results).toHaveLength(4);
     expect(results.map(({ secretName }) => secretName)).toEqual([
       "GROG1",
       "GROQ_API_KEY_2",
       "Gemini_API_KEY_2",
       "Gemini_1",
-      "Zscribe_paper_practice_API (account Zscribe_paper_practice_ID)",
     ]);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("api.cloudflare.com"))).toBe(false);
     expect(results.every(({ status, httpStatus }) => status === "success" && httpStatus === 200)).toBe(true);
     expect(results.map(({ output }) => output)).toEqual([
       "groq says hi",
       "groq says hi",
       "gemini says hi",
       "gemini says hi",
-      "cloudflare says hi",
     ]);
   });
 

@@ -125,6 +125,49 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_model_health_logs: {
+        Row: {
+          capability: string
+          checked_at: string
+          error: string | null
+          function_name: string
+          http_status: number | null
+          id: string
+          latency_ms: number
+          model: string
+          provider: string
+          secret_name: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          capability: string
+          checked_at?: string
+          error?: string | null
+          function_name: string
+          http_status?: number | null
+          id?: string
+          latency_ms?: number
+          model: string
+          provider: string
+          secret_name: string
+          status: string
+        }
+        Update: {
+          capability?: string
+          checked_at?: string
+          error?: string | null
+          function_name?: string
+          http_status?: number | null
+          id?: string
+          latency_ms?: number
+          model?: string
+          provider?: string
+          secret_name?: string
+          status?: string
+        }
+        Relationships: []
+      }
       ai_provider_status: {
         Row: {
           balance_issue: boolean
@@ -192,6 +235,10 @@ export type Database = {
           free_daily_text_limit: number
           id: number
           lovable_ai_fallback_enabled: boolean
+          ollama_base_url: string | null
+          ollama_mode: string | null
+          ollama_model: string | null
+          ollama_temperature: number | null
           question_generation_enabled: boolean
           scanner_enabled: boolean
           summary_generation_enabled: boolean
@@ -217,6 +264,10 @@ export type Database = {
           free_daily_text_limit?: number
           id?: number
           lovable_ai_fallback_enabled?: boolean
+          ollama_base_url?: string | null
+          ollama_mode?: string | null
+          ollama_model?: string | null
+          ollama_temperature?: number | null
           question_generation_enabled?: boolean
           scanner_enabled?: boolean
           summary_generation_enabled?: boolean
@@ -241,6 +292,10 @@ export type Database = {
           free_daily_text_limit?: number
           id?: number
           lovable_ai_fallback_enabled?: boolean
+          ollama_base_url?: string | null
+          ollama_mode?: string | null
+          ollama_model?: string | null
+          ollama_temperature?: number | null
           question_generation_enabled?: boolean
           scanner_enabled?: boolean
           summary_generation_enabled?: boolean

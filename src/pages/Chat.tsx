@@ -10,6 +10,7 @@ import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "@/integrations
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { subjects } from "@/data/subjects";
 import { toast } from "sonner";
+import { runProviderDiagnostics, formatProviderReport } from "@/services/providerDiagnostics";
 import {
   Send, Square, Plus, Trash2, Copy, RotateCcw, Pencil, ImagePlus, X, MessagesSquare, Search, Check, Pin, Loader2,
 } from "lucide-react";
@@ -43,7 +44,9 @@ const compressImage = (file: File): Promise<string> =>
       const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
       const c = document.createElement("canvas");
       c.width = img.width * scale; c.height = img.height * scale;
-      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      const context = c.getContext("2d");
+      if (!context) { reject(new Error("Could not prepare this photo.")); return; }
+      context.drawImage(img, 0, 0, c.width, c.height);
       resolve(c.toDataURL("image/jpeg", 0.8));
     };
     img.onerror = reject;
@@ -194,60 +197,11 @@ const Chat = () => {
     abortRef.current = controller;
     activeRequestThreadRef.current = tid;
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/ai`, {
-        method: "POST",
+      const results = await runProviderDiagnostics(prompt, {
         signal: controller.signal,
-        headers: {
-          "Content-Type": "application/json",
-          apikey: SUPABASE_PUBLISHABLE_KEY,
-          Authorization: `Bearer ${session?.access_token}`,
-        },
-        body: JSON.stringify({ action: "test-providers", prompt }),
+        onProgress: (rows, total) => setMessages([...convo, { role: "assistant", content: formatProviderReport(rows, total) }]),
       });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok || !payload.success) {
-        throw new Error(payload.error?.message || "Provider tests could not be completed.");
-      }
-
-      const results = payload.data.results as Array<{
-        provider: string;
-        secretName: string;
-        status: "success" | "error" | "missing";
-        latencyMs: number;
-        httpStatus?: number;
-        model?: string;
-        output?: string;
-        error?: string;
-      }>;
-      const report = [
-        `Provider key test results for: ${JSON.stringify(prompt)}`,
-        "",
-        ...results.flatMap((result) => {
-          const label = `${result.provider} / ${result.secretName}`;
-          if (result.status === "success") {
-            return [
-              `### PASS — ${label}`,
-              `HTTP ${result.httpStatus ?? "unknown"} · ${result.latencyMs} ms · ${result.model ?? "model unknown"}`,
-              "",
-              "```text",
-              result.output ?? "",
-              "```",
-              "",
-            ];
-          }
-          if (result.status === "missing") {
-            return [`### NOT CONFIGURED — ${label}`, result.error ?? "", ""];
-          }
-          return [
-            `### FAIL — ${label}`,
-            `HTTP ${result.httpStatus ?? "unknown"} · ${result.latencyMs} ms`,
-            result.error ?? "The provider request failed without a reason.",
-            "",
-          ];
-        }),
-        "Only text-generation provider secrets are tested here. Image-generation, email, search, and other service credentials require separate checks.",
-      ].join("\n");
+      const report = formatProviderReport(results);
       const id = await saveMessage(tid, { role: "assistant", content: report });
       setMessages([...convo, { id, role: "assistant", content: report }]);
       await supabase.from("chat_threads").update({ updated_at: new Date().toISOString() }).eq("id", tid);

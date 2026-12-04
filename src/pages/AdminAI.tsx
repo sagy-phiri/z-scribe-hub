@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import LivingLayout from "@/components/LivingLayout";
+import ProviderHealthPanel from "@/components/admin/ProviderHealthPanel";
 import Seo from "@/components/Seo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -456,6 +457,8 @@ const AdminAI = () => {
             </div>
           </CardContent>
         </Card>
+
+        <ProviderHealthPanel />
 
         {/* App AI controls */}
         <Card className="rounded-2xl shadow-sm">

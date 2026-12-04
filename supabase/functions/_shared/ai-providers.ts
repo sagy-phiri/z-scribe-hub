@@ -1,4 +1,7 @@
-/// <reference lib="deno.ns" />
+import { gatewayText, GATEWAY_TEXT_MODEL } from "./gateway-text.ts";
+
+type RuntimeEnv = typeof globalThis & { Deno?: { env?: { get?: (name: string) => string | undefined } }; process?: { env?: Record<string, string | undefined> } };
+const envGet = (name: string) => { const runtime = globalThis as RuntimeEnv; return runtime.Deno?.env?.get ? runtime.Deno.env.get(name) : runtime.process?.env?.[name]; };
 
 import { OLLAMA_TIMEOUT_MS, ollamaChat, ollamaModel, OllamaUnavailableError } from "./ollama.ts";
 
@@ -15,6 +18,7 @@ import { OLLAMA_TIMEOUT_MS, ollamaChat, ollamaModel, OllamaUnavailableError } fr
 export type ChatMsg = {
   role: "system" | "user" | "assistant" | string;
   content: string;
+  images?: string[];
 };
 
 export type ProviderResult = {
@@ -32,6 +36,7 @@ export type ProviderKeyTestResult = {
   model?: string;
   output?: string;
   error?: string;
+  checkedAt?: string;
 };
 
 type ProviderCallOptions = {
@@ -73,14 +78,10 @@ const PROVIDER_KEY_TEST_TIMEOUT_MS = 15_000;
 const PROVIDER_KEY_TEST_CONCURRENCY = 4;
 const MAX_PROVIDER_KEY_TEST_DURATION_MS = 90_000;
 const OLLAMA_KEY_NAMES = ["OLLAMA_API_KEY", "OLLAMA_API_KEY_1", "OLLAMA_API_KEY_2", "OLLAMA_API_KEY_3", "OLLAMA_API_KEY_4", "OLLAMA_API_KEY_5"];
-const CLOUDFLARE_TEXT_CREDENTIALS = [{
-  accountName: "Zscribe_paper_practice_ID",
-  tokenName: "Zscribe_paper_practice_API",
-  model: "@cf/meta/llama-3.1-8b-instruct",
-}];
+
 
 async function withTimeout<T>(promise: Promise<T>, ms: number, providerName: string): Promise<T> {
-  let timeoutId: number | undefined;
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
   const timeoutPromise = new Promise<never>((_, reject) => {
     timeoutId = setTimeout(() => {
@@ -111,12 +112,13 @@ function cleanMessages(messages: ChatMsg[]) {
     .map((m) => ({
       role: m.role,
       content: m.content.slice(0, 8000),
+      ...(m.images?.length ? { images: m.images } : {}),
     }));
 }
 
 function getKey(envKeys: string[]): string | null {
   for (const k of envKeys) {
-    const v = Deno.env.get(k);
+    const v = envGet(k);
     if (v) return v;
   }
 
@@ -146,7 +148,10 @@ async function callOpenAIStyle(opts: {
     signal: opts.signal,
     body: JSON.stringify({
       model: opts.model,
-      messages: cleaned,
+      messages: cleaned.map(message => ({ role: message.role, content: message.images?.length ? [
+        { type: "text", text: message.content },
+        ...message.images.map(image => ({ type: "image_url", image_url: { url: image.startsWith("data:") ? image : `data:image/jpeg;base64,${image}` } })),
+      ] : message.content })),
       temperature: 0.7,
       max_tokens: opts.maxTokens ?? 2200,
       ...(opts.extraBody || {}),
@@ -155,7 +160,7 @@ async function callOpenAIStyle(opts: {
 
   if (!res.ok) {
     const errorText = await res.text();
-    throw new Error(`${opts.providerName} ${res.status}: ${errorText.slice(0, 500)}`);
+    throw Object.assign(new Error(`${opts.providerName} ${res.status}: ${errorText.slice(0, 500)}`), { model: opts.model, httpStatus: res.status });
   }
 
   const data = await res.json();
@@ -209,7 +214,7 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
         providerName: "groq",
         url: "https://api.groq.com/openai/v1/chat/completions",
         key: k,
-        model: Deno.env.get("GROQ_MODEL") || "llama-3.1-8b-instant",
+        model: envGet("GROQ_MODEL") || "openai/gpt-oss-20b",
         messages: m,
         maxTokens: options?.maxTokens,
         signal: options?.signal,
@@ -224,7 +229,7 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
       "GERMINI_API_KEY", "GERMINI_API_KEY_2", "GERMINI_API_KEY_3", "GOOGLE_API_KEY",
     ],
     call: async (messages, key, options): Promise<TextProviderResponse> => {
-      const model = Deno.env.get("GEMINI_MODEL") || "gemini-2.0-flash-lite";
+      const model = envGet("GEMINI_MODEL") || "gemini-3.5-flash-lite";
       const cleaned = cleanMessages(messages);
 
       const systemText = cleaned
@@ -236,7 +241,10 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
 
       const contents = nonSystem.map((m) => ({
         role: m.role === "assistant" ? "model" : "user",
-        parts: [{ text: m.content }],
+        parts: [{ text: m.content }, ...(m.images ?? []).map(image => {
+          const data = /^data:([^;]+);base64,(.*)$/.exec(image);
+          return { inlineData: { mimeType: data?.[1] ?? "image/jpeg", data: data?.[2] ?? image } };
+        })],
       }));
 
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
@@ -285,7 +293,7 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
         providerName: "openrouter",
         url: "https://openrouter.ai/api/v1/chat/completions",
         key: k,
-        model: Deno.env.get("OPENROUTER_MODEL") || "meta-llama/llama-3.1-8b-instruct:free",
+        model: envGet("OPENROUTER_MODEL") || "openrouter/free",
         messages: m,
         extraHeaders: {
           "HTTP-Referer": "https://zscribe.app",
@@ -303,7 +311,7 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
         providerName: "mistral",
         url: "https://api.mistral.ai/v1/chat/completions",
         key: k,
-        model: Deno.env.get("MISTRAL_MODEL") || "mistral-small-latest",
+        model: envGet("MISTRAL_MODEL") || "mistral-small-latest",
         messages: m,
         maxTokens: options?.maxTokens,
         signal: options?.signal,
@@ -317,7 +325,7 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
         providerName: "deepseek",
         url: "https://api.deepseek.com/v1/chat/completions",
         key: k,
-        model: Deno.env.get("DEEPSEEK_MODEL") || "deepseek-chat",
+        model: envGet("DEEPSEEK_MODEL") || "deepseek-chat",
         messages: m,
         maxTokens: options?.maxTokens,
         signal: options?.signal,
@@ -331,7 +339,7 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
         providerName: "openai",
         url: "https://api.openai.com/v1/chat/completions",
         key: k,
-        model: Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini",
+        model: envGet("OPENAI_MODEL") || "gpt-4o-mini",
         messages: m,
         maxTokens: options?.maxTokens,
         signal: options?.signal,
@@ -345,7 +353,7 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
         providerName: "qwen",
         url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
         key: k,
-        model: Deno.env.get("QWEN_MODEL") || "qwen-plus",
+        model: envGet("QWEN_MODEL") || "qwen-plus",
         messages: m,
         maxTokens: options?.maxTokens,
         signal: options?.signal,
@@ -359,7 +367,7 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
         providerName: "together",
         url: "https://api.together.xyz/v1/chat/completions",
         key: k,
-        model: Deno.env.get("TOGETHER_MODEL") || "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
+        model: envGet("TOGETHER_MODEL") || "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
         messages: m,
         maxTokens: options?.maxTokens,
         signal: options?.signal,
@@ -368,12 +376,12 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
 
   fireworks: {
     envKeys: ["FIREWORKS_API_KEY"],
-    call: (m, k, options) =>
+    call: async (m, k, options) =>
       callOpenAIStyle({
         providerName: "fireworks",
         url: "https://api.fireworks.ai/inference/v1/chat/completions",
         key: k,
-        model: Deno.env.get("FIREWORKS_MODEL") || "accounts/fireworks/models/llama-v3p1-8b-instruct",
+        model: envGet("FIREWORKS_MODEL") || await discoverFireworksModel(k, options?.signal),
         messages: m,
         maxTokens: options?.maxTokens,
         signal: options?.signal,
@@ -387,7 +395,7 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
         providerName: "cerebras",
         url: "https://api.cerebras.ai/v1/chat/completions",
         key: k,
-        model: Deno.env.get("CEREBRAS_MODEL") || "llama3.1-8b",
+        model: envGet("CEREBRAS_MODEL") || "gpt-oss-120b",
         messages: m,
         maxTokens: options?.maxTokens,
         signal: options?.signal,
@@ -401,7 +409,7 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
         providerName: "nvidia",
         url: "https://integrate.api.nvidia.com/v1/chat/completions",
         key: k,
-        model: Deno.env.get("NVIDIA_MODEL") || "meta/llama-3.1-8b-instruct",
+        model: envGet("NVIDIA_MODEL") || "meta/llama-3.3-70b-instruct",
         messages: m,
         maxTokens: options?.maxTokens,
         signal: options?.signal,
@@ -415,7 +423,7 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
         providerName: "cohere",
         url: "https://api.cohere.ai/compatibility/v1/chat/completions",
         key: k,
-        model: Deno.env.get("COHERE_MODEL") || "command-r",
+        model: envGet("COHERE_MODEL") || "command-r-08-2024",
         messages: m,
         maxTokens: options?.maxTokens,
         signal: options?.signal,
@@ -429,7 +437,7 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
         providerName: "huggingface",
         url: "https://router.huggingface.co/v1/chat/completions",
         key: k,
-        model: Deno.env.get("HUGGINGFACE_MODEL") || "meta-llama/Llama-3.1-8B-Instruct:novita",
+        model: envGet("HUGGINGFACE_MODEL") || "Qwen/Qwen3-8B:fastest",
         messages: m,
         maxTokens: options?.maxTokens,
         signal: options?.signal,
@@ -439,7 +447,7 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
   replicate_text: {
     envKeys: ["REPLICATE_API_TOKEN"],
     call: async (messages, key, options): Promise<TextProviderResponse> => {
-      const model = Deno.env.get("REPLICATE_TEXT_MODEL");
+      const model = envGet("REPLICATE_TEXT_MODEL") || "meta/meta-llama-3-70b-instruct";
 
       if (!model) {
         throw new Error("REPLICATE_TEXT_MODEL is not set. Replicate text provider skipped.");
@@ -490,159 +498,103 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
 
   lovable: {
     envKeys: ["LOVABLE_API_KEY"],
-    call: (m, k, options) =>
-      callOpenAIStyle({
-        providerName: "lovable",
-        url: "https://ai.gateway.lovable.dev/v1/chat/completions",
-        key: k,
-        model: Deno.env.get("LOVABLE_MODEL") || "google/gemini-2.5-flash-lite",
-        messages: m,
-        maxTokens: options?.maxTokens,
-        signal: options?.signal,
-      }),
+    call: (messages, _key, options) => gatewayText(cleanMessages(messages), options?.maxTokens),
   },
 };
 
-export async function testConfiguredTextProviderKeys(prompt: string): Promise<ProviderKeyTestResult[]> {
-  const targets = Object.entries(PROVIDERS).flatMap(([provider, definition]) => {
-    if (provider === "ollama" || !definition.call) return [];
-    return definition.envKeys.flatMap((secretName) => {
-      const key = Deno.env.get(secretName)?.trim();
-      return key ? [{ provider, secretName, key, call: definition.call! }] : [];
-    });
+export function getProviderTestTargets() {
+  return Object.entries(PROVIDERS).flatMap(([provider, definition]) => {
+    const keys = provider === "ollama" ? OLLAMA_KEY_NAMES : definition.envKeys;
+    return keys.filter(secretName => Boolean(envGet(secretName)?.trim())).map(secretName => ({ provider, secretName }));
   });
+}
 
-  for (const credential of CLOUDFLARE_TEXT_CREDENTIALS) {
-    const accountId = Deno.env.get(credential.accountName)?.trim();
-    const token = Deno.env.get(credential.tokenName)?.trim();
-    if (!accountId || !token) continue;
-    targets.push({
-      provider: "cloudflare-workers-ai",
-      secretName: `${credential.tokenName} (account ${credential.accountName})`,
-      key: token,
-      call: async (_messages, _key, options) => {
-        const response = await fetch(
-          `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${credential.model}`,
-          {
-            method: "POST",
-            signal: options?.signal,
-            headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              messages: [{ role: "user", content: prompt }],
-              max_tokens: options?.maxTokens ?? 32,
-              temperature: 0.2,
-            }),
-          },
-        );
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(`cloudflare-workers-ai ${response.status}: ${JSON.stringify(body).slice(0, 500)}`);
-        }
-        const text = body?.result?.response;
-        if (typeof text !== "string" || !text.trim()) {
-          throw new Error("cloudflare-workers-ai returned an empty response");
-        }
-        return { text, model: credential.model, httpStatus: response.status };
-      },
+export async function recordModelHealth(result: ProviderKeyTestResult, functionName: string) {
+  const url = envGet("SUPABASE_URL");
+  const key = envGet("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) return;
+  const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+  try {
+    const response = await fetch(`${url}/rest/v1/ai_model_health_logs`, {
+      method: "POST", headers,
+      body: JSON.stringify({ provider: result.provider, secret_name: result.secretName, model: result.model ?? "unknown",
+        capability: "text", status: result.status, http_status: result.httpStatus ?? null,
+        latency_ms: result.latencyMs, error: result.error ?? null, function_name: functionName,
+        checked_at: result.checkedAt ?? new Date().toISOString() }),
     });
-  }
+    if (!response.ok) console.warn(`[ai-health] Could not save model health HTTP ${response.status}`);
+    // Diagnostics and ordinary requests update the same recovery/cooldown state.
+    const success = result.status === "success";
+    const error = result.error ?? "Provider request failed";
+    const statusResponse = await fetch(`${url}/rest/v1/rpc/record_provider_${success ? "success" : "failure"}`, {
+      method: "POST", headers,
+      body: JSON.stringify(success ? { p_provider: result.provider } : {
+        p_provider: result.provider, p_error: error,
+        p_rate_limited: result.httpStatus === 429,
+        p_balance_issue: result.httpStatus === 402 || /billing|balance|credits|quota.*exhausted/i.test(error),
+      }),
+    });
+    if (!statusResponse.ok) console.warn(`[ai-health] Could not save provider status HTTP ${statusResponse.status}`);
+  } catch { console.warn("[ai-health] Health storage unavailable"); }
+}
 
-  for (const secretName of OLLAMA_KEY_NAMES) {
-    const key = Deno.env.get(secretName)?.trim();
+function providerModel(name: string) {
+  const defaults: Record<string, string> = { groq: "openai/gpt-oss-20b", gemini: "gemini-3.5-flash-lite",
+    openrouter: "openrouter/free", mistral: "mistral-small-latest", deepseek: "deepseek-chat", openai: "gpt-4o-mini",
+    cerebras: "gpt-oss-120b", cohere: "command-r-08-2024", nvidia: "meta/llama-3.3-70b-instruct",
+    huggingface: "Qwen/Qwen3-8B:fastest", replicate_text: "meta/meta-llama-3-70b-instruct",
+    fireworks: "account model discovery", lovable: GATEWAY_TEXT_MODEL, ollama: ollamaModel() };
+  return name === "lovable" ? GATEWAY_TEXT_MODEL : envGet(`${name.toUpperCase()}_MODEL`) || defaults[name] || name;
+}
+
+function diagnosticError(error: unknown) {
+  const values = getProviderTestTargets().map(target => envGet(target.secretName) ?? "").filter(Boolean);
+  const detail = redactDiagnosticText(error instanceof Error ? error.message : String(error), values);
+  return detail.replace(/([?&]key=)[^&\s]+/gi, "$1[redacted]").slice(0, 800);
+}
+
+export async function testConfiguredTextProviderKeys(prompt: string, selection?: { provider: string; secretName: string }): Promise<ProviderKeyTestResult[]> {
+  const targets = getProviderTestTargets().filter(target => !selection || (target.provider === selection.provider && target.secretName === selection.secretName));
+  if (!targets.length) return [{ provider: selection?.provider ?? "none", secretName: selection?.secretName ?? "AI provider secrets", status: "missing", latencyMs: 0, error: "No supported text-provider API keys are configured." }];
+  const results: ProviderKeyTestResult[] = [];
+  // The UI submits one key per request, so even many keys cannot time out the whole report.
+  for (const target of targets) {
+    const definition = PROVIDERS[target.provider];
+    const key = envGet(target.secretName);
     if (!key) continue;
-    targets.push({
-      provider: "ollama",
-      secretName,
-      key,
-      call: async (messages, _key, options) => {
-        const result = await ollamaChat(messages, {
-          apiKeyEnv: secretName,
-          maxTokens: options?.maxTokens,
-          signal: options?.signal,
-          timeoutMs: OLLAMA_TIMEOUT_MS,
-        });
-        return { text: result.text, model: result.model, httpStatus: 200 };
-      },
-    });
+    const startedAt = Date.now();
+    const controller = new AbortController();
+    const timeoutId = target.provider === "lovable" ? undefined : setTimeout(() => controller.abort(), PROVIDER_KEY_TEST_TIMEOUT_MS);
+    let result: ProviderKeyTestResult;
+    try {
+      const response = target.provider === "ollama"
+        ? await ollamaChat([{ role: "user", content: prompt }], { apiKeyEnv: target.secretName, maxTokens: ["openrouter", "groq", "nvidia", "huggingface"].includes(target.provider) ? 512 : 32, signal: controller.signal, timeoutMs: PROVIDER_KEY_TEST_TIMEOUT_MS })
+        : await definition.call?.([{ role: "user", content: prompt }], key, { maxTokens: ["openrouter", "groq", "nvidia", "huggingface"].includes(target.provider) ? 512 : 32, signal: controller.signal });
+      if (!response) throw new Error("Provider is not implemented.");
+      result = { ...target, status: "success", latencyMs: Date.now() - startedAt, httpStatus: "httpStatus" in response ? response.httpStatus : 200, model: response.model, output: redactDiagnosticText(response.text, getProviderTestTargets().map(t => envGet(t.secretName) ?? "").filter(Boolean)) };
+    } catch (error) {
+      const detail = diagnosticError(error);
+      const http = detail.match(/\b(\d{3})\b/);
+      result = { ...target, status: "error", latencyMs: Date.now() - startedAt, model: providerModel(target.provider), ...(http ? { httpStatus: Number(http[1]) } : {}), error: controller.signal.aborted ? "Provider did not respond within 15 seconds." : detail };
+    } finally { if (timeoutId !== undefined) clearTimeout(timeoutId); }
+    result.checkedAt = new Date().toISOString();
+    await recordModelHealth(result, "test-providers");
+    results.push(result);
   }
-
-  if (!targets.length) {
-    return [{
-      provider: "none",
-      secretName: "AI provider secrets",
-      status: "missing",
-      latencyMs: 0,
-      error: "No supported text-provider API keys are configured.",
-    }];
-  }
-
-  const configuredSecrets = [
-    ...targets.map(({ key }) => key),
-    ...CLOUDFLARE_TEXT_CREDENTIALS.map(({ accountName }) => Deno.env.get(accountName) ?? ""),
-  ].filter((value) => value.length > 3);
-  const results = new Array<ProviderKeyTestResult>(targets.length);
-  const deadline = Date.now() + MAX_PROVIDER_KEY_TEST_DURATION_MS;
-  let nextTarget = 0;
-
-  const worker = async () => {
-    while (true) {
-      const index = nextTarget++;
-      const target = targets[index];
-      if (!target) return;
-
-      const startedAt = Date.now();
-      const remainingMs = deadline - startedAt;
-      if (remainingMs <= 0) {
-        results[index] = {
-          provider: target.provider,
-          secretName: target.secretName,
-          status: "error",
-          latencyMs: 0,
-          error: "Skipped because the 90-second total diagnostic time limit was reached.",
-        };
-        continue;
-      }
-      const controller = new AbortController();
-      const timeout = Math.min(
-        target.provider === "ollama" ? OLLAMA_TIMEOUT_MS : PROVIDER_KEY_TEST_TIMEOUT_MS,
-        remainingMs,
-      );
-      const timeoutId = setTimeout(() => controller.abort("provider-key-test-timeout"), timeout);
-      try {
-        const response = await target.call([{ role: "user", content: prompt }], target.key, {
-          maxTokens: 32,
-          signal: controller.signal,
-        });
-        results[index] = {
-          provider: target.provider,
-          secretName: target.secretName,
-          status: "success",
-          latencyMs: Date.now() - startedAt,
-          httpStatus: response.httpStatus ?? 200,
-          model: response.model,
-          output: redactDiagnosticText(response.text, configuredSecrets),
-        };
-      } catch (error) {
-        const detail = redactDiagnosticText(error instanceof Error ? error.message : String(error), configuredSecrets);
-        const statusMatch = detail.match(/\b(\d{3})\b/);
-        results[index] = {
-          provider: target.provider,
-          secretName: target.secretName,
-          status: "error",
-          latencyMs: Date.now() - startedAt,
-          ...(statusMatch ? { httpStatus: Number(statusMatch[1]) } : {}),
-          error: detail.slice(0, 800),
-        };
-      } finally {
-        clearTimeout(timeoutId);
-      }
-    }
-  };
-
-  await Promise.all(
-    Array.from({ length: Math.min(PROVIDER_KEY_TEST_CONCURRENCY, targets.length) }, () => worker()),
-  );
   return results;
+}
+
+let fireworksModelCache: { model: string; expiresAt: number } | undefined;
+async function discoverFireworksModel(key: string, signal?: AbortSignal): Promise<string> {
+  if (fireworksModelCache && fireworksModelCache.expiresAt > Date.now()) return fireworksModelCache.model;
+  const response = await fetch("https://api.fireworks.ai/inference/v1/models", { headers: { Authorization: `Bearer ${key}` }, signal });
+  if (!response.ok) throw new Error(`fireworks ${response.status}: ${(await response.text()).slice(0, 500)}`);
+  const payload = await response.json();
+  const ids = (Array.isArray(payload.data) ? payload.data : []).flatMap((row: { id?: string; supports_chat?: boolean }) => typeof row.id === "string" && row.supports_chat !== false ? [row.id] : []);
+  const model = ids.find((id: string) => /llama-v3p3-70b-instruct$/.test(id)) || ids.find((id: string) => /instruct|gpt-oss|deepseek.*v3|qwen/i.test(id));
+  if (!model) throw new Error("Fireworks has no accessible chat model; deploy a model or set FIREWORKS_MODEL.");
+  fireworksModelCache = { model, expiresAt: Date.now() + 300_000 };
+  return model;
 }
 
 function redactDiagnosticText(value: string, secrets: string[]): string {
@@ -653,8 +605,8 @@ export const IMAGE_PROVIDERS: Record<string, ImageProviderDefinition> = {
   openai: {
     envKeys: ["OPENAI_API_KEY"],
     call: async (prompt, key) => {
-      const model = Deno.env.get("OPENAI_IMAGE_MODEL") || "gpt-image-1";
-      const size = Deno.env.get("OPENAI_IMAGE_SIZE") || "1024x1024";
+      const model = envGet("OPENAI_IMAGE_MODEL") || "gpt-image-1";
+      const size = envGet("OPENAI_IMAGE_SIZE") || "1024x1024";
 
       const res = await fetch("https://api.openai.com/v1/images/generations", {
         method: "POST",
@@ -704,7 +656,7 @@ export const IMAGE_PROVIDERS: Record<string, ImageProviderDefinition> = {
   gemini: {
     envKeys: ["GEMINI_API_KEY", "Gemini_API_Key", "Germini_API_KEY", "GOOGLE_API_KEY"],
     call: async (prompt, key) => {
-      const model = Deno.env.get("GEMINI_IMAGE_MODEL") || "gemini-2.5-flash-image-preview";
+      const model = envGet("GEMINI_IMAGE_MODEL") || "gemini-2.5-flash-image-preview";
 
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
@@ -752,7 +704,7 @@ export const IMAGE_PROVIDERS: Record<string, ImageProviderDefinition> = {
   replicate: {
     envKeys: ["REPLICATE_API_TOKEN"],
     call: async (prompt, key) => {
-      const model = Deno.env.get("REPLICATE_IMAGE_MODEL") || "black-forest-labs/flux-schnell";
+      const model = envGet("REPLICATE_IMAGE_MODEL") || "black-forest-labs/flux-schnell";
 
       const createPrediction = async () => {
         const res = await fetch(`https://api.replicate.com/v1/models/${model}/predictions`, {
@@ -767,7 +719,7 @@ export const IMAGE_PROVIDERS: Record<string, ImageProviderDefinition> = {
               prompt,
               go_fast: true,
               num_outputs: 1,
-              aspect_ratio: Deno.env.get("REPLICATE_IMAGE_ASPECT_RATIO") || "1:1",
+              aspect_ratio: envGet("REPLICATE_IMAGE_ASPECT_RATIO") || "1:1",
               output_format: "png",
               output_quality: 90,
             },
@@ -824,7 +776,7 @@ export const IMAGE_PROVIDERS: Record<string, ImageProviderDefinition> = {
   together: {
     envKeys: ["TOGETHER_API_KEY"],
     call: async (prompt, key) => {
-      const model = Deno.env.get("TOGETHER_IMAGE_MODEL") || "black-forest-labs/FLUX.1-schnell-Free";
+      const model = envGet("TOGETHER_IMAGE_MODEL") || "black-forest-labs/FLUX.1-schnell-Free";
 
       const res = await fetch("https://api.together.xyz/v1/images/generations", {
         method: "POST",
@@ -835,9 +787,9 @@ export const IMAGE_PROVIDERS: Record<string, ImageProviderDefinition> = {
         body: JSON.stringify({
           model,
           prompt,
-          width: Number(Deno.env.get("TOGETHER_IMAGE_WIDTH") || 1024),
-          height: Number(Deno.env.get("TOGETHER_IMAGE_HEIGHT") || 1024),
-          steps: Number(Deno.env.get("TOGETHER_IMAGE_STEPS") || 4),
+          width: Number(envGet("TOGETHER_IMAGE_WIDTH") || 1024),
+          height: Number(envGet("TOGETHER_IMAGE_HEIGHT") || 1024),
+          steps: Number(envGet("TOGETHER_IMAGE_STEPS") || 4),
           n: 1,
           response_format: "base64",
         }),
@@ -877,9 +829,9 @@ export const IMAGE_PROVIDERS: Record<string, ImageProviderDefinition> = {
   huggingface: {
     envKeys: ["HUGGINGFACE_API_KEY", "HUGGINGFACE_API_KEYHUGGINGFACE_API_KEY"],
     call: async (prompt, key) => {
-      const model = Deno.env.get("HUGGINGFACE_IMAGE_MODEL") || "black-forest-labs/FLUX.1-schnell";
+      const model = envGet("HUGGINGFACE_IMAGE_MODEL") || "black-forest-labs/FLUX.1-schnell";
 
-      const res = await fetch(`https://api-inference.huggingface.co/models/${model}`, {
+      const res = await fetch(`https://router.huggingface.co/hf-inference/models/${model}`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${key}`,
@@ -923,7 +875,7 @@ export const IMAGE_PROVIDERS: Record<string, ImageProviderDefinition> = {
   lovable: {
     envKeys: ["LOVABLE_API_KEY"],
     call: async (prompt, key) => {
-      const model = Deno.env.get("LOVABLE_IMAGE_MODEL") || "google/gemini-2.5-flash-image";
+      const model = envGet("LOVABLE_IMAGE_MODEL") || "google/gemini-2.5-flash-image";
 
       const res = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
         method: "POST",
@@ -934,7 +886,7 @@ export const IMAGE_PROVIDERS: Record<string, ImageProviderDefinition> = {
         body: JSON.stringify({
           model,
           prompt,
-          size: Deno.env.get("LOVABLE_IMAGE_SIZE") || "1024x1024",
+          size: envGet("LOVABLE_IMAGE_SIZE") || "1024x1024",
           n: 1,
         }),
       });
@@ -972,7 +924,6 @@ export const IMAGE_PROVIDERS: Record<string, ImageProviderDefinition> = {
 };
 
 export const DEFAULT_TEXT_PRIORITY = [
-  "ollama",
   "groq",
   "gemini",
   "openrouter",
@@ -987,11 +938,12 @@ export const DEFAULT_TEXT_PRIORITY = [
   "nvidia",
   "cohere",
   "replicate_text",
+  "ollama",
   "lovable",
 ];
 
 export function mergeTextProviderPriority(configuredPriority: string[] = []): string[] {
-  return [...new Set(["ollama", ...configuredPriority, ...DEFAULT_TEXT_PRIORITY])];
+  return [...new Set([...configuredPriority, ...DEFAULT_TEXT_PRIORITY])].filter(name => Boolean(PROVIDERS[name]));
 }
 
 const ROUTING_CACHE_MS = 3000;
@@ -1012,8 +964,8 @@ export const AI_OFFLINE_MESSAGE =
 
 async function loadProviderRouting() {
   if (routingCache && routingCache.expiresAt > Date.now()) return routingCache.value;
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const supabaseUrl = envGet("SUPABASE_URL");
+  const serviceKey = envGet("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceKey) {
     return { priority: DEFAULT_TEXT_PRIORITY, allowLovable: true, enabledMap: new Map<string, boolean>() };
   }
@@ -1044,7 +996,7 @@ async function loadProviderRouting() {
     const coolingDown = row.cooldown_until && new Date(row.cooldown_until).getTime() > now;
     enabledMap.set(
       String(row.provider),
-      Boolean(row.enabled) && !coolingDown && !Boolean(row.rate_limited) && !Boolean(row.balance_issue),
+      Boolean(row.enabled) && !coolingDown,
     );
   }
   const configuredPriority = Array.isArray(settings?.default_provider_priority)
@@ -1100,6 +1052,7 @@ export async function callWithFallback(
     if (remainingMs <= 0) break;
     if (name === "lovable" && !allowLovable) continue;
     if (enabledMap.get(name) === false) continue;
+    if (messages.some(message => message.images?.length) && !["ollama", "gemini", "openai", "lovable"].includes(name)) continue;
 
     const provider = PROVIDERS[name];
     if (!provider) continue;
@@ -1107,39 +1060,37 @@ export async function callWithFallback(
       errors[name] = "not configured";
       continue;
     }
-    if (name === "ollama" && remainingMs < OLLAMA_TIMEOUT_MS) {
-      errors[name] = "skipped because the shared AI request time budget is nearly exhausted";
-      continue;
+    const keyNames = name === "ollama" ? [opts.apiKeyEnv || OLLAMA_KEY_NAMES.find(k => Boolean(envGet(k))) || "OLLAMA_API_KEY"] : provider.envKeys.filter(k => Boolean(envGet(k)?.trim()));
+    
+    for (const secretName of keyNames) {
+      if (opts.signal?.aborted) throw new Error("AI request was cancelled.");
+      const left = MAX_PROVIDER_CHAIN_MS - (Date.now() - chainStartedAt);
+      if (left <= 0) break;
+      const startedAt = Date.now();
+      const controller = new AbortController();
+      const signal = opts.signal ? AbortSignal.any([opts.signal, controller.signal]) : controller.signal;
+      const timer = name === "lovable" ? undefined : setTimeout(() => controller.abort(), Math.min(REQUEST_TIMEOUT_MS, left));
+      try {
+        const out = name === "ollama"
+          ? await ollamaChat(messages, { model: opts.model, temperature: opts.temperature, maxTokens: opts.maxTokens, json: opts.json, apiKeyEnv: secretName, signal, timeoutMs: Math.min(REQUEST_TIMEOUT_MS, left) })
+          : await provider.call?.(messages, envGet(secretName) || "", { maxTokens: opts.maxTokens, signal });
+        if (!out) throw new Error("Provider is not implemented.");
+        if (opts.json && safeJSON(out.text) === null) throw new Error(`${name} returned invalid JSON.`);
+        await recordModelHealth({ provider: name, secretName, status: "success", model: out.model, latencyMs: Date.now() - startedAt, httpStatus: 200 }, opts.functionName ?? "shared-router");
+        opts.recordStatus?.(name, true);
+        console.info(`[ai] provider ok fn=${opts.functionName ?? "-"} provider=${name} model=${out.model}`);
+        return { text: out.text, provider: name, model: out.model };
+      } catch (error) {
+        const message = diagnosticError(error);
+        const http = message.match(/\b(\d{3})\b/);
+        errors[name] = message;
+        const failedModel = error && typeof error === "object" && "model" in error && typeof error.model === "string" ? error.model : providerModel(name);
+        await recordModelHealth({ provider: name, secretName, status: "error", model: failedModel, latencyMs: Date.now() - startedAt, ...(http ? { httpStatus: Number(http[1]) } : {}), error: message }, opts.functionName ?? "shared-router");
+        console.warn(`[ai] provider failed fn=${opts.functionName ?? "-"} provider=${name} model=${providerModel(name)}: ${message}`);
+        if (opts.signal?.aborted) throw error;
+      } finally { if (timer !== undefined) clearTimeout(timer); }
     }
-
-    try {
-      const out = name === "ollama"
-        ? await ollamaChat(messages, {
-            model: opts.model,
-            temperature: opts.temperature,
-            maxTokens: opts.maxTokens,
-            json: opts.json,
-            apiKeyEnv: opts.apiKeyEnv,
-            signal: opts.signal,
-            timeoutMs: opts.timeoutMs,
-          })
-        : await withTimeout(
-            provider.call!(messages, getKey(provider.envKeys) || ""),
-            Math.min(REQUEST_TIMEOUT_MS, remainingMs),
-            name,
-          );
-      if (opts.json && safeJSON(out.text) === null) {
-        throw new Error(`${name} returned invalid JSON.`);
-      }
-      opts.recordStatus?.(name, true);
-      console.info(`[ai] provider ok fn=${opts.functionName ?? "-"} provider=${name} model=${out.model}`);
-      return { text: out.text, provider: name, model: out.model };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      errors[name] = message.slice(0, 500);
-      opts.recordStatus?.(name, false, message);
-      console.warn(`[ai] provider failed fn=${opts.functionName ?? "-"} provider=${name}: ${message}`);
-    }
+    opts.recordStatus?.(name, false, errors[name]);
   }
 
   const hasKeyedProvider = [...configured].some((name) => name !== "ollama");
@@ -1196,6 +1147,8 @@ export async function callJsonResultWithFallback<T = any>(
     maxTokens?: number;
     timeoutMs?: number;
     signal?: AbortSignal;
+    images?: string[];
+    imageMimeType?: string;
     recordStatus?: (provider: string, success: boolean, error?: string) => void;
   } = {},
 ): Promise<{ data: T; provider: string; model: string }> {
@@ -1211,7 +1164,7 @@ No markdown fences.
 No commentary.
 No explanation outside JSON.`,
       },
-      { role: "user", content: userPrompt },
+      { role: "user", content: userPrompt, ...(opts.images?.length ? { images: opts.images.map(image => `data:${opts.imageMimeType ?? "image/jpeg"};base64,${image}`) } : {}) },
     ],
     { ...opts, json: true },
   );

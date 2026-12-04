@@ -1,7 +1,7 @@
 // Scanner: Ollama vision reads the photo first; OCR.space is a backup.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
-import { ollamaChat } from "../_shared/ollama.ts";
+import { callWithFallback, callJsonWithFallback } from "../_shared/ai-providers.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -14,11 +14,11 @@ const json = (status: number, body: unknown) =>
 async function ollamaRead(imageDataUrl: string, signal?: AbortSignal): Promise<string> {
   const image = /^data:image\/(?:jpe?g|png|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(imageDataUrl);
   if (!image) throw new Error("The uploaded image must be a valid JPEG, PNG, or WebP data URL.");
-  const result = await ollamaChat([{
+  const result = await callWithFallback([{
     role: "user",
     content: "Transcribe the exam/homework question in this photo exactly, including all parts, numbers, units and formulas. Output only the question text. If there is no readable question, output NONE.",
     images: [image[1]],
-  }], { signal, temperature: 0.2 });
+  }], { signal, temperature: 0.2, functionName: "scan-question-vision" });
   const text = result.text.trim();
   if (!text || text === "NONE") throw new Error("empty vision result");
   return text;
@@ -61,7 +61,11 @@ serve(async (req) => {
     // 1) Ollama vision
     try {
       const text = await ollamaRead(image, req.signal);
-      return json(200, { source: "ollama", text, needs_review: true });
+      const solution = await callJsonWithFallback<{ explanation: string; solution: string }>(
+        "You are an LGCSE tutor. Explain the approach and provide a worked solution. Return JSON with explanation and solution strings.", text,
+        { signal: req.signal, functionName: "scan-question-solution" },
+      );
+      return json(200, { source: "ai", text, question: text, explanation: solution.explanation, solution: solution.solution, needs_review: true });
     } catch (e) {
       console.error("Ollama vision failed:", e instanceof Error ? e.message : String(e));
     }
@@ -71,7 +75,11 @@ serve(async (req) => {
     if (ocrKey) {
       try {
         const text = await ocrSpace(image, ocrKey);
-        return json(200, { source: "ocr", text, needs_review: true });
+        const solution = await callJsonWithFallback<{ explanation: string; solution: string }>(
+          "You are an LGCSE tutor. Explain the approach and provide a worked solution. Return JSON with explanation and solution strings.", text,
+          { signal: req.signal, functionName: "scan-question-solution" },
+        );
+        return json(200, { source: "ocr", text, question: text, explanation: solution.explanation, solution: solution.solution, needs_review: true });
       } catch (e) {
         console.error("OCR failed:", e);
       }

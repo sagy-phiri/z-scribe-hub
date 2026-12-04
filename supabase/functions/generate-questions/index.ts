@@ -2077,7 +2077,7 @@ serve(async (req) => {
 
       enabledMap.set(
         row.provider,
-        Boolean(row.enabled) && !cooldownActive && !Boolean(row.balance_issue),
+        Boolean(row.enabled) && !cooldownActive,
       );
     });
 

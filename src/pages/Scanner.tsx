@@ -1,4 +1,5 @@
 import Seo from "@/components/Seo";
+import StudentText from "@/components/StudentText";
 import { useState, useRef } from "react";
 import LivingLayout from "@/components/LivingLayout";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ const Scanner = () => {
         body: { image },
       });
       if (error) throw error;
+      if (data?.fallback) throw new Error(data.message || "Could not read this question. Try a clearer photo.");
       setResult(data);
     } catch (err) {
       const f = humanizeAiError(err);
@@ -109,7 +111,7 @@ const Scanner = () => {
                     <h4 className="text-xs font-bold text-primary uppercase tracking-wider mb-2 flex items-center gap-1.5">
                       <BookOpen className="h-3.5 w-3.5" /> Question Detected
                     </h4>
-                    <p className="text-sm text-card-foreground">{result.question}</p>
+                    <StudentText className="text-sm text-card-foreground">{result.question}</StudentText>
                   </div>
                 )}
 
@@ -117,13 +119,13 @@ const Scanner = () => {
                   <h4 className="text-xs font-bold text-primary uppercase tracking-wider mb-2 flex items-center gap-1.5">
                     <Sparkles className="h-3.5 w-3.5" /> Simple Explanation
                   </h4>
-                  <p className="text-sm text-card-foreground leading-relaxed whitespace-pre-line">{result.explanation}</p>
+                  <StudentText className="text-sm text-card-foreground leading-relaxed">{result.explanation}</StudentText>
                 </div>
 
                 {result.solution && (
                   <div className="glass rounded-xl p-4 border-l-4 border-stat-green">
                     <h4 className="text-xs font-bold text-stat-green uppercase tracking-wider mb-2">✅ Step-by-Step Solution</h4>
-                    <p className="text-sm text-card-foreground leading-relaxed whitespace-pre-line">{result.solution}</p>
+                    <StudentText className="text-sm text-card-foreground leading-relaxed">{result.solution}</StudentText>
                   </div>
                 )}
               </div>

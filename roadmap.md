@@ -20,3 +20,8 @@
 - [x] Make timetable removal visible and keyboard-accessible; real phone-sized add/delete flow persisted after reload.
 - [x] Keep autonomous Physics and Chemistry videos under their real subject keys; regression passed, function deployed, 81 existing clips repaired and Chemistry library verified signed in.- [x] PaperPractice: split papers into separate questions/parts, classify each, crop figures per question
 - [ ] PaperPractice: expose real request/activity/failure history, stop misleading progress on service failure, verify paired-PDF sorting and correct uploaded-paper marking dispatch.
+
+# AI fallback reliability
+- [x] Repair shared text fallbacks and retired model/endpoint defaults; Cloudflare images only.
+- [x] Repair administrator provider tests and durable model health logs.
+- [ ] Finish live retesting of replacement models and normal chat fallback; first signed-in diagnostics completed and 23 regressions passed, but credits ran out before final live retest.
