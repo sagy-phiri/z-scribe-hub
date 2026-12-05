@@ -943,7 +943,17 @@ export const DEFAULT_TEXT_PRIORITY = [
 ];
 
 export function mergeTextProviderPriority(configuredPriority: string[] = []): string[] {
-  return [...new Set([...configuredPriority, ...DEFAULT_TEXT_PRIORITY])].filter(name => Boolean(PROVIDERS[name]));
+  const priority = [...new Set([...configuredPriority, ...DEFAULT_TEXT_PRIORITY])].filter(name => Boolean(PROVIDERS[name]));
+  // Student requests exhaust independent keys before the workspace-credit route,
+  // even if an older saved configuration placed Lovable first.
+  return [...priority.filter(name => name !== "lovable"), "lovable"];
+}
+
+export function configuredOllamaKeyNames(preferredKey?: string): string[] {
+  const configured = [...new Set([...(preferredKey ? [preferredKey] : []), ...OLLAMA_KEY_NAMES])]
+    .filter(name => Boolean(envGet(name)?.trim()));
+  // A self-hosted Ollama server can work without a key.
+  return configured.length ? configured : [preferredKey || "OLLAMA_API_KEY"];
 }
 
 const ROUTING_CACHE_MS = 3000;
@@ -1060,7 +1070,7 @@ export async function callWithFallback(
       errors[name] = "not configured";
       continue;
     }
-    const keyNames = name === "ollama" ? [opts.apiKeyEnv || OLLAMA_KEY_NAMES.find(k => Boolean(envGet(k))) || "OLLAMA_API_KEY"] : provider.envKeys.filter(k => Boolean(envGet(k)?.trim()));
+    const keyNames = name === "ollama" ? configuredOllamaKeyNames(opts.apiKeyEnv) : provider.envKeys.filter(k => Boolean(envGet(k)?.trim()));
     
     for (const secretName of keyNames) {
       if (opts.signal?.aborted) throw new Error("AI request was cancelled.");

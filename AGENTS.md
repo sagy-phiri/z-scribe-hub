@@ -26,4 +26,4 @@
 - Paper classification uses one-part frontend requests and bounded provider deadlines so stalled provider calls cannot hold an entire paper or falsely finish its progress.
 
 - All text and vision callers use `_shared/ai-providers.ts`; image generation alone may use Cloudflare, and per-key diagnostics share production calls and durable model health logs so test results reflect actual fallback behavior.
-- Gateway text streams through the typed SDK without deadline/replay wrappers; independent keyed providers have bounded attempts, rotate keys, and recover after cooldown expiry so one dead endpoint cannot block fallback.
+- Gateway text streams through the typed SDK without deadline/replay wrappers and remains last behind independent provider keys; keyed providers use bounded attempts, including every configured Ollama key after a page-preferred key, so failed keys cannot hide remaining fallbacks.

@@ -22,7 +22,8 @@
 - [ ] PaperPractice: expose real request/activity/failure history, stop misleading progress on service failure, verify paired-PDF sorting and correct uploaded-paper marking dispatch.
 
 # AI fallback reliability
-- [ ] Switch all student sessions to the existing external database and verify student AI services there; external deployment requires authorized access to that project.
+- [x] Pin preview/published builds to the existing external database through Vite overrides, including previously Cloud-selected browsers; preview opened without runtime errors, real public student marking returned 2/2 with feedback, and 42 regressions passed.
+- [ ] Deploy and verify updated student AI fallback on external: shared routing now keeps independent keys before workspace credits and tries every configured Ollama key. Blocked by missing external deployment authorization and unavailable external student test session; existing external AI endpoints respond, but signed-in chat, scanner, PaperPractice and timetable/provider health are not fully verified.
 - [x] Repair shared text fallbacks and retired model/endpoint defaults; Cloudflare images only.
 - [x] Repair administrator provider tests and durable model health logs.
 - [ ] Finish live retesting of replacement models and normal chat fallback; first signed-in diagnostics completed and 23 regressions passed, but credits ran out before final live retest.

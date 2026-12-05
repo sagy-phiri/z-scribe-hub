@@ -19,6 +19,7 @@ import {
   DEFAULT_TEXT_PRIORITY,
   callWithFallback,
   mergeTextProviderPriority,
+  configuredOllamaKeyNames,
 } from '../../supabase/functions/_shared/ai-providers';
 
 describe('shared Ollama provider', () => {
@@ -135,6 +136,40 @@ describe('shared Ollama provider', () => {
     expect(new Set(priority).size).toBe(priority.length);
     expect(priority).toEqual(expect.arrayContaining(DEFAULT_TEXT_PRIORITY));
     expect(priority).toEqual(expect.arrayContaining(['openai', 'nvidia', 'cohere', 'replicate_text']));
+  });
+
+  it('keeps workspace-credit AI last for student requests even when saved first', () => {
+    const priority = mergeTextProviderPriority(['lovable', 'groq', 'cloudflare']);
+    expect(priority[0]).toBe('groq');
+    expect(priority.at(-1)).toBe('lovable');
+    expect(priority).not.toContain('cloudflare');
+  });
+
+  it('includes every configured Ollama key after the student page preferred key', () => {
+    env.OLLAMA_API_KEY = 'test-key-a';
+    env.OLLAMA_API_KEY_2 = 'test-key-b';
+    env.OLLAMA_API_KEY_3 = 'test-key-c';
+    env.OLLAMA_API_KEY_5 = 'test-key-d';
+    expect(configuredOllamaKeyNames('OLLAMA_API_KEY_3')).toEqual([
+      'OLLAMA_API_KEY_3', 'OLLAMA_API_KEY', 'OLLAMA_API_KEY_2', 'OLLAMA_API_KEY_5',
+    ]);
+  });
+
+  it('lets a student chat fall back from failed Groq to the external Gemini aliases', async () => {
+    env.GROQ_API_KEY = 'test-groq-key';
+    env.Germini_1 = 'test-gemini-key';
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      if (String(input).includes('api.groq.com')) return new Response('provider unavailable', { status: 503 });
+      if (String(input).includes('generativelanguage.googleapis.com')) {
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Diffusion is movement from high to low concentration.' }] } }] }));
+      }
+      throw new Error('Unexpected provider');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(callWithFallback([{ role: 'user', content: 'Explain diffusion' }], {
+      functionName: 'ai-chat', enabledMap: new Map(), allowLovable: false, priority: ['groq', 'gemini'],
+    })).resolves.toMatchObject({ provider: 'gemini', text: 'Diffusion is movement from high to low concentration.' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('loads live provider-status columns and falls back after the local tunnel is unavailable', async () => {
