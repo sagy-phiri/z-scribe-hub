@@ -1,15 +1,13 @@
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
-import { resolveCloudPublicKey } from "./config/cloudPublicKey";
+import { externalDatabaseDefines } from "./config/databaseDeployment";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
-  // Keep the generated client untouched while supplying its public-key fallback.
-  define: {
-    'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(resolveCloudPublicKey(loadEnv(mode, process.cwd(), 'VITE_'))),
-  },
+  // Keep generated credentials untouched; this deployment uses Personal database.
+  define: externalDatabaseDefines(),
   server: {
     host: "::",
     port: 8080,

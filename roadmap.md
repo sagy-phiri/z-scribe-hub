@@ -22,6 +22,7 @@
 - [ ] PaperPractice: expose real request/activity/failure history, stop misleading progress on service failure, verify paired-PDF sorting and correct uploaded-paper marking dispatch.
 
 # AI fallback reliability
+- [ ] Switch all student sessions to the existing external database and verify student AI services there; external deployment requires authorized access to that project.
 - [x] Repair shared text fallbacks and retired model/endpoint defaults; Cloudflare images only.
 - [x] Repair administrator provider tests and durable model health logs.
 - [ ] Finish live retesting of replacement models and normal chat fallback; first signed-in diagnostics completed and 23 regressions passed, but credits ran out before final live retest.
