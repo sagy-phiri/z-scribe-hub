@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { subjects } from "@/data/subjects";
@@ -8,12 +9,13 @@ import LivingLayout from "@/components/LivingLayout";
 import SubjectCard from "@/components/SubjectCard";
 import InteractiveSummary from "@/components/InteractiveSummary";
 import PracticeModal from "@/components/PracticeModal";
-import { BookOpen } from "lucide-react";
+import { BookOpen, Loader2, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import Seo from "@/components/Seo";
 
 const Subjects = () => {
-  const { user } = useAuth();
-  const { profile } = useProfile();
+  const { user, loading: authLoading } = useAuth();
+  const { profile, loading: profileLoading, error, refetch } = useProfile();
   const [active, setActive] = useState<{ subjectKey: string; subjectName: string; topicId: string; topicName: string; subtopic: string } | null>(null);
   const [practiceInfo, setPracticeInfo] = useState<{ subjectKey: string; topicId: string; subtopic: string } | null>(null);
 
@@ -21,6 +23,7 @@ const Subjects = () => {
   const allEntries = Object.entries(subjects);
   // Show ONLY the subjects this user picked. Never leak other users' or default subjects.
   const filteredSubjects = allEntries.filter(([key]) => selectedKeys.includes(key));
+  const subjectsLoading = authLoading || profileLoading;
 
 
   const startTimeTracking = async (subjectKey: string) => {
@@ -58,22 +61,26 @@ const Subjects = () => {
           </div>
           <div>
             <h1 className="text-2xl font-heading font-bold text-foreground">Your Subjects</h1>
-            <p className="text-xs text-muted-foreground">{filteredSubjects.length} subjects</p>
+            {!subjectsLoading && profile && <p className="text-xs text-muted-foreground">{filteredSubjects.length} subjects</p>}
           </div>
         </motion.div>
 
-        {filteredSubjects.length === 0 ? (
+        {subjectsLoading ? (
+          <div role="status" aria-label="Loading your subjects" className="flex justify-center py-12">
+            <Loader2 className="h-6 w-6 animate-spin motion-reduce:animate-none text-primary" aria-hidden="true" />
+          </div>
+        ) : error ? (
+          <div role="alert" className="py-8 text-center space-y-3">
+            <p className="text-sm text-muted-foreground">Your subjects couldn't load. Please try again.</p>
+            <Button variant="outline" onClick={() => void refetch()}><RefreshCw className="h-4 w-4 mr-2" />Try again</Button>
+          </div>
+        ) : !profile ? null : filteredSubjects.length === 0 ? (
           <div className="bg-card border border-border rounded-2xl p-6 text-center space-y-3">
             <p className="text-base font-heading font-bold text-foreground">Choose your subjects</p>
             <p className="text-sm text-muted-foreground">
               You haven't picked any LGCSE subjects yet. Pick the ones you're studying so we can personalise practice and summaries.
             </p>
-            <a
-              href="/settings"
-              className="inline-block bg-primary text-primary-foreground rounded-xl px-4 py-2 text-sm font-semibold"
-            >
-              Pick subjects in Settings
-            </a>
+            <Button asChild><Link to="/settings">Pick subjects in Settings</Link></Button>
           </div>
         ) : (
           <div className="space-y-2">

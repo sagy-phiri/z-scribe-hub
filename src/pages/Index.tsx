@@ -478,7 +478,7 @@ const Index = () => {
             </button>
           </div>
           <div className="rounded-3xl bg-white border border-slate-100 divide-y divide-slate-100 overflow-hidden shadow-sm">
-            {progressBySubject.length === 0 && (
+            {profile && profile.selected_subjects.length === 0 && progressBySubject.length === 0 && (
               <div className="p-4 text-center text-[12px] text-slate-500">
                 Pick subjects in Settings to start learning.
               </div>

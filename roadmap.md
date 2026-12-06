@@ -1,4 +1,5 @@
 # Monitoring fixes
+- [x] Fix the subject-selection flash when opening Subjects or Practice; 11 regressions passed and controlled delayed-profile checks showed saved Biology/Mathematics on phone and desktop with no false selection prompt or runtime errors. Real external-account verification remains blocked by unavailable secure sign-in.
 - [x] Repair missing owner profiles and reject zero-row saves in Settings and Onboarding; 16 regressions passed, clean preview build, controlled phone browser verified name and two subjects after reload.
 - [ ] Verify profile repair and saves on the real external account; blocked because secure account sign-in currently targets the inaccessible Cloud database, so external insert permissions and live persistence remain unverified.
 - [x] Fix Cloud switching using a configured public-key fallback without editing generated files; restrict visibility and actions to server-verified admin roles. Targeted tests cover both directions and revoked roles; live admin switch to external and signed-out invisibility verified without page errors. External-to-Cloud live click requires an external admin session, unavailable in this check.
