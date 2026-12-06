@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { loadAccountProfile } from "@/services/profilePersistence";
 import { useAuth } from "@/hooks/useAuth";
 
 export interface Profile {
@@ -20,25 +20,22 @@ export const useProfile = () => {
   const { user } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const requestVersion = useRef(0);
 
-  useEffect(() => {
-    if (user) loadProfile();
-    else {
+  const loadProfile = useCallback(async () => {
+    const version = ++requestVersion.current;
+    if (!user) {
       setProfile(null);
+      setError(null);
       setLoading(false);
+      return;
     }
-  }, [user]);
-
-  const loadProfile = async () => {
-    if (!user) return;
     setLoading(true);
-    const { data } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", user.id)
-      .maybeSingle();
-    
-    if (data) {
+    setError(null);
+    try {
+      const data = await loadAccountProfile(user);
+      if (version !== requestVersion.current) return;
       setProfile({
         id: data.id,
         full_name: data.full_name,
@@ -52,11 +49,22 @@ export const useProfile = () => {
         vibe_interests: (data as any).vibe_interests || [],
         pilot_mode: (data as any).pilot_mode === true,
       });
+    } catch (err) {
+      if (version !== requestVersion.current) return;
+      setProfile(null);
+      setError(err instanceof Error ? err.message : "Couldn't load your profile. Please try again.");
+    } finally {
+      if (version === requestVersion.current) setLoading(false);
     }
-    setLoading(false);
-  };
+  }, [user]);
+
+  useEffect(() => {
+    setProfile(null);
+    void loadProfile();
+    return () => { requestVersion.current += 1; };
+  }, [loadProfile]);
 
   const needsOnboarding = profile && profile.selected_subjects.length === 0;
 
-  return { profile, loading, needsOnboarding, refetch: loadProfile };
+  return { profile, loading, error, needsOnboarding, refetch: loadProfile };
 };

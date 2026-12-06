@@ -1,7 +1,7 @@
 import Seo from "@/components/Seo";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { saveAccountProfile } from "@/services/profilePersistence";
 import { useAuth } from "@/hooks/useAuth";
 import { subjects } from "@/data/subjects";
 import { Button } from "@/components/ui/button";
@@ -64,17 +64,13 @@ const Onboarding = () => {
     if (!user) return;
     setSaving(true);
     try {
-      const { error } = await supabase
-        .from("profiles")
-        .update({
+      await saveAccountProfile(user, {
           selected_subjects: selected,
           learning_style: learningStyle,
           why_category: whyCategory,
           why_statement: whyStatement.trim().slice(0, 500),
           vibe_interests: vibes,
-        } as any)
-        .eq("id", user.id);
-      if (error) throw error;
+        });
       toast.success("Locked in. Let's go change your story 🔥");
       navigate("/dashboard");
     } catch (err: any) {

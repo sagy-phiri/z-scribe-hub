@@ -1,4 +1,5 @@
 # Project architecture rules
+- Profile reads repair missing owner rows through conflict-safe insertion; settings and onboarding require a returned owner row before reporting a successful save, preventing silent zero-row updates on either database.
 - Database selection falls back to the configured external target when the Cloud public key is missing, keeping client initialization and its project-scoped session storage on the same usable target.
 - Pin the active deployment to the external database through Vite key overrides, never generated-client edits; database switch controls retain server-verified admin checks, and unavailable Cloud switching must fail closed.
 - Landing scroll stories use native viewport-relative sticky tracks, clip-only horizontal containment and a scoped semantic palette; Act 1 renders as a lazy-loaded R3F scene driven by the same scroll value, with the 2.5D transform version as the no-WebGL fallback, and reduced-motion users receive all three static story beats so content remains accessible.

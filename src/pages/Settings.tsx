@@ -4,7 +4,9 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import type { ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { useProfile, type Profile } from "@/hooks/useProfile";
+import { useProfile } from "@/hooks/useProfile";
+import { saveAccountProfile, type ProfilePatch } from "@/services/profilePersistence";
+import { Button } from "@/components/ui/button";
 import ZScribeLogo from "@/components/ZScribeLogo";
 import ThemeToggle from "@/components/ThemeToggle";
 import PasskeyManager from "@/components/PasskeyManager";
@@ -32,7 +34,7 @@ const inputCls =
 const Settings = () => {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  const { profile, refetch } = useProfile();
+  const { profile, refetch, loading, error: profileError } = useProfile();
 
   const [params] = useSearchParams();
   const requestedSection = params.get("open") as Section | null;
@@ -54,12 +56,11 @@ const Settings = () => {
     setSelectedSubjects(profile.selected_subjects || []);
   }, [profile]);
 
-  const save = async (patch: Partial<Pick<Profile, "full_name" | "school_name" | "why_statement" | "learning_style" | "selected_subjects">>, msg: string) => {
+  const save = async (patch: ProfilePatch, msg: string) => {
     if (!user) return;
     setSaving(true);
     try {
-      const { error } = await supabase.from("profiles").update(patch).eq("id", user.id);
-      if (error) throw error;
+      await saveAccountProfile(user, patch);
       await refetch();
       toast.success(msg);
     } catch (error) {
@@ -118,7 +119,7 @@ const Settings = () => {
         </button>
         <button
           onClick={onClick}
-          disabled={saving || disabled || !isDirty}
+          disabled={saving || loading || disabled || !isDirty}
           className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
         >
           {saving ? "Saving..." : <><Check className="h-4 w-4" /> Save changes</>}
@@ -261,6 +262,11 @@ const Settings = () => {
             <ThemeToggle />
           </div>
         </header>
+
+        {profileError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 border border-destructive/30 rounded-md p-3 text-sm text-destructive">
+          <p>{profileError}</p>
+          <Button variant="outline" disabled={loading} onClick={() => void refetch()}>Retry</Button>
+        </div>}
 
         <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-primary to-accent p-5 text-primary-foreground shadow-lg">
           <ShieldCheck className="absolute -right-4 -top-4 h-32 w-32 text-primary-foreground/10" strokeWidth={1} />
