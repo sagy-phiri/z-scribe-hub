@@ -1,4 +1,5 @@
 # Monitoring fixes
+- [ ] Record checked practice progress and dashboard-consistent XP across subject practice, generated assessments and PaperPractice; expose save failures without losing AI feedback.
 - [x] Fix the subject-selection flash when opening Subjects or Practice; 11 regressions passed and controlled delayed-profile checks showed saved Biology/Mathematics on phone and desktop with no false selection prompt or runtime errors. Real external-account verification remains blocked by unavailable secure sign-in.
 - [x] Repair missing owner profiles and reject zero-row saves in Settings and Onboarding; 16 regressions passed, clean preview build, controlled phone browser verified name and two subjects after reload.
 - [ ] Verify profile repair and saves on the real external account; blocked because secure account sign-in currently targets the inaccessible Cloud database, so external insert permissions and live persistence remain unverified.
