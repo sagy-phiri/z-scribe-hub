@@ -220,7 +220,6 @@ const VisualsStudio = () => {
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Badge variant="secondary">Automatic provider failover</Badge>
               <Badge variant="outline">Cloudflare AI</Badge>
-              <Badge variant="outline">Lovable AI</Badge>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
