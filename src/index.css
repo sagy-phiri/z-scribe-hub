@@ -2,6 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
+.app-startup-icon {
+  animation: app-startup-breathe 1.8s ease-in-out infinite;
+}
+
+.app-startup-progress span {
+  animation: app-startup-progress 1.2s ease-in-out infinite;
+}
+
+@keyframes app-startup-breathe {
+  0%, 100% { opacity: .84; transform: scale(.96); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes app-startup-progress {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(330%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-startup-icon,
+  .app-startup-progress span {
+    animation: none;
+  }
+}
+
 @layer base {
   :root {
     --background: 220 20% 97%;

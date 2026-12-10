@@ -5,6 +5,70 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#7c3aed" />
+    <style>
+      html, body { background: #080b17; }
+      #bootstrap-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: #080b17;
+        color: #fff;
+        font-family: system-ui, sans-serif;
+        opacity: 1;
+        transition: opacity 220ms ease;
+      }
+      #bootstrap-loader.is-ready { opacity: 0; }
+      #bootstrap-loader img {
+        width: 112px;
+        height: 112px;
+        object-fit: contain;
+        animation: bootstrap-breathe 1.8s ease-in-out infinite;
+      }
+      #bootstrap-loader strong {
+        margin-top: 24px;
+        font-size: 20px;
+        letter-spacing: -0.02em;
+      }
+      #bootstrap-loader span {
+        margin-top: 8px;
+        color: rgba(255,255,255,.6);
+        font-size: 14px;
+      }
+      #bootstrap-loader i {
+        display: block;
+        width: 144px;
+        height: 4px;
+        margin-top: 32px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(255,255,255,.1);
+      }
+      #bootstrap-loader i::after {
+        content: "";
+        display: block;
+        width: 34%;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #3b82f6, #22d3ee, #a855f7);
+        animation: bootstrap-progress 1.2s ease-in-out infinite;
+      }
+      @keyframes bootstrap-breathe {
+        0%, 100% { transform: scale(.96); opacity: .84; }
+        50% { transform: scale(1); opacity: 1; }
+      }
+      @keyframes bootstrap-progress {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(330%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #bootstrap-loader img, #bootstrap-loader i::after { animation: none; }
+      }
+    </style>
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="google-site-verification" content="Zx_MeJXTEFSQ8qdNhh-gnnXIsYYN-_x5y0PO5mxy-9I" />
     <title>Z-Scribe Study Hub</title>
@@ -43,6 +107,12 @@
   <meta name="twitter:description" content="Z-Scribe-Study-Hub is not just another study app; it&#39;s a smarter way to prepare, practice, and improve. Built for those ready to strive for academic excellence.">
 </head>
   <body>
+    <div id="bootstrap-loader" role="status" aria-label="Loading Z-Scribe">
+      <img src="/app-icon.png" alt="" width="112" height="112" />
+      <strong>Z-Scribe</strong>
+      <span>Preparing your study space...</span>
+      <i aria-hidden="true"></i>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

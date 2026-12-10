@@ -43,3 +43,9 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </HelmetProvider>,
 );
+
+window.requestAnimationFrame(() => {
+  const bootstrapLoader = document.getElementById("bootstrap-loader");
+  bootstrapLoader?.classList.add("is-ready");
+  window.setTimeout(() => bootstrapLoader?.remove(), 220);
+});

@@ -33,6 +33,7 @@ import PasskeyGate from "./components/PasskeyGate.tsx";
 import { RequireAuth } from "@/components/routing/RequireAuth";
 import { RequireAdmin } from "@/components/routing/RequireAdmin";
 import { PageLoader } from "@/components/states/PageLoader";
+import { AppStartupLoader } from "@/components/AppStartupLoader";
 
 const QuestionsStudio = lazy(() => import("./pages/QuestionsStudio.tsx"));
 const SummaryStudio = lazy(() => import("./pages/SummaryStudio.tsx"));
@@ -64,6 +65,7 @@ const App = () => (
       <TooltipProvider>
         <Toaster />
         <Sonner />
+        <AppStartupLoader />
         <BrowserRouter>
           <PasskeyGate>
           <Routes>
