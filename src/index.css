@@ -17,7 +17,7 @@
     --muted: 220 15% 94%;
     --muted-foreground: 220 10% 46%;
     --accent: 190 80% 45%;
-    --accent-foreground: 230 25% 6%;
+    --accent-foreground: 0 0% 100%;
     --accent-ink: 190 90% 30%;
     --destructive: 0 84% 45%;
     --destructive-foreground: 0 0% 100%;
@@ -48,7 +48,7 @@
     --surface-raised: hsl(var(--secondary));
     --text-muted: hsl(var(--muted-foreground));
     --overlay: 230 25% 7%;
-    --brand-foreground: 230 25% 6%;
+    --brand-foreground: 0 0% 100%;
     --exam-paper: 0 0% 100%;
     --exam-ink: 220 15% 12%;
     --font-heading: 'Space Grotesk', system-ui, sans-serif;
@@ -62,14 +62,14 @@
     --card-foreground: 220 20% 92%;
     --popover: 230 22% 11%;
     --popover-foreground: 220 20% 92%;
-    --primary: 250 85% 65%;
-    --primary-foreground: 0 0% 0%;
+    --primary: 250 75% 58%;
+    --primary-foreground: 0 0% 100%;
     --secondary: 230 20% 16%;
     --secondary-foreground: 220 20% 92%;
     --muted: 230 20% 14%;
     --muted-foreground: 220 10% 55%;
     --accent: 190 80% 50%;
-    --accent-foreground: 230 25% 7%;
+    --accent-foreground: 0 0% 100%;
     --accent-ink: 190 80% 70%;
     --destructive: 0 70% 65%;
     --destructive-foreground: 230 25% 7%;
@@ -79,7 +79,7 @@
     --sidebar-background: 230 25% 7%;
     --sidebar-foreground: 220 20% 88%;
     --sidebar-primary: 250 85% 65%;
-    --sidebar-primary-foreground: 0 0% 0%;
+    --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 230 20% 14%;
     --sidebar-accent-foreground: 220 20% 88%;
     --sidebar-border: 230 18% 18%;
@@ -98,7 +98,7 @@
     --stat-green: 160 60% 65%;
     --stat-amber: 35 95% 70%;
     --stat-orange: 25 85% 65%;
-    --brand-foreground: 230 25% 7%;
+    --brand-foreground: 0 0% 100%;
   }
 }
 
