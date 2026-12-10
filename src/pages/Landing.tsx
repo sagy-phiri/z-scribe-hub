@@ -14,6 +14,7 @@ import { subjects } from "@/data/subjects";
 import { syllabi } from "@/data/syllabi";
 import TryQuestion from "@/components/landing/TryQuestion";
 import PaperScrollStory from "@/components/landing/PaperScrollStory";
+import WorkbookShowcase from "@/components/landing/WorkbookShowcase";
 
 const fade = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true } };
 
@@ -134,17 +135,7 @@ const Landing = () => {
           <HeroMockup />
         </section>
 
-        {/* SUBJECT MARQUEE */}
-        <section className="overflow-hidden border-y border-border/40 bg-card/40 py-4 backdrop-blur">
-          <motion.div className="flex w-max gap-3" animate={{ x: ["0%", "-50%"] }}
-            transition={{ duration: 40, repeat: Infinity, ease: "linear" }}>
-            {[...subjectList, ...subjectList].map((s, i) => (
-              <span key={i} className="whitespace-nowrap rounded-full border border-border/50 bg-background/60 px-4 py-1.5 text-sm">
-                {s.icon} {s.name}
-              </span>
-            ))}
-          </motion.div>
-        </section>
+        <WorkbookShowcase subjects={subjectList} onStart={go} />
 
         {/* TRY IT */}
         <section id="try" className="mx-auto max-w-3xl px-5 pt-20">
