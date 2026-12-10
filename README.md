@@ -41,23 +41,25 @@ client-side routes to the SPA entry point.
 
 ## Android app
 
-The app can be packaged with Capacitor. It bundles the web UI in an Android app
-and still requires an internet connection for Supabase-backed features.
+The app is packaged with Capacitor. The Android back button navigates back through
+the app before closing it. The bundled web UI still requires an internet connection
+for Supabase-backed features.
 
-To build locally, install the Android SDK and Java 21, then run:
+To build locally, install the Android SDK (API 36) and Java 21, then run:
 
 ```sh
-npm install
-npm run android:init
+npm ci
 npm run android:debug
 ```
 
 The installable debug APK is written to
-`android/app/build/outputs/apk/debug/app-debug.apk`. Alternatively, run the
-**Build Android APK** workflow from GitHub Actions and download the
-`zscribe-android-debug` artifact. Debug APKs are for testing and sideloading;
-public distribution requires a stable release signing key and mobile auth
-redirect configuration.
+`android/app/build/outputs/apk/debug/app-debug.apk`. To sideload it, copy the APK
+to the phone, open it, and allow that file app to install unknown apps if Android
+prompts. The same APK is available from the **Build Android APK** workflow as the
+`zscribe-android-debug` artifact. The current checked-in build is
+[Z-Scribe.apk](./Z-Scribe.apk). Debug APKs are suitable for testing and personal
+sideloading; public distribution requires a stable release signing key and mobile
+auth redirect configuration.
 
 The initial owner account is not created by the migrations. After signing up and
 confirming your account, grant it admin access in the Supabase SQL Editor:

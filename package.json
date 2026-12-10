@@ -13,15 +13,14 @@
     "android:init": "cap add android",
     "android:sync": "npm run build && cap sync android",
     "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug",
-    "android:add": "npm run build && npx cap add android",
     "android:open": "npx cap open android",
-    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
     "test": "vitest run",
     "test:watch": "vitest",
     "import:syllabi": "node scripts/import-syllabi.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.6.11",
     "@hookform/resolvers": "^3.10.0",
     "@lovable.dev/ai-gateway": "^0.1.21",

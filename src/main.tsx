@@ -1,8 +1,25 @@
+import { App as NativeApp } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
 import { createRoot } from "react-dom/client";
 import { HelmetProvider } from "react-helmet-async";
 import App from "./App.tsx";
 import "./index.css";
 import { colorThemes, applyColorTheme } from "./hooks/useColorTheme";
+
+if (Capacitor.getPlatform() === "android") {
+  void NativeApp.addListener("backButton", ({ canGoBack }) => {
+    if (canGoBack) {
+      window.history.back();
+      return;
+    }
+
+    void NativeApp.exitApp().catch((error: unknown) => {
+      console.error("Could not close the Android app", error);
+    });
+  }).catch((error: unknown) => {
+    console.error("Could not register the Android back button", error);
+  });
+}
 
 // Initialize theme before render to prevent flash
 const savedTheme = localStorage.getItem("theme");
