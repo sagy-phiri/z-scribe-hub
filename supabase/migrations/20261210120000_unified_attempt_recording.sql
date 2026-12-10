@@ -194,7 +194,7 @@ CREATE TABLE IF NOT EXISTS public.channel_videos (
   youtube_id text UNIQUE NOT NULL,
   channel_id uuid REFERENCES public.video_channels(id) ON DELETE CASCADE,
   title text NOT NULL,
-  description text NOT DEFAULT '',
+  description text NOT NULL DEFAULT '',
   published_at timestamptz,
   duration_seconds integer,
   thumbnail_url text,
