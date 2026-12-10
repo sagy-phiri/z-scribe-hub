@@ -16,14 +16,13 @@ interface Props {
 const AiCreditsAlertEmail = ({ functionName, errorMessage, triggeredAt, userId }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
-    <Preview>AI provider chain exhausted — Lovable AI credits out</Preview>
+    <Preview>AI provider chain exhausted</Preview>
     <Body style={main}>
       <Container style={container}>
         <Heading style={h1}>⚠️ AI Credits Exhausted</Heading>
         <Text style={text}>
-          All configured AI providers failed and the Lovable AI fallback returned
-          "credits exhausted". Students are temporarily blocked from this feature
-          until credits are topped up or another provider key is added.
+          All configured AI providers failed. Students are temporarily blocked
+          from this feature until another provider key is added.
         </Text>
         <Section style={box}>
           <Text style={label}>Edge function</Text>
@@ -35,7 +34,7 @@ const AiCreditsAlertEmail = ({ functionName, errorMessage, triggeredAt, userId }
           {userId && (<><Text style={label}>User ID</Text><Text style={value}>{userId}</Text></>)}
         </Section>
         <Text style={text}>
-          Action: top up Lovable AI credits, or verify your GROQ / Gemini / OpenRouter
+          Action: verify your GROQ / Gemini / OpenRouter
           / Mistral / DeepSeek / Qwen / Together / Fireworks / Cerebras / NVIDIA /
           Cohere / HuggingFace keys in Project Secrets.
         </Text>

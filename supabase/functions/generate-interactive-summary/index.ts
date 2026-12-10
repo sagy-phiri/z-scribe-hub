@@ -424,14 +424,11 @@ Deno.serve(async (req) => {
       enabledMap.set(r.provider, r.enabled && (!r.cooldown_until || new Date(r.cooldown_until).getTime() < now));
     });
 
-    const allowLovable = settings?.lovable_ai_fallback_enabled !== false;
-
     let chosen;
 
     try {
       chosen = await callWithFallback(buildMessages(cleanSubject, cleanTopic, cleanSubtopic, section), {
         priority,
-        allowLovable,
         enabledMap,
         functionName: "generate-interactive-summary",
         userId,

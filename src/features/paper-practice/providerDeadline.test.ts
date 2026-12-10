@@ -12,7 +12,7 @@ it('moves to the next configured key after a 20-second stalled provider attempt'
     return new Promise<Response>((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true }));
   });
   vi.stubGlobal('fetch', fetchMock);
-  const result = callWithFallback([{ role: 'user', content: 'hi' }], { priority: ['groq'], enabledMap: new Map([['groq', true]]), allowLovable: false });
+  const result = callWithFallback([{ role: 'user', content: 'hi' }], { priority: ['groq'], enabledMap: new Map([['groq', true]]) });
   await vi.advanceTimersByTimeAsync(20_000);
   await expect(result).resolves.toMatchObject({ text: 'ok', provider: 'groq' });
   expect(fetchMock).toHaveBeenCalledTimes(2);

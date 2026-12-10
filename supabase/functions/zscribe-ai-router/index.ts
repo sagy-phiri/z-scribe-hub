@@ -171,12 +171,10 @@ Deno.serve(async (req) => {
       const healthy = r.enabled && (!r.cooldown_until || new Date(r.cooldown_until).getTime() < now);
       enabledMap.set(r.provider, healthy);
     });
-    const allowLovable = settings?.lovable_ai_fallback_enabled !== false && mode === "full";
-
     let chosen;
     try {
       chosen = await callWithFallback(buildPrompt(body), {
-        priority, allowLovable, enabledMap, functionName: "zscribe-ai-router", userId: userId ?? undefined,
+        priority, enabledMap, functionName: "zscribe-ai-router", userId: userId ?? undefined,
         recordStatus: (provider, success, error) => {
           if (success) {
             admin.rpc("record_provider_success", { p_provider: provider }).then(() => {});

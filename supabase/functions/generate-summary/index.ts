@@ -33,7 +33,6 @@ const DEFAULT_PROVIDER_PRIORITY = [
   "together",
   "huggingface",
   "nvidia",
-  "lovable",
 ];
 
 type SummaryPayload = {
@@ -420,7 +419,6 @@ serve(async (req) => {
       enabledMap.set(row.provider, Boolean(row.enabled) && !cooldownActive);
     });
 
-    const allowLovable = settings?.lovable_ai_fallback_enabled !== false;
     const priority = normalizePriority(settings?.default_provider_priority);
 
     const messages = [
@@ -451,7 +449,6 @@ serve(async (req) => {
         functionName: "generate-summary",
         userId,
         priority,
-        allowLovable,
         enabledMap,
         recordStatus: (provider: string, success: boolean, error?: string) => {
           recordProviderStatus({

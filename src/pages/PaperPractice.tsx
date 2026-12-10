@@ -4,8 +4,7 @@ import { Helmet } from 'react-helmet-async';
 import { BookOpen, Upload, Sparkles, Loader2, CloudUpload, Trash2, RefreshCw, Download, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import LivingLayout from '@/components/LivingLayout';
-import brandLogo from '@/assets/zscribe-logo.png.asset.json';
-import fallbackLogo from '@/assets/app-icon.png';
+import appIcon from '@/assets/app-icon.png';
 import { useAuth } from '@/hooks/useAuth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -241,7 +240,7 @@ export default function PaperPractice() {
   const shown = library === 'local' ? papers : community;
   const practicePapers = active ? [active] : papers;
   return <LivingLayout><Helmet><title>PaperPractice | Z-Scribe</title><meta name="description" content="Upload past papers and mark schemes, classify questions against stored syllabus objectives, and practise with AI marking in Z-Scribe." /></Helmet>
-  <div className="space-y-5 py-5"><header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 pb-5"><div className="flex min-w-0 items-center gap-3"><Link to="/chat" aria-label="Open AI chat" className="shrink-0"><img src={brandLogo.url} onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = fallbackLogo; }} alt="Z-Scribe" className="h-10 w-10 object-contain" /></Link><div className="min-w-0"><h1 className="text-2xl font-bold">PaperPractice</h1><p className="mt-1 text-sm text-muted-foreground">Live questions. Focused practice.</p></div></div></header>
+  <div className="space-y-5 py-5"><header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 pb-5"><div className="flex min-w-0 items-center gap-3"><Link to="/chat" aria-label="Open AI chat" className="shrink-0"><img src={appIcon} alt="Z-Scribe" className="h-10 w-10 object-contain" /></Link><div className="min-w-0"><h1 className="text-2xl font-bold">PaperPractice</h1><p className="mt-1 text-sm text-muted-foreground">Live questions. Focused practice.</p></div></div></header>
   <LiveApiInspector />
   <Tabs value={tab} onValueChange={setTab}>{tab !== 'upload' && <Button variant="ghost" size="sm" onClick={() => setTab('upload')}>← Upload or choose a paper</Button>}
   {error && <div role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}</div>}

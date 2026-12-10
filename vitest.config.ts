@@ -11,6 +11,6 @@ export default defineConfig({
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
   },
   resolve: {
-    alias: { "@": path.resolve(__dirname, "./src"), "npm:@lovable.dev/ai-gateway": "@lovable.dev/ai-gateway" },
+    alias: { "@": path.resolve(__dirname, "./src") },
   },
 });

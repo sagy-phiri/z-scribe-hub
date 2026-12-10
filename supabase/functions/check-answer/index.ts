@@ -12,7 +12,7 @@ const corsHeaders = {
 
 const DEFAULT_PROVIDER_PRIORITY = [
   "qwen","dashscope","groq","openrouter","mistral","gemini","openai",
-  "cohere","deepseek","fireworks","cerebras","together","huggingface","nvidia","lovable",
+  "cohere","deepseek","fireworks","cerebras","together","huggingface","nvidia",
 ];
 
 type Status = "correct" | "partial" | "incorrect";
@@ -445,8 +445,6 @@ serve(async (req) => {
     });
 
     const priority = normalizePriority(settings?.default_provider_priority);
-    const allowLovable = settings?.lovable_ai_fallback_enabled !== false;
-
     let finalResult: MarkingResult;
     try {
       const chosen = await callWithFallback(
@@ -455,7 +453,7 @@ serve(async (req) => {
           { role: "user", content: buildUserPrompt(q, studentAnswer, maxMarks, rule, derived) },
         ],
         {
-          functionName: "check-answer", userId: user.id, apiKeyEnv: "OLLAMA_API_KEY_4", priority, allowLovable, enabledMap,
+          functionName: "check-answer", userId: user.id, apiKeyEnv: "OLLAMA_API_KEY_4", priority, enabledMap,
           recordStatus: (provider: string, success: boolean, error?: string) =>
             recordProviderStatus({ admin, provider, success, error }),
         },

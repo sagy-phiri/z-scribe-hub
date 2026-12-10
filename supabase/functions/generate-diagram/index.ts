@@ -17,12 +17,6 @@ const SUPER_ADMIN_USER_ID = "8da191ec-54c8-4d9d-a6fc-28bbd5c47a54";
 const BUCKET_NAME = "diagram-images";
 const AI_FOLDER = "ai-generated";
 const AUTO_IMAGE_PROVIDERS = ["cloudflare"];
-const LOVABLE_IMAGE_PAUSED_UNTIL = Date.UTC(2026, 10, 1);
-
-function isLovableImagePaused() {
-  return Date.now() < LOVABLE_IMAGE_PAUSED_UNTIL;
-}
-
 type ImageResult = {
   base64: string;
   mimeType: string;
@@ -120,13 +114,12 @@ function normalizeProviderName(provider: string) {
   if (["together", "together_ai", "together-ai"].includes(p)) return "together";
   if (["cloudflare", "cf", "workers_ai", "cloudflare_ai"].includes(p)) return "cloudflare";
   if (["huggingface", "hugging_face", "hf"].includes(p)) return "huggingface";
-  if (["lovable"].includes(p)) return "lovable";
 
   return p;
 }
 
 function isImageProvider(provider: string) {
-  return ["ai_api", "openai", "gemini", "stability", "replicate", "together", "cloudflare", "huggingface", "lovable"].includes(
+  return ["ai_api", "openai", "gemini", "stability", "replicate", "together", "cloudflare", "huggingface"].includes(
     normalizeProviderName(provider),
   );
 }
@@ -149,12 +142,10 @@ async function getProviderPriority(admin: any) {
         ? dbImagePriority
         : dbDefaultPriority.length > 0
           ? ["ai_api", ...dbDefaultPriority]
-          : ["cloudflare", "lovable", "ai_api", "openai", "gemini", "replicate", "together", "huggingface"];
+          : ["cloudflare", "ai_api", "openai", "gemini", "replicate", "together", "huggingface"];
 
   const supported = raw.map(normalizeProviderName).filter(isImageProvider);
-  const available = supported.filter((provider) => provider !== "lovable" || !isLovableImagePaused());
-  if (!isLovableImagePaused()) available.push("lovable");
-  return [...new Set([...available, ...AUTO_IMAGE_PROVIDERS])];
+  return [...new Set([...supported, ...AUTO_IMAGE_PROVIDERS])];
 }
 
 async function getEnabledProviderMap(admin: any) {
@@ -1042,50 +1033,6 @@ async function generateWithHuggingFace(prompt: string): Promise<ImageResult> {
   };
 }
 
-async function generateWithLovable(prompt: string): Promise<ImageResult> {
-  const apiKey = Deno.env.get("LOVABLE_API_KEY");
-
-  if (!apiKey) {
-    throw new Error("LOVABLE_API_KEY is not set.");
-  }
-
-  const url = "https://ai.gateway.lovable.dev/v1/images/generations";
-  const model = "openai/gpt-image-2.5-sunburst";
-
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Lovable-API-Key": apiKey,
-      "X-Lovable-AIG-SDK": "fetch",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ model, prompt, size: "1024x1024", n: 1 }),
-  });
-
-  const data = await res.json().catch(() => ({}));
-
-  if (!res.ok) {
-    throw new Error(`Lovable image generation failed ${res.status}: ${JSON.stringify(data)}`);
-  }
-
-  const extracted = extractImageFromAiRouteResponse(data);
-
-  if (extracted.base64) {
-    return {
-      base64: extracted.base64,
-      mimeType: extracted.mimeType || "image/png",
-      provider: "lovable",
-      model,
-    };
-  }
-
-  if (extracted.imageUrl) {
-    return await downloadImageToBase64(extracted.imageUrl, "lovable", model);
-  }
-
-  throw new Error("Lovable returned no image data.");
-}
-
 async function generateAiImage(args: {
   prompt: string;
   priority: string[];
@@ -1176,8 +1123,6 @@ async function generateAiImage(args: {
         result = await generateWithTogether(args.prompt);
       } else if (provider === "huggingface") {
         result = await generateWithHuggingFace(args.prompt);
-      } else if (provider === "lovable") {
-        result = await generateWithLovable(args.prompt);
       }
 
       if (result) {
@@ -1655,7 +1600,7 @@ serve(async (req) => {
         .filter((item) => !excludedIds.has(item.id) && !excludedIds.has(`${item.table}:${item.id}`))
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
         .slice(0, batchLimit);
-      // Autonomous figure batches always try Cloudflare Workers AI first, then Lovable AI.
+      // Autonomous figure batches always try Cloudflare Workers AI first.
       const priority = [...AUTO_IMAGE_PROVIDERS];
       const enabledMap = await getEnabledProviderMap(admin);
       const items: any[] = [];

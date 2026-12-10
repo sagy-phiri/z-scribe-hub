@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { geminiJson, GEMINI_MODEL, GeminiApiError } from "../../supabase/functions/classify-paper-api/lib/lovable-ai.server.ts";
+import { geminiJson, GEMINI_MODEL, GeminiApiError } from "../../supabase/functions/classify-paper-api/lib/gemini.server.ts";
 
 const endpoint = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import logo from "@/assets/zscribe-logo.png.asset.json";
+import appIcon from "@/assets/app-icon.png";
 
 interface ZScribeLogoProps {
   size?: number;
@@ -13,7 +13,7 @@ const ZScribeLogo = ({ size = 36, className = "", withWordmark = false, linkTo =
   const content = (
     <>
       <img
-        src={logo.url}
+        src={appIcon}
         alt="Z-Scribe Study Hub"
         width={size}
         height={size}

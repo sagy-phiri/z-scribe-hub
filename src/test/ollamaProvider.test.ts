@@ -138,10 +138,10 @@ describe('shared Ollama provider', () => {
     expect(priority).toEqual(expect.arrayContaining(['openai', 'nvidia', 'cohere', 'replicate_text']));
   });
 
-  it('keeps workspace-credit AI last for student requests even when saved first', () => {
-    const priority = mergeTextProviderPriority(['lovable', 'groq', 'cloudflare']);
+  it('drops unsupported providers from the configured priority', () => {
+    const priority = mergeTextProviderPriority(['groq', 'cloudflare']);
     expect(priority[0]).toBe('groq');
-    expect(priority.at(-1)).toBe('lovable');
+    expect(priority).not.toContain('lovable');
     expect(priority).not.toContain('cloudflare');
   });
 
@@ -167,7 +167,7 @@ describe('shared Ollama provider', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     await expect(callWithFallback([{ role: 'user', content: 'Explain diffusion' }], {
-      functionName: 'ai-chat', enabledMap: new Map(), allowLovable: false, priority: ['groq', 'gemini'],
+      functionName: 'ai-chat', enabledMap: new Map(), priority: ['groq', 'gemini'],
     })).resolves.toMatchObject({ provider: 'gemini', text: 'Diffusion is movement from high to low concentration.' });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -189,7 +189,6 @@ describe('shared Ollama provider', () => {
       if (url.includes('/rest/v1/ai_settings') && url.includes('default_provider_priority')) {
         return new Response(JSON.stringify([{
           default_provider_priority: ['groq'],
-          lovable_ai_fallback_enabled: true,
         }]), { status: 200 });
       }
       if (url.includes('/rest/v1/ai_settings')) {
@@ -235,7 +234,6 @@ describe('shared Ollama provider', () => {
     await expect(callWithFallback([{ role: 'user', content: 'hello' }], {
       priority: ['ollama', 'groq'],
       enabledMap: new Map([['ollama', true], ['groq', true]]),
-      allowLovable: true,
     })).resolves.toMatchObject({
       text: 'fallback response',
       provider: 'groq',
@@ -250,7 +248,6 @@ describe('shared Ollama provider', () => {
     await expect(callWithFallback([{ role: 'user', content: 'hello' }], {
       priority: ['gemini', 'groq'],
       enabledMap: new Map([['gemini', true], ['groq', true]]),
-      allowLovable: true,
     })).rejects.toThrow('No fallback AI provider API keys are configured');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe(`${DEFAULT_OLLAMA_BASE_URL}/api/chat`);

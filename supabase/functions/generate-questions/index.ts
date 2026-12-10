@@ -31,7 +31,6 @@ const DEFAULT_PROVIDER_PRIORITY = [
   "together",
   "huggingface",
   "nvidia",
-  "lovable",
 ];
 
 type BiologySyllabusPoint = {
@@ -1853,7 +1852,6 @@ async function generateOne(args: {
   totalQuestions: number;
   previousQuestions: string[];
   priority: string[];
-  allowLovable: boolean;
   enabledMap: Map<string, boolean>;
 }) {
   let provider = "fallback";
@@ -1872,7 +1870,6 @@ async function generateOne(args: {
         functionName: "generate-questions",
         userId: args.userId,
         priority: args.priority,
-        allowLovable: args.allowLovable,
         enabledMap: args.enabledMap,
         recordStatus: (provider: string, success: boolean, error?: string) => {
           recordProviderStatus({
@@ -1907,7 +1904,6 @@ async function generateOne(args: {
           functionName: "generate-questions-repair",
           userId: args.userId,
           priority: args.priority,
-          allowLovable: args.allowLovable,
           enabledMap: args.enabledMap,
           recordStatus: (provider: string, success: boolean, error?: string) => {
             recordProviderStatus({
@@ -1943,7 +1939,6 @@ async function generateOne(args: {
           functionName: "generate-questions-deduplicate",
           userId: args.userId,
           priority: args.priority,
-          allowLovable: args.allowLovable,
           enabledMap: args.enabledMap,
           recordStatus: (provider: string, success: boolean, error?: string) => {
             recordProviderStatus({
@@ -2082,8 +2077,6 @@ serve(async (req) => {
     });
 
     const priority = normalizePriority(settings?.default_provider_priority);
-    const allowLovable = settings?.lovable_ai_fallback_enabled !== false;
-
     const rows: any[] = [];
     const providers: string[] = [];
     const models: string[] = [];
@@ -2111,7 +2104,6 @@ serve(async (req) => {
         totalQuestions: requestedCount,
         previousQuestions,
         priority,
-        allowLovable,
         enabledMap,
       });
 
@@ -2157,7 +2149,6 @@ serve(async (req) => {
               functionName: "generate-questions-quality-repair",
               userId: user.id,
               priority,
-              allowLovable,
               enabledMap,
               recordStatus: (provider: string, success: boolean, error?: string) => {
                 recordProviderStatus({ admin, provider, success, error });

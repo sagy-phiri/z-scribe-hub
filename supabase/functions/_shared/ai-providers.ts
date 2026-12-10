@@ -1,5 +1,3 @@
-import { gatewayText, GATEWAY_TEXT_MODEL } from "./gateway-text.ts";
-
 type RuntimeEnv = typeof globalThis & { Deno?: { env?: { get?: (name: string) => string | undefined } }; process?: { env?: Record<string, string | undefined> } };
 const envGet = (name: string) => { const runtime = globalThis as RuntimeEnv; return runtime.Deno?.env?.get ? runtime.Deno.env.get(name) : runtime.process?.env?.[name]; };
 
@@ -496,10 +494,6 @@ export const PROVIDERS: Record<string, TextProviderDefinition> = {
     },
   },
 
-  lovable: {
-    envKeys: ["LOVABLE_API_KEY"],
-    call: (messages, _key, options) => gatewayText(cleanMessages(messages), options?.maxTokens),
-  },
 };
 
 export function getProviderTestTargets() {
@@ -543,8 +537,8 @@ function providerModel(name: string) {
     openrouter: "openrouter/free", mistral: "mistral-small-latest", deepseek: "deepseek-chat", openai: "gpt-4o-mini",
     cerebras: "gpt-oss-120b", cohere: "command-r-08-2024", nvidia: "meta/llama-3.3-70b-instruct",
     huggingface: "Qwen/Qwen3-8B:fastest", replicate_text: "meta/meta-llama-3-70b-instruct",
-    fireworks: "account model discovery", lovable: GATEWAY_TEXT_MODEL, ollama: ollamaModel() };
-  return name === "lovable" ? GATEWAY_TEXT_MODEL : envGet(`${name.toUpperCase()}_MODEL`) || defaults[name] || name;
+    fireworks: "account model discovery", ollama: ollamaModel() };
+  return envGet(`${name.toUpperCase()}_MODEL`) || defaults[name] || name;
 }
 
 function diagnosticError(error: unknown) {
@@ -564,7 +558,7 @@ export async function testConfiguredTextProviderKeys(prompt: string, selection?:
     if (!key) continue;
     const startedAt = Date.now();
     const controller = new AbortController();
-    const timeoutId = target.provider === "lovable" ? undefined : setTimeout(() => controller.abort(), PROVIDER_KEY_TEST_TIMEOUT_MS);
+    const timeoutId = setTimeout(() => controller.abort(), PROVIDER_KEY_TEST_TIMEOUT_MS);
     let result: ProviderKeyTestResult;
     try {
       const response = target.provider === "ollama"
@@ -872,55 +866,6 @@ export const IMAGE_PROVIDERS: Record<string, ImageProviderDefinition> = {
     },
   },
 
-  lovable: {
-    envKeys: ["LOVABLE_API_KEY"],
-    call: async (prompt, key) => {
-      const model = envGet("LOVABLE_IMAGE_MODEL") || "google/gemini-2.5-flash-image";
-
-      const res = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${key}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model,
-          prompt,
-          size: envGet("LOVABLE_IMAGE_SIZE") || "1024x1024",
-          n: 1,
-        }),
-      });
-
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        throw new Error(`lovable image ${res.status}: ${JSON.stringify(data).slice(0, 700)}`);
-      }
-
-      const b64 = data?.data?.[0]?.b64_json || data?.data?.[0]?.base64;
-
-      if (b64) {
-        return {
-          base64: b64,
-          mimeType: "image/png",
-          model,
-        };
-      }
-
-      const imageUrl = data?.data?.[0]?.url;
-
-      if (imageUrl) {
-        const fetched = await fetchImageUrlAsBase64(imageUrl);
-
-        return {
-          ...fetched,
-          model,
-        };
-      }
-
-      throw new Error("lovable image returned no image data");
-    },
-  },
 };
 
 export const DEFAULT_TEXT_PRIORITY = [
@@ -939,14 +884,10 @@ export const DEFAULT_TEXT_PRIORITY = [
   "cohere",
   "replicate_text",
   "ollama",
-  "lovable",
 ];
 
 export function mergeTextProviderPriority(configuredPriority: string[] = []): string[] {
-  const priority = [...new Set([...configuredPriority, ...DEFAULT_TEXT_PRIORITY])].filter(name => Boolean(PROVIDERS[name]));
-  // Student requests exhaust independent keys before the workspace-credit route,
-  // even if an older saved configuration placed Lovable first.
-  return [...priority.filter(name => name !== "lovable"), "lovable"];
+  return [...new Set([...configuredPriority, ...DEFAULT_TEXT_PRIORITY])].filter(name => Boolean(PROVIDERS[name]));
 }
 
 export function configuredOllamaKeyNames(preferredKey?: string): string[] {
@@ -957,9 +898,9 @@ export function configuredOllamaKeyNames(preferredKey?: string): string[] {
 }
 
 const ROUTING_CACHE_MS = 3000;
-let routingCache: { expiresAt: number; value: { priority: string[]; allowLovable: boolean; enabledMap: Map<string, boolean> } } | undefined;
+let routingCache: { expiresAt: number; value: { priority: string[]; enabledMap: Map<string, boolean> } } | undefined;
 
-export const DEFAULT_IMAGE_PRIORITY = ["openai", "gemini", "replicate", "together", "huggingface", "lovable"];
+export const DEFAULT_IMAGE_PRIORITY = ["openai", "gemini", "replicate", "together", "huggingface"];
 
 // Text generation uses the saved provider order, with Ollama first by default.
 export const LOCAL_TEXT_PROVIDER = "ollama";
@@ -977,7 +918,7 @@ async function loadProviderRouting() {
   const supabaseUrl = envGet("SUPABASE_URL");
   const serviceKey = envGet("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceKey) {
-    return { priority: DEFAULT_TEXT_PRIORITY, allowLovable: true, enabledMap: new Map<string, boolean>() };
+    return { priority: DEFAULT_TEXT_PRIORITY, enabledMap: new Map<string, boolean>() };
   }
 
   const base = supabaseUrl.replace(/\/+$/, "");
@@ -988,7 +929,7 @@ async function loadProviderRouting() {
   let statusResponse: Response;
   try {
     [settingsResponse, statusResponse] = await Promise.all([
-      fetch(`${base}/rest/v1/ai_settings?id=eq.1&select=default_provider_priority,lovable_ai_fallback_enabled`, { headers, signal: controller.signal }),
+      fetch(`${base}/rest/v1/ai_settings?id=eq.1&select=default_provider_priority`, { headers, signal: controller.signal }),
       fetch(`${base}/rest/v1/ai_provider_status?select=provider,enabled,cooldown_until,rate_limited,balance_issue`, { headers, signal: controller.signal }),
     ]);
   } finally {
@@ -1014,7 +955,6 @@ async function loadProviderRouting() {
     : DEFAULT_TEXT_PRIORITY;
   const value = {
     priority: mergeTextProviderPriority(configuredPriority),
-    allowLovable: settings?.lovable_ai_fallback_enabled !== false,
     enabledMap,
   };
   routingCache = { expiresAt: Date.now() + ROUTING_CACHE_MS, value };
@@ -1033,7 +973,6 @@ export async function callWithFallback(
   messages: ChatMsg[],
   opts: {
     priority?: string[];
-    allowLovable?: boolean;
     enabledMap?: Map<string, boolean>;
     recordStatus?: (provider: string, success: boolean, error?: string) => void;
     functionName?: string;
@@ -1047,12 +986,11 @@ export async function callWithFallback(
     signal?: AbortSignal;
   } = {},
 ): Promise<ProviderResult> {
-  const routing = opts.priority?.length && opts.enabledMap && opts.allowLovable !== undefined
-    ? { priority: opts.priority, enabledMap: opts.enabledMap, allowLovable: opts.allowLovable }
+  const routing = opts.priority?.length && opts.enabledMap
+    ? { priority: opts.priority, enabledMap: opts.enabledMap }
     : await loadProviderRouting();
   const priority = mergeTextProviderPriority(opts.priority?.length ? opts.priority : routing.priority);
   const enabledMap = opts.enabledMap ?? routing.enabledMap;
-  const allowLovable = opts.allowLovable ?? routing.allowLovable;
   const errors: Record<string, string> = {};
   const configured = new Set(getConfiguredTextProviderNames());
   const chainStartedAt = Date.now();
@@ -1060,9 +998,8 @@ export async function callWithFallback(
   for (const name of priority) {
     const remainingMs = MAX_PROVIDER_CHAIN_MS - (Date.now() - chainStartedAt);
     if (remainingMs <= 0) break;
-    if (name === "lovable" && !allowLovable) continue;
     if (enabledMap.get(name) === false) continue;
-    if (messages.some(message => message.images?.length) && !["ollama", "gemini", "openai", "lovable"].includes(name)) continue;
+    if (messages.some(message => message.images?.length) && !["ollama", "gemini", "openai"].includes(name)) continue;
 
     const provider = PROVIDERS[name];
     if (!provider) continue;
@@ -1079,7 +1016,7 @@ export async function callWithFallback(
       const startedAt = Date.now();
       const controller = new AbortController();
       const signal = opts.signal ? AbortSignal.any([opts.signal, controller.signal]) : controller.signal;
-      const timer = name === "lovable" ? undefined : setTimeout(() => controller.abort(), Math.min(REQUEST_TIMEOUT_MS, left));
+      const timer = setTimeout(() => controller.abort(), Math.min(REQUEST_TIMEOUT_MS, left));
       try {
         const out = name === "ollama"
           ? await ollamaChat(messages, { model: opts.model, temperature: opts.temperature, maxTokens: opts.maxTokens, json: opts.json, apiKeyEnv: secretName, signal, timeoutMs: Math.min(REQUEST_TIMEOUT_MS, left) })
@@ -1128,7 +1065,6 @@ export async function callJsonWithFallback<T = any>(
     userId?: string;
     priority?: string[];
     enabledMap?: Map<string, boolean>;
-    allowLovable?: boolean;
     model?: string;
     apiKeyEnv?: string;
     temperature?: number;
@@ -1150,7 +1086,6 @@ export async function callJsonResultWithFallback<T = any>(
     userId?: string;
     priority?: string[];
     enabledMap?: Map<string, boolean>;
-    allowLovable?: boolean;
     model?: string;
     apiKeyEnv?: string;
     temperature?: number;
