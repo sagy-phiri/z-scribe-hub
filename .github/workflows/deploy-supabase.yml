@@ -39,7 +39,19 @@ jobs:
         run: supabase db push --linked --yes
 
       - name: Deploy all Edge Functions
-        run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_ID" --use-api --yes
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Deploying Edge Functions (attempt ${attempt}/3)"
+            if supabase functions deploy --project-ref "$SUPABASE_PROJECT_ID" --use-api --yes; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              sleep "$((attempt * 15))"
+            fi
+          done
+          echo "::error::Edge Function deployment failed after 3 attempts."
+          exit 1
 
       - name: Deploy AI function to Lovable Cloud
         if: ${{ env.LOVABLE_SUPABASE_ACCESS_TOKEN != '' }}
