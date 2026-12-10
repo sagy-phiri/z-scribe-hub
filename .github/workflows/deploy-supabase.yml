@@ -26,14 +26,6 @@ jobs:
           version: 3.6.0
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Validate Lovable Cloud deployment credential
-        shell: bash
-        run: |
-          if [[ -z "$LOVABLE_SUPABASE_ACCESS_TOKEN" ]]; then
-            echo "::error title=Missing deployment secret::Add LOVABLE_SUPABASE_ACCESS_TOKEN in repository Actions secrets to deploy the AI function to Lovable Cloud."
-            exit 1
-          fi
-
       - name: Link Supabase project
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -46,4 +38,9 @@ jobs:
         run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_ID" --use-api --yes
 
       - name: Deploy AI function to Lovable Cloud
+        if: ${{ env.LOVABLE_SUPABASE_ACCESS_TOKEN != '' }}
         run: SUPABASE_ACCESS_TOKEN="$LOVABLE_SUPABASE_ACCESS_TOKEN" supabase functions deploy ai --project-ref zcywcskomwhuqtmfvwmf --use-api --yes
+
+      - name: Report skipped Lovable Cloud deployment
+        if: ${{ env.LOVABLE_SUPABASE_ACCESS_TOKEN == '' }}
+        run: echo "::warning::The AI function was deployed to the configured Supabase project. Set LOVABLE_SUPABASE_ACCESS_TOKEN only if a separate Lovable Cloud deployment is required."
