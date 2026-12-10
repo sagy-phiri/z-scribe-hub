@@ -1,5 +1,5 @@
-const CACHE = "zscribe-shell-v1";
-const APP_SHELL = ["/", "/manifest.webmanifest", "/favicon.png"];
+const CACHE = "zscribe-shell-v2";
+const APP_SHELL = ["/", "/manifest.webmanifest", "/favicon-32.png", "/app-icon-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(APP_SHELL)));
