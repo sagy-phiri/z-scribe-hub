@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { CheckCircle2, GraduationCap, ArrowRight, ArrowLeft, Heart } from "lucide-react";
 import { toast } from "sonner";
 import LearningStyleSelector, { type LearningStyle } from "@/components/LearningStyleSelector";
+import ZScribeLogo from "@/components/ZScribeLogo";
 
 const WHY_CATEGORIES = [
   { key: "family", emoji: "👨‍👩‍👧", label: "Make family proud", hint: "Parents, siblings, the people who believed in me" },
@@ -90,6 +91,9 @@ const Onboarding = () => {
     <div className="min-h-screen bg-background">
       <Seo title="Set Up Your Study Hub — Z-Scribe" description="Pick your LGCSE subjects and your personal why to start studying with Z-Scribe." path="/onboarding" />
       <div className="max-w-3xl mx-auto px-4 py-8">
+        <div className="mb-6 flex justify-center">
+          <ZScribeLogo size={56} linkTo={null} />
+        </div>
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-primary/10 mb-4">
             {step === 3 ? <Heart className="h-8 w-8 text-primary" /> : <GraduationCap className="h-8 w-8 text-primary" />}

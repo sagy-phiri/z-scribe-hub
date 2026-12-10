@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { GraduationCap } from "lucide-react";
+import ZScribeLogo from "@/components/ZScribeLogo";
 
 const ResetPassword = () => {
   const navigate = useNavigate();
@@ -49,9 +49,7 @@ const ResetPassword = () => {
       <Seo title="Reset Your Password — Z-Scribe" description="Choose a new password for your Z-Scribe study account." path="/reset-password" />
       <div className="w-full max-w-md">
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-primary/10 mb-3">
-            <GraduationCap className="h-7 w-7 text-primary" />
-          </div>
+          <ZScribeLogo size={56} linkTo={null} className="mb-3" />
           <h1 className="text-2xl font-heading font-bold">Set a new password</h1>
           <p className="text-sm text-muted-foreground mt-2">
             {ready ? "Choose a new password for your account." : "Verifying your reset link..."}

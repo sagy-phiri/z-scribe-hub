@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import Seo from "@/components/Seo";
 import { useAuth } from "@/hooks/useAuth";
 import { usePasskeys, guessDeviceName, deviceUnlockKind, UNLOCK_LABEL, passkeysSupported } from "@/hooks/usePasskeys";
+import ZScribeLogo from "@/components/ZScribeLogo";
 
 const PASSKEY_SKIPPED_KEY = "zscribe_passkey_skipped:";
 
@@ -56,6 +57,9 @@ const SetupPasskey = () => {
     <main className="min-h-[100dvh] bg-background flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
       <Seo title="Secure your account | Z-Scribe" description="Set up quick, secure sign-in for Z-Scribe Study Hub." path="/setup-passkey" />
       <div className="w-full max-w-sm text-center">
+        <div className="mb-6 flex justify-center">
+          <ZScribeLogo size={56} linkTo={null} />
+        </div>
         <h1 className="text-2xl font-heading font-bold text-foreground">One last step</h1>
         <p className="text-sm text-muted-foreground mt-2">
           Set up your {UNLOCK_LABEL[kind]} so you can get into Z-Scribe with one tap next time.

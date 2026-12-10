@@ -34,6 +34,7 @@ import { RequireAuth } from "@/components/routing/RequireAuth";
 import { RequireAdmin } from "@/components/routing/RequireAdmin";
 import { PageLoader } from "@/components/states/PageLoader";
 import { AppStartupLoader } from "@/components/AppStartupLoader";
+import LivingLayout from "@/components/LivingLayout";
 
 const QuestionsStudio = lazy(() => import("./pages/QuestionsStudio.tsx"));
 const SummaryStudio = lazy(() => import("./pages/SummaryStudio.tsx"));
@@ -52,9 +53,9 @@ const withSuspense = (page: ReactNode) => (
 );
 
 const LivingLayoutFallback = () => (
-  <div className="min-h-screen bg-background px-3 py-6 sm:px-6">
+  <LivingLayout>
     <PageLoader rows={6} />
-  </div>
+  </LivingLayout>
 );
 
 const queryClient = new QueryClient();
