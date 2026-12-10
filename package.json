@@ -11,7 +11,7 @@
     "lint:colors": "node scripts/lint-colors.mjs",
     "preview": "vite preview",
     "android:init": "cap add android",
-    "android:sync": "npm run build && cap sync android",
+    "android:sync": "npm run build && cap sync android && node -e \"require('node:fs').rmSync('android/app/src/main/assets/public/Z-Scribe.apk', { force: true })\"",
     "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug",
     "android:open": "npx cap open android",
     "test": "vitest run",

@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { Capacitor } from "@capacitor/core";
 import { motion } from "framer-motion";
 import { Helmet } from "react-helmet-async";
 import Seo from "@/components/Seo";
@@ -78,6 +79,7 @@ const HeroMockup = () => (
 
 const Landing = () => {
   const navigate = useNavigate();
+  const apkDownloadUrl = Capacitor.isNativePlatform() ? "https://zscribe.app/Z-Scribe.apk" : "/Z-Scribe.apk";
   const subjectList = Object.values(subjects);
   const go = () => navigate("/auth");
 
@@ -128,7 +130,7 @@ const Landing = () => {
             </div>
             <div className="mt-4 flex justify-center lg:justify-start">
               <Button asChild size="sm" variant="link" className="text-muted-foreground hover:text-foreground">
-                <a href="/Z-Scribe.apk" download="Z-Scribe.apk">
+                <a href={apkDownloadUrl} download="Z-Scribe.apk">
                   <Download className="h-4 w-4" /> Download Android app (APK)
                 </a>
               </Button>
