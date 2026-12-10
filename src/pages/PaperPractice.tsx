@@ -239,7 +239,7 @@ export default function PaperPractice() {
   if (loading) return <LivingLayout><div className="py-20 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin" /></div></LivingLayout>;
   const shown = library === 'local' ? papers : community;
   const practicePapers = active ? [active] : papers;
-  return <LivingLayout><Helmet><title>PaperPractice | Z-Scribe</title><meta name="description" content="Upload past papers and mark schemes, classify questions against stored syllabus objectives, and practise with AI marking in Z-Scribe." /></Helmet>
+  return <LivingLayout showBrand={false}><Helmet><title>PaperPractice | Z-Scribe</title><meta name="description" content="Upload past papers and mark schemes, classify questions against stored syllabus objectives, and practise with AI marking in Z-Scribe." /></Helmet>
   <div className="space-y-5 py-5"><header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 pb-5"><div className="flex min-w-0 items-center gap-3"><Link to="/chat" aria-label="Open AI chat" className="shrink-0"><img src={appIcon} alt="Z-Scribe" className="h-10 w-10 object-contain" /></Link><div className="min-w-0"><h1 className="text-2xl font-bold">PaperPractice</h1><p className="mt-1 text-sm text-muted-foreground">Live questions. Focused practice.</p></div></div></header>
   <LiveApiInspector />
   <Tabs value={tab} onValueChange={setTab}>{tab !== 'upload' && <Button variant="ghost" size="sm" onClick={() => setTab('upload')}>← Upload or choose a paper</Button>}

@@ -5,8 +5,15 @@ import AiStatusBanner from "@/components/AiStatusBanner";
 import { useDailyTheme } from "@/hooks/useDailyTheme";
 import PageTransition from "@/components/PageTransition";
 import { OfflineBanner } from "@/components/states/OfflineBanner";
+import ZScribeLogo from "@/components/ZScribeLogo";
 
-const LivingLayout = ({ children, fullBleed = false }: { children: ReactNode; fullBleed?: boolean }) => {
+interface LivingLayoutProps {
+  children: ReactNode;
+  fullBleed?: boolean;
+  showBrand?: boolean;
+}
+
+const LivingLayout = ({ children, fullBleed = false, showBrand = true }: LivingLayoutProps) => {
   useDailyTheme();
 
   if (fullBleed) {
@@ -28,6 +35,11 @@ const LivingLayout = ({ children, fullBleed = false }: { children: ReactNode; fu
       <AiStatusBanner />
       <BottomNav />
       <main className="relative z-10 min-h-screen w-full mx-auto max-w-7xl px-3 pb-24 sm:px-6 lg:px-8">
+        {showBrand && (
+          <header className="flex items-center py-4">
+            <ZScribeLogo size={36} withWordmark linkTo="/" />
+          </header>
+        )}
         <PageTransition>{children}</PageTransition>
       </main>
     </div>
