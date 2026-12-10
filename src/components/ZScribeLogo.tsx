@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import appIcon from "@/assets/app-icon.png";
+import { useState } from "react";
 
 interface ZScribeLogoProps {
   size?: number;
@@ -10,17 +10,30 @@ interface ZScribeLogoProps {
 }
 
 const ZScribeLogo = ({ size = 36, className = "", withWordmark = false, linkTo = "/chat" }: ZScribeLogoProps) => {
+  const [iconFailed, setIconFailed] = useState(false);
   const content = (
     <>
-      <img
-        src={appIcon}
-        alt="Z-Scribe Study Hub"
-        width={size}
-        height={size}
-        loading="eager"
-        className="object-contain drop-shadow-[0_4px_12px_hsl(var(--glow-primary)/.35)]"
-        style={{ width: size, height: size }}
-      />
+      {iconFailed ? (
+        <span
+          role="img"
+          aria-label="Z-Scribe Study Hub"
+          className="grid shrink-0 place-items-center rounded-[28%] bg-gradient-to-br from-blue-500 via-cyan-400 to-violet-500 font-heading font-bold leading-none text-white"
+          style={{ width: size, height: size, fontSize: size * 0.68 }}
+        >
+          Z
+        </span>
+      ) : (
+        <img
+          src="/app-icon.png"
+          alt="Z-Scribe Study Hub"
+          width={size}
+          height={size}
+          loading="eager"
+          onError={() => setIconFailed(true)}
+          className="shrink-0 object-contain drop-shadow-[0_4px_12px_hsl(var(--glow-primary)/.35)]"
+          style={{ width: size, height: size }}
+        />
+      )}
       {withWordmark && (
         <span className="font-heading font-bold text-foreground text-base sm:text-lg tracking-tight">
           Z-Scribe-Study-Hub
