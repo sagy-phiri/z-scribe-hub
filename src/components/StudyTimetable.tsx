@@ -9,9 +9,10 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { BookOpen, CalendarCheck2, Clock3, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
+import { useProfile } from "@/hooks/useProfile";
+import { useNavigate } from "react-router-dom";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const COLORS = ["#e66a3c", "#3977a8", "#51876c", "#bd8b36", "#9b5c79", "#517c91", "#8b674c", "#6170a3"];
 
 interface TimetableEntry {
   id: string;
@@ -26,6 +27,8 @@ interface TimetableEntry {
 
 const StudyTimetable = () => {
   const { user } = useAuth();
+  const { profile } = useProfile();
+  const navigate = useNavigate();
   const [entries, setEntries] = useState<TimetableEntry[]>([]);
   const [showAdd, setShowAdd] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -63,11 +66,18 @@ const StudyTimetable = () => {
       toast.error("End time must be after start time");
       return;
     }
+    const overlap = entries.some((entry) =>
+      entry.day_of_week === newEntry.day_of_week &&
+      newEntry.start_time < entry.end_time &&
+      newEntry.end_time > entry.start_time
+    );
+    if (overlap) {
+      toast.error("That time overlaps another study block.");
+      return;
+    }
     setSaving(true);
     try {
-      const subjectIndex = Math.max(0, Object.keys(subjects).indexOf(newEntry.subject_key));
-      const color = COLORS[subjectIndex % COLORS.length];
-      const { error } = await supabase.from("study_timetable").insert({ user_id: user.id, ...newEntry, color });
+      const { error } = await supabase.from("study_timetable").insert({ user_id: user.id, ...newEntry, color: "theme" });
       if (error) throw error;
       toast.success("Study block added");
       setShowAdd(false);
@@ -80,13 +90,31 @@ const StudyTimetable = () => {
   };
 
   const deleteEntry = async (id: string) => {
+    const removed = entries.find((entry) => entry.id === id);
     const { error } = await supabase.from("study_timetable").delete().eq("id", id);
     if (error) {
       toast.error("Could not remove that study block");
       return;
     }
     setEntries((current) => current.filter((entry) => entry.id !== id));
-    toast.success("Study block removed");
+    toast.success("Study block removed", {
+      action: removed ? {
+        label: "Undo",
+        onClick: async () => {
+          const { error: restoreError } = await supabase.from("study_timetable").insert({
+            user_id: user?.id,
+            day_of_week: removed.day_of_week,
+            start_time: removed.start_time,
+            end_time: removed.end_time,
+            subject_key: removed.subject_key,
+            notes: removed.notes,
+            color: "theme",
+          });
+          if (restoreError) toast.error("Couldn't restore the study block.");
+          else await loadEntries();
+        },
+      } : undefined,
+    });
   };
 
   const generateAiTimetable = async () => {
@@ -94,10 +122,16 @@ const StudyTimetable = () => {
     setGenerating(true);
     try {
       const { data, error } = await supabase.functions.invoke("generate-timetable", {
-        body: { userId: user.id },
+        body: {
+          subjects: profile?.selected_subjects?.length ? profile.selected_subjects : Object.keys(subjects),
+          weekday: { start: "15:00", end: "20:00" },
+          weekend: { start: "08:00", end: "17:00" },
+          session_length: 45,
+        },
       });
       if (error) throw error;
-      toast.success("AI timetable generated!");
+      if (data?.error) throw new Error(data.error);
+      toast.success(data?.source === "ai" ? "Your week was planned" : "Your week was planned");
       await loadEntries();
     } catch {
       toast.error("Failed to generate timetable");
@@ -180,7 +214,7 @@ const StudyTimetable = () => {
                       {dayEntries.map((entry) => {
                         const subject = subjects[entry.subject_key];
                         return (
-                          <article key={entry.id} className="group relative border-l-2 px-2 py-2" style={{ borderColor: entry.color, backgroundColor: `${entry.color}12` }}>
+                          <article key={entry.id} className="group relative border-l-2 border-primary bg-primary/5 px-2 py-2">
                             <p className="text-[10px] font-semibold tabular-nums text-muted-foreground">{formatTime(entry.start_time)}–{formatTime(entry.end_time)}</p>
                             <p className="mt-1 text-xs font-semibold leading-snug text-foreground">{subject?.name || entry.subject_key}</p>
                             {entry.notes && <p className="mt-1 line-clamp-3 text-[10px] leading-snug text-muted-foreground">{entry.notes}</p>}
@@ -214,6 +248,9 @@ const StudyTimetable = () => {
                 <h3 className="mt-1 font-heading text-lg font-bold">{nextSubject.name}</h3>
                 <p className="mt-1 text-xs text-muted-foreground">Until {formatTime(nextEntry.end_time)}</p>
                 {nextEntry.notes && <p className="mt-3 text-sm text-muted-foreground">{nextEntry.notes}</p>}
+                <Button size="sm" className="mt-4" onClick={() => navigate(`/subjects?subject=${encodeURIComponent(nextEntry.subject_key)}`)}>
+                  Start
+                </Button>
               </div>
             ) : (
               <p className="mt-3 text-sm text-muted-foreground">No sessions planned yet. Add a block or build a week with AI.</p>

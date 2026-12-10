@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import QuestionFigure from "@/components/QuestionFigure";
 import StudentText from "@/components/StudentText";
+import { useQueryClient } from "@tanstack/react-query";
+import { recordAttempt } from "@/services/attempts";
 
 interface AssessmentSessionProps {
   subjectKey: string;
@@ -42,6 +44,7 @@ type PartResult = {
 
 const AssessmentSession = ({ subjectKey, topicId, subtopic, assessments, onExit }: AssessmentSessionProps) => {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [idx, setIdx] = useState(0);
   const [parts, setParts] = useState<PartRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -119,6 +122,22 @@ const AssessmentSession = ({ subjectKey, topicId, subtopic, assessments, onExit 
             p_part_scores: partScores,
           }),
         ]);
+        const attempt = await recordAttempt({
+          source: "assessment",
+          questionRef: assessment.id,
+          subjectKey,
+          topicId,
+          subtopic,
+          marksAwarded: data.awardedTotal,
+          marksMax: data.maxTotal,
+          isCorrect: data.percent >= 60,
+          answer: JSON.stringify(answers),
+          feedback: data.parts || {},
+        });
+        if (attempt?.xp_gained) toast.success(`+${attempt.xp_gained} XP`);
+        queryClient.invalidateQueries({ queryKey: ["progress"] });
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+        queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
       }
     } finally {
       setSubmitting(false);

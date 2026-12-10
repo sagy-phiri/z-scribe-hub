@@ -19,7 +19,7 @@ describe("in-process PaperPractice classifier", () => {
 
   it("keeps the submitted question ID and sends only the selected subject taxonomy", async () => {
     vi.stubGlobal("Deno", {
-      env: { get: (name: string) => name === "Gemini_1" ? "test-key" : undefined },
+      env: { get: (name: string) => name === "OLLAMA_API_KEY_1" ? "ollama-test-key" : undefined },
     });
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
       const request = JSON.parse(String(init?.body)) as {
@@ -68,7 +68,7 @@ describe("in-process PaperPractice classifier", () => {
 
   it("uses the configured Ollama route for classification", async () => {
     vi.stubGlobal("Deno", {
-      env: { get: (name: string) => name === "GROQ_API_KEY" ? "groq-test-key" : undefined },
+      env: { get: (name: string) => name === "OLLAMA_API_KEY_1" ? "ollama-test-key" : undefined },
     });
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () =>
       new Response(JSON.stringify({

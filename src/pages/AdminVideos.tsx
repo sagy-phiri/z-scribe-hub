@@ -71,6 +71,7 @@ const AdminVideos = () => {
     failed: number;
     failures: { row: number; reason: string }[];
   } | null>(null);
+  const [syncing, setSyncing] = useState(false);
 
 
   useEffect(() => {
@@ -201,6 +202,21 @@ const AdminVideos = () => {
     }
 
     toast.success("Deleted");
+  };
+
+  const syncChannels = async () => {
+    setSyncing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("sync-channel-videos", { body: {} });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast.success(`Channel sync complete — ${data.saved || 0} videos added`);
+      await load();
+    } catch (error: any) {
+      toast.error(error.message || "Couldn't sync channels. Check the YouTube API key.");
+    } finally {
+      setSyncing(false);
+    }
   };
 
   const runVerification = async (ids?: string[]) => {
@@ -379,10 +395,16 @@ const AdminVideos = () => {
               </p>
             </div>
 
-            <Button onClick={() => runVerification()} disabled={verifying || loading || rows.length === 0} variant="outline">
-              {verifying ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}
-              Verify all links
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => void syncChannels()} disabled={syncing} variant="outline">
+                {syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                Sync channels
+              </Button>
+              <Button onClick={() => runVerification()} disabled={verifying || loading || rows.length === 0} variant="outline">
+                {verifying ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}
+                Verify all links
+              </Button>
+            </div>
           </div>
         </div>
 

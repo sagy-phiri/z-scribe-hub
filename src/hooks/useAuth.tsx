@@ -1,6 +1,7 @@
 import { useState, useEffect, createContext, useContext, ReactNode } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { startAttemptQueueFlusher } from "@/services/attempts";
 
 interface AuthCtx {
   user: User | null;
@@ -17,6 +18,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const stopAttemptQueue = startAttemptQueueFlusher();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
@@ -40,6 +42,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     window.addEventListener("pagehide", handlePageHide);
 
     return () => {
+      stopAttemptQueue();
       subscription.unsubscribe();
       window.removeEventListener("pagehide", handlePageHide);
     };

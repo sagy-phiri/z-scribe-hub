@@ -11,6 +11,8 @@
 //     → returns queue counts.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
+const administrativeText = (text: string) => /\b(candidate record card|internally moderated|centre|moderation|grade [ace] candidates|statement of results|certificate|private candidates|special learning needs|stapled|index number|total mark|individual candidate)\b/i.test(text);
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -124,7 +126,7 @@ Deno.serve(async (req) => {
             subtopic: String(s.subtopic ?? "").slice(0, 200),
             raw_markdown: String(s.raw_markdown ?? "").slice(0, 20000),
             status: "pending",
-          })).filter((r: any) => r.subtopic && r.raw_markdown.length > 40);
+          })).filter((r: any) => r.subtopic && r.raw_markdown.length > 40 && !administrativeText(r.subtopic) && !administrativeText(r.raw_markdown));
           if (rows.length) await admin.from("syllabus_ingest_chunks").insert(rows);
           await admin.from("syllabus_ingest_chunks").update({ status: "done", completed_at: new Date().toISOString(), result: { subtopic_count: rows.length } }).eq("id", c.id);
           done++;
@@ -139,7 +141,7 @@ Deno.serve(async (req) => {
           for (let i = 0; i < objs.length; i++) {
             const o = objs[i];
             const objText = String(o.objective_text ?? "").slice(0, 2000);
-            if (!objText) continue;
+            if (!objText || administrativeText(objText) || administrativeText(c.subtopic ?? "")) continue;
             const code = `${subjKey}.${c.topic_id}.${slug(c.subtopic ?? "").slice(0, 40)}.${i + 1}`;
             const { data: cp } = await admin.from("syllabus_content_points").upsert({
               syllabus_version_id: c.syllabus_version_id,

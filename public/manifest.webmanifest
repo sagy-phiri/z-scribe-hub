@@ -1,0 +1,12 @@
+{
+  "name": "Z-Scribe",
+  "short_name": "Z-Scribe",
+  "description": "Topic-by-topic LGCSE study and practice",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#7c3aed",
+  "icons": [
+    { "src": "/favicon.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }
+  ]
+}

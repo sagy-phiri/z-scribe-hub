@@ -1,19 +1,19 @@
-import Seo from "@/components/Seo";
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { Play, Search } from "lucide-react";
 import LivingLayout from "@/components/LivingLayout";
-import { Play, Search, ExternalLink, X } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { subjects } from "@/data/subjects";
+import Seo from "@/components/Seo";
+import { useProfile } from "@/hooks/useProfile";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  getYoutubeThumbnailUrl,
-  getYoutubeVideoUrl,
-  getYoutubeEmbedUrl,
-  getYouTubeVideoId,
-} from "@/data/subtopicVideos";
+import { subjects } from "@/data/subjects";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PageLoader } from "@/components/states/PageLoader";
+import { ErrorState } from "@/components/states/ErrorState";
+import { EmptyState } from "@/components/states/EmptyState";
+import { getYoutubeEmbedUrl, getYoutubeThumbnailUrl, getYoutubeVideoUrl, getYouTubeVideoId } from "@/data/subtopicVideos";
 
-type DbVideo = {
+interface VideoRow {
   id: string;
   subject_key: string;
   topic_id: string;
@@ -23,250 +23,135 @@ type DbVideo = {
   label: string;
   source: string;
   sort_order: number;
-};
+}
 
-type Group = {
-  subjectKey: string;
-  subjectName: string;
-  topicId: string;
-  topicName: string;
-  subtopic: string;
-  videos: DbVideo[];
-};
-
-const Videos = () => {
+export default function Videos() {
+  const { profile } = useProfile();
+  const [selected, setSelected] = useState<string>("all");
   const [search, setSearch] = useState("");
-  const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
-  const [rows, setRows] = useState<DbVideo[]>([]);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [rows, setRows] = useState<VideoRow[]>([]);
   const [loading, setLoading] = useState(true);
-
+  const [error, setError] = useState(false);
+  const [limit, setLimit] = useState(20);
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const profileSubjects = profile?.selected_subjects?.length ? profile.selected_subjects : Object.keys(subjects);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      const { data, error } = await supabase
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const load = async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const keys = selected === "all" ? profileSubjects : [selected];
+      const { data, error: loadError } = await supabase
         .from("subtopic_videos")
         .select("id,subject_key,topic_id,subtopic,title,youtube_id,label,source,sort_order")
+        .eq("is_active", true)
+        .in("subject_key", keys)
         .order("subject_key")
         .order("topic_id")
         .order("subtopic")
-        .order("sort_order");
-      if (!cancelled) {
-        if (error) console.error("videos load", error);
-        setRows(data ?? []);
-        setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const groups: Group[] = useMemo(() => {
-    const map = new Map<string, Group>();
-    for (const v of rows) {
-      const key = `${v.subject_key}|${v.topic_id}|${v.subtopic}`;
-      const subject = subjects[v.subject_key];
-      const topic = subject?.topics?.find((t: any) => t.id === v.topic_id);
-      if (!map.has(key)) {
-        map.set(key, {
-          subjectKey: v.subject_key,
-          subjectName: subject?.name ?? v.subject_key,
-          topicId: v.topic_id,
-          topicName: topic?.name ?? v.topic_id,
-          subtopic: v.subtopic,
-          videos: [],
-        });
-      }
-      map.get(key)!.videos.push(v);
+        .order("sort_order")
+        .range(0, 999);
+      if (loadError) throw loadError;
+      setRows((data || []) as VideoRow[]);
+    } catch (loadError) {
+      console.error("videos load", loadError);
+      setError(true);
+    } finally {
+      setLoading(false);
     }
-    return Array.from(map.values());
-  }, [rows]);
+  };
 
-  const allSubjects = useMemo(
-    () => Array.from(new Set(groups.map((g) => g.subjectKey))),
-    [groups],
-  );
+  useEffect(() => { void load(); }, [selected, profile?.selected_subjects]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return groups.filter((g) => {
-      const matchSubject = selectedSubject ? g.subjectKey === selectedSubject : true;
-      const matchSearch =
-        q.length === 0 ||
-        g.subtopic.toLowerCase().includes(q) ||
-        g.topicName.toLowerCase().includes(q) ||
-        g.subjectName.toLowerCase().includes(q) ||
-        g.videos.some(
-          (v) =>
-            v.title.toLowerCase().includes(q) ||
-            v.source.toLowerCase().includes(q) ||
-            v.label.toLowerCase().includes(q),
-        );
-      return matchSubject && matchSearch;
-    });
-  }, [groups, search, selectedSubject]);
+  const groups = useMemo(() => {
+    const map = new Map<string, { subjectKey: string; topicId: string; subtopic: string; videos: VideoRow[] }>();
+    const q = debouncedSearch.trim().toLowerCase();
+    for (const row of rows) {
+      const key = `${row.subject_key}|${row.topic_id}|${row.subtopic}`;
+      const subject = subjects[row.subject_key];
+      const topic = subject?.topics?.find((item) => item.id === row.topic_id);
+      const matches = !q || `${row.subtopic} ${topic?.name || ""} ${subject?.name || ""} ${row.title} ${row.source}`.toLowerCase().includes(q);
+      if (!matches) continue;
+      if (!map.has(key)) map.set(key, { subjectKey: row.subject_key, topicId: row.topic_id, subtopic: row.subtopic, videos: [] });
+      map.get(key)!.videos.push(row);
+    }
+    return [...map.values()];
+  }, [rows, debouncedSearch]);
 
-  const totalVideos = filtered.reduce((sum, g) => sum + g.videos.length, 0);
+  const shown = groups.slice(0, limit);
+  const saveData = typeof navigator !== "undefined" && (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
 
   return (
     <LivingLayout>
-      <Seo title="LGCSE Study Videos by Subtopic | Z-Scribe" description="Watch curated LGCSE study videos matched to every syllabus subtopic, right inside Z-Scribe." path="/videos" />
-      <div className="space-y-6">
-        <div className="rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h1 className="flex items-center gap-2 text-2xl font-heading font-bold text-foreground">
-                <Play className="h-5 w-5 text-primary" />
-                Study Videos
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Curated by subtopic and managed in the backend. Opens directly in YouTube.
-              </p>
-            </div>
-            <div className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-              {totalVideos} clips
-            </div>
-          </div>
-
-          <div className="mt-4 relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Search subtopics, labels, or sources..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-            />
-          </div>
-
-          <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-            <Button
-              variant={selectedSubject === null ? "default" : "outline"}
-              size="sm"
-              onClick={() => setSelectedSubject(null)}
-            >
-              All subjects
+      <Seo title="Study videos — Z-Scribe" description="Short lessons for LGCSE subtopics." path="/videos" />
+      <div className="space-y-5 py-5">
+        <header>
+          <h1 className="text-2xl font-heading font-bold text-foreground">Study videos</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Short lessons for every subtopic, from trusted study channels.</p>
+        </header>
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          <Button size="sm" variant={selected === "all" ? "default" : "outline"} onClick={() => setSelected("all")}>All subjects</Button>
+          {profileSubjects.map((key) => (
+            <Button key={key} size="sm" variant={selected === key ? "default" : "outline"} onClick={() => setSelected(key)}>
+              {subjects[key]?.name || key}
             </Button>
-            {allSubjects.map((k) => (
-              <Button
-                key={k}
-                variant={selectedSubject === k ? "default" : "outline"}
-                size="sm"
-                onClick={() => setSelectedSubject(k)}
-                className="gap-1.5"
-              >
-                <span>{subjects[k]?.icon}</span>
-                {subjects[k]?.name || k}
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        {loading && (
-          <div className="py-12 text-center text-muted-foreground">Loading videos...</div>
-        )}
-
-        {!loading &&
-          filtered.map((g) => (
-            <section key={`${g.subjectKey}-${g.topicId}-${g.subtopic}`} className="space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-heading font-bold text-foreground">{g.subtopic}</h3>
-                  <p className="text-xs text-muted-foreground">
-                    {subjects[g.subjectKey]?.icon} {g.subjectName} • {g.topicName}
-                  </p>
-                </div>
-                <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
-                  {g.videos.length} videos
-                </span>
-              </div>
-
-              <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 snap-x">
-                {g.videos.map((v) => {
-                  const vid = getYouTubeVideoId(v.youtube_id);
-                  const isPlaying = playingId === v.id && !!vid;
-                  return (
-                    <div
-                      key={v.id}
-                      className="snap-start shrink-0 w-64 rounded-2xl border border-border bg-card overflow-hidden hover:border-primary transition"
-                    >
-                      <div className="relative aspect-video bg-overlay">
-                        {isPlaying && vid ? (
-                          <>
-                            <iframe
-                              src={getYoutubeEmbedUrl(vid)}
-                              title={v.title}
-                              className="h-full w-full"
-                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                              allowFullScreen
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setPlayingId(null)}
-                              aria-label="Close player"
-                              className="absolute right-1.5 top-1.5 rounded-full bg-overlay/60 p-1 text-primary-foreground hover:bg-overlay/80"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => vid && setPlayingId(v.id)}
-                            disabled={!vid}
-                            className="group relative h-full w-full"
-                            aria-label={`Play ${v.title}`}
-                          >
-                            <img
-                              src={getYoutubeThumbnailUrl(vid || v.youtube_id)}
-                              alt={v.title}
-                              loading="lazy"
-                              className="h-full w-full object-cover"
-                            />
-                            <div className="absolute inset-0 flex items-center justify-center bg-overlay/30 transition group-hover:bg-overlay/50">
-                              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary shadow-lg transition-transform group-hover:scale-110">
-                                <Play className="ml-0.5 h-5 w-5 text-primary-foreground" />
-                              </div>
-                            </div>
-                          </button>
-                        )}
-                      </div>
-                      <div className="p-3 space-y-1.5">
-                        <p className="text-sm font-semibold text-foreground line-clamp-2">{v.title}</p>
-                        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">{v.label}</span>
-                          <span>•</span>
-                          <span className="truncate">{v.source}</span>
-                        </div>
-                        <a
-                          href={getYoutubeVideoUrl(vid || v.youtube_id)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary"
-                        >
-                          Open on YouTube <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
           ))}
-
-        {!loading && filtered.length === 0 && (
-          <div className="py-12 text-center">
-            <Play className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-            <p className="text-muted-foreground">
-              No videos in the catalog yet. Add some via the admin page (next step).
-            </p>
+        </div>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search subtopics or channels" className="pl-9" />
+        </div>
+        {saveData && <p className="text-xs text-muted-foreground">Data saver is on: videos load only when you tap play.</p>}
+        {loading ? <PageLoader rows={4} /> : error ? <ErrorState body="Couldn't load study videos. Check your connection and try again." onRetry={load} /> : groups.length === 0 ? (
+          debouncedSearch ? <EmptyState icon={Search} title={`No videos match "${debouncedSearch}"`} body="Try a different search." /> :
+          <EmptyState icon={Play} title="Videos for this subject are on the way" body="Try the summary and practice in the meantime." action={<Button asChild><Link to="/subjects">Go to practice</Link></Button>} />
+        ) : (
+          <div className="space-y-6">
+            {shown.map((group) => {
+              const subject = subjects[group.subjectKey];
+              const topic = subject?.topics?.find((item) => item.id === group.topicId);
+              return (
+                <section key={`${group.subjectKey}-${group.topicId}-${group.subtopic}`} className="space-y-3">
+                  <div>
+                    <h2 className="font-heading text-lg font-bold text-foreground">{group.subtopic}</h2>
+                    <p className="text-xs text-muted-foreground">{subject?.name || group.subjectKey} · {topic?.name || group.topicId}</p>
+                  </div>
+                  <div className="-mx-3 flex gap-3 overflow-x-auto px-3 pb-2">
+                    {group.videos.map((video) => {
+                      const id = getYouTubeVideoId(video.youtube_id);
+                      const playing = playingId === video.id && !!id;
+                      return (
+                        <article key={video.id} className="w-64 shrink-0 overflow-hidden rounded-3xl border border-glass bg-glass shadow-glass">
+                          {playing ? (
+                            <iframe src={getYoutubeEmbedUrl(id!)} title={video.title} className="aspect-video w-full" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+                          ) : (
+                            <button type="button" className="block aspect-video w-full" onClick={() => setPlayingId(video.id)} aria-label={`Play ${video.title}`}>
+                              <img src={saveData ? `https://img.youtube.com/vi/${id}/mqdefault.jpg` : getYoutubeThumbnailUrl(id || "")} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                            </button>
+                          )}
+                          <div className="p-3">
+                            <p className="line-clamp-2 text-sm font-semibold text-foreground">{video.title}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{video.source} · {video.label}</p>
+                            {id && <a className="mt-2 inline-flex min-h-11 items-center text-xs font-semibold text-primary" href={getYoutubeVideoUrl(id)} target="_blank" rel="noreferrer">Watch on YouTube</a>}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                  <Button variant="outline" size="sm" asChild><Link to={`/subjects?subject=${encodeURIComponent(group.subjectKey)}&subtopic=${encodeURIComponent(group.subtopic)}`}>Practise this subtopic</Link></Button>
+                </section>
+              );
+            })}
+            {limit < groups.length && <Button variant="outline" className="w-full" onClick={() => setLimit((value) => value + 20)}>Show more</Button>}
           </div>
         )}
       </div>
     </LivingLayout>
   );
-};
-
-export default Videos;
+}

@@ -4,6 +4,7 @@ import AnimatedBackground from "@/components/AnimatedBackground";
 import AiStatusBanner from "@/components/AiStatusBanner";
 import { useDailyTheme } from "@/hooks/useDailyTheme";
 import PageTransition from "@/components/PageTransition";
+import { OfflineBanner } from "@/components/states/OfflineBanner";
 
 const LivingLayout = ({ children, fullBleed = false }: { children: ReactNode; fullBleed?: boolean }) => {
   useDailyTheme();
@@ -11,6 +12,7 @@ const LivingLayout = ({ children, fullBleed = false }: { children: ReactNode; fu
   if (fullBleed) {
     return (
       <div className="relative h-[100dvh] overflow-hidden bg-background">
+        <OfflineBanner />
         <AnimatedBackground />
         <AiStatusBanner />
         <BottomNav />
@@ -21,6 +23,7 @@ const LivingLayout = ({ children, fullBleed = false }: { children: ReactNode; fu
 
   return (
     <div className="min-h-screen bg-background relative overflow-hidden">
+      <OfflineBanner />
       <AnimatedBackground />
       <AiStatusBanner />
       <BottomNav />

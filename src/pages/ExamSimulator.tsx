@@ -16,6 +16,8 @@ import StudentText from "@/components/StudentText";
 import ShareCard from "@/components/ShareCard";
 import DiagramImage from "@/components/DiagramImage";
 import { toPng } from "html-to-image";
+import { useQueryClient } from "@tanstack/react-query";
+import { recordAttempt } from "@/services/attempts";
 
 type Phase = "select" | "loading" | "active" | "submitting" | "results";
 
@@ -54,6 +56,7 @@ interface BreakdownRow {
 
 const ExamSimulator = () => {
   const { user, loading: authLoading } = useAuth();
+  const queryClient = useQueryClient();
   const { profile } = useProfile();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -178,6 +181,28 @@ const ExamSimulator = () => {
         total_marks: a.total_marks,
         breakdown: a.breakdown,
       });
+      if (user) {
+        let totalXp = 0;
+        for (const row of (a.breakdown || []) as BreakdownRow[]) {
+          const result = await recordAttempt({
+            source: "exam",
+            questionRef: `${attemptId}:${row.question_number}`,
+            subjectKey: paper.subject_key,
+            topicId: row.topic || "exam",
+            subtopic: row.topic || "Exam question",
+            marksAwarded: row.marks_awarded,
+            marksMax: row.marks,
+            isCorrect: row.marks_awarded >= row.marks,
+            answer: row.student_answer,
+            feedback: { feedback: row.feedback, improvement: row.improvement, worked_solution: row.worked_solution },
+          });
+          totalXp += result?.xp_gained || row.marks_awarded;
+        }
+        if (totalXp > 0) toast.success(`+${totalXp} XP`);
+        queryClient.invalidateQueries({ queryKey: ["progress"] });
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+        queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
+      }
       setPhase("results");
     } catch (e: any) {
       toast.error(e.message || "Grading failed");

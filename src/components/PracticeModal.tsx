@@ -25,6 +25,8 @@ import QuestionFigure from "@/components/QuestionFigure";
 import AssessmentSession from "@/components/AssessmentSession";
 import { hasParts, detectInlineParts, cleanQuestionText } from "@/lib/questionParse";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
+import { recordAttempt } from "@/services/attempts";
 
 interface Question {
   id: string;
@@ -45,6 +47,7 @@ interface PracticeModalProps {
 
 const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModalProps) => {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const { isSuperAdmin } = useAdminAccess();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [assessments, setAssessments] = useState<any[]>([]);
@@ -91,8 +94,17 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
     setLoading(true);
     let answeredIds: string[] = [];
     if (user) {
-      const { data: history } = await supabase.from("answer_history").select("question_id").eq("user_id", user.id);
-      answeredIds = (history || []).map(h => h.question_id);
+      const client = supabase as any;
+      const [{ data: history }, { data: reset }] = await Promise.all([
+        supabase.from("answer_history").select("question_id,created_at").eq("user_id", user.id),
+        client.from("practice_resets").select("reset_at").eq("user_id", user.id)
+          .eq("subject_key", subjectKey).eq("topic_id", topicId).eq("subtopic", subtopic)
+          .maybeSingle(),
+      ]);
+      const resetAt = reset?.reset_at ? new Date(reset.reset_at).getTime() : 0;
+      answeredIds = (history || [])
+        .filter((h: any) => h.question_id && new Date(h.created_at).getTime() > resetAt)
+        .map((h: any) => h.question_id);
     }
 
     // Match either the exact subtopic or the whole topic (the Subjects page opens
@@ -203,20 +215,27 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
       setEmotionalState(data.correct ? "correct" : "incorrect");
 
 
-      const earnedXP = data.correct ? q.marks * 10 : Math.floor(data.pointsAwarded * 3);
+      const maxMarks = normalised.maxMarks ?? q.marks;
+      const attemptResult = await recordAttempt({
+        source: "practice",
+        questionRef: q.id,
+        subjectKey,
+        topicId,
+        subtopic,
+        marksAwarded: normalised.pointsAwarded,
+        marksMax: maxMarks,
+        isCorrect: normalised.correct,
+        answer,
+        feedback: normalised,
+      });
+      const earnedXP = attemptResult?.xp_gained ?? normalised.pointsAwarded;
       setSessionXP(prev => prev + earnedXP);
+      if (attemptResult?.xp_gained) toast.success(`+${attemptResult.xp_gained} XP`);
+      queryClient.invalidateQueries({ queryKey: ["progress"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
       if (data.correct) { setSessionStreak(prev => prev + 1); setTotalCorrect(prev => prev + 1); }
       else { setSessionStreak(0); }
-
-      if (user) {
-        await supabase.from("answer_history").insert({
-          user_id: user.id, question_id: q.id, answer_text: answer,
-          is_correct: data.correct, points_awarded: data.pointsAwarded, feedback: data.feedback,
-        });
-        await (supabase.rpc as any)("upsert_student_progress", {
-          p_user_id: user.id, p_subject_key: subjectKey, p_topic_id: topicId, p_subtopic: subtopic, p_correct: data.correct,
-        });
-      }
     } finally { setChecking(false); }
   };
 
@@ -238,8 +257,17 @@ const PracticeModal = ({ subjectKey, topicId, subtopic, onClose }: PracticeModal
 
   const resetQuestions = async () => {
     if (!user) return;
-    const qIds = questions.map(q => q.id);
-    for (const qId of qIds) { await supabase.from("answer_history").delete().eq("user_id", user.id).eq("question_id", qId); }
+    const { error } = await (supabase as any).from("practice_resets").upsert({
+      user_id: user.id,
+      subject_key: subjectKey,
+      topic_id: topicId,
+      subtopic,
+      reset_at: new Date().toISOString(),
+    }, { onConflict: "user_id,subject_key,topic_id,subtopic" });
+    if (error) {
+      toast.error("Couldn't reset practice. Try again.");
+      return;
+    }
     toast.success("Questions reset!");
     setSessionXP(0); setSessionStreak(0); setTotalCorrect(0);
     loadQuestions();

@@ -21,4 +21,18 @@ export default defineConfig(({ mode }) => ({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ["react", "react-dom", "react-router-dom", "@tanstack/react-query"],
+          three: ["three", "@react-three/fiber", "@react-three/drei"],
+          katex: ["katex"],
+          motion: ["framer-motion"],
+          charts: ["recharts"],
+          pdf: ["pdfjs-dist"],
+        },
+      },
+    },
+  },
 }));

@@ -18,6 +18,8 @@ interface Body {
   source_filename?: string; raw_markdown: string; page_count?: number;
 }
 
+const administrativeText = (text: string) => /\b(candidate record card|internally moderated|centre|moderation|grade [ace] candidates|statement of results|certificate|private candidates|special learning needs|stapled|index number|total mark|individual candidate)\b/i.test(text);
+
 import { callJsonWithFallback } from "../_shared/ai-providers.ts";
 
 const SYSTEM = `You are an LGCSE (Examinations Council of Lesotho) curriculum
@@ -123,6 +125,7 @@ Deno.serve(async (req) => {
           idx++;
           const objText = String(o.objective_text ?? "").slice(0, 2000);
           if (!objText) continue;
+          if (administrativeText(objText) || administrativeText(sub)) continue;
           const subjKey = body.subject.toLowerCase().replace(/\s+/g, "-");
           const code = `${subjKey}.${topicId}.${sub.toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,40)}.${idx}`;
           const row = {

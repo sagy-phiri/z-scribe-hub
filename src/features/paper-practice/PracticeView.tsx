@@ -16,6 +16,10 @@ import { figureSource, verifyFigure } from './figureValidation';
 import { fetchLiveQuestions, markAnswer, markUploadedAnswer, type LivePracticeQuestion } from './engine';
 import type { ActivityReporter } from './activity';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
+import { useQueryClient } from '@tanstack/react-query';
+import { recordAttempt } from '@/services/attempts';
+import { toast } from 'sonner';
 
 type PracticeItem = PaperQuestion & {
   paper: Paper;
@@ -23,6 +27,8 @@ type PracticeItem = PaperQuestion & {
 };
 
 export default function PracticeView({ papers, subject, onActivity }: { papers: Paper[]; subject: string; onActivity?: ActivityReporter }) {
+   const { user } = useAuth();
+   const queryClient = useQueryClient();
   const [topic, setTopic] = useState('all'); const [subtopic, setSubtopic] = useState('all'); const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({}); const [grades, setGrades] = useState<Record<string, Grade>>({});
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
@@ -141,6 +147,28 @@ export default function PracticeView({ papers, subject, onActivity }: { papers: 
       if (result.maximum !== q.marks || result.awarded > q.marks) throw new Error('The marking service returned an inconsistent score. Please try again; your answer is preserved.');
       setGrades(g => ({ ...g, [q.id]: result }));
       onActivity?.({ kind: 'success', message: `Part ${q.number} marked: ${result.awarded}/${result.maximum}. Feedback is ready.` });
+      if (user) {
+        const attempt = await recordAttempt({
+          source: "paper",
+          questionRef: q.id,
+          subjectKey: subject,
+          topicId: q.topic || "paper",
+          subtopic: q.subtopic || q.topic || "Past paper question",
+          marksAwarded: result.awarded,
+          marksMax: result.maximum,
+          isCorrect: result.awarded >= result.maximum,
+          answer: answers[q.id] ?? "",
+          feedback: {
+            feedback: result.feedback,
+            credited: result.credited,
+            missing: result.missing,
+          },
+        });
+        if (attempt?.xp_gained) toast.success(`+${attempt.xp_gained} XP`);
+        queryClient.invalidateQueries({ queryKey: ["progress"] });
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+        queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
+      }
     } catch (e) { const message = e instanceof Error ? e.message : 'Marking failed. Your answer is preserved.'; setError(message); onActivity?.({ kind: 'error', message }); }
   };
   const original = async () => { if (!active) return; setError('');

@@ -13,6 +13,14 @@ const savedColor = localStorage.getItem("z-color-theme") || "default";
 const initialColor = colorThemes.find((t) => t.id === savedColor) || colorThemes[0];
 applyColorTheme(initialColor);
 
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch((error) => {
+      console.warn("Offline setup unavailable", error);
+    });
+  });
+}
+
 createRoot(document.getElementById("root")!).render(
   <HelmetProvider>
     <App />
