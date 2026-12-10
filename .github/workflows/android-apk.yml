@@ -1,6 +1,19 @@
 name: Build Android APK
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/android-apk.yml"
+      - "capacitor.config.ts"
+      - "config/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "public/**"
+      - "src/**"
+      - "vite.config.ts"
   workflow_dispatch:
 
 permissions:
