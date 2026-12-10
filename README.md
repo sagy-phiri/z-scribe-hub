@@ -39,6 +39,26 @@ For Vercel, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (or
 `VITE_SUPABASE_ANON_KEY`) in the deployment environment. `vercel.json` rewrites
 client-side routes to the SPA entry point.
 
+## Android app
+
+The app can be packaged with Capacitor. It bundles the web UI in an Android app
+and still requires an internet connection for Supabase-backed features.
+
+To build locally, install the Android SDK and Java 21, then run:
+
+```sh
+npm install
+npm run android:init
+npm run android:debug
+```
+
+The installable debug APK is written to
+`android/app/build/outputs/apk/debug/app-debug.apk`. Alternatively, run the
+**Build Android APK** workflow from GitHub Actions and download the
+`zscribe-android-debug` artifact. Debug APKs are for testing and sideloading;
+public distribution requires a stable release signing key and mobile auth
+redirect configuration.
+
 The initial owner account is not created by the migrations. After signing up and
 confirming your account, grant it admin access in the Supabase SQL Editor:
 
