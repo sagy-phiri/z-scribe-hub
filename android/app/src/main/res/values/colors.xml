@@ -3,5 +3,5 @@
     <color name="colorPrimary">#7C3AED</color>
     <color name="colorPrimaryDark">#080B17</color>
     <color name="colorAccent">#06B6D4</color>
-    <color name="splash_background">#080B17</color>
+    <color name="splash_background">#F5F7FF</color>
 </resources>
