@@ -113,15 +113,15 @@ const BottomNav = () => {
               ? "fixed inset-x-3 mx-auto bottom-[calc(88px+env(safe-area-inset-bottom))] z-50 max-w-xl md:max-w-2xl"
               : "fixed left-3 right-3 sm:right-auto bottom-[calc(76px+env(safe-area-inset-bottom))] z-50 sm:w-[28rem]"}
           >
-            <div className="rounded-3xl bg-white/85 backdrop-blur-2xl border border-white/60 shadow-[0_30px_60px_-20px_rgba(30,41,99,0.25)] p-4 max-h-[calc(100dvh-120px-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain">
+            <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-glass shadow-glass p-4 max-h-[calc(100dvh-120px-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain">
               <div className="flex items-center justify-between px-1 pb-3">
-                <p className="text-[13px] font-semibold text-slate-900">Quick menu</p>
+                <p className="text-[13px] font-semibold text-foreground">Quick menu</p>
                 <button
                   onClick={() => setMenuOpen(false)}
-                  className="h-7 w-7 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center"
+                  className="h-7 w-7 rounded-full bg-muted hover:bg-surface-raised flex items-center justify-center"
                   aria-label="Close menu"
                 >
-                  <X className="h-3.5 w-3.5 text-slate-700" strokeWidth={2} />
+                  <X className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={2} />
                 </button>
               </div>
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
@@ -132,20 +132,20 @@ const BottomNav = () => {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.02 * i, duration: 0.2 }}
                     onClick={() => go(m.path)}
-                    className="flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl bg-gradient-to-b from-slate-50 to-white hover:from-blue-50 hover:to-white border border-slate-100 transition-colors"
+                    className="flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl bg-glass hover:bg-muted border border-glass transition-colors"
                   >
-                    <span className="h-9 w-9 rounded-xl bg-gradient-to-br from-blue-500/10 via-cyan-400/10 to-purple-500/10 flex items-center justify-center">
-                      <m.icon className="h-[18px] w-[18px] text-blue-600" strokeWidth={1.75} />
+                    <span className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center">
+                      <m.icon className="h-[18px] w-[18px] text-primary" strokeWidth={1.75} />
                     </span>
-                    <span className="text-[10px] font-medium text-slate-700 leading-none text-center">
+                    <span className="text-[10px] font-medium text-muted-foreground leading-none text-center">
                       {m.label}
                     </span>
                   </motion.button>
                 ))}
               </div>
               {isSuperAdmin && (
-                <div className="mt-4 border-t border-slate-200 pt-3">
-                  <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-blue-700">Admin workspace</p>
+                <div className="mt-4 border-t border-border pt-3">
+                  <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-primary">Admin workspace</p>
                   <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
                     {adminItems.map((m, i) => (
                       <motion.button
@@ -154,12 +154,12 @@ const BottomNav = () => {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.02 * i, duration: 0.2 }}
                         onClick={() => go(m.path)}
-                        className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50 to-white py-3 transition-colors hover:from-blue-100"
+                        className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-glass bg-glass py-3 transition-colors hover:bg-primary/10"
                       >
-                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100/70">
-                          <m.icon className="h-[18px] w-[18px] text-blue-700" strokeWidth={1.75} />
+                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10">
+                          <m.icon className="h-[18px] w-[18px] text-primary" strokeWidth={1.75} />
                         </span>
-                        <span className="text-center text-[10px] font-medium leading-none text-slate-700">{m.label}</span>
+                        <span className="text-center text-[10px] font-medium leading-none text-muted-foreground">{m.label}</span>
                       </motion.button>
                     ))}
                   </div>
@@ -180,8 +180,7 @@ const BottomNav = () => {
           onMouseLeave={hoverClose}
           aria-label="Open menu"
           aria-expanded={menuOpen}
-          className={`fixed bottom-4 left-4 z-50 flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-lg shadow-blue-500/30 transition-transform mb-[env(safe-area-inset-bottom)] ${menuOpen ? "scale-95" : "hover:scale-105"}`}
-          style={{ background: "linear-gradient(135deg, #3b82f6 0%, #06b6d4 50%, #a855f7 100%)" }}
+          className={`fixed bottom-4 left-4 z-50 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-gradient text-brand-foreground shadow-lg shadow-primary/30 transition-transform mb-[env(safe-area-inset-bottom)] ${menuOpen ? "scale-95" : "hover:scale-105"}`}
         >
           <LayoutGrid className="h-[22px] w-[22px]" strokeWidth={2.25} />
         </button>
@@ -192,7 +191,7 @@ const BottomNav = () => {
         aria-label="Primary"
       >
         <div className="mx-auto max-w-xl md:max-w-2xl px-3 pb-3">
-          <ul className="grid grid-cols-5 items-end bg-white/85 backdrop-blur-2xl border border-white/60 rounded-[28px] shadow-[0_18px_40px_-14px_rgba(30,41,99,0.25)] px-1.5 py-1.5">
+          <ul className="grid grid-cols-5 items-end bg-glass backdrop-blur-2xl border border-glass rounded-[28px] shadow-glass px-1.5 py-1.5">
             {primary.map((it) => {
               const isMenuBtn = it.path === "__menu__";
               const active = !isMenuBtn && pathname === it.path;
@@ -202,13 +201,9 @@ const BottomNav = () => {
                   {isMenuBtn ? (
                     <button
                       onClick={() => go(it.path)}
-                      className={`relative -mt-6 h-14 w-14 rounded-2xl flex flex-col items-center justify-center text-white shadow-lg shadow-blue-500/30 transition-transform ${
+                      className={`relative -mt-6 h-14 w-14 rounded-2xl bg-brand-gradient flex flex-col items-center justify-center text-brand-foreground shadow-lg shadow-primary/30 transition-transform ${
                         isMenuActive ? "rotate-45 scale-95" : "hover:scale-105"
                       }`}
-                      style={{
-                        background:
-                          "linear-gradient(135deg, #3b82f6 0%, #06b6d4 50%, #a855f7 100%)",
-                      }}
                       aria-label="Open menu"
                       aria-expanded={menuOpen}
                     >
@@ -218,7 +213,7 @@ const BottomNav = () => {
                     <button
                       onClick={() => go(it.path)}
                       className={`w-full flex flex-col items-center justify-center gap-0.5 py-2 px-1 text-[10px] font-semibold transition-colors ${
-                        active ? "text-blue-600" : "text-slate-500 hover:text-slate-800"
+                        active ? "text-primary" : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       <it.icon
@@ -227,7 +222,7 @@ const BottomNav = () => {
                       />
                       <span>{it.label}</span>
                       {active && (
-                        <span className="h-1 w-1 rounded-full bg-blue-600" aria-hidden />
+                        <span className="h-1 w-1 rounded-full bg-primary" aria-hidden />
                       )}
                     </button>
                   )}

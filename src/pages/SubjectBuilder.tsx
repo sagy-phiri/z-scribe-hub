@@ -171,9 +171,9 @@ const SubjectBuilder = () => {
             <CardContent>
               <div className="grid grid-cols-4 gap-2 text-center text-xs mb-3">
                 <div><div className="font-bold text-base">{activeJob.total_count}</div>total</div>
-                <div className="text-green-500"><div className="font-bold text-base">{activeJob.generated_count}</div>done</div>
-                <div className="text-amber-500"><div className="font-bold text-base">{activeJob.skipped_count}</div>skipped</div>
-                <div className="text-red-500"><div className="font-bold text-base">{activeJob.failed_count}</div>failed</div>
+                <div className="text-stat-green"><div className="font-bold text-base">{activeJob.generated_count}</div>done</div>
+                <div className="text-stat-amber"><div className="font-bold text-base">{activeJob.skipped_count}</div>skipped</div>
+                <div className="text-destructive"><div className="font-bold text-base">{activeJob.failed_count}</div>failed</div>
               </div>
               <Progress value={activeJob.total_count ? ((activeJob.generated_count + activeJob.skipped_count + activeJob.failed_count) / activeJob.total_count) * 100 : 0} />
               <div className="max-h-48 overflow-auto mt-3 space-y-1 text-xs">

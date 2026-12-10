@@ -18,10 +18,17 @@ export default {
     },
     extend: {
       colors: {
-        "stat-blue": "hsl(var(--stat-blue))",
-        "stat-purple": "hsl(var(--stat-purple))",
-        "stat-green": "hsl(var(--stat-green))",
-        "stat-amber": "hsl(var(--stat-amber))",
+        "stat-blue": "hsl(var(--stat-blue) / <alpha-value>)",
+        "stat-purple": "hsl(var(--stat-purple) / <alpha-value>)",
+        "stat-green": "hsl(var(--stat-green) / <alpha-value>)",
+        "stat-amber": "hsl(var(--stat-amber) / <alpha-value>)",
+        "stat-orange": "hsl(var(--stat-orange) / <alpha-value>)",
+        "accent-ink": "hsl(var(--accent-ink) / <alpha-value>)",
+        "brand-foreground": "hsl(var(--brand-foreground))",
+        glass: "var(--glass-bg)",
+        "glass-border": "var(--glass-border)",
+        "surface-raised": "var(--surface-raised)",
+        overlay: "hsl(var(--overlay) / <alpha-value>)",
         "glow-primary": "hsl(var(--glow-primary))",
         "glow-accent": "hsl(var(--glow-accent))",
         "glow-purple": "hsl(var(--glow-purple))",
@@ -69,10 +76,19 @@ export default {
           ring: "hsl(var(--sidebar-ring))",
         },
       },
+      borderColor: {
+        glass: "var(--glass-border)",
+      },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+      },
+      backgroundImage: {
+        "brand-gradient": "var(--brand-gradient)",
+      },
+      boxShadow: {
+        glass: "var(--glass-shadow)",
       },
       keyframes: {
         "accordion-down": {

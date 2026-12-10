@@ -271,7 +271,7 @@ const Auth = () => {
             <div className="rounded-3xl border border-border bg-card/90 p-6 shadow-sm backdrop-blur-sm md:p-8">
               <div className="mb-5 text-center">
                 <div className="mb-3 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/10">
-                  <Mail className="h-7 w-7 text-accent" />
+                  <Mail className="h-7 w-7 text-accent-ink" />
                 </div>
                 <h1 className="mb-2 text-xl font-heading font-bold text-foreground">
                   Check your email to verify your account
@@ -332,7 +332,7 @@ const Auth = () => {
           <div className="auth-entry w-full max-w-sm text-center">
             <div aria-hidden="true" className="auth-unlock-emblem relative mx-auto mb-8 flex h-28 w-28 items-center justify-center rounded-3xl border border-primary/20 bg-card">
               <UnlockIcon className="!h-14 !w-14 text-primary" strokeWidth={1.75} />
-              <span className="absolute -bottom-2 -right-2 flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-accent"><ShieldCheck className="h-5 w-5" strokeWidth={1.75} /></span>
+              <span className="absolute -bottom-2 -right-2 flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-accent-ink"><ShieldCheck className="h-5 w-5" strokeWidth={1.75} /></span>
             </div>
             <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-primary">Your next chapter</p>
             <h1 className="break-words text-3xl font-heading font-bold leading-tight text-foreground">{quickUser ? `Welcome back, ${quickUser.name}` : "Welcome back."}</h1>
@@ -353,7 +353,7 @@ const Auth = () => {
           </div>
         </section>
         <footer className="relative z-10 flex flex-col items-center gap-2 text-center text-xs text-muted-foreground">
-          <p className="flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-accent" strokeWidth={1.75} /> Your device keeps your unlock details private.</p>
+          <p className="flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-accent-ink" strokeWidth={1.75} /> Your device keeps your unlock details private.</p>
           <p className="text-[10px] uppercase tracking-widest">BY RETHABILE PHIRI</p>
         </footer>
       </main>
@@ -573,7 +573,7 @@ const Auth = () => {
               </div>
             )}
 
-            <Button type="submit" className="w-full" disabled={loading || pinLoading}>
+            <Button type="submit" className="w-full bg-brand-gradient text-brand-foreground" disabled={loading || pinLoading}>
               {pinLoading
                 ? pinChallengeId ? "Checking code..." : "Sending email code..."
                 : loading ? "Please wait..."

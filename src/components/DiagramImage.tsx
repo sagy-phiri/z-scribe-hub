@@ -47,7 +47,7 @@ const DiagramImage = ({ prompt, title, className }: Props) => {
   return (
     <div className={`bg-card/80 backdrop-blur-xl rounded-2xl p-3 border border-border/50 my-2 ${className || ""}`}>
       {title && <div className="text-center text-xs font-bold text-muted-foreground mb-2 uppercase tracking-wider">{title}</div>}
-      <div className="relative rounded-xl overflow-hidden bg-white aspect-[4/3] flex items-center justify-center">
+      <div className="relative rounded-xl overflow-hidden bg-card aspect-[4/3] flex items-center justify-center">
         {loading && (
           <div className="flex flex-col items-center gap-2 text-muted-foreground">
             <motion.div animate={{ rotate: 360 }} transition={{ duration: 2, repeat: Infinity, ease: "linear" }}>

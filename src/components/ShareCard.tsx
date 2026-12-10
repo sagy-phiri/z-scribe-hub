@@ -17,8 +17,8 @@ const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
       className="relative overflow-hidden rounded-3xl"
     >
       <div className="absolute inset-0 bg-gradient-to-br from-primary via-primary/80 to-accent" />
-      <div className="absolute -top-20 -right-20 h-60 w-60 rounded-full bg-white/10 blur-3xl" />
-      <div className="absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
+      <div className="absolute -top-20 -right-20 h-60 w-60 rounded-full bg-primary-foreground/10 blur-3xl" />
+      <div className="absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-primary-foreground/10 blur-3xl" />
 
       <div className="relative h-full flex flex-col p-12 text-primary-foreground">
         <div className="flex items-center justify-between">

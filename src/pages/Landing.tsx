@@ -96,7 +96,7 @@ const Landing = () => {
           <ZScribeLogo size={32} withWordmark linkTo="/" />
           <div className="flex items-center gap-2">
             <Button size="sm" variant="ghost" onClick={go}>Sign in</Button>
-            <Button size="sm" onClick={go} className="hidden sm:inline-flex">Start free</Button>
+            <Button size="sm" onClick={go} className="hidden sm:inline-flex bg-brand-gradient text-brand-foreground">Start free</Button>
           </div>
         </header>
 
@@ -111,7 +111,7 @@ const Landing = () => {
             <h1 className="mb-5 font-heading text-4xl font-bold leading-[1.05] tracking-tight md:text-6xl">
               Stop guessing.
               <br />
-              <span className="bg-gradient-to-r from-primary to-glow-accent bg-clip-text text-transparent">
+              <span className="bg-brand-gradient text-brand-foreground">
                 Know you're ready.
               </span>
             </h1>
@@ -120,7 +120,7 @@ const Landing = () => {
               examiner feedback to fix it — one subtopic at a time.
             </p>
             <div className="mx-auto flex max-w-md flex-col gap-3 sm:flex-row lg:mx-0">
-              <Button size="lg" onClick={go}>Start studying free <ArrowRight className="h-4 w-4" /></Button>
+              <Button size="lg" onClick={go} className="bg-brand-gradient text-brand-foreground">Start studying free <ArrowRight className="h-4 w-4" /></Button>
               <Button size="lg" variant="outline"
                 onClick={() => document.getElementById("try")?.scrollIntoView({ behavior: "smooth" })}>
                 Try a question — no sign-up
@@ -251,7 +251,7 @@ const Landing = () => {
         {/* FINAL CTA */}
         <section className="mx-auto max-w-5xl px-5 pb-20">
           <motion.div {...fade}
-            className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-primary to-glow-accent p-10 text-center text-primary-foreground md:p-16">
+            className="relative overflow-hidden rounded-[2rem] bg-brand-gradient p-10 text-center text-brand-foreground md:p-16">
             <h2 className="mb-4 font-heading text-3xl font-bold md:text-5xl">Your LGCSE starts today.</h2>
             <p className="mx-auto mb-8 max-w-xl opacity-90">One topic. Five questions. Real feedback. Repeat until you're ready.</p>
             <Button size="lg" variant="secondary" className="px-10" onClick={go}>

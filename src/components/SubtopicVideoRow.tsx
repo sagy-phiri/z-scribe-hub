@@ -60,7 +60,7 @@ const VideoCard = ({ video, videoId, isPlaying, isWatched, onPlay, onClose }: Vi
   const canEmbed = !!videoId;
   return (
     <div className="w-full overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-      <div className="relative aspect-video w-full bg-black">
+      <div className="relative aspect-video w-full bg-overlay">
         {isPlaying && canEmbed ? (
           <iframe
             key={videoId!}
@@ -84,13 +84,13 @@ const VideoCard = ({ video, videoId, isPlaying, isWatched, onPlay, onClose }: Vi
               className="h-full w-full object-cover"
               loading="lazy"
             />
-            <div className="absolute inset-0 flex items-center justify-center bg-black/30 transition-colors group-hover:bg-black/45">
+            <div className="absolute inset-0 flex items-center justify-center bg-overlay/30 transition-colors group-hover:bg-overlay/45">
               {canEmbed ? (
                 <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary shadow-lg transition-transform group-hover:scale-110">
                   <Play className="ml-1 h-6 w-6 text-primary-foreground" />
                 </div>
               ) : (
-                <span className="rounded-full bg-black/70 px-3 py-1 text-[11px] font-medium text-white">
+                <span className="rounded-full bg-overlay/70 px-3 py-1 text-[11px] font-medium text-primary-foreground">
                   Open on YouTube
                 </span>
               )}

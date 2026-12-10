@@ -34,8 +34,8 @@ const AnimatedBackground = () => {
 
     const getThemeColor = () => {
       const style = getComputedStyle(document.documentElement);
-      const daily = style.getPropertyValue("--daily-primary").trim() || "250 85% 65%";
-      return daily;
+      return style.getPropertyValue("--daily-primary").trim()
+        || style.getPropertyValue("--primary").trim();
     };
 
     const draw = (time: number) => {

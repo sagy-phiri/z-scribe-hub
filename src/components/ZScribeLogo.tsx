@@ -18,7 +18,7 @@ const ZScribeLogo = ({ size = 36, className = "", withWordmark = false, linkTo =
         width={size}
         height={size}
         loading="eager"
-        className="object-contain drop-shadow-[0_4px_12px_rgba(99,102,241,0.35)]"
+        className="object-contain drop-shadow-[0_4px_12px_hsl(var(--glow-primary)/.35)]"
         style={{ width: size, height: size }}
       />
       {withWordmark && (

@@ -62,20 +62,20 @@ interface VisualRow {
 }
 
 const SECTION_DEFS = [
-  { id: "hook", label: "Hook", icon: Sparkles, color: "from-pink-500/20 to-rose-500/10" },
-  { id: "big_idea", label: "Big Idea", icon: Lightbulb, color: "from-amber-500/20 to-yellow-500/10" },
-  { id: "simple_explanation", label: "Simple Explanation", icon: BookOpen, color: "from-blue-500/20 to-cyan-500/10" },
-  { id: "visuals", label: "Visual Learning", icon: Eye, color: "from-violet-500/20 to-purple-500/10" },
-  { id: "key_definitions", label: "Key Definitions", icon: BookOpen, color: "from-indigo-500/20 to-blue-500/10" },
-  { id: "real_life_uses", label: "Real-Life Use", icon: Rocket, color: "from-emerald-500/20 to-green-500/10" },
-  { id: "career_connections", label: "Career Connection", icon: Briefcase, color: "from-teal-500/20 to-cyan-500/10" },
-  { id: "exam_keywords", label: "Words Examiners Love", icon: Award, color: "from-fuchsia-500/20 to-pink-500/10" },
-  { id: "say_this_not_that", label: "Say This, Not That", icon: Target, color: "from-orange-500/20 to-red-500/10" },
-  { id: "common_mistakes", label: "Common Traps", icon: AlertTriangle, color: "from-red-500/20 to-rose-500/10" },
-  { id: "memory_tricks", label: "Memory Trick", icon: Brain, color: "from-purple-500/20 to-fuchsia-500/10" },
-  { id: "active_recall", label: "Active Recall", icon: Zap, color: "from-yellow-500/20 to-amber-500/10" },
-  { id: "mini_practice", label: "Mini Practice", icon: Trophy, color: "from-sky-500/20 to-blue-500/10" },
-  { id: "quick_recap", label: "Quick Recap", icon: CheckCircle2, color: "from-green-500/20 to-emerald-500/10" },
+  { id: "hook", label: "Hook", icon: Sparkles, color: "bg-glass" },
+  { id: "big_idea", label: "Big Idea", icon: Lightbulb, color: "bg-glass" },
+  { id: "simple_explanation", label: "Simple Explanation", icon: BookOpen, color: "bg-glass" },
+  { id: "visuals", label: "Visual Learning", icon: Eye, color: "bg-glass" },
+  { id: "key_definitions", label: "Key Definitions", icon: BookOpen, color: "bg-glass" },
+  { id: "real_life_uses", label: "Real-Life Use", icon: Rocket, color: "bg-glass" },
+  { id: "career_connections", label: "Career Connection", icon: Briefcase, color: "bg-glass" },
+  { id: "exam_keywords", label: "Words Examiners Love", icon: Award, color: "bg-glass" },
+  { id: "say_this_not_that", label: "Say This, Not That", icon: Target, color: "bg-glass" },
+  { id: "common_mistakes", label: "Common Traps", icon: AlertTriangle, color: "bg-glass" },
+  { id: "memory_tricks", label: "Memory Trick", icon: Brain, color: "bg-glass" },
+  { id: "active_recall", label: "Active Recall", icon: Zap, color: "bg-glass" },
+  { id: "mini_practice", label: "Mini Practice", icon: Trophy, color: "bg-glass" },
+  { id: "quick_recap", label: "Quick Recap", icon: CheckCircle2, color: "bg-glass" },
 ] as const;
 
 const SectionShell = ({
@@ -85,7 +85,7 @@ const SectionShell = ({
     id={`sec-${id}`}
     initial={{ opacity: 0, y: 16 }}
     animate={{ opacity: 1, y: 0 }}
-    className={`rounded-2xl border ${active ? "border-primary ring-2 ring-primary/40" : "border-border"} bg-gradient-to-br ${color} p-4 space-y-3 scroll-mt-24`}
+    className={`rounded-2xl border ${active ? "border-primary ring-2 ring-primary/40" : "border-glass"} ${color} shadow-glass backdrop-blur-xl p-4 space-y-3 scroll-mt-24`}
   >
     <header className="flex items-center justify-between gap-2">
       <div className="flex items-center gap-2 min-w-0">
@@ -337,7 +337,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
 
               {/* HOOK */}
               {summary.hook && (
-                <SectionShell id="hook" label="Hook" Icon={Sparkles} color="from-pink-500/20 to-rose-500/10"
+                <SectionShell id="hook" label="Hook" Icon={Sparkles} color="bg-glass"
                   completed={completed.includes("hook")} onMark={() => persistProgress("hook")}>
                   <StudentText className="text-base font-medium leading-snug">{summary.hook}</StudentText>
                 </SectionShell>
@@ -345,7 +345,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
 
               {/* BIG IDEA */}
               {summary.big_idea && (
-                <SectionShell id="big_idea" label="Big Idea" Icon={Lightbulb} color="from-amber-500/20 to-yellow-500/10"
+                <SectionShell id="big_idea" label="Big Idea" Icon={Lightbulb} color="bg-glass"
                   completed={completed.includes("big_idea")} onMark={() => persistProgress("big_idea")}>
                   <StudentText className="text-[14px] font-medium">{summary.big_idea}</StudentText>
                 </SectionShell>
@@ -353,7 +353,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
 
               {/* SIMPLE EXPLANATION */}
               {summary.simple_explanation?.length > 0 && (
-                <SectionShell id="simple_explanation" label="Simple Explanation" Icon={BookOpen} color="from-blue-500/20 to-cyan-500/10"
+                <SectionShell id="simple_explanation" label="Simple Explanation" Icon={BookOpen} color="bg-glass"
                   completed={completed.includes("simple_explanation")} onMark={() => persistProgress("simple_explanation")}>
                   {summary.simple_explanation.map((s, i) => (
                     <div key={i} className="space-y-1">
@@ -366,7 +366,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
 
               {/* VISUALS */}
               {visuals.length > 0 && (
-                <SectionShell id="visuals" label="Visual Learning" Icon={Eye} color="from-violet-500/20 to-purple-500/10"
+                <SectionShell id="visuals" label="Visual Learning" Icon={Eye} color="bg-glass"
                   completed={completed.includes("visuals")} onMark={() => persistProgress("visuals")}>
                   <div className="space-y-3">
                     {visuals.map((v) => (
@@ -383,7 +383,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
 
               {/* KEY DEFINITIONS — tap to reveal */}
               {summary.key_definitions?.length > 0 && (
-                <SectionShell id="key_definitions" label="Key Definitions" Icon={BookOpen} color="from-indigo-500/20 to-blue-500/10"
+                <SectionShell id="key_definitions" label="Key Definitions" Icon={BookOpen} color="bg-glass"
                   completed={completed.includes("key_definitions")} onMark={() => persistProgress("key_definitions")}>
                   {summary.key_definitions.map((d, i) => (
                     <Reveal key={i} label={d.term}><StudentText>{d.definition}</StudentText></Reveal>
@@ -393,7 +393,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
 
               {/* REAL-LIFE USE */}
               {summary.real_life_uses?.length > 0 && (
-                <SectionShell id="real_life_uses" label="Real-Life Use" Icon={Rocket} color="from-emerald-500/20 to-green-500/10"
+                <SectionShell id="real_life_uses" label="Real-Life Use" Icon={Rocket} color="bg-glass"
                   completed={completed.includes("real_life_uses")} onMark={() => persistProgress("real_life_uses")}>
                   {summary.real_life_uses.map((u, i) => (
                     <div key={i} className="rounded-xl bg-card/60 border border-border p-3">
@@ -406,7 +406,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
 
               {/* CAREER */}
               {summary.career_connections?.length > 0 && (
-                <SectionShell id="career_connections" label="Career Connection" Icon={Briefcase} color="from-teal-500/20 to-cyan-500/10"
+                <SectionShell id="career_connections" label="Career Connection" Icon={Briefcase} color="bg-glass"
                   completed={completed.includes("career_connections")} onMark={() => persistProgress("career_connections")}>
                   <div className="flex flex-wrap gap-1.5">
                     {summary.career_connections.map((c, i) => (
@@ -421,7 +421,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
 
               {/* EXAM KEYWORDS */}
               {summary.exam_keywords?.length > 0 && (
-                <SectionShell id="exam_keywords" label="Words Examiners Love" Icon={Award} color="from-fuchsia-500/20 to-pink-500/10"
+                <SectionShell id="exam_keywords" label="Words Examiners Love" Icon={Award} color="bg-glass"
                   completed={completed.includes("exam_keywords")} onMark={() => persistProgress("exam_keywords")}>
                   <div className="flex flex-wrap gap-1.5">
                     {summary.exam_keywords.map((k, i) => (
@@ -433,7 +433,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
 
               {/* SAY THIS NOT THAT */}
               {summary.say_this_not_that?.length > 0 && (
-                <SectionShell id="say_this_not_that" label="Say This, Not That" Icon={Target} color="from-orange-500/20 to-red-500/10"
+                <SectionShell id="say_this_not_that" label="Say This, Not That" Icon={Target} color="bg-glass"
                   completed={completed.includes("say_this_not_that")} onMark={() => persistProgress("say_this_not_that")}>
                   {summary.say_this_not_that.map((s, i) => (
                     <div key={i} className="rounded-xl border border-border bg-card overflow-hidden">
@@ -441,8 +441,8 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
                         <p className="text-[10px] uppercase tracking-wide text-destructive font-bold">Don't say</p>
                          <StudentText className="text-[12.5px] line-through opacity-70">{s.dont_say}</StudentText>
                       </div>
-                      <div className="px-3 py-2 bg-emerald-500/10">
-                        <p className="text-[10px] uppercase tracking-wide text-emerald-600 dark:text-emerald-400 font-bold">Say instead</p>
+                      <div className="px-3 py-2 bg-stat-green/10">
+                        <p className="text-[10px] uppercase tracking-wide text-stat-green font-bold">Say instead</p>
                          <StudentText className="text-[12.5px] font-medium">{s.say_instead}</StudentText>
                       </div>
                       <div className="px-3 py-2 text-[11px] text-muted-foreground border-t border-border">
@@ -455,7 +455,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
 
               {/* COMMON TRAPS */}
               {summary.common_mistakes?.length > 0 && (
-                <SectionShell id="common_mistakes" label="Common Traps" Icon={AlertTriangle} color="from-red-500/20 to-rose-500/10"
+                <SectionShell id="common_mistakes" label="Common Traps" Icon={AlertTriangle} color="bg-glass"
                   completed={completed.includes("common_mistakes")} onMark={() => persistProgress("common_mistakes")}>
                   {summary.common_mistakes.map((m, i) => (
                     <div key={i} className="rounded-xl bg-destructive/5 border border-destructive/30 p-3 flex gap-2">
@@ -468,7 +468,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
 
               {/* MEMORY TRICK */}
               {summary.memory_tricks?.length > 0 && (
-                <SectionShell id="memory_tricks" label="Memory Trick" Icon={Brain} color="from-purple-500/20 to-fuchsia-500/10"
+                <SectionShell id="memory_tricks" label="Memory Trick" Icon={Brain} color="bg-glass"
                   completed={completed.includes("memory_tricks")} onMark={() => persistProgress("memory_tricks")}>
                   {summary.memory_tricks.map((m, i) => (
                     <div key={i} className="rounded-xl bg-card/60 border border-border p-3">
@@ -482,7 +482,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
 
               {/* ACTIVE RECALL */}
               {summary.active_recall?.length > 0 && (
-                <SectionShell id="active_recall" label="Active Recall" Icon={Zap} color="from-yellow-500/20 to-amber-500/10"
+                <SectionShell id="active_recall" label="Active Recall" Icon={Zap} color="bg-glass"
                   completed={completed.includes("active_recall")} onMark={() => persistProgress("active_recall")}>
                   {summary.active_recall.map((r, i) => (
                     <Reveal key={i} label={`❓ ${r.prompt}`}><StudentText>{r.answer}</StudentText></Reveal>
@@ -492,7 +492,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
 
               {/* MINI PRACTICE */}
               {summary.mini_practice?.length > 0 && (
-                <SectionShell id="mini_practice" label="Mini Practice" Icon={Trophy} color="from-sky-500/20 to-blue-500/10"
+                <SectionShell id="mini_practice" label="Mini Practice" Icon={Trophy} color="bg-glass"
                   completed={completed.includes("mini_practice")} onMark={() => persistProgress("mini_practice")}>
                   {summary.mini_practice.map((q, i) => (
                     <div key={i} className="rounded-xl border border-border bg-card p-3 space-y-2">
@@ -512,8 +512,8 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
                           Reveal model answer
                         </Button>
                       ) : (
-                        <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-2.5 space-y-1.5">
-                          <p className="text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400">Model answer</p>
+                        <div className="rounded-lg bg-stat-green/10 border border-stat-green/30 p-2.5 space-y-1.5">
+                          <p className="text-[10px] uppercase font-bold text-stat-green">Model answer</p>
                            <StudentText className="text-[12px]">{q.model_answer}</StudentText>
                           {q.marking_points?.length > 0 && (
                             <ul className="text-[11px] text-muted-foreground space-y-0.5 mt-1">
@@ -529,7 +529,7 @@ const InteractiveSummary = ({ subject, topic, chapterName, subjectKey, topicId, 
 
               {/* QUICK RECAP */}
               {summary.quick_recap && (summary.quick_recap.remember || summary.quick_recap.use_these_words || summary.quick_recap.avoid) && (
-                <SectionShell id="quick_recap" label="Quick Recap" Icon={CheckCircle2} color="from-green-500/20 to-emerald-500/10"
+                <SectionShell id="quick_recap" label="Quick Recap" Icon={CheckCircle2} color="bg-glass"
                   completed={completed.includes("quick_recap")} onMark={() => persistProgress("quick_recap")}>
                   {summary.quick_recap.remember?.length ? (
                     <div>

@@ -17,8 +17,9 @@
     --muted: 220 15% 94%;
     --muted-foreground: 220 10% 46%;
     --accent: 190 80% 45%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 84% 60%;
+    --accent-foreground: 230 25% 6%;
+    --accent-ink: 190 90% 30%;
+    --destructive: 0 84% 45%;
     --destructive-foreground: 0 0% 100%;
     --border: 220 15% 88%;
     --input: 220 15% 88%;
@@ -32,13 +33,24 @@
     --sidebar-accent-foreground: 220 20% 10%;
     --sidebar-border: 220 15% 88%;
     --sidebar-ring: 250 85% 60%;
-    --stat-blue: 215 90% 58%;
-    --stat-purple: 270 70% 60%;
-    --stat-green: 160 60% 45%;
-    --stat-amber: 35 95% 55%;
+    --stat-blue: 215 90% 45%;
+    --stat-purple: 270 70% 45%;
+    --stat-green: 160 60% 30%;
+    --stat-amber: 35 95% 32%;
+    --stat-orange: 25 85% 38%;
     --glow-primary: 250 85% 65%;
     --glow-accent: 190 80% 50%;
     --glow-purple: 270 80% 65%;
+    --brand-gradient: linear-gradient(135deg,#3b82f6 0%,#06b6d4 50%,#a855f7 100%);
+    --glass-bg: hsl(var(--card) / .82);
+    --glass-border: hsl(var(--border) / .65);
+    --glass-shadow: 0 18px 40px -14px hsl(var(--foreground) / .18);
+    --surface-raised: hsl(var(--secondary));
+    --text-muted: hsl(var(--muted-foreground));
+    --overlay: 230 25% 7%;
+    --brand-foreground: 230 25% 6%;
+    --exam-paper: 0 0% 100%;
+    --exam-ink: 220 15% 12%;
     --font-heading: 'Space Grotesk', system-ui, sans-serif;
     --font-body: 'Inter', system-ui, sans-serif;
   }
@@ -51,22 +63,23 @@
     --popover: 230 22% 11%;
     --popover-foreground: 220 20% 92%;
     --primary: 250 85% 65%;
-    --primary-foreground: 0 0% 100%;
+    --primary-foreground: 0 0% 0%;
     --secondary: 230 20% 16%;
     --secondary-foreground: 220 20% 92%;
     --muted: 230 20% 14%;
     --muted-foreground: 220 10% 55%;
     --accent: 190 80% 50%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 70% 50%;
-    --destructive-foreground: 0 0% 100%;
+    --accent-foreground: 230 25% 7%;
+    --accent-ink: 190 80% 70%;
+    --destructive: 0 70% 65%;
+    --destructive-foreground: 230 25% 7%;
     --border: 230 18% 18%;
     --input: 230 18% 18%;
     --ring: 250 85% 65%;
     --sidebar-background: 230 25% 7%;
     --sidebar-foreground: 220 20% 88%;
     --sidebar-primary: 250 85% 65%;
-    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-primary-foreground: 0 0% 0%;
     --sidebar-accent: 230 20% 14%;
     --sidebar-accent-foreground: 220 20% 88%;
     --sidebar-border: 230 18% 18%;
@@ -74,6 +87,18 @@
     --glow-primary: 250 85% 65%;
     --glow-accent: 190 80% 55%;
     --glow-purple: 270 80% 65%;
+    --glass-bg: hsl(var(--card) / .82);
+    --glass-border: hsl(var(--border) / .72);
+    --glass-shadow: 0 18px 40px -14px hsl(230 35% 2% / .62);
+    --surface-raised: hsl(var(--secondary));
+    --text-muted: hsl(var(--muted-foreground));
+    --overlay: 230 25% 7%;
+    --stat-blue: 215 90% 70%;
+    --stat-purple: 270 70% 70%;
+    --stat-green: 160 60% 65%;
+    --stat-amber: 35 95% 70%;
+    --stat-orange: 25 85% 65%;
+    --brand-foreground: 230 25% 7%;
   }
 }
 
@@ -103,23 +128,7 @@
 
 /* Scoped landing palette keeps the scroll story and adjacent sections continuous. */
 .landing-graphite {
-  --background: 224 45% 95%;
-  --foreground: 225 35% 10%;
-  --card: 0 0% 100%;
-  --card-foreground: 225 35% 10%;
-  --secondary: 222 35% 91%;
-  --secondary-foreground: 225 35% 10%;
-  --muted: 222 30% 90%;
-  --muted-foreground: 222 14% 38%;
-  --border: 222 25% 84%;
-  --primary: 222 90% 52%;
-  --primary-foreground: 0 0% 100%;
-  --accent: 190 85% 38%;
-  --destructive: 0 75% 52%;
-  --ring: 222 90% 52%;
-  --shadow-story: 0 24px 60px -20px hsl(222 45% 25% / 0.28);
-  --glow-violet: 262 85% 58%;
-  --glow-emerald: 160 75% 40%;
+  --shadow-story: var(--glass-shadow);
   background-color: hsl(var(--background));
 }
 /* Layered aurora + fine grid so the dark page has depth instead of flat grey. */
@@ -131,8 +140,8 @@
   pointer-events: none;
   background:
     radial-gradient(60% 45% at 15% 0%, hsl(var(--primary) / 0.28), transparent 70%),
-    radial-gradient(45% 40% at 90% 15%, hsl(var(--glow-violet) / 0.24), transparent 70%),
-    radial-gradient(50% 40% at 70% 95%, hsl(var(--glow-emerald) / 0.22), transparent 70%),
+    radial-gradient(45% 40% at 90% 15%, hsl(var(--glow-purple) / 0.24), transparent 70%),
+    radial-gradient(50% 40% at 70% 95%, hsl(var(--stat-green) / 0.22), transparent 70%),
     radial-gradient(40% 35% at 5% 75%, hsl(var(--accent) / 0.2), transparent 70%);
   animation: landing-aurora 18s ease-in-out infinite alternate;
 }
@@ -156,7 +165,7 @@
   .landing-graphite::before { animation: none; }
 }
 .landing-graphite h1 {
-  background: linear-gradient(120deg, hsl(var(--foreground)) 30%, hsl(var(--primary)) 65%, hsl(var(--glow-violet)) 100%);
+  background: var(--brand-gradient);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -190,7 +199,7 @@
   perspective: 1000px;
 }
 .workbook-card[data-tone="1"] { --workbook-accent: color-mix(in srgb, hsl(var(--primary)) 68%, hsl(var(--accent))); }
-.workbook-card[data-tone="2"] { --workbook-accent: color-mix(in srgb, hsl(var(--primary)) 72%, hsl(var(--glow-violet))); }
+.workbook-card[data-tone="2"] { --workbook-accent: color-mix(in srgb, hsl(var(--primary)) 72%, hsl(var(--glow-purple))); }
 .workbook-card:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 4px; border-radius: 1rem; }
 .workbook-book {
   position: relative;
@@ -324,9 +333,6 @@
 
 /* Compositor-driven paper theatre: native scroll, no canvas or remote assets. */
 .paper-story {
-  --accent: 189 94% 43%;
-  --stat-green: 160 84% 39%;
-  --destructive: 0 84% 60%;
   --paper: 210 17% 96%;
   --paper-ink: 225 15% 12%;
   --metal: 220 7% 64%;
@@ -430,7 +436,7 @@
     text-shadow: 0 0 20px hsl(var(--glow-primary) / 0.5);
   }
   .glass {
-    @apply bg-card/80 backdrop-blur-xl border border-border/50;
+    @apply bg-glass backdrop-blur-xl border border-glass shadow-glass;
   }
   .glass-hover {
     @apply hover:bg-card/90 hover:border-primary/30 hover:glow-primary transition-all duration-300;
@@ -481,7 +487,6 @@
 }
 
 /* Crisp white exam paper for the landing story */
-:root { --exam-paper: 0 0% 100%; --exam-ink: 220 15% 12%; }
 .exam-sheet {
   background-color: hsl(var(--exam-paper));
   color: hsl(var(--exam-ink));

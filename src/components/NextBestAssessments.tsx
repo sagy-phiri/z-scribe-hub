@@ -21,9 +21,9 @@ type Rec = {
 };
 
 const diffTone: Record<string, string> = {
-  easy: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-  medium: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  hard: "bg-rose-500/10 text-rose-700 dark:text-rose-400",
+  easy: "bg-stat-green/10 text-stat-green",
+  medium: "bg-stat-amber/10 text-stat-amber",
+  hard: "bg-destructive/10 text-destructive",
 };
 
 export default function NextBestAssessments() {
@@ -49,7 +49,7 @@ export default function NextBestAssessments() {
     <Card className="p-5 rounded-2xl bg-card/70 backdrop-blur-md border-border/50 shadow-sm">
       <div className="flex items-center gap-2 mb-4">
         <div className="bg-accent/10 rounded-lg p-2">
-          <Target className="h-4 w-4 text-accent" />
+          <Target className="h-4 w-4 text-accent-ink" />
         </div>
         <h3 className="font-heading font-semibold text-foreground">Next Best For You</h3>
       </div>

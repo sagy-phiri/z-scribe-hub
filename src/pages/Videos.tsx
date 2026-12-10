@@ -192,7 +192,7 @@ const Videos = () => {
                       key={v.id}
                       className="snap-start shrink-0 w-64 rounded-2xl border border-border bg-card overflow-hidden hover:border-primary transition"
                     >
-                      <div className="relative aspect-video bg-black">
+                      <div className="relative aspect-video bg-overlay">
                         {isPlaying && vid ? (
                           <>
                             <iframe
@@ -206,7 +206,7 @@ const Videos = () => {
                               type="button"
                               onClick={() => setPlayingId(null)}
                               aria-label="Close player"
-                              className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
+                              className="absolute right-1.5 top-1.5 rounded-full bg-overlay/60 p-1 text-primary-foreground hover:bg-overlay/80"
                             >
                               <X className="h-3.5 w-3.5" />
                             </button>
@@ -225,7 +225,7 @@ const Videos = () => {
                               loading="lazy"
                               className="h-full w-full object-cover"
                             />
-                            <div className="absolute inset-0 flex items-center justify-center bg-black/30 transition group-hover:bg-black/50">
+                            <div className="absolute inset-0 flex items-center justify-center bg-overlay/30 transition group-hover:bg-overlay/50">
                               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary shadow-lg transition-transform group-hover:scale-110">
                                 <Play className="ml-0.5 h-5 w-5 text-primary-foreground" />
                               </div>

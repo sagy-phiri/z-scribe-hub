@@ -17,9 +17,9 @@ type Row = {
 };
 
 const masteryTone = (m: number) => {
-  if (m >= 0.75) return { label: "Strong", color: "text-emerald-600", bar: "bg-emerald-500" };
-  if (m >= 0.5) return { label: "Building", color: "text-amber-600", bar: "bg-amber-500" };
-  return { label: "Weak", color: "text-rose-600", bar: "bg-rose-500" };
+  if (m >= 0.75) return { label: "Strong", color: "text-stat-green", bar: "bg-stat-green" };
+  if (m >= 0.5) return { label: "Building", color: "text-stat-amber", bar: "bg-stat-amber" };
+  return { label: "Weak", color: "text-destructive", bar: "bg-destructive" };
 };
 
 export default function StudentMastery() {

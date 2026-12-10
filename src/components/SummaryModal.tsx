@@ -140,7 +140,7 @@ const SectionCard = ({ section, index }: { section: ParsedSection; index: number
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.08, duration: 0.35, ease: "easeOut" }}
-      className={`rounded-2xl border ${meta.border} ${meta.bg} p-4 space-y-3 ${isExamTip ? "ring-1 ring-amber-500/20" : ""}`}
+      className={`rounded-2xl border ${meta.border} ${meta.bg} p-4 space-y-3 ${isExamTip ? "ring-1 ring-stat-amber/20" : ""}`}
     >
       {/* Section Header */}
       <div className="flex items-center gap-2.5">

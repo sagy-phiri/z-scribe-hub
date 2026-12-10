@@ -40,7 +40,7 @@ const QuestionFigure = ({ table, id, text, existingUrl }: Props) => {
 
   return (
     <figure className="rounded-2xl border border-border/40 bg-card/60 p-2">
-      <div className="relative flex min-h-[180px] items-center justify-center overflow-hidden rounded-xl bg-white">
+      <div className="relative flex min-h-[180px] items-center justify-center overflow-hidden rounded-xl bg-card">
         {url ? (
           <img src={url} alt="Figure for this question" className="w-full max-h-[55vh] object-contain" loading="lazy" />
         ) : state === "failed" ? (

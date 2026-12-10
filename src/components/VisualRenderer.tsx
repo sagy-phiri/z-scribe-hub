@@ -14,7 +14,7 @@ const VisualRenderer = ({
 
   if (looksLikeRealSvg) {
     return (
-      <div className="rounded-2xl border border-border/30 bg-white p-2 sm:p-3 overflow-auto max-h-[60vh]">
+      <div className="rounded-2xl border border-border/30 bg-card p-2 sm:p-3 overflow-auto max-h-[60vh]">
         <div className="w-full" dangerouslySetInnerHTML={{ __html: cleanSvg }} />
       </div>
     );
@@ -25,7 +25,7 @@ const VisualRenderer = ({
       <img
         src={imageUrl}
         alt={alt}
-        className="rounded-2xl border border-border/30 bg-white w-full object-contain max-h-[60vh]"
+        className="rounded-2xl border border-border/30 bg-card w-full object-contain max-h-[60vh]"
         loading="lazy"
       />
     );

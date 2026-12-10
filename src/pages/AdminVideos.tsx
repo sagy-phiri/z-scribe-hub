@@ -412,7 +412,7 @@ const AdminVideos = () => {
               </Button>
             </div>
 
-            <div className="aspect-video overflow-hidden rounded-2xl border bg-black">
+            <div className="aspect-video overflow-hidden rounded-2xl border bg-overlay">
               <iframe
                 key={playingVideo.youtube_id}
                 src={youtubeEmbedUrl(playingVideo.youtube_id)}
@@ -680,7 +680,7 @@ const AdminVideos = () => {
                 <button
                   type="button"
                   onClick={() => setPlayingVideo(v)}
-                  className="relative h-32 w-full overflow-hidden rounded-xl bg-black text-left md:h-20 md:w-36 shrink-0 group"
+                  className="relative h-32 w-full overflow-hidden rounded-xl bg-overlay text-left md:h-20 md:w-36 shrink-0 group"
                 >
                   <img
                     src={`https://img.youtube.com/vi/${v.youtube_id}/hqdefault.jpg`}
@@ -688,8 +688,8 @@ const AdminVideos = () => {
                     className="h-full w-full object-cover opacity-90 transition group-hover:scale-105 group-hover:opacity-75"
                   />
 
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                    <div className="rounded-full bg-white/90 p-2 text-black shadow-lg">
+                  <div className="absolute inset-0 flex items-center justify-center bg-overlay/20">
+                    <div className="rounded-full bg-card/90 p-2 text-card-foreground shadow-lg">
                       <PlayCircle className="h-7 w-7" />
                     </div>
                   </div>

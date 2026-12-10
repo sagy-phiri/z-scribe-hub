@@ -33,14 +33,14 @@ import {
 } from "lucide-react";
 
 const subjectIconMap: Record<string, { icon: any; tint: string; bg: string }> = {
-  biology: { icon: Leaf, tint: "text-emerald-600", bg: "bg-emerald-50" },
-  mathematics: { icon: Calculator, tint: "text-blue-600", bg: "bg-blue-50" },
-  english: { icon: FileText, tint: "text-orange-600", bg: "bg-orange-50" },
-  physics: { icon: Atom, tint: "text-violet-600", bg: "bg-violet-50" },
-  chemistry: { icon: FlaskConical, tint: "text-cyan-600", bg: "bg-cyan-50" },
-  geography: { icon: Globe, tint: "text-teal-600", bg: "bg-teal-50" },
+  biology: { icon: Leaf, tint: "text-stat-green", bg: "bg-stat-green/10" },
+  mathematics: { icon: Calculator, tint: "text-primary", bg: "bg-primary/10" },
+  english: { icon: FileText, tint: "text-stat-amber", bg: "bg-stat-amber/10" },
+  physics: { icon: Atom, tint: "text-stat-purple", bg: "bg-stat-purple/10" },
+  chemistry: { icon: FlaskConical, tint: "text-accent-ink", bg: "bg-accent/10" },
+  geography: { icon: Globe, tint: "text-stat-blue", bg: "bg-stat-blue/10" },
 };
-const fallbackSubjectIcon = { icon: BookOpen, tint: "text-blue-600", bg: "bg-blue-50" };
+const fallbackSubjectIcon = { icon: BookOpen, tint: "text-primary", bg: "bg-primary/10" };
 
 type Quote = { quote: string; author: string };
 
@@ -218,7 +218,7 @@ const Index = () => {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-blue-50 via-white to-white">
+      <div className="min-h-screen flex items-center justify-center bg-background">
         <ZScribeLogo size={56} />
       </div>
     );
@@ -226,20 +226,20 @@ const Index = () => {
   if (!user) return null;
 
   const quickActions = [
-    { label: "Mission", icon: Crosshair, grad: "from-blue-500 to-cyan-400", onClick: () => mission && navigate(`/subjects`) },
-    { label: "Practice", icon: Target, grad: "from-violet-500 to-fuchsia-400", onClick: () => navigate("/subjects") },
-    { label: "Scanner", icon: Camera, grad: "from-cyan-500 to-emerald-400", onClick: () => navigate("/scanner") },
-    { label: "Leaderboard", icon: Trophy, grad: "from-amber-500 to-orange-400", onClick: () => navigate("/leaderboards") },
+    { label: "Mission", icon: Crosshair, onClick: () => mission && navigate(`/subjects`) },
+    { label: "Practice", icon: Target, onClick: () => navigate("/subjects") },
+    { label: "Scanner", icon: Camera, onClick: () => navigate("/scanner") },
+    { label: "Leaderboard", icon: Trophy, onClick: () => navigate("/leaderboards") },
   ];
 
   return (
-    <div className="min-h-screen pb-28 text-slate-900 bg-gradient-to-b from-blue-50/70 via-white to-white">
+    <div className="min-h-screen pb-28 bg-background text-foreground">
       <Seo title="Your LGCSE Study Dashboard | Z-Scribe" description="See today's study mission, streaks and next steps across your LGCSE subjects on Z-Scribe." path="/dashboard" />
       {/* Decorative ambient orbs */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
-        <div className="absolute -top-24 -left-16 h-72 w-72 rounded-full bg-blue-300/20 blur-3xl" />
-        <div className="absolute top-40 -right-20 h-80 w-80 rounded-full bg-purple-300/20 blur-3xl" />
-        <div className="absolute top-[55%] left-1/3 h-60 w-60 rounded-full bg-cyan-200/30 blur-3xl" />
+        <div className="absolute -top-24 -left-16 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute top-40 -right-20 h-80 w-80 rounded-full bg-stat-purple/10 blur-3xl" />
+        <div className="absolute top-[55%] left-1/3 h-60 w-60 rounded-full bg-accent/10 blur-3xl" />
       </div>
 
       <div className="w-full max-w-xl md:max-w-3xl lg:max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 md:pt-8 space-y-5 md:space-y-6">
@@ -248,29 +248,29 @@ const Index = () => {
           <div className="flex items-center gap-2.5">
             <ZScribeLogo size={40} />
             <div className="leading-tight">
-              <p className="text-[15px] font-heading font-bold text-slate-900">Z-Scribe Study Hub</p>
-              <p className="text-[11px] text-emerald-600 flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <p className="text-[15px] font-heading font-bold text-foreground">Z-Scribe Study Hub</p>
+              <p className="text-[11px] text-stat-green flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-stat-green animate-pulse" />
                 Studying online
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <button
-              className="relative h-10 w-10 rounded-2xl bg-white border border-slate-200/70 shadow-sm flex items-center justify-center hover:shadow-md transition-shadow"
+              className="relative h-10 w-10 rounded-2xl bg-glass border border-glass shadow-glass flex items-center justify-center hover:shadow-md transition-shadow"
               aria-label="Notifications"
             >
-              <Bell className="h-[18px] w-[18px] text-slate-700" strokeWidth={1.75} />
+              <Bell className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
             </button>
             <button
               onClick={() => navigate("/settings")}
-              className="h-10 w-10 rounded-2xl overflow-hidden border-2 border-white shadow-md ring-1 ring-blue-200/60 bg-gradient-to-br from-blue-500 via-cyan-400 to-purple-500 flex items-center justify-center"
+              className="h-10 w-10 rounded-2xl overflow-hidden border-2 border-glass shadow-glass ring-1 ring-primary/30 bg-primary flex items-center justify-center"
               aria-label="Profile"
             >
               {profile?.avatar_url ? (
                 <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" />
               ) : (
-                <span className="text-sm font-bold text-white">{firstName[0]}</span>
+                <span className="text-sm font-bold text-primary-foreground">{firstName[0]}</span>
               )}
             </button>
           </div>
@@ -278,10 +278,10 @@ const Index = () => {
 
         {/* Greeting */}
         <section className="pt-1">
-          <h1 className="text-[26px] sm:text-3xl md:text-4xl leading-tight font-heading font-bold text-slate-900">
-            Hey, {firstName} <span className="inline-block animate-float">👋</span>
+          <h1 className="text-[26px] sm:text-3xl md:text-4xl leading-tight font-heading font-bold text-foreground">
+            Hey, <span className="bg-brand-gradient bg-clip-text text-transparent">{firstName}</span> <span className="inline-block animate-float">👋</span>
           </h1>
-          <p className="text-[13px] text-slate-500 mt-1">Your personal academic command center.</p>
+          <p className="text-[13px] text-muted-foreground mt-1">Your personal academic command center.</p>
         </section>
 
         {/* Quote */}
@@ -289,18 +289,18 @@ const Index = () => {
           <motion.section
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="relative rounded-3xl bg-white/80 backdrop-blur-xl border border-white shadow-[0_12px_30px_-14px_rgba(30,41,99,0.2)] p-4 overflow-hidden"
+            className="relative rounded-3xl bg-glass backdrop-blur-xl border border-glass shadow-glass p-4 overflow-hidden"
           >
-            <div className="absolute -top-6 -right-6 h-24 w-24 rounded-full bg-gradient-to-br from-blue-200/50 to-purple-200/40 blur-2xl" />
+            <div className="absolute -top-6 -right-6 h-24 w-24 rounded-full bg-primary/10 blur-2xl" />
             <div className="flex gap-3">
-              <span className="h-9 w-9 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-blue-500/20">
+              <span className="h-9 w-9 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-md shadow-primary/20">
                 <QuoteIcon className="h-4 w-4" strokeWidth={2} />
               </span>
               <div className="min-w-0">
-                <p className="text-[13.5px] leading-snug text-slate-800 font-medium italic">
+                <p className="text-[13.5px] leading-snug text-foreground font-medium italic">
                   "{quote.quote}"
                 </p>
-                <p className="text-[11px] text-slate-500 mt-1.5 font-semibold tracking-wide">
+                <p className="text-[11px] text-muted-foreground mt-1.5 font-semibold tracking-wide">
                   — {quote.author}
                 </p>
               </div>
@@ -314,14 +314,14 @@ const Index = () => {
             <button
               key={a.label}
               onClick={a.onClick}
-              className="group rounded-2xl bg-white border border-slate-100 shadow-sm hover:shadow-md transition-all p-2.5 flex flex-col items-center gap-1.5"
+              className="group rounded-2xl bg-glass backdrop-blur-xl border border-glass shadow-glass hover:shadow-md transition-all p-2.5 flex flex-col items-center gap-1.5"
             >
               <span
-                className={`h-10 w-10 rounded-xl bg-gradient-to-br ${a.grad} text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform`}
+                className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center group-hover:scale-105 transition-transform"
               >
                 <a.icon className="h-[18px] w-[18px]" strokeWidth={2} />
               </span>
-              <span className="text-[10.5px] font-semibold text-slate-700">{a.label}</span>
+              <span className="text-[10.5px] font-semibold text-muted-foreground">{a.label}</span>
             </button>
           ))}
         </section>
@@ -330,34 +330,30 @@ const Index = () => {
         <motion.section
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative rounded-3xl overflow-hidden text-white shadow-[0_24px_50px_-18px_rgba(59,130,246,0.45)]"
-          style={{
-            background:
-              "linear-gradient(135deg, #1e3a8a 0%, #2563eb 35%, #06b6d4 75%, #a855f7 100%)",
-          }}
+          className="relative rounded-3xl overflow-hidden bg-brand-gradient text-brand-foreground shadow-glass"
         >
           <div className="absolute inset-0 opacity-30 pointer-events-none">
-            <div className="absolute -top-10 -right-10 h-44 w-44 rounded-full bg-white/20 blur-3xl" />
-            <div className="absolute bottom-0 left-0 h-32 w-32 rounded-full bg-cyan-300/30 blur-2xl" />
+            <div className="absolute -top-10 -right-10 h-44 w-44 rounded-full bg-primary-foreground/20 blur-3xl" />
+            <div className="absolute bottom-0 left-0 h-32 w-32 rounded-full bg-accent/20 blur-2xl" />
           </div>
           <div className="relative flex items-center justify-between px-5 pt-5">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4" strokeWidth={2} />
               <span className="text-[12px] font-semibold tracking-wide uppercase">Today's Mission</span>
             </div>
-            <span className="text-[10px] font-semibold bg-white/15 backdrop-blur px-2.5 py-1 rounded-full">
+            <span className="text-[10px] font-semibold bg-primary-foreground/15 backdrop-blur px-2.5 py-1 rounded-full">
               Form 5 · LGCSE
             </span>
           </div>
           <div className="relative px-5 pt-4 pb-5 flex items-center gap-4">
             <div className="relative h-24 w-24 shrink-0">
               <svg viewBox="0 0 80 80" className="h-24 w-24 -rotate-90">
-                <circle cx="40" cy="40" r="34" stroke="rgba(255,255,255,0.18)" strokeWidth="7" fill="none" />
+                <circle cx="40" cy="40" r="34" stroke="hsl(var(--primary-foreground) / .18)" strokeWidth="7" fill="none" />
                 <circle
                   cx="40"
                   cy="40"
                   r="34"
-                  stroke="white"
+                  stroke="hsl(var(--primary-foreground))"
                   strokeWidth="7"
                   strokeLinecap="round"
                   fill="none"
@@ -385,7 +381,7 @@ const Index = () => {
           </div>
           <button
             onClick={() => navigate("/subjects")}
-            className="relative w-[calc(100%-2.5rem)] mx-5 mb-5 py-3 rounded-2xl bg-white text-slate-900 font-bold text-[14px] flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transition-shadow"
+            className="relative w-[calc(100%-2.5rem)] mx-5 mb-5 py-3 rounded-2xl bg-primary-foreground text-brand-foreground font-bold text-[14px] flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transition-shadow"
           >
             <Play className="h-4 w-4 fill-current" strokeWidth={0} />
             Resume Mission
@@ -394,74 +390,74 @@ const Index = () => {
 
         {/* Mistake + Streak */}
         <section className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
-          <div className="rounded-3xl bg-white border border-slate-100 p-4 shadow-sm">
+          <div className="rounded-3xl bg-glass backdrop-blur-xl border border-glass p-4 shadow-glass">
             <div className="flex items-center gap-1.5 mb-2">
-              <span className="h-7 w-7 rounded-xl bg-red-50 flex items-center justify-center">
-                <XCircle className="h-4 w-4 text-red-500" strokeWidth={2} />
+              <span className="h-7 w-7 rounded-xl bg-destructive/10 flex items-center justify-center">
+                <XCircle className="h-4 w-4 text-destructive" strokeWidth={2} />
               </span>
-              <span className="text-[12px] font-bold text-slate-900">Recent mistake</span>
+              <span className="text-[12px] font-bold text-foreground">Recent mistake</span>
             </div>
             {recentMistake ? (
               <>
-                <p className="text-[11px] font-semibold text-slate-700 leading-snug">
+                <p className="text-[11px] font-semibold text-foreground leading-snug">
                   {recentMistake.subject} · {recentMistake.topic}
                 </p>
-                <p className="text-[11px] text-red-600 font-bold mt-1">
+                <p className="text-[11px] text-destructive font-bold mt-1">
                   Lost {recentMistake.marks} mark{recentMistake.marks > 1 ? "s" : ""}
                 </p>
-                <p className="text-[10.5px] text-slate-500 leading-snug mt-1">
+                <p className="text-[10.5px] text-muted-foreground leading-snug mt-1">
                   {recentMistake.keyword
                     ? `Missed keyword "${recentMistake.keyword}".`
                     : "Review the feedback to recover marks."}
                 </p>
               </>
             ) : (
-              <p className="text-[11px] text-slate-500 leading-snug">
+              <p className="text-[11px] text-muted-foreground leading-snug">
                 No mistakes yet — practise a question to get personalised feedback.
               </p>
             )}
             <button
               onClick={() => navigate("/subjects")}
-              className="mt-2.5 text-[11px] font-bold text-red-600 inline-flex items-center gap-1"
+              className="mt-2.5 text-[11px] font-bold text-destructive inline-flex items-center gap-1"
             >
               Practice again <ChevronRight className="h-3 w-3" />
             </button>
           </div>
 
-          <div className="rounded-3xl bg-white border border-slate-100 p-4 shadow-sm">
+          <div className="rounded-3xl bg-glass backdrop-blur-xl border border-glass p-4 shadow-glass">
             <div className="flex items-center gap-1.5 mb-2">
-              <span className="h-7 w-7 rounded-xl bg-emerald-50 flex items-center justify-center">
-                <ShieldCheck className="h-4 w-4 text-emerald-600" strokeWidth={2} />
+              <span className="h-7 w-7 rounded-xl bg-stat-green/10 flex items-center justify-center">
+                <ShieldCheck className="h-4 w-4 text-stat-green" strokeWidth={2} />
               </span>
-              <span className="text-[12px] font-bold text-slate-900">Win streak</span>
+              <span className="text-[12px] font-bold text-foreground">Win streak</span>
             </div>
-            <p className="text-[11px] text-slate-700 font-semibold leading-snug">
+            <p className="text-[11px] text-foreground font-semibold leading-snug">
               {stats.streak > 0 ? `${stats.streak}-day streak — keep it alive!` : "Start your streak today"}
             </p>
-            <p className="text-[10.5px] text-slate-500 leading-snug mt-1">
-              <span className="text-slate-900 font-bold">{stats.correct}</span> correct answers so far.
+            <p className="text-[10.5px] text-muted-foreground leading-snug mt-1">
+              <span className="text-foreground font-bold">{stats.correct}</span> correct answers so far.
             </p>
-            <p className="mt-2.5 text-[11px] font-bold text-emerald-600">Keep it going 🎉</p>
+            <p className="mt-2.5 text-[11px] font-bold text-stat-green">Keep it going 🎉</p>
           </div>
         </section>
 
         {/* Stats */}
         <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 md:gap-4">
           {[
-            { icon: Flame, value: stats.streak, label: "Day streak", tint: "text-orange-500", bg: "bg-orange-50" },
-            { icon: CheckCircle2, value: stats.correct, label: "Corrected", tint: "text-blue-600", bg: "bg-blue-50" },
-            { icon: Trophy, value: stats.topicsMastered, label: "Mastered", tint: "text-amber-600", bg: "bg-amber-50" },
-            { icon: Star, value: stats.xp.toLocaleString(), label: "Total XP", tint: "text-violet-600", bg: "bg-violet-50" },
+            { icon: Flame, value: stats.streak, label: "Day streak", tint: "text-stat-orange", bg: "bg-stat-orange/10" },
+            { icon: CheckCircle2, value: stats.correct, label: "Corrected", tint: "text-primary", bg: "bg-primary/10" },
+            { icon: Trophy, value: stats.topicsMastered, label: "Mastered", tint: "text-stat-amber", bg: "bg-stat-amber/10" },
+            { icon: Star, value: stats.xp.toLocaleString(), label: "Total XP", tint: "text-stat-purple", bg: "bg-stat-purple/10" },
           ].map((s) => (
             <div
               key={s.label}
-              className="rounded-2xl bg-white border border-slate-100 p-3 text-center shadow-sm"
+              className="rounded-2xl bg-glass backdrop-blur-xl border border-glass p-3 text-center shadow-glass"
             >
               <span className={`mx-auto mb-1.5 h-8 w-8 rounded-xl ${s.bg} flex items-center justify-center`}>
                 <s.icon className={`h-[18px] w-[18px] ${s.tint}`} strokeWidth={2} />
               </span>
-              <p className="text-[17px] font-heading font-bold text-slate-900 leading-none">{s.value}</p>
-              <p className="text-[9.5px] text-slate-500 mt-1 leading-tight">{s.label}</p>
+              <p className="text-[17px] font-heading font-bold text-foreground leading-none">{s.value}</p>
+              <p className="text-[9.5px] text-muted-foreground mt-1 leading-tight">{s.label}</p>
             </div>
           ))}
         </section>
@@ -469,17 +465,17 @@ const Index = () => {
         {/* Continue learning */}
         <section>
           <div className="flex items-center justify-between mb-2.5">
-            <h2 className="text-[15px] font-heading font-bold text-slate-900">Continue learning</h2>
+            <h2 className="text-[15px] font-heading font-bold text-foreground">Continue learning</h2>
             <button
               onClick={() => navigate("/subjects")}
-              className="text-[11px] font-bold text-blue-600"
+              className="text-[11px] font-bold text-primary"
             >
               See all
             </button>
           </div>
-          <div className="rounded-3xl bg-white border border-slate-100 divide-y divide-slate-100 overflow-hidden shadow-sm">
+          <div className="rounded-3xl bg-glass backdrop-blur-xl border border-glass divide-y divide-border overflow-hidden shadow-glass">
             {profile && profile.selected_subjects.length === 0 && progressBySubject.length === 0 && (
-              <div className="p-4 text-center text-[12px] text-slate-500">
+              <div className="p-4 text-center text-[12px] text-muted-foreground">
                 Pick subjects in Settings to start learning.
               </div>
             )}
@@ -490,7 +486,7 @@ const Index = () => {
                 <button
                   key={s.key}
                   onClick={() => navigate("/subjects")}
-                  className="w-full flex items-center gap-3 p-3.5 hover:bg-slate-50 transition-colors text-left"
+                  className="w-full flex items-center gap-3 p-3.5 hover:bg-muted transition-colors text-left"
                 >
                   <div
                     className={`h-11 w-11 rounded-2xl ${meta.bg} flex items-center justify-center shrink-0`}
@@ -499,18 +495,18 @@ const Index = () => {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline justify-between gap-2">
-                      <p className="font-bold text-slate-900 text-[13.5px] truncate">{s.name}</p>
-                      <span className="text-[11px] font-bold text-slate-900 tabular-nums">{s.pct}%</span>
+                      <p className="font-bold text-foreground text-[13.5px] truncate">{s.name}</p>
+                      <span className="text-[11px] font-bold text-foreground tabular-nums">{s.pct}%</span>
                     </div>
-                    <div className="mt-1.5 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div className="mt-1.5 h-1.5 rounded-full bg-muted overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-blue-500 via-cyan-400 to-purple-500 transition-all"
+                        className="h-full rounded-full bg-primary transition-all"
                         style={{ width: `${s.pct}%` }}
                       />
                     </div>
-                    <p className="text-[10.5px] text-slate-500 mt-1.5 truncate">{s.topic}</p>
+                    <p className="text-[10.5px] text-muted-foreground mt-1.5 truncate">{s.topic}</p>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
+                  <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
                 </button>
               );
             })}

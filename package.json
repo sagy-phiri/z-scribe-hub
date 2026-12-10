@@ -1,5 +1,5 @@
 {
-  "name": "vite_react_shadcn_ts",
+  "name": "z-scribe-study-hub",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -8,6 +8,7 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
+    "lint:colors": "node scripts/lint-colors.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

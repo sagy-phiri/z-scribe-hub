@@ -239,9 +239,9 @@ const AdminAI = () => {
         </header>
 
         {/* Active provider banner */}
-        <div className="rounded-2xl border border-amber-300/60 bg-amber-50/60 px-4 py-3.5 dark:border-amber-500/30 dark:bg-amber-500/10">
+        <div className="rounded-2xl border border-stat-amber/40 bg-stat-amber/10 px-4 py-3.5">
           <p className="flex items-center gap-2 text-sm font-semibold">
-            <Zap className="h-4 w-4 text-amber-600 dark:text-amber-400" strokeWidth={1.75} />
+            <Zap className="h-4 w-4 text-stat-amber" strokeWidth={1.75} />
             Ollama route: My own server
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -318,7 +318,7 @@ const AdminAI = () => {
               {checking ? (
                 <span className="text-muted-foreground">Checking…</span>
               ) : connected ? (
-                <Badge className="gap-1 bg-emerald-600 text-white hover:bg-emerald-600">
+                <Badge className="gap-1 bg-stat-green text-primary-foreground hover:bg-stat-green">
                   <CheckCircle2 className="h-3 w-3" strokeWidth={1.75} />
                   Connected
                 </Badge>
@@ -412,7 +412,7 @@ const AdminAI = () => {
                       <Badge
                         className={
                           test.httpStatus >= 200 && test.httpStatus < 300
-                            ? "bg-emerald-600 text-white hover:bg-emerald-600 text-[11px]"
+                            ? "bg-stat-green text-primary-foreground hover:bg-stat-green text-[11px]"
                             : "text-[11px]"
                         }
                         variant={test.httpStatus >= 200 && test.httpStatus < 300 ? "default" : "destructive"}

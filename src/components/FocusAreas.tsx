@@ -72,7 +72,7 @@ const FocusAreas = () => {
       label: "Strong",
       borderColor: "border-l-accent",
       bgClass: "bg-accent/5",
-      textColor: "text-accent",
+      textColor: "text-accent-ink",
       badgeBg: "bg-accent/10",
       Icon: TrendingUp,
     },

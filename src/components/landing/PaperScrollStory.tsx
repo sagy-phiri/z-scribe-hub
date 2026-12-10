@@ -66,13 +66,13 @@ function Page({ page }: { page: number }) {
       <p className="absolute left-[316px] top-[42px] text-[8px]">International Education</p>
       <p className="absolute left-[57px] top-[82px] text-[18px] font-bold">Cambridge IGCSE<sup className="text-[8px]">™</sup></p>
       <div className="absolute left-[57px] right-[57px] top-[118px] text-[8px]">
-        <div className="flex items-center gap-3"><span className="w-[60px]">CANDIDATE<br />NAME</span><span className="h-[34px] flex-1 border border-black/70" /></div>
+        <div className="flex items-center gap-3"><span className="w-[60px]">CANDIDATE<br />NAME</span><span className="h-[34px] flex-1 border border-[hsl(var(--exam-ink)/.7)]" /></div>
         <div className="mt-2 flex items-center justify-between gap-5">
-          <div className="flex items-center gap-3"><span className="w-[60px]">CENTRE<br />NUMBER</span><span className="flex h-[34px] w-[123px] border border-black/70">{[0, 1, 2, 3].map(i => <span key={i} className="border-r border-black/60 last:border-r-0 flex-1" />)}</span></div>
-          <div className="flex items-center gap-3"><span className="w-[60px]">CANDIDATE<br />NUMBER</span><span className="flex h-[34px] w-[99px] border border-black/70">{[0, 1, 2, 3].map(i => <span key={i} className="border-r border-black/60 last:border-r-0 flex-1" />)}</span></div>
+          <div className="flex items-center gap-3"><span className="w-[60px]">CENTRE<br />NUMBER</span><span className="flex h-[34px] w-[123px] border border-[hsl(var(--exam-ink)/.7)]">{[0, 1, 2, 3].map(i => <span key={i} className="border-r border-[hsl(var(--exam-ink)/.6)] last:border-r-0 flex-1" />)}</span></div>
+          <div className="flex items-center gap-3"><span className="w-[60px]">CANDIDATE<br />NUMBER</span><span className="flex h-[34px] w-[99px] border border-[hsl(var(--exam-ink)/.7)]">{[0, 1, 2, 3].map(i => <span key={i} className="border-r border-[hsl(var(--exam-ink)/.6)] last:border-r-0 flex-1" />)}</span></div>
         </div>
       </div>
-      <div className="absolute left-[57px] right-[57px] top-[228px] border-t border-black/60 pt-1">
+      <div className="absolute left-[57px] right-[57px] top-[228px] border-t border-[hsl(var(--exam-ink)/.6)] pt-1">
         <div className="flex justify-between text-[10px] font-bold"><span>MATHEMATICS</span><span>0580/42</span></div>
         <div className="mt-1 flex justify-between text-[9px]"><span>Paper 4 (Extended)</span><span>Oct/Nov 2025</span></div>
         <p className="mt-1 text-right text-[9px] font-bold">2 hours 30 minutes</p>
@@ -86,7 +86,7 @@ function Page({ page }: { page: number }) {
         <ul className="mt-1 space-y-1"><li className="flex gap-2"><span>●</span>The total mark for this paper is 130.</li><li className="flex gap-2"><span>●</span>The number of marks for each question or part question is shown in brackets [ ].</li></ul>
         <p className="mt-10 text-right">This document has <b>20</b> pages. Any blank pages are indicated.</p>
       </div>
-      <div className="absolute left-[57px] right-[57px] top-[728px] border-t border-black/60 pt-2 text-[7px]"><div className="flex justify-between"><span>© Z-Scribe · illustrative extract</span><span>0580/42/O/N/25</span></div></div>
+      <div className="absolute left-[57px] right-[57px] top-[728px] border-t border-[hsl(var(--exam-ink)/.6)] pt-2 text-[7px]"><div className="flex justify-between"><span>© Z-Scribe · illustrative extract</span><span>0580/42/O/N/25</span></div></div>
       <p className="absolute bottom-[58px] right-[57px] text-[9px] font-bold">[Turn over</p>
     </> : <>
       <p className="absolute left-0 right-0 top-[38px] text-center text-[11px] font-bold">2</p>
@@ -94,7 +94,7 @@ function Page({ page }: { page: number }) {
         <p className="flex"><b className="w-[24px]">1</b><span>A rectangle has length <i>x</i> cm and width (<i>x</i> − 5) cm.</span></p>
         <p className="mt-1 pl-[24px]">The area of the rectangle is 14 cm².</p>
         <div className="relative mx-auto mt-5 h-[95px] w-[190px]">
-          <span className="absolute left-[25px] right-[25px] top-[32px] h-[38px] border border-black" />
+          <span className="absolute left-[25px] right-[25px] top-[32px] h-[38px] border border-[hsl(var(--exam-ink))]" />
           <span className="absolute left-[80px] top-[6px]"><i>x</i> cm</span>
           <span className="absolute left-[126px] top-[47px]">(<i>x</i> − 5) cm</span>
           <span className="absolute left-[56px] top-[75px] text-[8px]">NOT TO SCALE</span>
