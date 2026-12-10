@@ -294,10 +294,18 @@
 
 .workbook-showcase .workbook-cover-title h3 {
   margin: 0;
+  display: -webkit-box;
   overflow-wrap: anywhere;
+  overflow: hidden;
   color: #fff;
   font: 700 22px/1.05 var(--font-heading);
   letter-spacing: -.01em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.workbook-showcase .workbook-cover-title h3.is-long {
+  font-size: 18px;
 }
 
 .workbook-showcase .workbook-cover-title p {

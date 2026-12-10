@@ -108,10 +108,10 @@ const Landing = () => {
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
               <Sparkles className="h-3 w-3" /> Built for LGCSE students in Lesotho
             </div>
-            <h1 className="mb-5 font-heading text-4xl font-bold leading-[1.05] tracking-tight md:text-6xl">
+            <h1 className="mb-5 font-heading text-4xl font-bold leading-[1.15] tracking-tight pb-[0.1em] md:text-6xl">
               Stop guessing.
               <br />
-              <span className="bg-brand-gradient text-brand-foreground">
+              <span className="hero-gradient-text inline-block pb-[0.1em]">
                 Know you're ready.
               </span>
             </h1>

@@ -164,11 +164,12 @@
 @media (prefers-reduced-motion: reduce) {
   .landing-graphite::before { animation: none; }
 }
-.landing-graphite h1 {
+.landing-graphite .hero-gradient-text {
   background: var(--brand-gradient);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 .landing-graphite section > div .rounded-2xl.border,
 .landing-graphite section .rounded-3xl.border {

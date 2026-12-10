@@ -77,4 +77,24 @@ describe("WorkbookShowcase", () => {
     });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("uses a concise display name on the cover and preview pages while keeping the full accessible name", async () => {
+    const subject = subjects["LGCSE Physical Science (0181)"];
+    render(<WorkbookShowcase subjects={[subject, subjects.designTechnology]} onStart={onStart} />);
+
+    const openButtons = screen.getAllByRole("button", { name: "Open LGCSE Physical Science (0181) workbook" });
+    const coverTitle = document.querySelector(".workbook-cover-title h3");
+    expect(coverTitle?.textContent).toBe("Physical Science");
+    expect(document.querySelector(".workbook-cover-title h3.is-long")?.textContent).toBe("Design & Technology");
+
+    fireEvent.click(openButtons[0]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(40);
+    });
+
+    const stage = screen.getByRole("dialog", { name: "LGCSE Physical Science (0181) workbook preview" });
+    expect(stage.querySelector(".workbook-title-page h1")?.textContent).toBe("Physical Science");
+    expect(stage.querySelector(".workbook-page-header span:last-child")?.textContent).toBe("Physical Science");
+    expect(document.querySelector(".workbook-spine > span")?.textContent).toBe("Physical Science");
+  });
 });

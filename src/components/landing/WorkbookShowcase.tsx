@@ -54,6 +54,8 @@ const wrapOffset = (offset: number, width: number) => {
   return wrapped === 0 ? 0 : wrapped - width;
 };
 
+const displayName = (name: string) => name.replace(/^LGCSE\s+/i, "").replace(/\s*\([^)]*\)$/, "").trim();
+
 const BookCover = ({
   subject,
   visual,
@@ -70,7 +72,7 @@ const BookCover = ({
       <WorkbookArt scene={visual.scene} instance={index} />
     </div>
     <div className="workbook-cover-title">
-      <h3>{subject.name}</h3>
+      <h3 className={displayName(subject.name).length > 16 ? "is-long" : ""}>{displayName(subject.name)}</h3>
       <p>
         {subject.topics.length} {subject.topics.length === 1 ? "topic" : "topics"}
       </p>
@@ -127,7 +129,7 @@ const workbookNotes = (subject: Subject, topic: string, index: number) => {
 const WorkbookPageHeader = ({ subject, label }: { subject: Subject; label: string }) => (
   <div className="workbook-page-header">
     <span>{label}</span>
-    <span>{subject.name}</span>
+    <span>{displayName(subject.name)}</span>
   </div>
 );
 
@@ -146,7 +148,7 @@ const TitlePage = ({ subject }: { subject: Subject }) => (
   <div className="workbook-title-page">
     <i className="workbook-title-mark">Z</i>
     <small>LGCSE revision workbook</small>
-    <h1>{subject.name}</h1>
+    <h1>{displayName(subject.name)}</h1>
     <hr />
     <p>
       by <b>Z-Scribe Study Hub</b>
@@ -598,7 +600,7 @@ const WorkbookShowcase = ({ subjects, onStart }: WorkbookShowcaseProps) => {
           <span className="workbook-face workbook-back-face" />
           <span className="workbook-face workbook-spine">
             <i>{book.visual.initials}</i>
-            <span>{book.subject.name}</span>
+            <span>{displayName(book.subject.name)}</span>
           </span>
           <span className="workbook-face workbook-page-edge" />
           <span className="workbook-face workbook-top-edge" />
