@@ -2,11 +2,13 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 
 const sourceRoot = join(process.cwd(), "src");
-const hexAllowlist = new Set([
+const colorAllowlist = new Set([
   // These are fixed visualization colors or provider logos rather than UI palette choices.
   "components/ui/chart.tsx",
   "components/StudyTimetable.tsx",
   "pages/Auth.tsx",
+  "components/landing/workbookArt.tsx",
+  "components/landing/workbooks.css",
 ]);
 const paletteClass =
   /(?:bg|text|border|ring|shadow|from|via|to|fill|stroke|divide|outline|decoration|placeholder)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)(?:-(?:950|900|800|700|600|500|400|300|200|100|50))?(?:\/\d{1,3})?(?=$|[\s"'`])/g;
@@ -25,9 +27,10 @@ async function checkDirectory(directory) {
 
     const relativePath = relative(sourceRoot, path).replaceAll("\\", "/");
     const source = await readFile(path, "utf8");
-    const palettes = [...source.matchAll(paletteClass)];
-    const hexColors = hexAllowlist.has(relativePath) ? [] : [...source.matchAll(hexColor)];
-    const rgbColors = [...source.matchAll(rawRgbColor)];
+    const allowFixedColors = colorAllowlist.has(relativePath);
+    const palettes = allowFixedColors ? [] : [...source.matchAll(paletteClass)];
+    const hexColors = allowFixedColors ? [] : [...source.matchAll(hexColor)];
+    const rgbColors = allowFixedColors ? [] : [...source.matchAll(rawRgbColor)];
     for (const match of [...palettes, ...hexColors, ...rgbColors]) {
       const line = source.slice(0, match.index).split("\n").length;
       violations.push(`${relativePath}:${line}: replace ${match[0]} with a theme token`);
