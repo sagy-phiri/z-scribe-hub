@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { BookOpen, CalendarCheck2, Clock3, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
+import { BookOpen, CalendarCheck2, CalendarDays, Clock3, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useProfile } from "@/hooks/useProfile";
 import { useNavigate } from "react-router-dom";
 
@@ -163,22 +164,23 @@ const StudyTimetable = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <header className="relative overflow-hidden border-y border-border bg-card/65 px-5 py-6 sm:px-8 sm:py-8">
-        <div className="absolute bottom-0 left-0 top-0 w-1 bg-primary" />
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <div className="max-w-2xl">
-            <p className="text-[11px] font-semibold uppercase text-primary">Your weekly rhythm</p>
-            <h1 className="mt-2 font-heading text-3xl font-bold text-foreground sm:text-4xl">Make room for the hard stuff.</h1>
-            <p className="mt-2 max-w-xl text-sm text-muted-foreground">A clear view of the study time you have set aside this week.</p>
+    <div className="mx-auto w-full max-w-4xl space-y-5 px-0 py-6 sm:px-2 xl:max-w-5xl">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="shrink-0 rounded-xl bg-primary/10 p-2.5">
+            <CalendarDays className="h-5 w-5 text-primary" />
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={generateAiTimetable} disabled={generating}>
-              {generating ? <Loader2 className="animate-spin" /> : <Sparkles />}
-              {generating ? "Building your week" : "Build with AI"}
-            </Button>
-            <Button onClick={() => setShowAdd(true)}><Plus /> Add study block</Button>
+          <div className="min-w-0">
+            <h1 className="font-heading text-2xl font-bold text-foreground">Study timetable</h1>
+            <p className="text-xs text-muted-foreground">Plan and manage your weekly study sessions</p>
           </div>
+        </div>
+        <div className="flex flex-col gap-2 min-[420px]:flex-row sm:shrink-0">
+          <Button variant="outline" onClick={generateAiTimetable} disabled={generating}>
+            {generating ? <Loader2 className="animate-spin" /> : <Sparkles />}
+            {generating ? "Building your week" : "Build with AI"}
+          </Button>
+          <Button onClick={() => setShowAdd(true)}><Plus /> Add study block</Button>
         </div>
       </header>
 
@@ -197,12 +199,12 @@ const StudyTimetable = () => {
             </div>
             <span className="text-xs text-muted-foreground">{entries.length} {entries.length === 1 ? "session" : "sessions"}</span>
           </div>
-          <div className="overflow-x-auto border-y border-border pb-2">
-            <div className="grid min-w-[1050px] grid-cols-7 divide-x divide-border">
+          <div className="rounded-2xl border border-border bg-card/70 p-3 sm:p-4">
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
               {DAYS.map((day, dayIndex) => {
                 const dayEntries = entries.filter((entry) => entry.day_of_week === dayIndex);
                 return (
-                  <section key={day} className={`min-h-[320px] px-2.5 py-3 ${dayIndex === today ? "bg-primary/[0.04]" : ""}`}>
+                  <section key={day} className={`min-w-0 rounded-xl border p-3 ${dayIndex === today ? "border-primary/40 bg-primary/[0.04]" : "border-border/70 bg-background/40"}`}>
                     <div className="mb-3 flex min-h-12 items-start justify-between gap-1">
                       <div>
                         <p className={`text-xs font-bold ${dayIndex === today ? "text-primary" : "text-foreground"}`}>{day.slice(0, 3)}</p>
@@ -214,19 +216,21 @@ const StudyTimetable = () => {
                       {dayEntries.map((entry) => {
                         const subject = subjects[entry.subject_key];
                         return (
-                          <article key={entry.id} className="group relative border-l-2 border-primary bg-primary/5 px-2 py-2">
-                            <p className="text-[10px] font-semibold tabular-nums text-muted-foreground">{formatTime(entry.start_time)}–{formatTime(entry.end_time)}</p>
-                            <p className="mt-1 text-xs font-semibold leading-snug text-foreground">{subject?.name || entry.subject_key}</p>
+                          <article key={entry.id} className="min-w-0 rounded-lg border border-primary/20 border-l-2 border-l-primary bg-primary/5 p-2.5">
+                            <div className="flex items-start justify-between gap-1">
+                              <p className="min-w-0 pt-1 text-[10px] font-semibold tabular-nums text-muted-foreground">{formatTime(entry.start_time)}–{formatTime(entry.end_time)}</p>
+                              <Button variant="ghost" size="icon" onClick={() => void deleteEntry(entry.id)} aria-label={`Remove ${subject?.name || entry.subject_key} block`} title="Remove block" className="h-7 w-7 shrink-0 rounded-lg text-muted-foreground hover:text-destructive">
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
+                            <p className="break-words text-xs font-semibold leading-snug text-foreground">{subject?.name || entry.subject_key}</p>
                             {entry.notes && <p className="mt-1 line-clamp-3 text-[10px] leading-snug text-muted-foreground">{entry.notes}</p>}
-                            <Button variant="ghost" size="icon" onClick={() => void deleteEntry(entry.id)} aria-label={`Remove ${subject?.name || entry.subject_key} block`} title="Remove block" className="mt-2 h-9 w-9 bg-background/80 text-muted-foreground hover:text-destructive">
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
                           </article>
                         );
                       })}
                       <button
                         onClick={() => { setNewEntry((current) => ({ ...current, day_of_week: dayIndex })); setShowAdd(true); }}
-                        className="flex min-h-9 w-full items-center justify-center gap-1 border border-dashed border-border text-[10px] text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary"
+                        className="flex min-h-9 w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border text-[10px] text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         aria-label={`Add study block on ${day}`}
                       >
                         <Plus className="h-3 w-3" /> Add
@@ -239,8 +243,8 @@ const StudyTimetable = () => {
           </div>
         </section>
 
-        <aside className="space-y-6 border-t border-border pt-5 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
-          <div>
+        <aside className="space-y-3">
+          <div className="rounded-2xl border border-border bg-card/70 p-4">
             <p className="text-[11px] font-semibold uppercase text-muted-foreground">Coming up</p>
             {nextEntry && nextSubject ? (
               <div className="mt-3 border-l-2 border-primary pl-3">
@@ -256,7 +260,7 @@ const StudyTimetable = () => {
               <p className="mt-3 text-sm text-muted-foreground">No sessions planned yet. Add a block or build a week with AI.</p>
             )}
           </div>
-          <div className="border-t border-border pt-5">
+          <div className="rounded-2xl border border-border bg-card/70 p-4">
             <p className="text-[11px] font-semibold uppercase text-muted-foreground">A good rhythm</p>
             <p className="mt-2 text-sm leading-relaxed text-foreground">Short, regular sessions leave more room to revisit the topics that need another pass.</p>
           </div>
@@ -272,15 +276,21 @@ const StudyTimetable = () => {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="timetable-day">Day</Label>
-              <select id="timetable-day" value={newEntry.day_of_week} onChange={(event) => setNewEntry({ ...newEntry, day_of_week: Number(event.target.value) })} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground">
-                {DAYS.map((day, index) => <option key={day} value={index}>{day}</option>)}
-              </select>
+              <Select value={String(newEntry.day_of_week)} onValueChange={(value) => setNewEntry((current) => ({ ...current, day_of_week: Number(value) }))}>
+                <SelectTrigger id="timetable-day"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {DAYS.map((day, index) => <SelectItem key={day} value={String(index)}>{day}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="timetable-subject">Subject</Label>
-              <select id="timetable-subject" value={newEntry.subject_key} onChange={(event) => setNewEntry({ ...newEntry, subject_key: event.target.value })} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground">
-                {Object.entries(subjects).map(([key, subject]) => <option key={key} value={key}>{subject.name}</option>)}
-              </select>
+              <Select value={newEntry.subject_key} onValueChange={(value) => setNewEntry((current) => ({ ...current, subject_key: value }))}>
+                <SelectTrigger id="timetable-subject"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Object.entries(subjects).map(([key, subject]) => <SelectItem key={key} value={key}>{subject.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="timetable-start">Starts</Label>
@@ -313,9 +323,11 @@ function formatTime(time: string) {
 
 function SummaryMetric({ icon: Icon, label, value }: { icon: typeof Clock3; label: string; value: string }) {
   return (
-    <div className="flex items-center gap-3 border-b border-border pb-3 sm:border-b-0 sm:border-r sm:pb-0">
-      <Icon className="h-4 w-4 text-primary" />
-      <div><p className="text-[11px] font-medium text-muted-foreground">{label}</p><p className="mt-0.5 text-lg font-heading font-bold tabular-nums">{value}</p></div>
+    <div className="flex items-center gap-3 rounded-xl border border-border bg-card/70 p-4">
+      <div className="rounded-lg bg-primary/10 p-2">
+        <Icon className="h-4 w-4 text-primary" />
+      </div>
+      <div><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-0.5 font-heading text-lg font-bold tabular-nums text-foreground">{value}</p></div>
     </div>
   );
 }
