@@ -8,7 +8,7 @@ import ZScribeLogo from "@/components/ZScribeLogo";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import {
   MessageSquare, Camera, BarChart3, Sparkles, Flame, ArrowRight, CheckCircle2, Target,
-  BookOpen, FileText, Zap, Quote, AlertTriangle,
+  BookOpen, FileText, Zap, Quote, AlertTriangle, Download,
 } from "lucide-react";
 import { subjects } from "@/data/subjects";
 import { syllabi } from "@/data/syllabi";
@@ -124,6 +124,13 @@ const Landing = () => {
               <Button size="lg" variant="outline"
                 onClick={() => document.getElementById("try")?.scrollIntoView({ behavior: "smooth" })}>
                 Try a question — no sign-up
+              </Button>
+            </div>
+            <div className="mt-4 flex justify-center lg:justify-start">
+              <Button asChild size="sm" variant="link" className="text-muted-foreground hover:text-foreground">
+                <a href="/Z-Scribe.apk" download="Z-Scribe.apk">
+                  <Download className="h-4 w-4" /> Download Android app (APK)
+                </a>
               </Button>
             </div>
             <div className="mt-8 flex items-center justify-center gap-6 text-xs text-muted-foreground lg:justify-start">
