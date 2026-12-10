@@ -23,7 +23,8 @@ jobs:
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.6.0
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Link Supabase project
         env:
