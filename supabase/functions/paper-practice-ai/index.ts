@@ -3,6 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
 import { callJsonResultWithFallback } from '../_shared/ai-providers.ts';
 import { ClassificationApiError, requestPaperClassification } from './classifier-api.ts';
+import { LiveCatalogueApiError, requestLiveCatalogue } from './live-catalog-api.ts';
 const questionSchema = z.object({ id: z.string().max(80), text: z.string().max(24000), marks: z.number().int().min(0).max(200), markScheme: z.string().max(18000), modelAnswer: z.string().max(8000).optional() });
 const classificationQuestionSchema = z.object({ id: z.string().max(80), number: z.string().max(80).optional(), page: z.number().int().min(1).optional(), text: z.string().max(24_000), marks: z.number().int().min(0).max(200), markScheme: z.string().max(18_000) });
 const classifiedQuestionSchema = z.object({
@@ -13,7 +14,7 @@ const classifiedQuestionSchema = z.object({
   contentPoint: z.string().min(1).max(4000),
   modelAnswer: z.string().max(2000).optional().default(''),
 });
-const schema = z.object({ requestId: z.string().uuid().optional(), action: z.enum(['probe', 'classify', 'mark']), model: z.string().regex(/^[a-zA-Z0-9._:/-]{1,100}$/).optional(), subject: z.string().max(100).optional(), questions: z.array(classificationQuestionSchema).min(1).max(4).optional(), question: questionSchema.optional(), answer: z.string().trim().min(1).max(12000).optional() });
+const schema = z.object({ requestId: z.string().uuid().optional(), action: z.enum(['probe', 'classify', 'mark', 'live-questions', 'live-mark']), model: z.string().regex(/^[a-zA-Z0-9._:/-]{1,100}$/).optional(), subject: z.string().max(100).optional(), questions: z.array(classificationQuestionSchema).min(1).max(4).optional(), question: questionSchema.optional(), answer: z.string().trim().min(1).max(12000).optional(), paperId: z.union([z.string().min(1).max(160), z.number().int().positive().transform(String)]).optional(), questionNumber: z.union([z.string().min(1).max(80), z.number().int().positive().transform(String)]).optional(), studentAnswer: z.string().trim().min(1).max(12000).optional() });
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 function providerFailure(error: unknown) {
   const detail = error instanceof Error ? error.message : '';
@@ -49,6 +50,21 @@ Deno.serve(async req => {
     const b = body.data;
     requestId = b.requestId ?? requestId;
     console.info('[paper-practice-ai] action started', { requestId, action: b.action, subject: b.subject, count: b.questions?.length });
+    if (b.action === 'live-questions' || b.action === 'live-mark') {
+      if (b.action === 'live-mark' && (!b.paperId || !b.questionNumber || !b.studentAnswer)) {
+        return respond({ error: 'A live paper, question, and answer are required.' }, 400);
+      }
+      const result = await requestLiveCatalogue({
+        baseUrl: Deno.env.get('CLASSIFIER_SERVICE_URL') || 'https://zscribe-s.lovable.app',
+        apiKey: Deno.env.get('ZSCRIBE_CLASSIFIER_API_KEY') ?? '',
+        endpoint: b.action === 'live-questions' ? 'questions' : 'mark',
+        ...(b.action === 'live-mark'
+          ? { body: { paperId: b.paperId!, questionNumber: b.questionNumber!, studentAnswer: b.studentAnswer! } }
+          : {}),
+        signal: req.signal,
+      });
+      return respond({ result, provider: 'live-catalogue-api' });
+    }
     if (b.action === 'classify' && (!b.questions || !b.subject)) return reply({ error: 'Select a subject and extract a paper first.' }, 400);
     if (b.action === 'mark' && (!b.question || !b.answer || !b.question.markScheme.trim() || b.question.marks < 1)) return reply({ error: 'A matched mark scheme and known mark allocation are required.' }, 400);
     if (b.action === 'classify') {
@@ -123,6 +139,10 @@ Deno.serve(async req => {
   } catch (e) {
     if (e instanceof ClassificationApiError) {
       console.warn('PaperPractice classification API failure', { requestId, status: e.status });
+      return respond({ error: e.message }, e.status);
+    }
+    if (e instanceof LiveCatalogueApiError) {
+      console.warn('PaperPractice live catalogue API failure', { requestId, status: e.status });
       return respond({ error: e.message }, e.status);
     }
     const failure = providerFailure(e);

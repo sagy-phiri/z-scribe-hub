@@ -5,9 +5,6 @@ import { cleanQuestionText } from './presentation';
 import { reportActivity, setLiveConnectionStatus } from './ActivityReporter';
 import { PaperServiceError, type ActivityReporter } from './activity';
 
-const API_BASE_URL = 'https://zscribe-s.lovable.app';
-const API_KEY_STORAGE = 'zscribe_paper_practice_api_key';
-
 const liveQuestionSchema = z.object({
   paperId: z.union([z.string().min(1), z.number().int().transform(String)]),
   questionNumber: z.union([z.string().min(1), z.number().int().transform(String)]),
@@ -40,53 +37,6 @@ const markResultSchema = z.object({
 }).refine(result => result.marksAwarded <= result.totalMarks, 'The marking API returned more marks than the question total.');
 
 export type LivePracticeQuestion = z.infer<typeof liveQuestionSchema>;
-
-function storedApiKey(): string {
-  try {
-    return typeof localStorage === 'undefined' ? '' : localStorage.getItem(API_KEY_STORAGE)?.trim() ?? '';
-  } catch (error) {
-    reportActivity({
-      kind: 'error',
-      requestId: requestId(),
-      method: 'STORAGE',
-      endpoint: 'localStorage',
-      summary: 'Browser storage is unavailable, so the saved Paper Practice API key cannot be read.',
-    });
-    throw Object.assign(new Error('Browser storage is unavailable, so the saved Paper Practice API key cannot be read.'), { cause: error });
-  }
-}
-
-export function getPaperPracticeApiKey(): string {
-  return import.meta.env.VITE_PAPER_PRACTICE_API_KEY?.trim() || storedApiKey();
-}
-
-export function setPaperPracticeApiKey(key: string): void {
-  try {
-    if (typeof localStorage === 'undefined') throw new Error('Browser storage is unavailable.');
-    const trimmed = key.trim();
-    if (trimmed) localStorage.setItem(API_KEY_STORAGE, trimmed);
-    else localStorage.removeItem(API_KEY_STORAGE);
-  } catch (error) {
-    if (error instanceof Error && error.message === 'Browser storage is unavailable.') throw error;
-    reportActivity({
-      kind: 'error',
-      requestId: requestId(),
-      method: 'STORAGE',
-      endpoint: 'localStorage',
-      summary: 'Could not save the Paper Practice API key in browser storage.',
-    });
-    throw new Error('Could not save the Paper Practice API key in browser storage.');
-  }
-}
-
-export function hasCustomApiKey(): boolean {
-  if (import.meta.env.VITE_PAPER_PRACTICE_API_KEY?.trim()) return true;
-  try {
-    return !!storedApiKey();
-  } catch {
-    return false;
-  }
-}
 
 function requestId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -123,64 +73,47 @@ async function requestApi(method: 'GET' | 'POST', endpoint: string, body?: unkno
       return `paper ${String(request.paperId)}, question ${String(request.questionNumber)}, answer ${String(request.studentAnswer ?? '').length} character(s)`;
     })()
     : 'Live question catalogue';
-  let key: string;
-  try {
-    key = getPaperPracticeApiKey();
-    if (!key) throw new Error('The live API key is not configured. Set VITE_PAPER_PRACTICE_API_KEY or add a key in the inspector.');
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'The live API key could not be read.';
-    reportActivity({ kind: 'error', requestId: id, method, endpoint, summary: message });
-    setLiveConnectionStatus({ state: 'error', message });
-    throw error;
-  }
   reportActivity({ kind: 'pending', requestId: id, method, endpoint, summary: `Request sent: ${payloadSummary}` });
 
   try {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      method,
-      headers: {
-        'x-api-key': key,
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      ...(signal ? { signal } : {}),
+    const action = endpoint.endsWith('/questions') ? 'live-questions' : 'live-mark';
+    const { data, error } = await supabase.functions.invoke('paper-practice-ai', {
+      body: { action, ...(body && typeof body === 'object' ? body : {}), requestId: id },
+      signal: signal ?? AbortSignal.timeout(85_000),
     });
-    let payload: unknown;
-    try {
-      payload = await response.json();
-    } catch {
-      payload = undefined;
+    if (error) {
+      const status = error.context instanceof Response ? error.context.status : undefined;
+      const body = error.context instanceof Response ? await error.context.json().catch(() => null) : null;
+      const detail = body && typeof body === 'object' && 'error' in body && typeof body.error === 'string'
+        ? body.error
+        : error.message;
+      throw Object.assign(new Error(`${detail}${status ? ` (HTTP ${status})` : ''}`), { status });
+    }
+    if (data?.error) throw new Error(data.error);
+    const payload = data?.result;
+    if (payload === undefined) {
+      throw new Error('The live question service returned no result.');
     }
     const latencyMs = Date.now() - startedAt;
     const responseSummary = summarizePayload(payload, endpoint);
     reportActivity({
-      kind: response && response.ok ? 'success' : 'error',
+      kind: 'success',
       requestId: id,
       method,
       endpoint,
-      status: response.status,
+      status: 200,
       latencyMs,
       summary: responseSummary,
     });
-    setLiveConnectionStatus(response.ok
-      ? { state: 'connected', status: response.status, message: `Connected to zscribe-s (HTTP ${response.status})` }
-      : { state: 'error', status: response.status, message: `Error / Disconnected (HTTP ${response.status})` });
-    if (!response.ok) {
-      const detail = payload && typeof payload === 'object' && 'error' in payload && typeof payload.error === 'string'
-        ? `: ${payload.error}`
-        : payload && typeof payload === 'object' && 'message' in payload && typeof payload.message === 'string'
-          ? `: ${payload.message}` : '';
-      throw new Error(`${endpoint.endsWith('/questions') ? 'Loading live questions' : 'Marking answer'} failed (HTTP ${response.status})${detail}`);
-    }
-    if (payload === undefined) throw new Error(`${endpoint.endsWith('/questions') ? 'Loading live questions' : 'Marking answer'} returned invalid JSON (HTTP ${response.status}).`);
+    setLiveConnectionStatus({ state: 'connected', status: 200, message: 'Connected to the server-managed live question service.' });
     return payload;
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The live API request failed.';
-    if (!(error instanceof Error && /\(HTTP \d+\)/.test(error.message))) {
-      const latencyMs = Date.now() - startedAt;
-      reportActivity({ kind: 'error', requestId: id, method, endpoint, latencyMs, summary: message });
-      setLiveConnectionStatus({ state: 'error', message: 'Error / Disconnected' });
-    }
+    const status = error && typeof error === 'object' && 'status' in error && typeof error.status === 'number'
+      ? error.status : undefined;
+    const latencyMs = Date.now() - startedAt;
+    reportActivity({ kind: 'error', requestId: id, method, endpoint, status, latencyMs, summary: message });
+    setLiveConnectionStatus({ state: 'error', status, message: status ? `Error / Disconnected (HTTP ${status})` : 'Error / Disconnected' });
     throw error;
   }
 }

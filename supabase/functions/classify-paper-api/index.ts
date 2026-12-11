@@ -105,12 +105,15 @@ Deno.serve(async (request) => {
   try {
     console.info('[classify-paper-api] classification started', { requestId, subject: parsed.data.subject, count: parsed.data.questions.length });
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(135_000)]);
+    const mapperBaseUrl = Deno.env.get("SYLLABUS_MAPPER_BASE_URL")
+      || Deno.env.get("CLASSIFIER_SERVICE_URL")
+      || "";
     const mapperApiKey = Deno.env.get("SYLLABUS_MAPPER_API_KEY")
       || Deno.env.get("ZSCRIBE_CLASSIFIER_API_KEY")
       || "";
     const taxonomy = await loadMapperSyllabus(
       parsed.data.subject,
-      Deno.env.get("SYLLABUS_MAPPER_BASE_URL") ?? "",
+      mapperBaseUrl,
       mapperApiKey,
       signal,
     );
@@ -119,7 +122,7 @@ Deno.serve(async (request) => {
       taxonomy,
       parsed.data.questions,
       parsed.data.markScheme,
-      Deno.env.get("SYLLABUS_MAPPER_BASE_URL") ?? "",
+      mapperBaseUrl,
       mapperApiKey,
       signal,
     );
