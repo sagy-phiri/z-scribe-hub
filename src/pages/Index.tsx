@@ -5,6 +5,24 @@ import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  checkForAppUpdate,
+  getAppUpdateNotice,
+  openAppUpdate,
+  subscribeToAppUpdateNotice,
+  type AppUpdateNotice,
+} from "@/native/updateNotifications";
+import { Capacitor } from "@capacitor/core";
+import { toast } from "sonner";
 import { subjects } from "@/data/subjects";
 import ZScribeLogo from "@/components/ZScribeLogo";
 import BottomNav from "@/components/BottomNav";
@@ -66,6 +84,40 @@ const Index = () => {
     keyword?: string;
   } | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
+  const [updateNotice, setUpdateNotice] = useState<AppUpdateNotice | null>(null);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [updateCheckFailed, setUpdateCheckFailed] = useState(false);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    setUpdateNotice(getAppUpdateNotice());
+    return subscribeToAppUpdateNotice(() => setUpdateNotice(getAppUpdateNotice()));
+  }, []);
+
+  const checkForUpdates = async () => {
+    if (!Capacitor.isNativePlatform()) return;
+    setCheckingUpdates(true);
+    setUpdateCheckFailed(false);
+    try {
+      await checkForAppUpdate();
+    } catch (error) {
+      setUpdateCheckFailed(true);
+      console.error("Could not check for app updates", error);
+      toast.error(error instanceof Error ? error.message : "Could not check for app updates.");
+    } finally {
+      setCheckingUpdates(false);
+    }
+  };
+
+  const downloadUpdate = async () => {
+    try {
+      await openAppUpdate();
+    } catch (error) {
+      console.error("Could not open the app update download", error);
+      toast.error("Could not open the APK download.");
+    }
+  };
 
   useEffect(() => {
     if (!authLoading && !user) navigate("/auth");
@@ -257,10 +309,17 @@ const Index = () => {
           </div>
           <div className="flex items-center gap-2">
             <button
+              onClick={() => {
+                setNotificationsOpen(true);
+                void checkForUpdates();
+              }}
               className="relative h-10 w-10 rounded-2xl bg-glass border border-glass shadow-glass flex items-center justify-center hover:shadow-md transition-shadow"
               aria-label="Notifications"
             >
               <Bell className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
+              {updateNotice && (
+                <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-destructive ring-2 ring-background" />
+              )}
             </button>
             <button
               onClick={() => navigate("/settings")}
@@ -275,6 +334,33 @@ const Index = () => {
             </button>
           </div>
         </header>
+        <Dialog open={notificationsOpen} onOpenChange={setNotificationsOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{updateNotice ? "App update available" : "Notifications"}</DialogTitle>
+              <DialogDescription>
+                {updateNotice
+                  ? `Z-Scribe version ${updateNotice.versionName} is ready to install.`
+                  : checkingUpdates
+                    ? "Checking for app updates…"
+                    : updateCheckFailed
+                      ? "Could not check for updates. Please try again."
+                    : Capacitor.isNativePlatform()
+                      ? "You're up to date. We'll let you know when a new app version is ready."
+                      : "App update alerts are available in the Android app."}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              {updateNotice ? (
+                <Button onClick={() => void downloadUpdate()}>Update app</Button>
+              ) : Capacitor.isNativePlatform() ? (
+                <Button variant="outline" onClick={() => void checkForUpdates()} disabled={checkingUpdates}>
+                  Check for updates
+                </Button>
+              ) : null}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Greeting */}
         <section className="pt-1">

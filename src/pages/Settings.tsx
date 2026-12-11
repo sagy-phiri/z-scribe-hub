@@ -3,6 +3,8 @@ import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { Capacitor } from "@capacitor/core";
+import { NATIVE_PASSWORD_RESET_URL } from "@/native/authLinks";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import { saveAccountProfile, type ProfilePatch } from "@/services/profilePersistence";
@@ -77,7 +79,9 @@ const Settings = () => {
     if (!user?.email) return;
     setSaving(true);
     const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: Capacitor.getPlatform() === "android"
+        ? NATIVE_PASSWORD_RESET_URL
+        : `${window.location.origin}/reset-password`,
     });
     setSaving(false);
     if (error) return toast.error("Couldn't send the email — try again shortly.");

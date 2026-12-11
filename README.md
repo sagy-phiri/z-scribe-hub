@@ -41,14 +41,13 @@ client-side routes to the SPA entry point.
 
 ## Android app
 
-The app is packaged with Capacitor and loads `https://zscribe.app`, so website
-deployments appear the next time the app opens without reinstalling it. Install the
-refreshed APK once to enable this; signing in again may be necessary because the app
-now uses the website's storage origin. Android asks permission before enabling
-Firebase notifications; users can change that permission in Android settings. The
-Android back button navigates back through the app before closing it. Update alerts
-are sent after successful production deployments; GitHub Actions needs the Firebase
-service-account key in the `FCM_SERVICE_ACCOUNT_JSON` repository secret.
+The Android app bundles the web UI in a native Capacitor shell and does not redirect
+launches to the website. Backend features require an internet connection. Android
+asks permission before enabling Firebase notifications; users can change that
+permission in Android settings. The dashboard bell checks the latest APK and offers
+an **Update app** download action. Push notifications are sent after a new signed APK
+is published; GitHub Actions needs the Firebase service-account key in the
+`FCM_SERVICE_ACCOUNT_JSON` repository secret.
 
 To build locally, install the Android SDK (API 36) and Java 21, then run:
 
@@ -57,14 +56,36 @@ npm ci
 npm run android:debug
 ```
 
-The installable debug APK is written to
-`android/app/build/outputs/apk/debug/app-debug.apk`. To sideload it, copy the APK
-to the phone, open it, and allow that file app to install unknown apps if Android
-prompts. The **Build Android APK** workflow uploads an artifact and publishes the
-latest APK at
+The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk` for
+local testing. The **Build Android APK** workflow always uploads a debug artifact;
+when the signing secrets below are configured, it also builds a signed release APK
+and publishes the latest APK at
 [`Z-Scribe.apk`](https://github.com/sagy-phiri/z-scribe-hub/releases/latest/download/Z-Scribe.apk).
-Debug APKs are suitable for testing and personal sideloading; public distribution
-requires a stable release signing key and mobile auth redirect configuration.
+Without those secrets, no public release or update notification is sent.
+
+Before the first workflow build, create a long-lived Android signing key and add
+these repository Actions secrets under **Settings → Secrets and variables → Actions**:
+
+- `ANDROID_SIGNING_KEYSTORE_BASE64`: Base64-encoded `.jks` keystore.
+- `ANDROID_SIGNING_STORE_PASSWORD`: Keystore password.
+- `ANDROID_SIGNING_KEY_ALIAS`: The alias used when creating the key.
+- `ANDROID_SIGNING_KEY_PASSWORD`: The key password.
+
+For example, create a key locally with
+`keytool -genkeypair -v -keystore zscribe-release.jks -alias zscribe -keyalg RSA -keysize 2048 -validity 10000`.
+On Linux, encode it without line breaks using `base64 -w 0 zscribe-release.jks`;
+on macOS, use `base64 < zscribe-release.jks | tr -d '\n'`; on PowerShell, use
+`[Convert]::ToBase64String([IO.File]::ReadAllBytes("zscribe-release.jks"))`.
+Store the keystore and passwords securely and never commit them. Back up the
+keystore: every future update must use the same key.
+
+The first APK signed with this key cannot update an older debug-signed install;
+uninstall the old app once, then install the new APK. Uninstalling may remove
+device-local app data. Later releases signed with the same key install as updates.
+Allow `https://localhost/**`, `com.zscribe.studyhub://auth/callback`, and
+`com.zscribe.studyhub://reset-password/` in Supabase Auth's redirect URL allowlist.
+The custom scheme returns email verification, password reset, and OAuth flows to
+the bundled Android app.
 
 The initial owner account is not created by the migrations. After signing up and
 confirming your account, grant it admin access in the Supabase SQL Editor:

@@ -18,6 +18,9 @@ import { signInWithPasskey, passkeysSupported, getQuickUser, forgetQuickUser, de
 import { callAuthPin } from "@/features/auth/pinAuth";
 import { getLastSignInEmail, getPreferredSignInMethod, rememberSignInEmail, clearLastSignInEmail, type PreferredSignInMethod } from "@/features/auth/signInPreference";
 import { friendlyAuthError } from "@/features/auth/authErrors";
+import { Browser } from "@capacitor/browser";
+import { Capacitor } from "@capacitor/core";
+import { getNativeAuthCallbackUrl, NATIVE_PASSWORD_RESET_URL } from "@/native/authLinks";
 
 const AuthBrand = () => (
   <div className="flex items-center gap-2.5">
@@ -174,16 +177,21 @@ const Auth = () => {
     setBusy(true);
     try {
       localStorage.setItem("zscribe_remember", rememberMe ? "1" : "0");
-      const { error } = await supabase.auth.signInWithOAuth({
+      const isAndroid = Capacitor.getPlatform() === "android";
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: `${window.location.origin}/`,
+          redirectTo: isAndroid ? getNativeAuthCallbackUrl() : `${window.location.origin}/`,
+          skipBrowserRedirect: isAndroid,
           ...(provider === "azure" ? { scopes: "email" } : {}),
         },
       });
       if (error) {
         toast.error(friendlyAuthError(error.message, provider));
         setBusy(false);
+      } else if (isAndroid) {
+        if (!data.url) throw new Error("Could not start sign-in with this provider.");
+        await Browser.open({ url: data.url });
       }
     } catch (error) {
       toast.error(friendlyAuthError(error instanceof Error ? error.message : "", provider));
@@ -205,7 +213,11 @@ const Auth = () => {
       const { error } = await supabase.auth.resend({
         type: "signup",
         email,
-        options: { emailRedirectTo: window.location.origin },
+        options: {
+          emailRedirectTo: Capacitor.getPlatform() === "android"
+            ? getNativeAuthCallbackUrl()
+            : window.location.origin,
+        },
       });
       if (error) throw error;
       toast.success("Verification email sent. Check your inbox, spam, junk, promotions, or other folder.");
@@ -223,7 +235,9 @@ const Auth = () => {
     }
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: Capacitor.getPlatform() === "android"
+          ? NATIVE_PASSWORD_RESET_URL
+          : `${window.location.origin}/reset-password`,
       });
       if (error) throw error;
       toast.success("Password reset link sent. Check your inbox or spam folder.");
@@ -248,7 +262,11 @@ const Auth = () => {
           password,
           options: {
             data: { full_name: fullName, school_name: schoolName },
-            emailRedirectTo: safeNext ? window.location.origin + safeNext : window.location.origin,
+            emailRedirectTo: Capacitor.getPlatform() === "android"
+              ? getNativeAuthCallbackUrl(safeNext ?? undefined)
+              : safeNext
+                ? window.location.origin + safeNext
+                : window.location.origin,
           },
         });
         if (error) throw error;

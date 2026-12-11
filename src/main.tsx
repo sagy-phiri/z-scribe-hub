@@ -4,10 +4,12 @@ import { createRoot } from "react-dom/client";
 import { HelmetProvider } from "react-helmet-async";
 import App from "./App.tsx";
 import NativeUpdateNotifications from "./components/NativeUpdateNotifications";
+import { registerNativeAuthLinks } from "./native/authLinks";
 import "./index.css";
 import { colorThemes, applyColorTheme } from "./hooks/useColorTheme";
 
 if (Capacitor.getPlatform() === "android") {
+  registerNativeAuthLinks();
   void NativeApp.addListener("backButton", ({ canGoBack }) => {
     if (canGoBack) {
       window.history.back();

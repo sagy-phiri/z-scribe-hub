@@ -1,4 +1,6 @@
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Capacitor } from "@capacitor/core";
 import { motion } from "framer-motion";
 import { Helmet } from "react-helmet-async";
 import Seo from "@/components/Seo";
@@ -12,6 +14,13 @@ import {
 } from "lucide-react";
 import { subjects } from "@/data/subjects";
 import { syllabi } from "@/data/syllabi";
+import {
+  checkForAppUpdate,
+  getAppUpdateNotice,
+  openAppUpdate,
+  subscribeToAppUpdateNotice,
+  type AppUpdateNotice,
+} from "@/native/updateNotifications";
 import TryQuestion from "@/components/landing/TryQuestion";
 import PaperScrollStory from "@/components/landing/PaperScrollStory";
 import WorkbookShowcase from "@/components/landing/WorkbookShowcase";
@@ -79,8 +88,32 @@ const HeroMockup = () => (
 const Landing = () => {
   const navigate = useNavigate();
   const apkDownloadUrl = "https://github.com/sagy-phiri/z-scribe-hub/releases/latest/download/Z-Scribe.apk";
+  const [updateNotice, setUpdateNotice] = useState<AppUpdateNotice | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(Capacitor.isNativePlatform());
+  const [updateCheckFailed, setUpdateCheckFailed] = useState(false);
   const subjectList = Object.values(subjects);
   const go = () => navigate("/auth");
+
+  const checkForUpdates = useCallback(async () => {
+    setCheckingUpdate(true);
+    setUpdateCheckFailed(false);
+    try {
+      await checkForAppUpdate();
+    } catch (error) {
+      setUpdateCheckFailed(true);
+      console.error("Could not check for app updates", error);
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    setUpdateNotice(getAppUpdateNotice());
+    const unsubscribe = subscribeToAppUpdateNotice(() => setUpdateNotice(getAppUpdateNotice()));
+    void checkForUpdates();
+    return unsubscribe;
+  }, [checkForUpdates]);
 
   return (
     <div className="landing-graphite relative min-h-screen overflow-x-clip bg-background text-foreground pb-[env(safe-area-inset-bottom)]">
@@ -128,11 +161,39 @@ const Landing = () => {
               </Button>
             </div>
             <div className="mt-4 flex justify-center lg:justify-start">
-              <Button asChild size="sm" variant="link" className="text-muted-foreground hover:text-foreground">
-                <a href={apkDownloadUrl} download="Z-Scribe.apk">
-                  <Download className="h-4 w-4" /> Download Android app (APK)
-                </a>
-              </Button>
+              {Capacitor.isNativePlatform() ? (
+                <Button
+                  size="sm"
+                  variant="link"
+                  disabled={checkingUpdate}
+                  onClick={() => {
+                    if (updateNotice) {
+                      void openAppUpdate().catch((error: unknown) => {
+                        console.error("Could not open the app update download", error);
+                      });
+                    } else {
+                      void checkForUpdates();
+                    }
+                  }}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  <Download className="h-4 w-4" /> {
+                    updateNotice
+                      ? "Update app"
+                      : checkingUpdate
+                        ? "Checking for updates"
+                        : updateCheckFailed
+                          ? "Retry update check"
+                          : "Check for updates"
+                  }
+                </Button>
+              ) : (
+                <Button asChild size="sm" variant="link" className="text-muted-foreground hover:text-foreground">
+                  <a href={apkDownloadUrl} download="Z-Scribe.apk">
+                    <Download className="h-4 w-4" /> Download Android app (APK)
+                  </a>
+                </Button>
+              )}
             </div>
             <div className="mt-8 flex items-center justify-center gap-6 text-xs text-muted-foreground lg:justify-start">
               <div><span className="block font-heading text-2xl font-bold text-foreground">{subjectList.length}</span>subjects</div>
