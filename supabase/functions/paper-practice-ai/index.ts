@@ -4,7 +4,7 @@ import { z } from 'npm:zod@3';
 import { callJsonResultWithFallback } from '../_shared/ai-providers.ts';
 import { ClassificationApiError, requestPaperClassification } from './classifier-api.ts';
 const questionSchema = z.object({ id: z.string().max(80), text: z.string().max(24000), marks: z.number().int().min(0).max(200), markScheme: z.string().max(18000), modelAnswer: z.string().max(8000).optional() });
-const classificationQuestionSchema = z.object({ id: z.string().max(80), text: z.string().max(500), marks: z.number().int().min(0).max(200), markScheme: z.string().max(500) });
+const classificationQuestionSchema = z.object({ id: z.string().max(80), number: z.string().max(80).optional(), page: z.number().int().min(1).optional(), text: z.string().max(500), marks: z.number().int().min(0).max(200), markScheme: z.string().max(500) });
 const classifiedQuestionSchema = z.object({
   id: z.string().max(80),
   topic: z.string().min(1).max(160),
@@ -99,7 +99,7 @@ Deno.serve(async req => {
       }
       return respond({
         result: { questions: classifiedQuestions },
-        provider: 'paper-practice-router',
+        provider: 'shared-ai-router',
         classifiedBy: 'classify-paper-api',
       });
     }

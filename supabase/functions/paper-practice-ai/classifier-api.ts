@@ -1,5 +1,7 @@
 export type PaperClassificationInput = {
   id: string;
+  number?: string;
+  page?: number;
   text: string;
   marks: number;
   markScheme: string;
@@ -36,9 +38,22 @@ function errorMessage(status: number): string {
     return "The paper-sorting API temporarily ran out of resources. Your paper is saved; retry sorting shortly.";
   }
   if (status === 504) {
-    return "Ollama took too long to sort this batch. Your paper is saved; check the server and retry shortly.";
+    return "The AI took too long to sort this batch. Your paper is saved; retry sorting shortly.";
   }
   return "The paper-sorting API is temporarily unavailable. Your paper is saved; retry sorting shortly.";
+}
+
+function responseErrorMessage(body: unknown, status: number): string {
+  if (body && typeof body === "object" && "error" in body && typeof body.error === "string") {
+    const text = body.error;
+    if (/no syllabus found|does not have a matching syllabus/i.test(text)) {
+      return "The syllabus mapper does not have a matching syllabus for this subject. Your paper is saved; add the syllabus and retry.";
+    }
+    if ("source" in body && body.source === "syllabus-mapper") return text;
+    if ("source" in body && body.source === "ollama") return text;
+    if (/syllabus mapper is not configured/i.test(text)) return text;
+  }
+  return errorMessage(status);
 }
 
 export async function requestPaperClassification({
@@ -47,7 +62,7 @@ export async function requestPaperClassification({
   subject,
   questions,
   signal,
-  timeoutMs = 135_000,
+  timeoutMs = 75_000,
   requestId,
 }: ClassificationRequest): Promise<unknown> {
   if (!baseUrl || !apiKey) {
@@ -57,9 +72,9 @@ export async function requestPaperClassification({
   }
 
   const markScheme = questions
-    .map((question, index) => `Question ${index + 1}\n${question.markScheme}`)
+    .map((question) => `Question ${question.number?.trim() || question.id}\n${question.markScheme}`)
     .join("\n\n");
-  if (!markScheme.replace(/Question \d+/g, "").trim()) {
+  if (!markScheme.replace(/Question [^\n]+/g, "").trim()) {
     throw new ClassificationApiError(
       "A matched mark scheme is required before AI can sort this paper.",
       400,
@@ -78,11 +93,17 @@ export async function requestPaperClassification({
       headers: {
         "Content-Type": "application/json",
         "x-api-key": apiKey,
-        ...(requestId ? { 'x-request-id': requestId } : {}),
+        ...(requestId ? { "x-request-id": requestId } : {}),
       },
       body: JSON.stringify({
         subject,
-        questions: questions.map(({ id, text, marks }) => ({ id, text, marks })),
+        questions: questions.map(({ id, number, page, text, marks }) => ({
+          id,
+          question_number: number,
+          page_number: page,
+          text,
+          marks,
+        })),
         markScheme,
         preserveInputIds: true,
       }),
@@ -96,24 +117,7 @@ export async function requestPaperClassification({
       // Handled below as an invalid API response without exposing provider output.
     }
     if (!response.ok) {
-      const responseBody = body && typeof body === "object"
-        ? body as { error?: unknown; source?: unknown }
-        : null;
-      const internalAuthenticationFailure = response.status === 401 && responseBody?.error === "Unauthorized";
-      const ollamaFailure = responseBody?.source === "ollama" && typeof responseBody.error === "string";
-      console.warn("PaperPractice classification API request failed", {
-        requestId,
-        status: response.status,
-        source: responseBody?.source === "ollama" ? "ollama" : "api",
-      });
-      throw new ClassificationApiError(
-        internalAuthenticationFailure
-          ? errorMessage(response.status)
-          : ollamaFailure
-            ? responseBody.error as string
-            : errorMessage(response.status),
-        response.status === 400 ? 400 : response.status === 429 ? 429 : response.status === 504 ? 504 : 503,
-      );
+      throw new ClassificationApiError(responseErrorMessage(body, response.status), response.status);
     }
     if (!body || typeof body !== "object" || !Array.isArray((body as { classifiedQuestions?: unknown }).classifiedQuestions)) {
       throw new ClassificationApiError(
@@ -128,6 +132,7 @@ export async function requestPaperClassification({
         signal?.aborted
           ? "Paper sorting was cancelled. Your paper and completed questions are saved."
           : "The paper-sorting API took too long to respond. Your paper is saved; retry sorting.",
+        504,
       );
     }
     throw new ClassificationApiError(

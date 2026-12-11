@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { segmentLines, splitParts, indexMarkScheme, lookupScheme, linesToMarkdown, type PdfLine } from './pdf';
+import { segmentLines, splitParts, indexMarkScheme, indexMarkSchemeMarks, lookupScheme, linesToMarkdown, type PdfLine } from './pdf';
 const L = (text: string, y: number, page = 1, x = 50): PdfLine => ({ text, y, page, x, width: 600, height: 800 });
 describe('PaperPractice segmentation', () => {
   it('recognises an adjacent question number and separates c from previous roman parts', () => {
@@ -45,5 +45,27 @@ describe('PaperPractice segmentation', () => {
     const map = indexMarkScheme([L('1(a) chloroplast', 100), L('1(b)(i) photosynthesis', 120), L('1(b)(ii) more light ;', 140), L('more energy', 160)]);
     expect(lookupScheme(map, '1(b)(ii)')).toContain('more energy');
     expect(lookupScheme(map, '1(a)')).toBe('chloroplast');
+  });
+  it('reads marks from the scheme marks column and excludes repeated page furniture', () => {
+    const header = { ...L('Question Answer Marks Guidance', 80), cells: [
+      { x: 30, text: 'Question', width: 40 },
+      { x: 100, text: 'Answer', width: 40 },
+      { x: 200, text: 'Marks', width: 30 },
+      { x: 260, text: 'Guidance', width: 50 },
+    ] };
+    const answer = { ...L('1 (a) Define osmosis. ; 2 Explanation of marking', 100), cells: [
+      { x: 30, text: '1 (a)', width: 35 },
+      { x: 100, text: 'Define osmosis. ;', width: 70 },
+      { x: 210, text: '2 Explanation of marking', width: 100 },
+    ] };
+    const numberedAnswer = { ...L('1 reduction in genetic variation ;', 110, 1, 127), cells: [
+      { x: 127, text: '1', width: 8 },
+      { x: 149, text: 'reduction in genetic variation ;', width: 140 },
+    ] };
+    const lines = [header, answer, numberedAnswer, L('0610 / 42 Cambridge IGCSE – Mark Scheme February/March 2025', 120)];
+    expect(indexMarkSchemeMarks(lines).get('1(a)')).toBe(2);
+    expect(lookupScheme(indexMarkScheme(lines), '1(a)')).toContain('Define osmosis. ; 2 Explanation of marking');
+    expect(lookupScheme(indexMarkScheme(lines), '1(a)')).toContain('reduction in genetic variation');
+    expect(lookupScheme(indexMarkScheme(lines), '1(a)')).not.toContain('Cambridge IGCSE');
   });
 });

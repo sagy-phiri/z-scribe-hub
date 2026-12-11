@@ -30,6 +30,7 @@ export type NormalizedQuestion = {
 
 type ClassifierOptions = {
   preserveInputIds?: boolean;
+  taxonomy?: unknown;
 };
 
 function snapContentPoint(candidate: string | null | undefined, points: string[]): string | null {
@@ -59,7 +60,7 @@ export async function classifyQuestions(
   signal?: AbortSignal,
   options: ClassifierOptions = {},
 ): Promise<Array<Record<string, unknown>>> {
-  const taxonomy = await loadSyllabus(subject);
+  const taxonomy = options.taxonomy ?? await loadSyllabus(subject);
   if (!taxonomy || !supportsSubject(subject)) throw new Error(`No syllabus found for subject "${subject}".`);
 
   const compact = compactTaxonomy(taxonomy);

@@ -188,6 +188,8 @@ async function requestApi(method: 'GET' | 'POST', endpoint: string, body?: unkno
 export function compactQuestionForClassification(question: PaperQuestion) {
   return {
     id: question.id,
+    number: question.number,
+    page: question.page,
     text: cleanQuestionText(question.text).slice(0, 500),
     marks: question.marks,
     markScheme: question.markScheme.slice(0, 500),

@@ -161,7 +161,8 @@ export default function PaperPractice() {
       const questions = await extractPair(qp, ms, extractionProgress);
       const selectedSubject = uploadSubject === 'auto' ? detectSubject(`${qp.name} ${title} ${questions.slice(0, 8).map(q => q.text).join(' ')}`) : uploadSubject;
       setSubject(selectedSubject);
-      const paper: Paper = { id: crypto.randomUUID(), ownerId: user.id, title: (title.trim() || qp.name.replace(/\.pdf$/i, '')).slice(0, 160), subject: selectedSubject, createdAt: new Date().toISOString(), questions, questionPdf: qp, schemePdf: ms, isShared: false, synced: false, extractionVersion: 4 };
+      const sourceSyllabusCode = `${qp.name} ${title}`.match(/(?<!\d)(0610|0180)(?!\d)/)?.[0];
+      const paper: Paper = { id: crypto.randomUUID(), ownerId: user.id, title: (title.trim() || qp.name.replace(/\.pdf$/i, '')).slice(0, 160), subject: selectedSubject, createdAt: new Date().toISOString(), questions, questionPdf: qp, schemePdf: ms, isShared: false, synced: false, extractionVersion: 4, sourceSyllabusCode };
       await saveLocal(paper); setActive(paper); await load();
       report({ kind: 'success', message: `${questions.length} question parts extracted and saved. Subject: ${PAPER_SUBJECTS.find(s => s.key === selectedSubject)?.label || selectedSubject}.` });
       const sorted = await sort(paper); toast.success(sortedPointCount(sorted) === sorted.questions.length ? 'Paper saved and sorted' : 'Paper saved; sorting paused');
@@ -242,6 +243,7 @@ export default function PaperPractice() {
   return <LivingLayout showBrand={false}><Helmet><title>PaperPractice | Z-Scribe</title><meta name="description" content="Upload past papers and mark schemes, classify questions against stored syllabus objectives, and practise with AI marking in Z-Scribe." /></Helmet>
   <div className="space-y-5 py-5"><header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 pb-5"><div className="flex min-w-0 items-center gap-3"><Link to="/chat" aria-label="Open AI chat" className="shrink-0"><img src={appIcon} alt="Z-Scribe" className="h-10 w-10 object-contain" /></Link><div className="min-w-0"><h1 className="text-2xl font-bold">PaperPractice</h1><p className="mt-1 text-sm text-muted-foreground">Live questions. Focused practice.</p></div></div></header>
   <LiveApiInspector />
+  {active?.subject === 'biology' && (active.sourceSyllabusCode === '0610' || (!active.sourceSyllabusCode && /\b0610\b/.test(active.title))) && <div role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-foreground">This is a Cambridge IGCSE 0610 paper. The mapper currently has Biology 0180 only, so syllabus matches use 0180 as an approximate fallback.</div>}
   <Tabs value={tab} onValueChange={setTab}>{tab !== 'upload' && <Button variant="ghost" size="sm" onClick={() => setTab('upload')}>← Upload or choose a paper</Button>}
   {error && <div role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}</div>}
   {busy && stage && sortTotal === 0 && <p role="status" className="mt-4 flex items-center gap-2 py-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{stage}</p>}

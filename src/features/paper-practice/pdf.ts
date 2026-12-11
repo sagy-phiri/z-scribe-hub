@@ -130,22 +130,105 @@ export function linesToMarkdown(lines: PdfLine[]): string {
   return result.join('\n');
 }
 
+type MarkSchemeLabelState = { num: string; letter: string };
+function readMarkSchemeLabel(text: string, state: MarkSchemeLabelState) {
+  const m = text.match(/^\s*(\d{1,2})\s*(?:\(\s*([a-h])\s*\)|([a-h])(?=[\s(]|$))?\s*(?:\(\s*(i{1,3}|iv|vi{0,3}|ix|x)\s*\)|(i{1,3}|iv|vi{0,3}|ix|x)(?=\s|$))?\s*(?:\(\s*([A-D])\s*\))?(?=\s|$)/);
+  if (m && Number(m[1]) <= 50) {
+    state.num = m[1];
+    const letter = m[2] ?? m[3];
+    const roman = m[4] ?? m[5];
+    if (letter) state.letter = letter;
+    else if (!roman) state.letter = '';
+    return {
+      key: `${state.num}${letter ? `(${letter})` : roman && state.letter ? `(${state.letter})` : ''}${roman ? `(${roman})` : ''}${m[6] ? `(${m[6]})` : ''}`,
+      length: m[0].length,
+    };
+  }
+  if (state.num) {
+    const continuation = text.match(/^\s*\(\s*([a-h]|i{1,3}|iv|vi{0,3}|ix|x)\s*\)(?=\s|$)/);
+    if (continuation) {
+      const value = continuation[1];
+      if (/^[a-h]$/.test(value)) {
+        state.letter = value;
+        return { key: `${state.num}(${value})`, length: continuation[0].length };
+      }
+      return { key: `${state.num}${state.letter ? `(${state.letter})` : ''}(${value})`, length: continuation[0].length };
+    }
+  }
+  return undefined;
+}
+
+function isMarkSchemeFurniture(text: string) {
+  const line = text.trim();
+  return /^(?:PUBLISHED|Question\s+Answer\s+Marks(?:\s+Guidance)?)$/i.test(line)
+    || /^\d{4}\s*\/\s*\d{2}\b.*(?:Cambridge IGCSE|Mark Scheme)/i.test(line)
+    || /^©\s*(?:UCLES|Cambridge)/i.test(line);
+}
+
+function markSchemeQuestionColumnEnds(lines: PdfLine[]): Map<number, number> {
+  const ends = new Map<number, number>();
+  const label = /^\s*\d{1,2}\s*(?:\(\s*[a-h]\s*\)|[a-h](?=[\s(]|$)|\(\s*(?:i{1,3}|iv|vi{0,3}|ix|x)\s*\))/i;
+  for (const line of lines) {
+    const cells = line.cells ?? [];
+    const questionHeader = cells.find(cell => /^question$/i.test(cell.text.trim()));
+    const labelledQuestion = cells[0] && label.test(cells[0].text) ? cells[0] : undefined;
+    const x = labelledQuestion?.x ?? questionHeader?.x;
+    if (x === undefined) continue;
+    ends.set(line.page, Math.max(ends.get(line.page) ?? 0, x + 30));
+  }
+  return ends;
+}
+
+function readMarkSchemeLineLabel(line: PdfLine, state: MarkSchemeLabelState, questionColumnEnds: Map<number, number>) {
+  const firstCell = line.cells?.[0];
+  if (firstCell && questionColumnEnds.has(line.page)) {
+    const columnEnd = questionColumnEnds.get(line.page);
+    if (columnEnd === undefined || firstCell.x >= columnEnd) return undefined;
+    return readMarkSchemeLabel(firstCell.text, state);
+  }
+  return atLeft(line) ? readMarkSchemeLabel(line.text, state) : undefined;
+}
+
+/** Read the explicit marks-column total for each labelled mark-scheme row. */
+export function indexMarkSchemeMarks(lines: PdfLine[]): Map<string, number> {
+  const columns = new Map<number, { start: number; end: number }>();
+  for (const line of lines) {
+    const markColumn = line.cells?.find(cell => /^marks$/i.test(cell.text.trim()));
+    if (!markColumn) continue;
+    const nextColumn = line.cells?.filter(cell => cell.x > markColumn.x).sort((a, b) => a.x - b.x)[0];
+    columns.set(line.page, { start: markColumn.x - 12, end: nextColumn?.x ?? Number.POSITIVE_INFINITY });
+  }
+
+  const marks = new Map<string, number>();
+  const state: MarkSchemeLabelState = { num: '', letter: '' };
+  const questionColumnEnds = markSchemeQuestionColumnEnds(lines);
+  for (const line of lines) {
+    if (isMarkSchemeFurniture(line.text)) continue;
+    const parsed = readMarkSchemeLineLabel(line, state, questionColumnEnds);
+    const column = columns.get(line.page);
+    if (!parsed || !column) continue;
+    const value = line.cells?.find(cell => cell.x >= column.start && cell.x < column.end)?.text.trim();
+    const total = value?.match(/^(\d{1,3})(?=\s|$)/);
+    if (total && Number(total[1]) > 0) marks.set(parsed.key, Number(total[1]));
+  }
+  return marks;
+}
+
 /** Map mark-scheme rows ("1(a)(i)", "1 b ii", continuation "(ii)" rows) to their text. */
 export function indexMarkScheme(lines: PdfLine[]): Map<string, string> {
-  const map = new Map<string, string>(); let key = ''; let num = ''; let letter = '';
+  const map = new Map<string, string>(); let key = '';
+  const state: MarkSchemeLabelState = { num: '', letter: '' };
+  const questionColumnEnds = markSchemeQuestionColumnEnds(lines);
   const add = (k: string, text: string) => { key = k; map.set(k, (map.get(k) ? map.get(k) + '\n' : '') + text.trim()); };
   for (const line of lines) {
-    const m = line.text.match(/^\s*(\d{1,2})\s*(?:\(\s*([a-h])\s*\)|([a-h])(?=[\s(]|$))?\s*(?:\(\s*(i{1,3}|iv|vi{0,3}|ix|x)\s*\)|(i{1,3}|iv|vi{0,3}|ix|x)(?=\s|$))?\s*(?:\(\s*([A-D])\s*\))?(?=\s|$)/);
-    const cont = !m && num ? line.text.match(/^\s*\(\s*([a-h]|i{1,3}|iv|vi{0,3}|ix|x)\s*\)(?=\s|$)/) : null;
-    if (m && Number(m[1]) <= 50 && atLeft(line)) {
-      num = m[1]; const l = m[2] ?? m[3]; const r = m[4] ?? m[5];
-      if (l) letter = l; else if (!r) letter = '';
-      add(`${num}${l ? `(${l})` : r && letter ? `(${letter})` : ''}${r ? `(${r})` : ''}${m[6] ? `(${m[6]})` : ''}`, line.text.slice(m[0].length));
-    } else if (cont && atLeft(line)) {
-      const v = cont[1];
-      if (/^[a-h]$/.test(v)) { letter = v; add(`${num}(${v})`, line.text.slice(cont[0].length)); }
-      else add(`${num}${letter ? `(${letter})` : ''}(${v})`, line.text.slice(cont[0].length));
-    } else if (key) map.set(key, map.get(key) + '\n' + line.text);
+    if (isMarkSchemeFurniture(line.text)) continue;
+    const parsed = readMarkSchemeLineLabel(line, state, questionColumnEnds);
+    if (parsed) {
+      const cells = line.cells;
+      const separateQuestionCell = !!cells?.[0] && cells[0].x < (questionColumnEnds.get(line.page) ?? 0) && cells.length > 1;
+      add(parsed.key, separateQuestionCell ? cells.slice(1).map(cell => cell.text).join(' ') : line.text.slice(parsed.length));
+    }
+    else if (key) map.set(key, map.get(key) + '\n' + line.text);
   }
   return map;
 }
@@ -294,6 +377,7 @@ export async function extractPair(question: Blob, scheme: Blob, progress: (value
     try {
       if (!qp.segments.length) throw new Error('Question numbers could not be identified. Upload a paper beginning with question 1.');
       const scheme = indexMarkScheme(ms.lines);
+      const schemeMarks = indexMarkSchemeMarks(ms.lines);
       const questions: PaperQuestion[] = [];
       for (const s of qp.segments) {
         progress(`Extracting question ${s.number}`);
@@ -314,7 +398,7 @@ export async function extractPair(question: Blob, scheme: Blob, progress: (value
           }
           const markValues = [...part.ownText.matchAll(/\[(\d{1,3})\]/g)].map(m => Number(m[1]));
           questions.push({ id: crypto.randomUUID(), number: part.label, text: part.text, page: part.page,
-            marks: markValues.reduce((a, b) => a + b, 0), topic: '', subtopic: '', contentPoint: '', markScheme: lookupScheme(scheme, part.label),
+            marks: schemeMarks.get(part.label) ?? markValues.reduce((a, b) => a + b, 0), topic: '', subtopic: '', contentPoint: '', markScheme: lookupScheme(scheme, part.label),
             modelAnswer: '', image, figure, classified: false });
         }
       }

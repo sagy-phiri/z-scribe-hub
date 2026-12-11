@@ -50,7 +50,7 @@ export interface PaperQuestion {
 export interface Paper {
   id: string; ownerId: string; title: string; subject: string; createdAt: string;
   questions: PaperQuestion[]; questionPdf?: Blob; schemePdf?: Blob;
-  questionFile?: string; schemeFile?: string; isShared: boolean; synced: boolean; extractionVersion?: number;
+  questionFile?: string; schemeFile?: string; isShared: boolean; synced: boolean; extractionVersion?: number; sourceSyllabusCode?: string;
 }
 // Bracket-aware salvage ignores braces inside quoted strings and rejects truncated payloads.
 export function salvageJson(text: string): unknown {

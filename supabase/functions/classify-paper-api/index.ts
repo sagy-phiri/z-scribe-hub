@@ -2,7 +2,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 
 import { classifyQuestions } from "./lib/classifier.ts";
-import { supportsSubject } from "./lib/taxonomy-catalog.ts";
+import { loadMapperSyllabus, SyllabusMapperApiError, supportsSubject } from "./lib/taxonomy-catalog.ts";
 import { OllamaUnavailableError } from "../_shared/ollama.ts";
 
 const inputQuestionSchema = z
@@ -107,12 +107,18 @@ Deno.serve(async (request) => {
   try {
     console.info('[classify-paper-api] classification started', { requestId, subject: parsed.data.subject, count: parsed.data.questions.length });
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(135_000)]);
+    const taxonomy = await loadMapperSyllabus(
+      parsed.data.subject,
+      Deno.env.get("SYLLABUS_MAPPER_BASE_URL") ?? "",
+      Deno.env.get("SYLLABUS_MAPPER_API_KEY") ?? "",
+      signal,
+    );
     const classifiedQuestions = await classifyQuestions(
       parsed.data.subject,
       parsed.data.questions,
       parsed.data.markScheme,
       signal,
-      { preserveInputIds: parsed.data.preserveInputIds },
+      { preserveInputIds: parsed.data.preserveInputIds, taxonomy },
     );
     console.info('[classify-paper-api] classification complete', { requestId, count: classifiedQuestions.length, elapsedMs: Date.now() - started });
     return reply({ classifiedQuestions, requestId });
@@ -123,6 +129,9 @@ Deno.serve(async (request) => {
     );
     if (error instanceof Error && /timed out|cancelled|abort/i.test(error.message)) {
       return reply({ error: 'The syllabus API timed out. Completed parts are saved; retry sorting.', requestId }, 504);
+    }
+    if (error instanceof SyllabusMapperApiError) {
+      return reply({ error: error.message, source: "syllabus-mapper", requestId }, error.status);
     }
     if (error instanceof OllamaUnavailableError) {
       return reply({ error: error.message, source: "ollama", requestId }, 503);

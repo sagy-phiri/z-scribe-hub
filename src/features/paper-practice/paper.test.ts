@@ -68,5 +68,6 @@ describe('PaperPractice rules', () => {
     });
     expect(compact.text).toHaveLength(500);
     expect(compact.markScheme).toHaveLength(500);
+    expect(compact).toMatchObject({ number: '1(a)', page: 1 });
   });
 });
