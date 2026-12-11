@@ -1,5 +1,4 @@
 import { useNavigate } from "react-router-dom";
-import { Capacitor } from "@capacitor/core";
 import { motion } from "framer-motion";
 import { Helmet } from "react-helmet-async";
 import Seo from "@/components/Seo";
@@ -79,7 +78,7 @@ const HeroMockup = () => (
 
 const Landing = () => {
   const navigate = useNavigate();
-  const apkDownloadUrl = Capacitor.isNativePlatform() ? "https://zscribe.app/Z-Scribe.apk" : "/Z-Scribe.apk";
+  const apkDownloadUrl = "https://github.com/sagy-phiri/z-scribe-hub/releases/latest/download/Z-Scribe.apk";
   const subjectList = Object.values(subjects);
   const go = () => navigate("/auth");
 

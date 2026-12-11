@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "636761728413",
+    "project_id": "zscribe-82f1d",
+    "storage_bucket": "zscribe-82f1d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:636761728413:android:723d92226f3f75672cfb74",
+        "android_client_info": {
+          "package_name": "com.zscribe.studyhub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCq5CFv-JNRids3LcOLtoc7CEz-wZjrmhw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
