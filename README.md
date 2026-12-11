@@ -41,9 +41,14 @@ client-side routes to the SPA entry point.
 
 ## Android app
 
-The app is packaged with Capacitor. The Android back button navigates back through
-the app before closing it. The bundled web UI still requires an internet connection
-for Supabase-backed features.
+The app is packaged with Capacitor and loads `https://zscribe.app`, so website
+deployments appear the next time the app opens without reinstalling it. Install the
+refreshed APK once to enable this; signing in again may be necessary because the app
+now uses the website's storage origin. Android asks permission before enabling
+Firebase notifications; users can change that permission in Android settings. The
+Android back button navigates back through the app before closing it. Update alerts
+are sent after successful production deployments; GitHub Actions needs the Firebase
+service-account key in the `FCM_SERVICE_ACCOUNT_JSON` repository secret.
 
 To build locally, install the Android SDK (API 36) and Java 21, then run:
 
@@ -55,11 +60,11 @@ npm run android:debug
 The installable debug APK is written to
 `android/app/build/outputs/apk/debug/app-debug.apk`. To sideload it, copy the APK
 to the phone, open it, and allow that file app to install unknown apps if Android
-prompts. The same APK is available from the **Build Android APK** workflow as the
-`zscribe-android-debug` artifact. The current checked-in build is
-[Z-Scribe.apk](./Z-Scribe.apk). Debug APKs are suitable for testing and personal
-sideloading; public distribution requires a stable release signing key and mobile
-auth redirect configuration.
+prompts. The **Build Android APK** workflow uploads an artifact and publishes the
+latest APK at
+[`Z-Scribe.apk`](https://github.com/sagy-phiri/z-scribe-hub/releases/latest/download/Z-Scribe.apk).
+Debug APKs are suitable for testing and personal sideloading; public distribution
+requires a stable release signing key and mobile auth redirect configuration.
 
 The initial owner account is not created by the migrations. After signing up and
 confirming your account, grant it admin access in the Supabase SQL Editor:
