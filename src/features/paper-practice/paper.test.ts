@@ -51,23 +51,23 @@ describe('PaperPractice rules', () => {
       questions: Array.from({ length: 5 }, (_, index) => makeQuestion(String(index))),
     }).success).toBe(false);
   });
-  it('limits each classification question and mark scheme to 500 characters', () => {
+  it('preserves long question and mark-scheme text within the API request limits', () => {
     const compact = compactQuestionForClassification({
       id: 'q1',
       number: '1(a)',
-      text: 'Q'.repeat(1000),
+      text: 'Q'.repeat(25000),
       page: 1,
       marks: 2,
       topic: '',
       subtopic: '',
       contentPoint: '',
-      markScheme: 'M'.repeat(1000),
+      markScheme: 'M'.repeat(19000),
       modelAnswer: '',
       figure: false,
       classified: false,
     });
-    expect(compact.text).toHaveLength(500);
-    expect(compact.markScheme).toHaveLength(500);
+    expect(compact.text).toHaveLength(24000);
+    expect(compact.markScheme).toHaveLength(18000);
     expect(compact).toMatchObject({ number: '1(a)', page: 1 });
   });
 });

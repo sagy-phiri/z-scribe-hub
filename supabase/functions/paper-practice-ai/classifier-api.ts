@@ -105,7 +105,6 @@ export async function requestPaperClassification({
           marks,
         })),
         markScheme,
-        preserveInputIds: true,
       }),
       signal: controller.signal,
     });

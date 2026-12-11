@@ -190,9 +190,9 @@ export function compactQuestionForClassification(question: PaperQuestion) {
     id: question.id,
     number: question.number,
     page: question.page,
-    text: cleanQuestionText(question.text).slice(0, 500),
+    text: cleanQuestionText(question.text).slice(0, 24_000),
     marks: question.marks,
-    markScheme: question.markScheme.slice(0, 500),
+    markScheme: question.markScheme.slice(0, 18_000),
   };
 }
 

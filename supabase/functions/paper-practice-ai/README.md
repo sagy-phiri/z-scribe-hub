@@ -1,8 +1,8 @@
 # PaperPractice classification
 
-The classifier fetches syllabus taxonomy data from the Syllabus Mapper public API, then classifies each question part through the shared AI provider router and the app's central AI Settings. Question text and mark schemes are not sent to the mapper service. Configure these server-side secrets for the `classify-paper-api` function:
+PaperPractice sends each locally extracted question part and its matched mark-scheme text to the Syllabus Mapper's authenticated `POST /api/public/v1/classify-stream` endpoint. The edge function fetches the mapper's current syllabus taxonomy, forwards it with the question and mark-scheme text, then validates and returns the mapper's streamed classification. Original PDF files remain in account-scoped local storage and are not uploaded to the mapper. Configure these server-side secrets for the `classify-paper-api` function:
 
 - `SYLLABUS_MAPPER_BASE_URL`: the mapper deployment origin, without an API path.
 - `SYLLABUS_MAPPER_API_KEY`: an active API key created by the mapper.
 
-Biology questions use syllabus `0180`, because that is the mapper's available Biology syllabus. Cambridge IGCSE `0610` papers therefore receive an approximate `0180` match; the PaperPractice page shows this notice. Do not expose the mapper API key to the browser.
+Marking student answers remains on the app's authenticated PaperPractice service and shared AI provider. Biology questions use syllabus `0180`, because that is the mapper's available Biology syllabus. Cambridge IGCSE `0610` papers therefore receive an approximate `0180` match; the PaperPractice page shows this notice. Do not expose the mapper API key to the browser.

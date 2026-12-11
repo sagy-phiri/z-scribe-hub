@@ -1,9 +1,8 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 
-import { classifyQuestions } from "./lib/classifier.ts";
+import { classifyWithMapper } from "./lib/mapper-classifier.ts";
 import { loadMapperSyllabus, SyllabusMapperApiError, supportsSubject } from "./lib/taxonomy-catalog.ts";
-import { OllamaUnavailableError } from "../_shared/ollama.ts";
 
 const inputQuestionSchema = z
   .union([
@@ -48,7 +47,6 @@ const requestSchema = z.object({
   subject: z.string().trim().min(1).max(160),
   questions: z.array(inputQuestionSchema).min(1).max(50),
   markScheme: z.string().trim().min(1).max(500_000),
-  preserveInputIds: z.boolean().optional().default(false),
 });
 
 const headers = {
@@ -113,12 +111,14 @@ Deno.serve(async (request) => {
       Deno.env.get("SYLLABUS_MAPPER_API_KEY") ?? "",
       signal,
     );
-    const classifiedQuestions = await classifyQuestions(
+    const classifiedQuestions = await classifyWithMapper(
       parsed.data.subject,
+      taxonomy,
       parsed.data.questions,
       parsed.data.markScheme,
+      Deno.env.get("SYLLABUS_MAPPER_BASE_URL") ?? "",
+      Deno.env.get("SYLLABUS_MAPPER_API_KEY") ?? "",
       signal,
-      { preserveInputIds: parsed.data.preserveInputIds, taxonomy },
     );
     console.info('[classify-paper-api] classification complete', { requestId, count: classifiedQuestions.length, elapsedMs: Date.now() - started });
     return reply({ classifiedQuestions, requestId });
@@ -127,18 +127,12 @@ Deno.serve(async (request) => {
       "[classify-paper-api] classification failed",
       { requestId, elapsedMs: Date.now() - started, name: error instanceof Error ? error.name : 'unknown' },
     );
-    if (error instanceof Error && /timed out|cancelled|abort/i.test(error.message)) {
-      return reply({ error: 'The syllabus API timed out. Completed parts are saved; retry sorting.', requestId }, 504);
-    }
     if (error instanceof SyllabusMapperApiError) {
       return reply({ error: error.message, source: "syllabus-mapper", requestId }, error.status);
     }
-    if (error instanceof OllamaUnavailableError) {
-      return reply({ error: error.message, source: "ollama", requestId }, 503);
-    }
     return reply({
-      error: `Ollama classification failed: ${error instanceof Error ? error.message : "unknown error"}`,
-      source: "ollama",
+      error: `Syllabus mapper classification failed: ${error instanceof Error ? error.message : "unknown error"}`,
+      source: "syllabus-mapper",
     }, 503);
   }
 

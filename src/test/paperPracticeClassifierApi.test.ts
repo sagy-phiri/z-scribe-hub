@@ -53,7 +53,6 @@ describe("PaperPractice classification API client", () => {
         marks: 2,
       }],
       markScheme: "Question 1(a)(i)\nNet movement from high to low concentration.",
-      preserveInputIds: true,
     });
   });
 
