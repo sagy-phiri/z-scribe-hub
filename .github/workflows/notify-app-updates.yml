@@ -1,7 +1,7 @@
 name: Notify Android app users of website updates
 
 on:
-  deployment_status:
+  status:
 
 permissions:
   contents: read
@@ -9,9 +9,9 @@ permissions:
 jobs:
   notify:
     if: >-
-      github.event.deployment_status.state == 'success' &&
-      github.event.deployment.environment == 'Production' &&
-      github.event.deployment.ref == 'main'
+      github.event.context == 'Vercel' &&
+      github.event.state == 'success' &&
+      contains(github.event.branches.*.name, 'main')
     runs-on: ubuntu-latest
     steps:
       - name: Authenticate to Firebase
