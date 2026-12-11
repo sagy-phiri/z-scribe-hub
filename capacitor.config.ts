@@ -5,6 +5,10 @@ const config: CapacitorConfig = {
   appName: "Z-Scribe",
   webDir: "dist",
   bundledWebRuntime: false,
+  server: {
+    url: "https://zscribe.app",
+    cleartext: false,
+  },
   android: {
     allowMixedContent: false,
   },

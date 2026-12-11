@@ -3,6 +3,7 @@ import { Capacitor } from "@capacitor/core";
 import { createRoot } from "react-dom/client";
 import { HelmetProvider } from "react-helmet-async";
 import App from "./App.tsx";
+import NativeUpdateNotifications from "./components/NativeUpdateNotifications";
 import "./index.css";
 import { colorThemes, applyColorTheme } from "./hooks/useColorTheme";
 
@@ -40,7 +41,10 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
 
 createRoot(document.getElementById("root")!).render(
   <HelmetProvider>
-    <App />
+    <>
+      <NativeUpdateNotifications />
+      <App />
+    </>
   </HelmetProvider>,
 );
 
