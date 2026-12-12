@@ -44,10 +44,11 @@ client-side routes to the SPA entry point.
 The Android app bundles the web UI in a native Capacitor shell and does not redirect
 launches to the website. Backend features require an internet connection. Android
 asks permission before enabling Firebase notifications; users can change that
-permission in Android settings. The dashboard bell checks the latest APK and offers
-an **Update app** download action. Push notifications are sent after a new signed APK
-is published; GitHub Actions needs the Firebase service-account key in the
-`FCM_SERVICE_ACCOUNT_JSON` repository secret.
+permission in Android settings. The app does not install updates automatically.
+When a new signed APK is published, installed apps receive a push notification with
+a link to download it. GitHub Actions needs the Android signing secrets and Firebase
+service-account key (`FCM_SERVICE_ACCOUNT_JSON`) configured to publish the APK and
+send update notifications.
 
 To build locally, install the Android SDK (API 36) and Java 21, then run:
 
@@ -61,7 +62,7 @@ local testing. The **Build Android APK** workflow always uploads a debug artifac
 when the signing secrets below are configured, it also builds a signed release APK
 and publishes the latest APK at
 [`Z-Scribe.apk`](https://github.com/sagy-phiri/z-scribe-hub/releases/latest/download/Z-Scribe.apk).
-Without those secrets, no public release or update notification is sent.
+Without the Android signing secrets, no public release or update notification is sent.
 
 Before the first workflow build, create a long-lived Android signing key and add
 these repository Actions secrets under **Settings → Secrets and variables → Actions**:

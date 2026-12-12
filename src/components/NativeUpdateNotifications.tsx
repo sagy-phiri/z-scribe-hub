@@ -1,12 +1,9 @@
 import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
-import { App } from "@capacitor/app";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { toast } from "sonner";
 import {
-  checkForAppUpdate,
   openAppUpdate,
-  storeAppUpdateFromPush,
   UpdateNotifications,
 } from "@/native/updateNotifications";
 
@@ -16,9 +13,6 @@ const NativeUpdateNotifications = () => {
 
     let active = true;
     const listeners: Array<{ remove: () => Promise<void> }> = [];
-    void checkForAppUpdate().catch((error: unknown) => {
-      console.error("Could not check for app updates", error);
-    });
 
     const setup = async () => {
       listeners.push(
@@ -35,7 +29,7 @@ const NativeUpdateNotifications = () => {
       );
       listeners.push(
         await PushNotifications.addListener("pushNotificationReceived", (notification) => {
-          storeAppUpdateFromPush(notification.data ?? {});
+          if (notification.data?.type !== "app_update") return;
           toast.info(notification.title || "Z-Scribe has an update", {
             description: notification.body,
             action: {
@@ -52,20 +46,11 @@ const NativeUpdateNotifications = () => {
       );
       listeners.push(
         await PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
-          storeAppUpdateFromPush(notification.data ?? {});
+          if (notification.data?.type !== "app_update") return;
           void openAppUpdate().catch((error: unknown) => {
             console.error("Could not open the app update download", error);
             toast.error("Could not open the APK download.");
           });
-        }),
-      );
-      listeners.push(
-        await App.addListener("appStateChange", ({ isActive }) => {
-          if (isActive) {
-            void checkForAppUpdate().catch((error: unknown) => {
-              console.error("Could not check for app updates", error);
-            });
-          }
         }),
       );
 
