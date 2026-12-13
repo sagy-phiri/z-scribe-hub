@@ -4,6 +4,7 @@ import { z } from 'npm:zod@3';
 import { callJsonResultWithFallback } from '../_shared/ai-providers.ts';
 import { ClassificationApiError, requestPaperClassification } from './classifier-api.ts';
 import { LiveCatalogueApiError, requestLiveCatalogue } from './live-catalog-api.ts';
+import { requestHubClassification, requestHubSyllabi } from './hub-api.ts';
 const questionSchema = z.object({ id: z.string().max(80), text: z.string().max(24000), marks: z.number().int().min(0).max(200), markScheme: z.string().max(18000), modelAnswer: z.string().max(8000).optional() });
 const classificationQuestionSchema = z.object({ id: z.string().max(80), number: z.string().max(80).optional(), page: z.number().int().min(1).optional(), text: z.string().max(24_000), marks: z.number().int().min(0).max(200), markScheme: z.string().max(18_000) });
 const classifiedQuestionSchema = z.object({
@@ -14,7 +15,24 @@ const classifiedQuestionSchema = z.object({
   contentPoint: z.string().min(1).max(4000),
   modelAnswer: z.string().max(2000).optional().default(''),
 });
-const schema = z.object({ requestId: z.string().uuid().optional(), action: z.enum(['probe', 'classify', 'mark', 'live-questions', 'live-mark']), model: z.string().regex(/^[a-zA-Z0-9._:/-]{1,100}$/).optional(), subject: z.string().max(100).optional(), questions: z.array(classificationQuestionSchema).min(1).max(4).optional(), question: questionSchema.optional(), answer: z.string().trim().min(1).max(12000).optional(), paperId: z.union([z.string().min(1).max(160), z.number().int().positive().transform(String)]).optional(), questionNumber: z.union([z.string().min(1).max(80), z.number().int().positive().transform(String)]).optional(), studentAnswer: z.string().trim().min(1).max(12000).optional() });
+const schema = z.object({
+  requestId: z.string().uuid().optional(),
+  action: z.enum(['probe', 'classify', 'mark', 'live-questions', 'live-mark', 'hub-syllabi', 'hub-classify']),
+  model: z.string().regex(/^[a-zA-Z0-9._:/-]{1,100}$/).optional(),
+  subject: z.string().max(160).optional(),
+  questions: z.array(classificationQuestionSchema).min(1).max(4).optional(),
+  question: questionSchema.optional(),
+  answer: z.string().trim().min(1).max(12000).optional(),
+  paperId: z.union([z.string().min(1).max(160), z.number().int().positive().transform(String)]).optional(),
+  questionNumber: z.union([z.string().min(1).max(80), z.number().int().positive().transform(String)]).optional(),
+  studentAnswer: z.string().trim().min(1).max(12000).optional(),
+  uploadId: z.string().uuid().optional(),
+  attemptId: z.string().uuid().optional(),
+  paperText: z.string().max(500_000).optional(),
+  markSchemeText: z.string().max(500_000).optional(),
+  sourceText: z.string().max(500_000).optional(),
+  paperPdfName: z.string().trim().min(1).max(500).optional(),
+});
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 function providerFailure(error: unknown) {
   const detail = error instanceof Error ? error.message : '';
@@ -50,6 +68,59 @@ Deno.serve(async req => {
     const b = body.data;
     requestId = b.requestId ?? requestId;
     console.info('[paper-practice-ai] action started', { requestId, action: b.action, subject: b.subject, count: b.questions?.length });
+    if (b.action === 'hub-syllabi') {
+      const hubApiKey = Deno.env.get('ZSCRIBE_HUB_API_KEY')
+        || Deno.env.get('ZSCRIBE_CLASSIFIER_API_KEY')
+        || '';
+      return requestHubSyllabi(hubApiKey, req.signal);
+    }
+    if (b.action === 'hub-classify') {
+      if (!b.uploadId || !b.attemptId || !b.subject || !b.paperPdfName
+        || !b.paperText?.trim() || !b.markSchemeText?.trim()) {
+        return reply({ error: 'Choose a subject and provide readable question-paper and mark-scheme PDFs.' }, 400);
+      }
+      const apiKey = Deno.env.get('ZSCRIBE_HUB_API_KEY')
+        || Deno.env.get('ZSCRIBE_CLASSIFIER_API_KEY')
+        || '';
+      if (!apiKey) {
+        return reply({ error: 'Paper classification is not configured. Configure ZSCRIBE_CLASSIFIER_API_KEY or ZSCRIBE_HUB_API_KEY as a server secret.' }, 503);
+      }
+      const { data: upload, error: uploadError } = await client
+        .from('shared_papers')
+        .select('id, upload_state, hub_attempt_id')
+        .eq('id', b.uploadId)
+        .eq('owner_id', user.id)
+        .maybeSingle();
+      if (uploadError) {
+        console.error('[paper-practice-ai] upload ownership check failed', { requestId, name: uploadError.name });
+        return reply({ error: 'Could not verify ownership of this paper upload.' }, 503);
+      }
+      if (!upload) return reply({ error: 'This paper upload was not found or is not owned by your account.' }, 404);
+      if (upload.upload_state !== 'preparing' || upload.hub_attempt_id !== b.attemptId) {
+        return reply({ error: 'This paper already has an active classification or the attempt has changed. Refresh the paper and try again.' }, 409);
+      }
+      const { data: claimed, error: claimError } = await client
+        .from('shared_papers')
+        .update({ upload_state: 'processing', upload_progress: 0, upload_current: null, upload_error: null })
+        .eq('id', b.uploadId)
+        .eq('owner_id', user.id)
+        .eq('upload_state', 'preparing')
+        .eq('hub_attempt_id', b.attemptId)
+        .select('id')
+        .maybeSingle();
+      if (claimError || !claimed) {
+        return reply({ error: 'This paper classification could not be started. Refresh the paper and try again.' }, claimError ? 503 : 409);
+      }
+      return await requestHubClassification(apiKey, {
+        uploadId: b.uploadId,
+        attemptId: b.attemptId,
+        subject: b.subject,
+        paperText: b.paperText,
+        markSchemeText: b.markSchemeText,
+        paperPdfName: b.paperPdfName,
+        ...(b.sourceText !== undefined ? { sourceText: b.sourceText } : {}),
+      }, req.signal);
+    }
     if (b.action === 'live-questions' || b.action === 'live-mark') {
       if (b.action === 'live-mark' && (!b.paperId || !b.questionNumber || !b.studentAnswer)) {
         return respond({ error: 'A live paper, question, and answer are required.' }, 400);

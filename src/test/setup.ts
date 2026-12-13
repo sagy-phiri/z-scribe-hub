@@ -1,5 +1,29 @@
 import "@testing-library/jest-dom";
 
+function createMemoryStorage(): Storage {
+  const values = new Map<string, string>();
+  return {
+    get length() { return values.size; },
+    clear: () => values.clear(),
+    getItem: key => values.get(String(key)) ?? null,
+    key: index => [...values.keys()][index] ?? null,
+    removeItem: key => { values.delete(String(key)); },
+    setItem: (key, value) => { values.set(String(key), String(value)); },
+  };
+}
+
+let storage: Storage;
+try {
+  storage = window.localStorage ?? createMemoryStorage();
+} catch {
+  storage = createMemoryStorage();
+}
+Object.defineProperty(globalThis, "localStorage", {
+  configurable: true,
+  value: storage,
+});
+Object.defineProperty(window, "localStorage", { configurable: true, value: storage });
+
 // jsdom 20 predates the AbortSignal methods supported by the browser and Deno.
 if (!AbortSignal.timeout) Object.defineProperty(AbortSignal, 'timeout', { value: (milliseconds: number) => {
   const controller = new AbortController();

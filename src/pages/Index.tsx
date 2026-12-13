@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
+import { toast } from "sonner";
 import { subjects } from "@/data/subjects";
 import ZScribeLogo from "@/components/ZScribeLogo";
 import BottomNav from "@/components/BottomNav";
@@ -65,6 +66,7 @@ const Index = () => {
     keyword?: string;
   } | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
+  const [dashboardLoadError, setDashboardLoadError] = useState(false);
   useEffect(() => {
     if (!authLoading && !user) navigate("/auth");
   }, [user, authLoading, navigate]);
@@ -79,13 +81,21 @@ const Index = () => {
   }, []);
 
   const loadQuote = async () => {
-    const { data } = await (supabase.from("daily_quotes") as any).select("quote, author, featured_on").order("created_at");
-    const picked = data?.find((q: any) => q.featured_on === new Date().toISOString().slice(0, 10));
-    if (picked) { setQuote(picked as Quote); return; }
-    if (data && data.length) {
-      // Deterministic per day so it rotates daily but stays stable through the day
-      const dayIndex = Math.floor(Date.now() / 86400000);
-      setQuote(data[dayIndex % data.length] as Quote);
+    try {
+      const { data, error } = await (supabase.from("daily_quotes") as any)
+        .select("quote, author, featured_on")
+        .order("created_at");
+      if (error) throw error;
+      const picked = data?.find((q: any) => q.featured_on === new Date().toISOString().slice(0, 10));
+      if (picked) { setQuote(picked as Quote); return; }
+      if (data && data.length) {
+        // Deterministic per day so it rotates daily but stays stable through the day
+        const dayIndex = Math.floor(Date.now() / 86400000);
+        setQuote(data[dayIndex % data.length] as Quote);
+      }
+    } catch (error) {
+      console.error("Could not load the dashboard quote", error);
+      toast.error("Couldn't load today's quote.");
     }
   };
 
@@ -93,115 +103,133 @@ const Index = () => {
     if (!user) return;
     const selectedKeys: string[] = profile?.selected_subjects || [];
 
-    const { data: progress } = await supabase
-      .from("student_progress")
-      .select("subject_key, topic_id, subtopic, questions_correct, questions_attempted, last_studied_at")
-      .eq("user_id", user.id);
+    setDashboardLoadError(false);
+    try {
+      const { data: progress, error: progressError } = await supabase
+        .from("student_progress")
+        .select("subject_key, topic_id, subtopic, questions_correct, questions_attempted, last_studied_at")
+        .eq("user_id", user.id);
+      if (progressError) throw progressError;
 
-    const prog = (progress || []) as any[];
-    const correct = prog.reduce((s, p) => s + (p.questions_correct || 0), 0);
-    const topicsMastered = prog.filter(
-      (p) =>
-        (p.questions_attempted || 0) > 0 &&
-        (p.questions_correct || 0) / Math.max(p.questions_attempted, 1) >= 0.8,
-    ).length;
-    const xp = correct * 10;
+      const prog = (progress || []) as any[];
+      const correct = prog.reduce((s, p) => s + (p.questions_correct || 0), 0);
+      const topicsMastered = prog.filter(
+        (p) =>
+          (p.questions_attempted || 0) > 0 &&
+          (p.questions_correct || 0) / Math.max(p.questions_attempted, 1) >= 0.8,
+      ).length;
+      const xp = correct * 10;
 
-    const { data: timeData } = await supabase
-      .from("time_tracking")
-      .select("tracked_date")
-      .eq("user_id", user.id)
-      .order("tracked_date", { ascending: false })
-      .limit(30);
-    let streak = 0;
-    if (timeData) {
-      const today = new Date();
-      for (let i = 0; i < 30; i++) {
-        const d = new Date(today);
-        d.setDate(d.getDate() - i);
-        const dateStr = d.toISOString().split("T")[0];
-        if (timeData.some((t) => t.tracked_date === dateStr)) streak++;
-        else if (i > 0) break;
-      }
-    }
-    setStats({ streak, correct, topicsMastered, xp });
-
-    const subjectEntries =
-      selectedKeys.length > 0
-        ? Object.entries(subjects).filter(([k]) => selectedKeys.includes(k))
-        : Object.entries(subjects).slice(0, 4);
-
-    const items = subjectEntries.map(([key, s]) => {
-      const subjProg = prog.filter((p) => p.subject_key === key);
-      const totalSubtopics = s.topics.reduce((sum, t) => sum + t.subtopics.length, 0);
-      const studied = new Set(subjProg.map((p) => p.subtopic)).size;
-      const pct = totalSubtopics ? Math.round((studied / totalSubtopics) * 100) : 0;
-      const lastTopicId = subjProg[subjProg.length - 1]?.topic_id;
-      const lastTopic =
-        s.topics.find((t) => t.id === lastTopicId)?.name || s.topics[0]?.name || "Get started";
-      return { key, name: s.name, pct, topic: lastTopic };
-    });
-    setProgressBySubject(items);
-
-    const { data: hist } = await supabase
-      .from("answer_history")
-      .select("is_correct, feedback, points_awarded, question_id, created_at")
-      .eq("user_id", user.id)
-      .eq("is_correct", false)
-      .order("created_at", { ascending: false })
-      .limit(1);
-
-    let mistakeSubjectKey: string | undefined;
-    if (hist && hist[0]) {
-      const h: any = hist[0];
-      // answer_history has no subject/topic columns — derive them from the question
-      const { data: qRow } = await supabase
-        .from("zscribe_questions")
-        .select("subject, topic")
-        .eq("id", h.question_id)
-        .maybeSingle();
-      const qSubject = (qRow?.subject || "").toLowerCase();
-      const qTopic = qRow?.topic || "";
-      const matchKey = Object.keys(subjects).find(
-        (k) => k.toLowerCase() === qSubject || subjects[k].name.toLowerCase() === qSubject,
-      );
-      mistakeSubjectKey = matchKey;
-      const subjName = (matchKey && subjects[matchKey]?.name) || qRow?.subject || "Recent question";
-      const topicName =
-        (matchKey &&
-          (subjects[matchKey]?.topics.find((t) => t.id === qTopic)?.name ||
-            subjects[matchKey]?.topics.find((t) => t.name === qTopic)?.name)) ||
-        qTopic ||
-        "Last question";
-      const fb = (h.feedback as string) || "";
-      setRecentMistake({
-        subject: subjName,
-        topic: topicName,
-        marks: Math.max(1, h.points_awarded || 1),
-        keyword: fb.match(/keyword "([^"]+)"/)?.[1] || fb.match(/missed ['"]([^'"]+)['"]/)?.[1],
-      });
-    }
-
-    if (items.length) {
-      // Pick mission: prefer subject of recent mistake; else weakest by progress.
-      let chosen = items[0];
-      let reason = "Recommended to keep your momentum going.";
-      if (mistakeSubjectKey) {
-        const match = items.find((i) => i.key === mistakeSubjectKey);
-        if (match) {
-          chosen = match;
-          reason = "Chosen because you lost marks here recently.";
+      const { data: timeData, error: timeError } = await supabase
+        .from("time_tracking")
+        .select("tracked_date")
+        .eq("user_id", user.id)
+        .order("tracked_date", { ascending: false })
+        .limit(30);
+      if (timeError) throw timeError;
+      let streak = 0;
+      if (timeData) {
+        const today = new Date();
+        for (let i = 0; i < 30; i++) {
+          const d = new Date(today);
+          d.setDate(d.getDate() - i);
+          const dateStr = d.toISOString().split("T")[0];
+          if (timeData.some((t) => t.tracked_date === dateStr)) streak++;
+          else if (i > 0) break;
         }
-      } else {
-        chosen = [...items].sort((a, b) => a.pct - b.pct)[0];
-        reason = "Chosen because this is where you can gain marks fastest.";
       }
-      setMission({
-        subjectKey: chosen.key,
-        subjectName: chosen.name,
-        topic: chosen.topic,
-        readiness: chosen.pct,
-        reason,
+
+      const subjectEntries =
+        selectedKeys.length > 0
+          ? Object.entries(subjects).filter(([k]) => selectedKeys.includes(k))
+          : Object.entries(subjects).slice(0, 4);
+
+      const items = subjectEntries.map(([key, s]) => {
+        const subjProg = prog.filter((p) => p.subject_key === key);
+        const totalSubtopics = s.topics.reduce((sum, t) => sum + t.subtopics.length, 0);
+        const studied = new Set(subjProg.map((p) => p.subtopic)).size;
+        const pct = totalSubtopics ? Math.round((studied / totalSubtopics) * 100) : 0;
+        const lastTopicId = subjProg[subjProg.length - 1]?.topic_id;
+        const lastTopic =
+          s.topics.find((t) => t.id === lastTopicId)?.name || s.topics[0]?.name || "Get started";
+        return { key, name: s.name, pct, topic: lastTopic };
+      });
+
+      const { data: hist, error: historyError } = await supabase
+        .from("answer_history")
+        .select("is_correct, feedback, points_awarded, question_id, created_at")
+        .eq("user_id", user.id)
+        .eq("is_correct", false)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (historyError) throw historyError;
+
+      let mistakeSubjectKey: string | undefined;
+      let nextRecentMistake: typeof recentMistake = null;
+      if (hist && hist[0]) {
+        const h: any = hist[0];
+        // answer_history has no subject/topic columns — derive them from the question
+        const { data: qRow, error: questionError } = await supabase
+          .from("zscribe_questions")
+          .select("subject, topic")
+          .eq("id", h.question_id)
+          .maybeSingle();
+        if (questionError) throw questionError;
+        const qSubject = (qRow?.subject || "").toLowerCase();
+        const qTopic = qRow?.topic || "";
+        const matchKey = Object.keys(subjects).find(
+          (k) => k.toLowerCase() === qSubject || subjects[k].name.toLowerCase() === qSubject,
+        );
+        mistakeSubjectKey = matchKey;
+        const subjName = (matchKey && subjects[matchKey]?.name) || qRow?.subject || "Recent question";
+        const topicName =
+          (matchKey &&
+            (subjects[matchKey]?.topics.find((t) => t.id === qTopic)?.name ||
+              subjects[matchKey]?.topics.find((t) => t.name === qTopic)?.name)) ||
+          qTopic ||
+          "Last question";
+        const fb = (h.feedback as string) || "";
+        nextRecentMistake = {
+          subject: subjName,
+          topic: topicName,
+          marks: Math.max(1, h.points_awarded || 1),
+          keyword: fb.match(/keyword "([^"]+)"/)?.[1] || fb.match(/missed ['"]([^'"]+)['"]/)?.[1],
+        };
+      }
+
+      let nextMission: typeof mission = null;
+      if (items.length) {
+        // Pick mission: prefer subject of recent mistake; else weakest by progress.
+        let chosen = items[0];
+        let reason = "Recommended to keep your momentum going.";
+        if (mistakeSubjectKey) {
+          const match = items.find((i) => i.key === mistakeSubjectKey);
+          if (match) {
+            chosen = match;
+            reason = "Chosen because you lost marks here recently.";
+          }
+        } else {
+          chosen = [...items].sort((a, b) => a.pct - b.pct)[0];
+          reason = "Chosen because this is where you can gain marks fastest.";
+        }
+        nextMission = {
+          subjectKey: chosen.key,
+          subjectName: chosen.name,
+          topic: chosen.topic,
+          readiness: chosen.pct,
+          reason,
+        };
+      }
+
+      setStats({ streak, correct, topicsMastered, xp });
+      setProgressBySubject(items);
+      setRecentMistake(nextRecentMistake);
+      setMission(nextMission);
+    } catch (error) {
+      console.error("Could not load dashboard data", error);
+      setDashboardLoadError(true);
+      toast.error("Couldn't load dashboard data.", {
+        description: error instanceof Error ? error.message : "Please check your connection and retry.",
       });
     }
   };
@@ -267,6 +295,18 @@ const Index = () => {
             </button>
           </div>
         </header>
+
+        {dashboardLoadError && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+            <p className="text-destructive">Study data may be out of date because it couldn’t be loaded.</p>
+            <button
+              onClick={() => void loadData()}
+              className="min-h-10 rounded-lg border border-destructive/30 px-3 font-semibold text-destructive hover:bg-destructive/10"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Greeting */}
         <section className="pt-1">

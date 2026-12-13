@@ -45,12 +45,26 @@ export interface PaperQuestion {
   id: string; number: string; text: string; page: number; marks: number;
   topic: string; subtopic: string; contentPoint: string; markScheme: string; modelAnswer: string;
   syllabusPointCode?: string;
+  hubQuestionId?: string;
+  hubSubjectCode?: string;
+  hubPaperYear?: string | number;
+  hubPaperNumber?: string | number;
+  assessmentObjective?: string;
+  diagramBBox?: unknown;
+  topicCode?: string;
+  subtopicCode?: string;
+  sourceText?: string;
+  hubHasDiagram?: boolean;
   image?: string; diagramUrl?: string; diagram_image_path?: string | null; figure: boolean; classified: boolean; classificationVersion?: number;
 }
+export type PaperUploadState = 'preparing' | 'processing' | 'completed' | 'partial' | 'failed' | 'interrupted';
 export interface Paper {
   id: string; ownerId: string; title: string; subject: string; createdAt: string;
-  questions: PaperQuestion[]; questionPdf?: Blob; schemePdf?: Blob;
-  questionFile?: string; schemeFile?: string; isShared: boolean; synced: boolean; extractionVersion?: number; sourceSyllabusCode?: string;
+  questions: PaperQuestion[]; questionPdf?: Blob; schemePdf?: Blob; sourcePdf?: Blob;
+  questionFile?: string; schemeFile?: string; sourceFile?: string; paperPdfName?: string; schemePdfName?: string; sourcePdfName?: string;
+  hubSubjectCode?: string; hubSubjectName?: string; hubAttemptId?: string; uploadState?: PaperUploadState;
+  uploadProgress?: number; uploadCurrent?: string; uploadError?: string; uploadStartedAt?: string;
+  isShared: boolean; synced: boolean; extractionVersion?: number; sourceSyllabusCode?: string;
 }
 // Bracket-aware salvage ignores braces inside quoted strings and rejects truncated payloads.
 export function salvageJson(text: string): unknown {

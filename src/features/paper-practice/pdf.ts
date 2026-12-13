@@ -299,9 +299,28 @@ export async function readPdf(file: Blob, progress: (value: string) => void) {
         if (keep(line)) lines.push(line);
       }
     }
-    if (lines.reduce((n, l) => n + l.text.length, 0) < 80) throw new Error('We could not read any text in this PDF, even with scanning. Try a clearer, upright scan.');
+    if (lines.reduce((n, l) => n + l.text.length, 0) < 80) throw new Error('Text extraction and OCR could not read this PDF. OCR has already been attempted; try a clearer, upright scan.');
     return { doc, segments: segmentLines(lines), lines };
   } catch (e) { await doc.destroy(); throw e; } finally { await ocr?.terminate(); }
+}
+
+export async function extractPdfText(file: Blob, progress: (value: string) => void): Promise<string> {
+  const parsed = await readPdf(file, progress);
+  try {
+    const pages = new Map<number, PdfLine[]>();
+    for (const line of parsed.lines) {
+      const page = pages.get(line.page) ?? [];
+      page.push(line);
+      pages.set(line.page, page);
+    }
+    return [...pages.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([page, lines]) => `--- Page ${page} ---\n${linesToMarkdown(lines)}`)
+      .join('\n\n')
+      .trim();
+  } finally {
+    await parsed.doc.destroy();
+  }
 }
 
 const FIGURE = /\b(?:fig(?:ure)?\.?\s*\d|table\s*\d|diagram|graph|grid|shown (?:below|above|opposite)|the (?:table|chart))\b/i;

@@ -67,7 +67,9 @@ export default function PracticeView({ papers, subject, onActivity }: { papers: 
     } catch (e) { const message = e instanceof Error ? e.message : 'Could not draw this figure.'; setError(message); onActivity?.({ kind: 'error', message }); } finally { setBusy(false); }
   };
   const all = useMemo<PracticeItem[]>(() => {
-    if (questionSource === 'local') return papers.filter(p => p.subject === subject).flatMap(p => p.questions.map(q => ({ ...q, paper: p })));
+    if (questionSource === 'local') return papers.filter(p => p.subject === subject).flatMap(p => p.questions
+      .filter(q => !q.hubSubjectCode || q.hubSubjectCode === p.subject)
+      .map(q => ({ ...q, paper: p })));
     const normalizeSubject = (value: string) => value.toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
     const catalogueSubject = PAPER_SUBJECTS.find(item => item.key === subject);
     const subjectAliases = [
@@ -231,7 +233,8 @@ export default function PracticeView({ papers, subject, onActivity }: { papers: 
             </CardHeader>
             <CardContent className="space-y-4">
               {context && <PracticeScenario>{context}</PracticeScenario>}
-              {figureOwner?.figure && !figureOwner.image && !figureSource(figureOwner) && !figures[figureOwner.id] && <Button variant="outline" disabled={busy} onClick={() => void drawFigure(figureOwner)}><Sparkles className="mr-2 h-4 w-4" />Reconstruct missing figure</Button>}
+              {figureOwner?.figure && !figureOwner.hubHasDiagram && !figureOwner.image && !figureSource(figureOwner) && !figures[figureOwner.id] && <Button variant="outline" disabled={busy} onClick={() => void drawFigure(figureOwner)}><Sparkles className="mr-2 h-4 w-4" />Reconstruct missing figure</Button>}
+              {figureOwner?.hubHasDiagram && <div className="space-y-2 text-sm text-muted-foreground"><p>This question refers to a diagram in the original paper PDF. The text-only classification does not include the printed image.</p><Button variant="link" size="sm" className="h-auto p-0" onClick={() => void original()}>Open original paper PDF</Button></div>}
               {verifiedSource && verifiedSource === imageSource && figureOwner && <figure className="space-y-3 rounded-xl border p-3">
                 <figcaption className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><ImageIcon className="h-4 w-4" />Figure for this question</figcaption>
                 {figures[figureOwner.id] && <Badge variant="outline">AI reconstruction · not the original printed figure</Badge>}
@@ -239,6 +242,7 @@ export default function PracticeView({ papers, subject, onActivity }: { papers: 
               </figure>}
               <div className="space-y-3">
                 {group.map((q, i) => <div key={q.id} className="space-y-1.5">
+                  {q.sourceText && <div className="rounded-lg border border-primary/20 bg-primary/5 p-3"><p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Reading passage / source</p><StudentText>{q.sourceText}</StudentText></div>}
                   <PracticePartCard part={{ id: q.id, part_label: q.number, order_index: i, command_word: '', question_text: contentOf(q).prompt, marks: q.marks, model_answer: q.modelAnswer || null }}
                     answer={answers[q.id] ?? ''} maxLength={12000} disabled={busy}
                     onAnswerChange={value => { setAnswers(a => ({ ...a, [q.id]: value })); setGrades(gs => { const next = { ...gs }; delete next[q.id]; return next; }); }} />

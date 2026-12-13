@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { BookOpen, Upload, Sparkles, Loader2, CloudUpload, Trash2, RefreshCw, Download, FileText } from 'lucide-react';
+import { BookOpen, Upload, Sparkles, Loader2, CloudUpload, Trash2, RefreshCw, Download, FileText, Wifi } from 'lucide-react';
 import { toast } from 'sonner';
 import LivingLayout from '@/components/LivingLayout';
 import appIcon from '@/assets/app-icon.png';
@@ -16,188 +16,184 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { classificationSchema, PAPER_SUBJECTS, detectSubject, CLASSIFICATION_VERSION, type Paper } from '@/features/paper-practice/model';
-import { extractPair, recropFigures } from '@/features/paper-practice/pdf';
+import { PAPER_SUBJECTS, type Paper } from '@/features/paper-practice/model';
+import { extractPair, extractPdfText, recropFigures } from '@/features/paper-practice/pdf';
 import { cloudPapers, listLocal, saveLocal, syncPaper, removePaper } from '@/features/paper-practice/storage';
-import { runEngine } from '@/features/paper-practice/engine';
 import { supabase } from '@/integrations/supabase/client';
+import { getHubUploadSnapshot, isHubUploadActive, markHubUploadInterrupted, startHubClassification, stopHubUpload, subscribeHubUpload, testHubConnection, type HubSyllabus, type HubUploadSnapshot } from '@/features/paper-practice/hubUpload';
 import PracticeView from '@/features/paper-practice/PracticeView';
 import ActivityLog from '@/features/paper-practice/ActivityLog';
 import LiveApiInspector from '@/features/paper-practice/LiveApiInspector';
-import { shouldPauseSorting, sortingPercent, type PaperActivity, type ActivityReporter } from '@/features/paper-practice/activity';
-const CLASSIFICATION_BATCH_SIZE = 1;
-const CLASSIFICATION_REQUEST_INTERVAL_MS = 3500;
-const sortedPointCount = (paper: Paper) => paper.questions.filter(q =>
-  q.classified && q.classificationVersion === CLASSIFICATION_VERSION && !!q.syllabusPointCode).length;
+import { type PaperActivity, type ActivityReporter } from '@/features/paper-practice/activity';
+const sortedPointCount = (paper: Paper) => paper.questions.filter(q => q.classified && !!q.syllabusPointCode).length;
 export default function PaperPractice() {
   const { user, loading } = useAuth(); const [tab, setTab] = useState('practice'); const [subject, setSubject] = useState('biology');
   const userId = user?.id;
-  const [uploadSubject, setUploadSubject] = useState('auto');
-  const [title, setTitle] = useState(''); const [qp, setQp] = useState<File>(); const [ms, setMs] = useState<File>();
+  const [uploadSubject, setUploadSubject] = useState('');
+  const [title, setTitle] = useState(''); const [qp, setQp] = useState<File>(); const [ms, setMs] = useState<File>(); const [source, setSource] = useState<File>();
+  const [hubSubjects, setHubSubjects] = useState<HubSyllabus[]>([]); const [subjectsLoading, setSubjectsLoading] = useState(false); const [subjectsError, setSubjectsError] = useState('');
+  const [preparedTexts, setPreparedTexts] = useState<Record<string, { paperText: string; markSchemeText: string; sourceText?: string }>>({});
   const [papers, setPapers] = useState<Paper[]>([]); const [community, setCommunity] = useState<Paper[]>([]); const [library, setLibrary] = useState('local');
   const [active, setActive] = useState<Paper>(); const [busy, setBusy] = useState(false);
-  const [stage, setStage] = useState(''); const [percent, setPercent] = useState(0); const [error, setError] = useState('');
-  const [sortProcessed, setSortProcessed] = useState(0); const [sortTotal, setSortTotal] = useState(0);
-  const [sortCount, setSortCount] = useState(0); const [sortActivity, setSortActivity] = useState(''); const [sortOutput, setSortOutput] = useState('');
-  const [consent, setConsent] = useState(false); const [deleting, setDeleting] = useState<Paper>(); const stop = useRef(false);
+  const classificationLock = useRef(false);
+  const [stage, setStage] = useState(''); const [error, setError] = useState('');
+  const [uploadSnapshot, setUploadSnapshot] = useState<HubUploadSnapshot>();
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [consent, setConsent] = useState(false); const [deleting, setDeleting] = useState<Paper>();
   const [activity, setActivity] = useState<PaperActivity[]>([]);
   const report: ActivityReporter = useCallback(event => {
     setActivity(previous => [...previous.slice(-99), { ...event, id: crypto.randomUUID(), time: Date.now() }]);
   }, []);
   const extractionProgress = (message: string) => { setStage(message); report({ kind: 'info', message }); };
+  const loadSubjects = useCallback(async () => {
+    if (!userId) return;
+    setSubjectsLoading(true); setSubjectsError('');
+    try {
+      const subjects = await testHubConnection();
+      setHubSubjects(subjects);
+      setUploadSubject(current => subjects.some(item => item.subject_code === current) ? current : subjects[0].subject_code);
+      report({ kind: 'success', message: `Hub connection verified. ${subjects.length} supported subjects loaded.` });
+    } catch (e) {
+      setSubjectsError(e instanceof Error ? e.message : 'Could not load supported subjects from the Hub.');
+      setHubSubjects([]);
+    } finally { setSubjectsLoading(false); }
+  }, [report, userId]);
+  useEffect(() => { if (userId) void loadSubjects(); }, [loadSubjects, userId]);
+  const activeId = active?.id;
+  useEffect(() => {
+    if (!activeId) { setUploadSnapshot(undefined); return; }
+    const update = () => {
+      const snapshot = getHubUploadSnapshot(activeId);
+      setUploadSnapshot(snapshot);
+      if (snapshot) setActive(current => current?.id === activeId ? {
+        ...current,
+        questions: snapshot.questions,
+        uploadState: snapshot.state,
+        uploadProgress: snapshot.progress,
+        uploadCurrent: snapshot.current,
+        uploadError: snapshot.error,
+      } : current);
+    };
+    update();
+    return subscribeHubUpload(activeId, update);
+  }, [activeId]);
+  const snapshotStartedAt = uploadSnapshot?.startedAt;
+  useEffect(() => {
+    if (snapshotStartedAt === undefined) return;
+    const update = () => setElapsedSeconds(Math.max(0, Math.floor((Date.now() - snapshotStartedAt) / 1000)));
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [snapshotStartedAt]);
   const load = useCallback(async () => {
     if (!userId) return;
     try {
-      const local = await listLocal(userId); setPapers(local);
+      const local = await Promise.all((await listLocal(userId)).map(markHubUploadInterrupted));
+      setPapers(local);
       try {
-        const [own, shared] = await Promise.all([cloudPapers(userId), cloudPapers(userId, true)]);
-        setPapers([...local, ...own.filter(p => !local.some(l => l.id === p.id))]); setCommunity(shared);
+        const [ownRows, shared] = await Promise.all([cloudPapers(userId), cloudPapers(userId, true)]);
+        const own = await Promise.all(ownRows.map(markHubUploadInterrupted));
+        const ownerPapers = [...local, ...own.filter(p => !local.some(l => l.id === p.id))];
+        setPapers(ownerPapers); setCommunity(shared);
       } catch { setError('Community papers could not load. Your local papers are still available.'); }
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not load papers.'); }
   }, [userId]);
   useEffect(() => {
     if (userId) void load();
     else { setPapers([]); setCommunity([]); setActive(undefined); }
-    return () => { stop.current = true; };
   }, [load, userId]);
-  const sort = async (paper: Paper) => {
-    let current = paper; stop.current = false;
-    const total = paper.questions.length;
-    const isSorted = (q: Paper['questions'][number]) => q.classified
-      && q.classificationVersion === CLASSIFICATION_VERSION
-      && !!q.syllabusPointCode && !!q.contentPoint.trim();
-    let processed = paper.questions.filter(isSorted).length;
-    const failures: string[] = [];
-    let lastFailure = '';
-    let servicePaused = false;
-    setSortTotal(total); setSortProcessed(processed); setSortCount(processed);
-    setPercent(sortingPercent(processed, total));
-    report({ kind: 'info', message: `${processed} of ${total} parts already sorted. Sorting one part per request.` });
-    setStage(processed === total ? 'All questions are already sorted.' : 'Preparing classification…');
-    setSortActivity('The syllabus mapper is preparing to classify question parts.');
-    setSortOutput('');
-    let lastClassificationResponseAt = 0;
-    for (let i = 0; i < paper.questions.length; i += CLASSIFICATION_BATCH_SIZE) {
-      if (stop.current) break;
-      const batch = paper.questions.slice(i, i + CLASSIFICATION_BATCH_SIZE).filter(q => !isSorted(q)); if (!batch.length) continue;
-      let pending = batch;
-      let lastError = '';
-      for (let attempt = 0; attempt < 2 && pending.length; attempt++) {
-        const partNames = pending.map(q => q.number).join(', ');
-        setStage(`${attempt ? 'Retrying' : 'Sorting'} question parts ${partNames} · batch ${Math.floor(i / CLASSIFICATION_BATCH_SIZE) + 1} of ${Math.ceil(paper.questions.length / CLASSIFICATION_BATCH_SIZE)}`);
-        setSortActivity(attempt
-          ? 'The syllabus mapper returned an incomplete result. Retrying unresolved parts once.'
-          : 'Sending each question part and its mark-scheme text to the syllabus mapper.');
-        try {
-          const waitMs = Math.max(0, CLASSIFICATION_REQUEST_INTERVAL_MS - (Date.now() - lastClassificationResponseAt));
-          if (lastClassificationResponseAt && waitMs) await new Promise(resolve => window.setTimeout(resolve, waitMs));
-          if (stop.current) break;
-          let parsed: ReturnType<typeof classificationSchema.safeParse>;
-          try {
-            report({ kind: 'info', message: `${attempt ? 'Retrying' : 'Sorting'} part ${partNames}.` });
-            parsed = classificationSchema.safeParse(await runEngine('classify', paper.subject, pending, report));
-          } finally {
-            lastClassificationResponseAt = Date.now();
-          }
-          const expectedIds = new Set(pending.map(q => q.id));
-          const validRows = parsed.success
-            ? parsed.data.questions.filter((row, index, rows) =>
-              expectedIds.has(row.id)
-              && rows.findIndex(candidate => candidate.id === row.id) === index
-              && !!row.contentPointCode.trim() && !!row.topic.trim() && !!row.subtopic.trim() && !!row.contentPoint.trim())
-            : [];
-          if (!validRows.length) {
-            lastError = 'The syllabus mapper returned no valid classification for this syllabus.';
-            report({ kind: 'error', message: lastError });
-            continue;
-          }
-          const classifiedIds = new Set(validRows.map(row => row.id));
-          const results = { questions: validRows };
-          current = { ...current, synced: false, questions: current.questions.map(q => {
-            const r = results.questions.find(r => r.id === q.id); if (!r || !batch.some(b => b.id === q.id)) return q;
-            // Keep printed question/scheme/marks as source evidence; the AI may only add classification and a labelled model answer.
-            return { ...q, topic: r.topic, subtopic: r.subtopic, syllabusPointCode: r.contentPointCode, contentPoint: r.contentPoint, modelAnswer: q.markScheme ? r.modelAnswer : '', classified: true, classificationVersion: CLASSIFICATION_VERSION };
-          }) };
-          setSortCount(current.questions.filter(isSorted).length);
-          setPercent(sortingPercent(current.questions.filter(isSorted).length, total));
-          setSortOutput(`Syllabus mapper matched ${results.questions.map(r => {
-            const q = batch.find(question => question.id === r.id);
-            const objective = r.contentPoint.length > 180 ? `${r.contentPoint.slice(0, 177)}…` : r.contentPoint;
-            return `${q?.number ?? r.id}: ${r.topic} › ${r.subtopic} · ${r.contentPointCode}${objective ? ` — ${objective}` : ''}`;
-          }).join(' · ')}`);
-          await saveLocal(current); setActive(current);
-          report({ kind: 'success', message: `Part ${partNames} matched to ${validRows.map(r => `${r.topic} › ${r.subtopic} (${r.contentPointCode})`).join(', ')} and saved on this device.` });
-          pending = pending.filter(q => !classifiedIds.has(q.id));
-          if (!pending.length) break;
-          lastError = 'The syllabus mapper returned an incomplete result. Retrying unresolved parts once.';
-        } catch (e) {
-          lastError = e instanceof Error ? e.message : 'The syllabus mapper could not classify this batch.';
-          if (shouldPauseSorting(e)) { servicePaused = true; break; }
-        }
+  const pdfBlob = async (paper: Paper, blob: Blob | undefined, path: string | undefined) => {
+    if (blob) return blob;
+    if (!path) return undefined;
+    const { data, error } = await supabase.storage.from('paper-practice').download(path);
+    if (error) throw error;
+    return data;
+  };
+  const classify = async (paper: Paper, subjectCode = paper.hubSubjectCode ?? paper.subject) => {
+    if (!user || classificationLock.current || isHubUploadActive(paper.id)) return;
+    const syllabus = hubSubjects.find(item => item.subject_code === subjectCode);
+    if (!syllabus) { setError('Select a subject supported by the Hub before classification.'); return; }
+    classificationLock.current = true;
+    setBusy(true); setError('');
+    try {
+      let texts = preparedTexts[paper.id];
+      if (!texts) {
+        setStage('Loading the original PDFs for extraction.');
+        const [paperPdf, schemePdf, sourcePdf] = await Promise.all([
+          pdfBlob(paper, paper.questionPdf, paper.questionFile),
+          pdfBlob(paper, paper.schemePdf, paper.schemeFile),
+          pdfBlob(paper, paper.sourcePdf, paper.sourceFile),
+        ]);
+        if (!paperPdf || !schemePdf) throw new Error('The original question paper and mark scheme are required. Reopen this paper on the device where its PDFs are available.');
+        const [paperText, markSchemeText, sourceText] = await Promise.all([
+          extractPdfText(paperPdf, extractionProgress),
+          extractPdfText(schemePdf, extractionProgress),
+          sourcePdf ? extractPdfText(sourcePdf, extractionProgress) : Promise.resolve(undefined),
+        ]);
+        if (!paperText.trim() || !markSchemeText.trim()) throw new Error('The question paper and mark scheme must contain readable text before classification.');
+        texts = { paperText, markSchemeText, ...(sourceText === undefined ? {} : { sourceText }) };
+        setPreparedTexts(previous => ({ ...previous, [paper.id]: texts! }));
       }
-      processed += batch.length;
-      setSortProcessed(processed);
-      if (pending.length && !stop.current) {
-        failures.push(...pending.map(q => q.number));
-        lastFailure = lastError;
-        setSortActivity(lastError);
-        setSortOutput(`The syllabus mapper could not classify question parts ${pending.map(q => q.number).join(', ')}. Their extracted text and mark schemes are unchanged.`);
-        console.warn('PaperPractice classification batch skipped', lastError);
-      }
-      if (servicePaused) break;
-    }
-    if (failures.length) setError(`The syllabus mapper could not classify question parts ${failures.join(', ')}. ${lastFailure} Your paper is saved; select Retry sorting to try again.`);
-    const sorted = current.questions.filter(isSorted).length;
-    const summary = stop.current ? 'Sorting stopped. Completed parts are saved.' : sorted === total ? `All ${total} parts sorted and saved.` : `Sorting paused: ${sorted} sorted, ${total - sorted} still unsorted. Select Retry sorting when ready.`;
-    setSortActivity(summary);
-    report({ kind: sorted === total ? 'success' : 'info', message: summary });
-    await load(); return current;
+      setStage('Sending the paper to the Study Hub.');
+      let upload = paper;
+      if (!upload.synced) upload = await syncPaper(upload, false);
+      const updated = await startHubClassification({ paper: upload, subject: syllabus, ...texts });
+      setActive(updated); setSubject(updated.subject); setUploadSnapshot(getHubUploadSnapshot(updated.id));
+      await load();
+      if (updated.uploadState === 'completed') toast.success('Paper classification completed');
+      else if (updated.uploadError) setError(updated.uploadError);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Could not classify this paper.';
+      setError(message); report({ kind: 'error', message });
+    } finally { classificationLock.current = false; setBusy(false); setStage(''); }
   };
   const upload = async () => {
-    if (!user || !qp || !ms) return; setBusy(true); setError(''); setPercent(0); setSortTotal(0); setSortProcessed(0); setSortCount(0); setSortActivity(''); setSortOutput(''); stop.current = false;
+    if (!user || !qp || !ms || !uploadSubject || classificationLock.current) return; classificationLock.current = true; setBusy(true); setError('');
     try {
       setActivity([]);
-      report({ kind: 'info', message: 'Reading your PDFs on this device.' });
-      const questions = await extractPair(qp, ms, extractionProgress);
-      const selectedSubject = uploadSubject === 'auto' ? detectSubject(`${qp.name} ${title} ${questions.slice(0, 8).map(q => q.text).join(' ')}`) : uploadSubject;
-      setSubject(selectedSubject);
-      const sourceSyllabusCode = `${qp.name} ${title}`.match(/(?<!\d)(0610|0180)(?!\d)/)?.[0];
-      const paper: Paper = { id: crypto.randomUUID(), ownerId: user.id, title: (title.trim() || qp.name.replace(/\.pdf$/i, '')).slice(0, 160), subject: selectedSubject, createdAt: new Date().toISOString(), questions, questionPdf: qp, schemePdf: ms, isShared: false, synced: false, extractionVersion: 4, sourceSyllabusCode };
-      await saveLocal(paper); setActive(paper); await load();
-      report({ kind: 'success', message: `${questions.length} question parts extracted and saved. Subject: ${PAPER_SUBJECTS.find(s => s.key === selectedSubject)?.label || selectedSubject}.` });
-      const sorted = await sort(paper); toast.success(sortedPointCount(sorted) === sorted.questions.length ? 'Paper saved and sorted' : 'Paper saved; sorting paused');
-    } catch (e) { const message = e instanceof Error ? e.message : 'Could not process the PDFs.'; setError(message); report({ kind: 'error', message }); } finally { setBusy(false); setStage(''); }
-  };
-  const retry = async () => { if (!active) return; setBusy(true); setError(''); try { await sort(active); } catch(e) { setError(e instanceof Error ? e.message : 'Sorting failed.'); } finally { setBusy(false); setStage(''); } };
-  const changeSubject = async (p: Paper, next: string) => {
-    if (next === p.subject || busy) return; setBusy(true); setError('');
-    report({ kind: 'info', message: 'Subject changed. Rechecking saved questions against the selected syllabus.' });
-    try {
-      const reset: Paper = {
-        ...p,
-        subject: next,
-        synced: false,
-        questions: p.questions.map(q => ({
-          ...q,
-          classified: false,
-          topic: 'Unsorted',
-          subtopic: 'Unsorted',
-          contentPoint: '',
-          syllabusPointCode: undefined,
-          modelAnswer: '',
-          classificationVersion: undefined,
-        })),
+      report({ kind: 'info', message: 'Saving the original PDFs to your private account storage.' });
+      const paper: Paper = {
+        id: crypto.randomUUID(), ownerId: user.id,
+        title: (title.trim() || qp.name.replace(/\.pdf$/i, '')).slice(0, 160),
+        subject: uploadSubject, hubSubjectCode: uploadSubject,
+        hubSubjectName: hubSubjects.find(item => item.subject_code === uploadSubject)?.subject_name,
+        createdAt: new Date().toISOString(), questions: [],
+        questionPdf: qp, schemePdf: ms, sourcePdf: source,
+        paperPdfName: qp.name, schemePdfName: ms.name, sourcePdfName: source?.name,
+        uploadState: 'preparing', isShared: false, synced: false, extractionVersion: 4,
       };
-      await saveLocal(reset);
-      setSubject(next);
-      const sorted = await sort(reset);
-      const updated = p.synced ? await syncPaper(sorted, p.isShared) : sorted;
-      setActive(updated);
+      await saveLocal(paper);
+      setActive(paper);
+      const saved = await syncPaper(paper, false);
+      setActive(saved); setSubject(saved.subject); setPreparedTexts({});
       await load();
-      if (sortedPointCount(updated) === updated.questions.length) toast.success('Subject changed and paper re-sorted');
-      else toast.info('Subject changed; some questions still need sorting.');
-    }
-    catch (e) { const message = e instanceof Error ? e.message : 'Could not change the subject.'; setError(message); report({ kind: 'error', message }); } finally { setBusy(false); setStage(''); }
+      setStage('Extracting question paper, mark scheme, and optional reading insert.');
+      const [paperText, markSchemeText, sourceText] = await Promise.all([
+        extractPdfText(qp, extractionProgress),
+        extractPdfText(ms, extractionProgress),
+        source ? extractPdfText(source, extractionProgress) : Promise.resolve(undefined),
+      ]);
+      if (!paperText.trim() || !markSchemeText.trim()) throw new Error('The question paper and mark scheme must contain readable text before classification.');
+      setPreparedTexts(previous => ({ ...previous, [saved.id]: { paperText, markSchemeText, ...(sourceText === undefined ? {} : { sourceText }) } }));
+      const ready = { ...saved, questionPdf: qp, schemePdf: ms, sourcePdf: source };
+      setActive(ready);
+      report({ kind: 'success', message: `Original PDFs saved privately and extracted for ${hubSubjects.find(item => item.subject_code === uploadSubject)?.subject_name ?? uploadSubject}. Start classification when ready.` });
+      toast.success('Paper saved and ready to classify');
+    } catch (e) { const message = e instanceof Error ? e.message : 'Could not process the PDFs.'; setError(message); report({ kind: 'error', message }); } finally { classificationLock.current = false; setBusy(false); setStage(''); }
+  };
+  const retry = async () => { if (!active) return; await classify(active, active.hubSubjectCode ?? active.subject); };
+  const changeSubject = async (p: Paper, next: string) => {
+    if (next === (p.hubSubjectCode ?? p.subject) || busy || isHubUploadActive(p.id)) return;
+    setBusy(true); setError('');
+    try {
+      const syllabus = hubSubjects.find(item => item.subject_code === next);
+      const changed = { ...p, subject: next, hubSubjectCode: next, hubSubjectName: syllabus?.subject_name, uploadState: 'preparing' as const, uploadError: undefined, uploadProgress: 0 };
+      const saved = p.synced ? await syncPaper(changed, p.isShared) : changed;
+      if (!p.synced) await saveLocal(saved);
+      setActive(saved); setSubject(next); await load();
+      toast.info('Subject updated. Select Retry classification to explicitly reclassify this paper.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not change the subject.'); }
+    finally { setBusy(false); }
   };
   const share = async (p: Paper, shared: boolean) => {
     if (shared && !consent) { setError('Confirm you have permission to share this paper and mark scheme.'); return; }
@@ -206,8 +202,8 @@ export default function PaperPractice() {
     catch(e) { const message = `Your local copy is safe. ${e instanceof Error ? e.message : 'Cloud save failed.'}`; setError(message); report({ kind: 'error', message }); } finally { setBusy(false); }
   };
   const open = async (p: Paper) => {
-    setSubject(p.subject); setError(''); setActive(p); setSortTotal(0); setSortActivity(''); setSortOutput('');
-    if (p.extractionVersion !== 4) {
+    setSubject(p.subject); setError(''); setActive(p); setUploadSnapshot(getHubUploadSnapshot(p.id));
+    if (p.extractionVersion !== 4 && !p.hubSubjectCode && !p.hubAttemptId) {
       setBusy(true);
       setStage('Improving question layout and diagrams');
       report({ kind: 'info', message: 'Refreshing the saved paper from its original PDFs.' });
@@ -240,18 +236,25 @@ export default function PaperPractice() {
   if (loading) return <LivingLayout><div className="py-20 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin" /></div></LivingLayout>;
   const shown = library === 'local' ? papers : community;
   const practicePapers = active ? [active] : papers;
+  const activeQuestions = active?.questions.filter(q => !q.hubSubjectCode || q.hubSubjectCode === (active.hubSubjectCode ?? active.subject)) ?? [];
   return <LivingLayout showBrand={false}><Helmet><title>PaperPractice | Z-Scribe</title><meta name="description" content="Upload past papers and mark schemes, classify questions against stored syllabus objectives, and practise with AI marking in Z-Scribe." /></Helmet>
   <div className="space-y-5 py-5"><header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 pb-5"><div className="flex min-w-0 items-center gap-3"><Link to="/chat" aria-label="Open AI chat" className="shrink-0"><img src={appIcon} alt="Z-Scribe" className="h-10 w-10 object-contain" /></Link><div className="min-w-0"><h1 className="text-2xl font-bold">PaperPractice</h1><p className="mt-1 text-sm text-muted-foreground">Live questions. Focused practice.</p></div></div></header>
   <LiveApiInspector />
-  {active?.subject === 'biology' && (active.sourceSyllabusCode === '0610' || (!active.sourceSyllabusCode && /\b0610\b/.test(active.title))) && <div role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-foreground">This is a Cambridge IGCSE 0610 paper. The mapper currently has Biology 0180 only, so syllabus matches use 0180 as an approximate fallback.</div>}
   <Tabs value={tab} onValueChange={setTab}>{tab !== 'upload' && <Button variant="ghost" size="sm" onClick={() => setTab('upload')}>← Upload or choose a paper</Button>}
   {error && <div role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}</div>}
-  {busy && stage && sortTotal === 0 && <p role="status" className="mt-4 flex items-center gap-2 py-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{stage}</p>}
-  {sortTotal > 0 && (busy || sortOutput) && <div role={busy ? 'status' : 'region'} aria-live="polite" className="mt-4 space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm">
-    <div className="flex items-center justify-between gap-3"><p className="flex items-center gap-2 text-foreground">{busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" /> : <Sparkles className="h-4 w-4 shrink-0 text-primary" />}{busy ? stage : sortActivity}</p><span className="shrink-0 font-semibold text-primary">{percent}%</span></div>
-    <Progress value={percent} /><p className="text-xs text-muted-foreground">{sortCount} / {sortTotal} question parts sorted · {sortProcessed} checked · {sortTotal - sortCount} remaining</p>
-    {busy && <p className="text-xs text-foreground">{sortActivity}</p>}
-    {sortOutput && <p className="text-xs leading-relaxed text-muted-foreground"><span className="font-semibold text-foreground">Latest classification: </span>{sortOutput}</p>}
+  {busy && stage && !uploadSnapshot && <p role="status" className="mt-4 flex items-center gap-2 py-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{stage}</p>}
+  {active?.uploadState && <div role={uploadSnapshot?.state === 'processing' ? 'status' : 'region'} aria-live="polite" className="mt-4 space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="flex items-center gap-2 text-foreground">{active.uploadState === 'processing' ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" /> : <Sparkles className="h-4 w-4 shrink-0 text-primary" />}{uploadSnapshot?.message ?? (active.uploadError || `Classification ${active.uploadState}.`)}</p>
+      <span className="shrink-0 font-semibold text-primary">{uploadSnapshot?.progress ?? active.uploadProgress ?? 0}%</span>
+    </div>
+    <Progress value={uploadSnapshot?.progress ?? active.uploadProgress ?? 0} />
+    <p className="text-xs text-muted-foreground">
+      {uploadSnapshot?.current ? `Question ${uploadSnapshot.current} · ` : ''}{uploadSnapshot?.done != null && uploadSnapshot.total != null ? `${uploadSnapshot.done} / ${uploadSnapshot.total} reported · ` : ''}
+      {(uploadSnapshot?.received ?? activeQuestions.filter(q => q.hubQuestionId).length)} questions saved · {Math.floor(elapsedSeconds / 60)}m {elapsedSeconds % 60}s elapsed
+    </p>
+    {(uploadSnapshot?.error || active.uploadError) && <p role="alert" className="text-sm text-destructive">{uploadSnapshot?.error ?? active.uploadError}</p>}
+    {isHubUploadActive(active.id) && <Button variant="outline" size="sm" onClick={() => stopHubUpload(active.id)}>Stop classification</Button>}
   </div>}
   <ActivityLog events={activity} />
   <TabsContent value="upload" className="space-y-5 pt-3">
@@ -262,6 +265,15 @@ export default function PaperPractice() {
     <Card className="bg-card/80 backdrop-blur-xl">
       <CardHeader><CardTitle className="text-lg">Add a past paper</CardTitle></CardHeader>
       <CardContent className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+          <div className="flex items-center gap-2 text-sm">
+            <Wifi className="h-4 w-4 text-primary" />
+            {subjectsLoading ? 'Checking Study Hub connection…' : subjectsError ? subjectsError : `Connected to Study Hub · ${hubSubjects.length} supported subjects`}
+          </div>
+          <Button variant="outline" size="sm" disabled={!user || subjectsLoading} onClick={() => void loadSubjects()}>
+            {subjectsLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Test Hub connection
+          </Button>
+        </div>
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="paper-title">Paper title</Label>
@@ -272,15 +284,14 @@ export default function PaperPractice() {
             <Select value={uploadSubject} onValueChange={setUploadSubject} disabled={busy}>
               <SelectTrigger id="paper-subject"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="auto">Detect automatically</SelectItem>
-                {PAPER_SUBJECTS.map(s => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}
+                {hubSubjects.map(s => <SelectItem key={s.subject_code} value={s.subject_code}>{s.subject_name} ({s.subject_code})</SelectItem>)}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">Choose a subject, or let Z-Scribe detect it from the paper.</p>
+            <p className="text-xs text-muted-foreground">Subjects are loaded directly from the Study Hub.</p>
           </div>
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
-          {[{ id: 'question-pdf', label: 'Question paper PDF', set: setQp, file: qp }, { id: 'scheme-pdf', label: 'Mark scheme PDF', set: setMs, file: ms }].map(f => (
+          {[{ id: 'question-pdf', label: 'Question paper PDF', set: setQp, file: qp, required: true }, { id: 'scheme-pdf', label: 'Mark scheme PDF', set: setMs, file: ms, required: true }, { id: 'source-pdf', label: 'Reading insert / source booklet (optional)', set: setSource, file: source, required: false }].map(f => (
             <div key={f.id} className="space-y-3 rounded-lg border border-dashed border-primary/30 bg-primary/5 p-5">
               <FileText className="h-6 w-6 text-primary" />
               <Label htmlFor={f.id} className="block">{f.label}</Label>
@@ -289,26 +300,27 @@ export default function PaperPractice() {
                 if (file && file.size > 20 * 1024 * 1024) { setError('Each PDF must be smaller than 20 MB.'); e.target.value = ''; f.set(undefined); return; }
                 f.set(file);
               }} />
-              <p className="truncate text-xs text-muted-foreground">{f.file?.name || 'Typed or scanned PDF · up to 20 MB'}</p>
+              <p className="truncate text-xs text-muted-foreground">{f.file?.name || `${f.required ? 'Required' : 'Optional'} · PDF up to 20 MB`}</p>
             </div>
           ))}
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button disabled={!user || busy || !qp || !ms} onClick={upload}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}Upload & Sort</Button>
-          {busy && <Button variant="outline" onClick={() => { stop.current = true; toast.info('Sorting will stop after the current request.'); }}>Stop sorting</Button>}
+          <Button disabled={!user || busy || subjectsLoading || !hubSubjects.length || !uploadSubject || !qp || !ms} onClick={upload}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}Upload PDFs & Prepare</Button>
         </div>
+        <p className="text-xs text-muted-foreground">The PDFs are saved privately and extracted before classification. Scanned pages use the app’s existing OCR support.</p>
       </CardContent>
     </Card>
     {active && <Card className="bg-card/80 backdrop-blur-xl"><CardContent className="space-y-4 pt-6">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">{active.title}</h2><Badge variant="secondary">{sortedPointCount(active)} / {active.questions.length} sorted</Badge></div>
-      <Progress value={sortedPointCount(active) / Math.max(1, active.questions.length) * 100} />
-      <p className="text-sm text-muted-foreground">{active.questions.filter(q => !q.markScheme.trim()).length} questions without a matched mark scheme · {active.questions.filter(q => !q.marks).length} without printed marks</p>
-      <div className="flex flex-wrap gap-3"><Button disabled={busy} onClick={() => open(active)}><Sparkles className="mr-2 h-4 w-4" />Practise this paper</Button><Button variant="outline" disabled={busy} onClick={retry}><RefreshCw className="mr-2 h-4 w-4" />Retry sorting</Button></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">{active.title}</h2><Badge variant="secondary">{activeQuestions.length} questions for this subject</Badge></div>
+      <p className="text-sm text-muted-foreground">Question paper: {active.paperPdfName ?? '—'} · Mark scheme: {active.schemePdfName ?? '—'}{active.sourcePdfName ? ` · Insert: ${active.sourcePdfName}` : ''}</p>
+      {(active.uploadState === 'preparing' || (!active.uploadState && !!(active.questionPdf || active.questionFile))) && <Button disabled={busy || isHubUploadActive(active.id)} onClick={() => void classify(active)}><Sparkles className="mr-2 h-4 w-4" />Start classification</Button>}
+      {active.uploadState && ['failed', 'partial', 'interrupted', 'completed'].includes(active.uploadState) && <Button variant="outline" disabled={busy || isHubUploadActive(active.id)} onClick={() => void retry()}><RefreshCw className="mr-2 h-4 w-4" />Retry classification</Button>}
+      <div className="flex flex-wrap gap-3"><Button variant="outline" disabled={busy} onClick={() => open(active)}>Practise this paper</Button></div>
     </CardContent></Card>}
   </TabsContent>
   <TabsContent value="practice" className="pt-3"><PracticeView papers={practicePapers} subject={subject} onActivity={report} /></TabsContent>
-  <TabsContent value="upload" forceMount className={tab === 'upload' ? 'space-y-5 pt-3' : 'hidden'}><h2 className="pt-2 text-lg font-semibold">Your papers</h2><div className="flex flex-wrap items-center justify-between gap-3"><Tabs value={library} onValueChange={setLibrary}><TabsList><TabsTrigger value="local">My local papers</TabsTrigger><TabsTrigger value="shared">Shared community</TabsTrigger></TabsList></Tabs><Button variant="outline" size="icon" aria-label="Refresh paper library" onClick={load}><RefreshCw className="h-4 w-4" /></Button></div><div className="flex items-start gap-2"><Checkbox id="share-permission" checked={consent} onCheckedChange={v => setConsent(v === true)} /><Label htmlFor="share-permission" className="text-sm leading-relaxed">I have permission to share these papers and mark schemes with the community.</Label></div>
-  {!shown.length ? <Card><CardContent className="py-12 text-center"><BookOpen className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><h2 className="font-medium">{library === 'local' ? 'No saved papers yet' : 'No community papers yet'}</h2><p className="mt-2 text-sm text-muted-foreground">{library === 'local' ? 'Your uploads are saved on this device first.' : 'Only papers explicitly shared by their owners appear here.'}</p></CardContent></Card> : <div className="grid gap-4 md:grid-cols-2">{shown.map(p => <Card key={p.id} className="bg-card/80 backdrop-blur-xl"><CardContent className="space-y-4 pt-6"><div><h2 className="break-words font-semibold">{p.title}</h2><p className="mt-1 text-sm text-muted-foreground">{PAPER_SUBJECTS.find(s => s.key === p.subject)?.label || p.subject} · {p.questions.length} questions</p>{p.ownerId === user.id && <Select value={p.subject} onValueChange={v => void changeSubject(p, v)} disabled={busy}><SelectTrigger className="mt-3 h-9" aria-label={`Subject for ${p.title}`}><SelectValue /></SelectTrigger><SelectContent>{PAPER_SUBJECTS.map(s => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}</SelectContent></Select>}</div><div className="flex flex-wrap gap-2"><Badge variant="outline">{p.isShared ? 'Community' : p.synced ? 'Private cloud copy' : 'On this device'}</Badge><Badge variant="secondary">{sortedPointCount(p)} sorted</Badge></div><div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={() => open(p)}>Practise</Button>{p.ownerId === user.id ? <><Button variant="outline" disabled={busy} onClick={() => share(p, false)}><CloudUpload className="mr-2 h-4 w-4" />{p.isShared ? 'Make private' : 'Save to cloud'}</Button>{!p.isShared && <Button variant="outline" disabled={busy || !consent} onClick={() => share(p, true)}>Share</Button>}<Button variant="ghost" size="icon" aria-label={`Delete ${p.title}`} disabled={busy} onClick={() => setDeleting(p)}><Trash2 className="h-4 w-4" /></Button></> : <Button variant="outline" onClick={() => download(p)}><Download className="mr-2 h-4 w-4" />Save locally</Button>}</div></CardContent></Card>)}</div>}</TabsContent>
+  <TabsContent value="upload" forceMount className={tab === 'upload' ? 'space-y-5 pt-3' : 'hidden'}><h2 className="pt-2 text-lg font-semibold">Your papers</h2><div className="flex flex-wrap items-center justify-between gap-3"><Tabs value={library} onValueChange={setLibrary}><TabsList><TabsTrigger value="local">My local papers</TabsTrigger><TabsTrigger value="shared">Shared community</TabsTrigger></TabsList></Tabs><Button variant="outline" size="icon" aria-label="Refresh paper library" onClick={load}><RefreshCw className="h-4 w-4" /></Button></div><div className="flex items-start gap-2"><Checkbox id="share-permission" checked={consent} onCheckedChange={v => setConsent(v === true)} /><Label htmlFor="share-permission" className="text-sm leading-relaxed">I have permission to share these question papers, mark schemes, and any reading inserts with the community.</Label></div>
+  {!shown.length ? <Card><CardContent className="py-12 text-center"><BookOpen className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><h2 className="font-medium">{library === 'local' ? 'No saved papers yet' : 'No community papers yet'}</h2><p className="mt-2 text-sm text-muted-foreground">{library === 'local' ? 'Your uploads are saved on this device first.' : 'Only papers explicitly shared by their owners appear here.'}</p></CardContent></Card> : <div className="grid gap-4 md:grid-cols-2">{shown.map(p => <Card key={p.id} className="bg-card/80 backdrop-blur-xl"><CardContent className="space-y-4 pt-6"><div><h2 className="break-words font-semibold">{p.title}</h2><p className="mt-1 text-sm text-muted-foreground">{p.hubSubjectName ?? PAPER_SUBJECTS.find(s => s.key === p.subject)?.label ?? p.subject} · {p.questions.length} questions</p>{p.ownerId === user?.id && <Select value={hubSubjects.some(s => s.subject_code === (p.hubSubjectCode ?? p.subject)) ? (p.hubSubjectCode ?? p.subject) : undefined} onValueChange={v => void changeSubject(p, v)} disabled={busy || isHubUploadActive(p.id)}><SelectTrigger className="mt-3 h-9" aria-label={`Subject for ${p.title}`}><SelectValue placeholder="Choose a Hub subject" /></SelectTrigger><SelectContent>{hubSubjects.map(s => <SelectItem key={s.subject_code} value={s.subject_code}>{s.subject_name} ({s.subject_code})</SelectItem>)}</SelectContent></Select>}</div><div className="flex flex-wrap gap-2"><Badge variant="outline">{p.isShared ? 'Community' : p.synced ? 'Private cloud copy' : 'On this device'}</Badge><Badge variant="secondary">{p.questions.length} questions · {p.uploadState ?? 'not classified'}</Badge></div><div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={() => open(p)}>Practise</Button>{p.ownerId === user?.id ? <><Button variant="outline" disabled={busy} onClick={() => share(p, false)}><CloudUpload className="mr-2 h-4 w-4" />{p.isShared ? 'Make private' : 'Save to cloud'}</Button>{!p.isShared && <Button variant="outline" disabled={busy || !consent} onClick={() => share(p, true)}>Share</Button>}<Button variant="ghost" size="icon" aria-label={`Delete ${p.title}`} disabled={busy} onClick={() => setDeleting(p)}><Trash2 className="h-4 w-4" /></Button></> : <Button variant="outline" onClick={() => download(p)}><Download className="mr-2 h-4 w-4" />Save locally</Button>}</div></CardContent></Card>)}</div>}</TabsContent>
   </Tabs></div>
   <AlertDialog open={!!deleting} onOpenChange={open => { if (!open) setDeleting(undefined); }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete this paper?</AlertDialogTitle><AlertDialogDescription>This removes your local copy and any cloud or community copy you own. Other students’ local copies are not removed.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={async () => { if (!deleting) return; try { await removePaper(deleting); if (active?.id === deleting.id) setActive(undefined); await load(); } catch(e) { setError(e instanceof Error ? e.message : 'Deletion failed.'); } }}>Delete paper</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </LivingLayout>;

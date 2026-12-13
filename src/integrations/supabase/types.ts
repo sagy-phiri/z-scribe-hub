@@ -1943,37 +1943,70 @@ export type Database = {
       shared_papers: {
         Row: {
           created_at: string
+          hub_attempt_id: string | null
+          hub_subject_code: string | null
           id: string
           is_shared: boolean
           owner_id: string
+          paper_pdf_name: string | null
           question_file: string | null
           questions: NonNullable<Json>
           scheme_file: string | null
+          scheme_pdf_name: string | null
+          source_file: string | null
+          source_pdf_name: string | null
           subject: string
           title: string
+          upload_current: string | null
+          upload_error: string | null
+          upload_progress: number | null
+          upload_state: string | null
+          upload_started_at: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          hub_attempt_id?: string | null
+          hub_subject_code?: string | null
           id?: string
           is_shared?: boolean
           owner_id: string
+          paper_pdf_name?: string | null
           question_file?: string | null
           questions?: NonNullable<Json>
           scheme_file?: string | null
+          scheme_pdf_name?: string | null
+          source_file?: string | null
+          source_pdf_name?: string | null
           subject: string
           title: string
+          upload_current?: string | null
+          upload_error?: string | null
+          upload_progress?: number | null
+          upload_state?: string | null
+          upload_started_at?: string | null
         }
         Update: {
           created_at?: string
+          hub_attempt_id?: string | null
+          hub_subject_code?: string | null
           id?: string
           is_shared?: boolean
           owner_id?: string
+          paper_pdf_name?: string | null
           question_file?: string | null
           questions?: NonNullable<Json>
           scheme_file?: string | null
+          scheme_pdf_name?: string | null
+          source_file?: string | null
+          source_pdf_name?: string | null
           subject?: string
           title?: string
+          upload_current?: string | null
+          upload_error?: string | null
+          upload_progress?: number | null
+          upload_state?: string | null
+          upload_started_at?: string | null
         }
         Relationships: []
       }

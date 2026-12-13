@@ -76,9 +76,15 @@ const Chat = () => {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const loadThreads = useCallback(async () => {
-    const { data } = await supabase.from("chat_threads").select("id,title,pinned,updated_at")
-      .order("pinned", { ascending: false }).order("updated_at", { ascending: false }).limit(100);
-    setThreads((data as Thread[]) ?? []);
+    try {
+      const { data, error } = await supabase.from("chat_threads").select("id,title,pinned,updated_at")
+        .order("pinned", { ascending: false }).order("updated_at", { ascending: false }).limit(100);
+      if (error) throw error;
+      setThreads((data as Thread[]) ?? []);
+    } catch (error) {
+      console.error("Could not load chat threads", error);
+      toast.error("Couldn't load your chats.");
+    }
   }, []);
 
   useEffect(() => { loadThreads(); }, [loadThreads]);
@@ -291,12 +297,24 @@ const Chat = () => {
   const renameThread = async (t: Thread) => {
     const title = window.prompt("Rename chat", t.title)?.trim();
     if (!title) return;
-    await supabase.from("chat_threads").update({ title }).eq("id", t.id);
-    loadThreads();
+    try {
+      const { error } = await supabase.from("chat_threads").update({ title }).eq("id", t.id);
+      if (error) throw error;
+      await loadThreads();
+    } catch (error) {
+      console.error("Could not rename chat", error);
+      toast.error("Couldn't rename chat.");
+    }
   };
   const togglePin = async (t: Thread) => {
-    await supabase.from("chat_threads").update({ pinned: !t.pinned }).eq("id", t.id);
-    loadThreads();
+    try {
+      const { error } = await supabase.from("chat_threads").update({ pinned: !t.pinned }).eq("id", t.id);
+      if (error) throw error;
+      await loadThreads();
+    } catch (error) {
+      console.error("Could not update chat pin", error);
+      toast.error("Couldn't update chat pin.");
+    }
   };
 
   const threadList = (
