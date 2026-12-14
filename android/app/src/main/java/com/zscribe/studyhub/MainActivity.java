@@ -1,15 +1,17 @@
 package com.zscribe.studyhub;
 
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
-import androidx.activity.EdgeToEdge;
-import com.getcapacitor.BridgeActivity;
 
-public class MainActivity extends BridgeActivity {
+public class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        registerPlugin(UpdateNotificationsPlugin.class);
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
+        Intent browser = new Intent(Intent.ACTION_VIEW, Uri.parse("https://zscribe.app"));
+        startActivity(browser);
+        finish();
     }
 }

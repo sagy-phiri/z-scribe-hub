@@ -41,14 +41,12 @@ client-side routes to the SPA entry point.
 
 ## Android app
 
-The Android app bundles the web UI in a native Capacitor shell and does not redirect
-launches to the website. Backend features require an internet connection. Android
-asks permission before enabling Firebase notifications; users can change that
-permission in Android settings. The app does not install updates automatically.
-When a new signed APK is published, installed apps receive a push notification with
-a link to download it. GitHub Actions needs the Android signing secrets and Firebase
-service-account key (`FCM_SERVICE_ACCOUNT_JSON`) configured to publish the APK and
-send update notifications.
+The Android APK is a lightweight launcher that opens `https://zscribe.app` in the
+device's browser. The web app therefore uses the browser's normal sign-in and
+navigation behavior. Backend features require an internet connection. The app does
+not install updates automatically; when a new signed APK is published, installed
+apps can download it from the site. GitHub Actions needs the Android signing secrets
+to publish an installable release APK.
 
 To build locally, install the Android SDK (API 36) and Java 21, then run:
 
