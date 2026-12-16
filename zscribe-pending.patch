@@ -1,0 +1,2967 @@
+From 63356ff37a8b0a0058be99083abfd5aeaa13158c Mon Sep 17 00:00:00 2001
+From: sagyrip002 <250138487+sagyrip002@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 09:32:52 +0000
+Subject: [PATCH 1/3] Use push notifications for app updates
+
+Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>
+---
+ README.md                                    | 11 ++-
+ src/components/NativeUpdateNotifications.tsx | 19 +---
+ src/native/updateNotifications.ts            | 98 --------------------
+ src/pages/Index.tsx                          | 94 -------------------
+ src/pages/Landing.tsx                        | 80 +++-------------
+ 5 files changed, 21 insertions(+), 281 deletions(-)
+
+diff --git a/README.md b/README.md
+index d446866..6800690 100644
+--- a/README.md
++++ b/README.md
+@@ -44,10 +44,11 @@ client-side routes to the SPA entry point.
+ The Android app bundles the web UI in a native Capacitor shell and does not redirect
+ launches to the website. Backend features require an internet connection. Android
+ asks permission before enabling Firebase notifications; users can change that
+-permission in Android settings. The dashboard bell checks the latest APK and offers
+-an **Update app** download action. Push notifications are sent after a new signed APK
+-is published; GitHub Actions needs the Firebase service-account key in the
+-`FCM_SERVICE_ACCOUNT_JSON` repository secret.
++permission in Android settings. The app does not install updates automatically.
++When a new signed APK is published, installed apps receive a push notification with
++a link to download it. GitHub Actions needs the Android signing secrets and Firebase
++service-account key (`FCM_SERVICE_ACCOUNT_JSON`) configured to publish the APK and
++send update notifications.
+ 
+ To build locally, install the Android SDK (API 36) and Java 21, then run:
+ 
+@@ -61,7 +62,7 @@ local testing. The **Build Android APK** workflow always uploads a debug artifac
+ when the signing secrets below are configured, it also builds a signed release APK
+ and publishes the latest APK at
+ [`Z-Scribe.apk`](https://github.com/sagy-phiri/z-scribe-hub/releases/latest/download/Z-Scribe.apk).
+-Without those secrets, no public release or update notification is sent.
++Without the Android signing secrets, no public release or update notification is sent.
+ 
+ Before the first workflow build, create a long-lived Android signing key and add
+ these repository Actions secrets under **Settings → Secrets and variables → Actions**:
+diff --git a/src/components/NativeUpdateNotifications.tsx b/src/components/NativeUpdateNotifications.tsx
+index fb1bb76..7dd505b 100644
+--- a/src/components/NativeUpdateNotifications.tsx
++++ b/src/components/NativeUpdateNotifications.tsx
+@@ -1,12 +1,9 @@
+ import { useEffect } from "react";
+ import { Capacitor } from "@capacitor/core";
+-import { App } from "@capacitor/app";
+ import { PushNotifications } from "@capacitor/push-notifications";
+ import { toast } from "sonner";
+ import {
+-  checkForAppUpdate,
+   openAppUpdate,
+-  storeAppUpdateFromPush,
+   UpdateNotifications,
+ } from "@/native/updateNotifications";
+ 
+@@ -16,9 +13,6 @@ const NativeUpdateNotifications = () => {
+ 
+     let active = true;
+     const listeners: Array<{ remove: () => Promise<void> }> = [];
+-    void checkForAppUpdate().catch((error: unknown) => {
+-      console.error("Could not check for app updates", error);
+-    });
+ 
+     const setup = async () => {
+       listeners.push(
+@@ -35,7 +29,7 @@ const NativeUpdateNotifications = () => {
+       );
+       listeners.push(
+         await PushNotifications.addListener("pushNotificationReceived", (notification) => {
+-          storeAppUpdateFromPush(notification.data ?? {});
++          if (notification.data?.type !== "app_update") return;
+           toast.info(notification.title || "Z-Scribe has an update", {
+             description: notification.body,
+             action: {
+@@ -52,22 +46,13 @@ const NativeUpdateNotifications = () => {
+       );
+       listeners.push(
+         await PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
+-          storeAppUpdateFromPush(notification.data ?? {});
++          if (notification.data?.type !== "app_update") return;
+           void openAppUpdate().catch((error: unknown) => {
+             console.error("Could not open the app update download", error);
+             toast.error("Could not open the APK download.");
+           });
+         }),
+       );
+-      listeners.push(
+-        await App.addListener("appStateChange", ({ isActive }) => {
+-          if (isActive) {
+-            void checkForAppUpdate().catch((error: unknown) => {
+-              console.error("Could not check for app updates", error);
+-            });
+-          }
+-        }),
+-      );
+ 
+       const currentPermission = await PushNotifications.checkPermissions();
+       const permission =
+diff --git a/src/native/updateNotifications.ts b/src/native/updateNotifications.ts
+index a47eef7..de7691f 100644
+--- a/src/native/updateNotifications.ts
++++ b/src/native/updateNotifications.ts
+@@ -1,18 +1,9 @@
+-import { App } from "@capacitor/app";
+ import { Browser } from "@capacitor/browser";
+ import { Capacitor, registerPlugin } from "@capacitor/core";
+ 
+-const UPDATE_NOTICE_KEY = "zscribe_app_update_notice";
+-const UPDATE_NOTICE_EVENT = "zscribe:app-update-notice";
+-const LATEST_RELEASE_API = "https://api.github.com/repos/sagy-phiri/z-scribe-hub/releases/latest";
+ export const LATEST_APK_URL =
+   "https://github.com/sagy-phiri/z-scribe-hub/releases/latest/download/Z-Scribe.apk";
+ 
+-export interface AppUpdateNotice {
+-  versionCode: number;
+-  versionName: string;
+-}
+-
+ interface UpdateNotificationsPlugin {
+   subscribeToUpdates(): Promise<void>;
+ }
+@@ -20,95 +11,6 @@ interface UpdateNotificationsPlugin {
+ export const UpdateNotifications =
+   registerPlugin<UpdateNotificationsPlugin>("UpdateNotifications");
+ 
+-function publishUpdateNotice(notice: AppUpdateNotice | null): void {
+-  if (notice) {
+-    window.localStorage.setItem(UPDATE_NOTICE_KEY, JSON.stringify(notice));
+-  } else {
+-    window.localStorage.removeItem(UPDATE_NOTICE_KEY);
+-  }
+-  window.dispatchEvent(new Event(UPDATE_NOTICE_EVENT));
+-}
+-
+-export function getAppUpdateNotice(): AppUpdateNotice | null {
+-  const stored = window.localStorage.getItem(UPDATE_NOTICE_KEY);
+-  if (!stored) return null;
+-
+-  try {
+-    const notice: unknown = JSON.parse(stored);
+-    if (
+-      typeof notice === "object" &&
+-      notice !== null &&
+-      "versionCode" in notice &&
+-      typeof notice.versionCode === "number" &&
+-      Number.isInteger(notice.versionCode) &&
+-      notice.versionCode > 0 &&
+-      "versionName" in notice &&
+-      typeof notice.versionName === "string" &&
+-      notice.versionName.length > 0
+-    ) {
+-      return { versionCode: notice.versionCode, versionName: notice.versionName };
+-    }
+-  } catch {
+-    window.localStorage.removeItem(UPDATE_NOTICE_KEY);
+-  }
+-  return null;
+-}
+-
+-export function subscribeToAppUpdateNotice(listener: () => void): () => void {
+-  window.addEventListener(UPDATE_NOTICE_EVENT, listener);
+-  return () => window.removeEventListener(UPDATE_NOTICE_EVENT, listener);
+-}
+-
+-export function storeAppUpdateFromPush(data: Record<string, unknown>): void {
+-  if (data.type !== "app_update") return;
+-  const versionCode = Number(data.version_code);
+-  if (!Number.isInteger(versionCode) || versionCode < 1) return;
+-  publishUpdateNotice({ versionCode, versionName: `1.${versionCode}` });
+-}
+-
+-let pendingCheck: Promise<AppUpdateNotice | null> | null = null;
+-
+-export function checkForAppUpdate(): Promise<AppUpdateNotice | null> {
+-  if (Capacitor.getPlatform() !== "android") return Promise.resolve(null);
+-  if (pendingCheck) return pendingCheck;
+-
+-  pendingCheck = (async () => {
+-    const appInfo = await App.getInfo();
+-    const installedVersionCode = Number(appInfo.build);
+-    if (!Number.isInteger(installedVersionCode)) {
+-      throw new Error("Could not read the installed Android app version.");
+-    }
+-
+-    const response = await fetch(LATEST_RELEASE_API, {
+-      headers: { Accept: "application/vnd.github+json" },
+-    });
+-    if (!response.ok) {
+-      throw new Error(`Could not check for app updates (HTTP ${response.status}).`);
+-    }
+-
+-    const release: unknown = await response.json();
+-    if (typeof release !== "object" || release === null || !("tag_name" in release)) {
+-      throw new Error("The latest app release did not include a version tag.");
+-    }
+-    const match = /^android-(\d+)$/.exec(String(release.tag_name));
+-    if (!match) throw new Error("The latest app release has an invalid version tag.");
+-
+-    const latestVersionCode = Number(match[1]);
+-    if (latestVersionCode <= installedVersionCode) {
+-      publishUpdateNotice(null);
+-      return null;
+-    }
+-
+-    const notice = { versionCode: latestVersionCode, versionName: `1.${latestVersionCode}` };
+-    publishUpdateNotice(notice);
+-    return notice;
+-  })().finally(() => {
+-    pendingCheck = null;
+-  });
+-
+-  return pendingCheck;
+-}
+-
+ export async function openAppUpdate(): Promise<void> {
+   if (Capacitor.getPlatform() !== "android") {
+     window.location.assign(LATEST_APK_URL);
+diff --git a/src/pages/Index.tsx b/src/pages/Index.tsx
+index b8e75f5..2b6fa58 100644
+--- a/src/pages/Index.tsx
++++ b/src/pages/Index.tsx
+@@ -5,29 +5,10 @@ import { motion } from "framer-motion";
+ import { supabase } from "@/integrations/supabase/client";
+ import { useAuth } from "@/hooks/useAuth";
+ import { useProfile } from "@/hooks/useProfile";
+-import { Button } from "@/components/ui/button";
+-import {
+-  Dialog,
+-  DialogContent,
+-  DialogDescription,
+-  DialogFooter,
+-  DialogHeader,
+-  DialogTitle,
+-} from "@/components/ui/dialog";
+-import {
+-  checkForAppUpdate,
+-  getAppUpdateNotice,
+-  openAppUpdate,
+-  subscribeToAppUpdateNotice,
+-  type AppUpdateNotice,
+-} from "@/native/updateNotifications";
+-import { Capacitor } from "@capacitor/core";
+-import { toast } from "sonner";
+ import { subjects } from "@/data/subjects";
+ import ZScribeLogo from "@/components/ZScribeLogo";
+ import BottomNav from "@/components/BottomNav";
+ import {
+-  Bell,
+   Target,
+   XCircle,
+   Flame,
+@@ -84,41 +65,6 @@ const Index = () => {
+     keyword?: string;
+   } | null>(null);
+   const [quote, setQuote] = useState<Quote | null>(null);
+-  const [updateNotice, setUpdateNotice] = useState<AppUpdateNotice | null>(null);
+-  const [notificationsOpen, setNotificationsOpen] = useState(false);
+-  const [checkingUpdates, setCheckingUpdates] = useState(false);
+-  const [updateCheckFailed, setUpdateCheckFailed] = useState(false);
+-
+-  useEffect(() => {
+-    if (!Capacitor.isNativePlatform()) return;
+-    setUpdateNotice(getAppUpdateNotice());
+-    return subscribeToAppUpdateNotice(() => setUpdateNotice(getAppUpdateNotice()));
+-  }, []);
+-
+-  const checkForUpdates = async () => {
+-    if (!Capacitor.isNativePlatform()) return;
+-    setCheckingUpdates(true);
+-    setUpdateCheckFailed(false);
+-    try {
+-      await checkForAppUpdate();
+-    } catch (error) {
+-      setUpdateCheckFailed(true);
+-      console.error("Could not check for app updates", error);
+-      toast.error(error instanceof Error ? error.message : "Could not check for app updates.");
+-    } finally {
+-      setCheckingUpdates(false);
+-    }
+-  };
+-
+-  const downloadUpdate = async () => {
+-    try {
+-      await openAppUpdate();
+-    } catch (error) {
+-      console.error("Could not open the app update download", error);
+-      toast.error("Could not open the APK download.");
+-    }
+-  };
+-
+   useEffect(() => {
+     if (!authLoading && !user) navigate("/auth");
+   }, [user, authLoading, navigate]);
+@@ -308,19 +254,6 @@ const Index = () => {
+             </div>
+           </div>
+           <div className="flex items-center gap-2">
+-            <button
+-              onClick={() => {
+-                setNotificationsOpen(true);
+-                void checkForUpdates();
+-              }}
+-              className="relative h-10 w-10 rounded-2xl bg-glass border border-glass shadow-glass flex items-center justify-center hover:shadow-md transition-shadow"
+-              aria-label="Notifications"
+-            >
+-              <Bell className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
+-              {updateNotice && (
+-                <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-destructive ring-2 ring-background" />
+-              )}
+-            </button>
+             <button
+               onClick={() => navigate("/settings")}
+               className="h-10 w-10 rounded-2xl overflow-hidden border-2 border-glass shadow-glass ring-1 ring-primary/30 bg-primary flex items-center justify-center"
+@@ -334,33 +267,6 @@ const Index = () => {
+             </button>
+           </div>
+         </header>
+-        <Dialog open={notificationsOpen} onOpenChange={setNotificationsOpen}>
+-          <DialogContent>
+-            <DialogHeader>
+-              <DialogTitle>{updateNotice ? "App update available" : "Notifications"}</DialogTitle>
+-              <DialogDescription>
+-                {updateNotice
+-                  ? `Z-Scribe version ${updateNotice.versionName} is ready to install.`
+-                  : checkingUpdates
+-                    ? "Checking for app updates…"
+-                    : updateCheckFailed
+-                      ? "Could not check for updates. Please try again."
+-                    : Capacitor.isNativePlatform()
+-                      ? "You're up to date. We'll let you know when a new app version is ready."
+-                      : "App update alerts are available in the Android app."}
+-              </DialogDescription>
+-            </DialogHeader>
+-            <DialogFooter>
+-              {updateNotice ? (
+-                <Button onClick={() => void downloadUpdate()}>Update app</Button>
+-              ) : Capacitor.isNativePlatform() ? (
+-                <Button variant="outline" onClick={() => void checkForUpdates()} disabled={checkingUpdates}>
+-                  Check for updates
+-                </Button>
+-              ) : null}
+-            </DialogFooter>
+-          </DialogContent>
+-        </Dialog>
+ 
+         {/* Greeting */}
+         <section className="pt-1">
+diff --git a/src/pages/Landing.tsx b/src/pages/Landing.tsx
+index 876b7ec..0019a8c 100644
+--- a/src/pages/Landing.tsx
++++ b/src/pages/Landing.tsx
+@@ -1,6 +1,4 @@
+-import { useCallback, useEffect, useState } from "react";
+ import { useNavigate } from "react-router-dom";
+-import { Capacitor } from "@capacitor/core";
+ import { motion } from "framer-motion";
+ import { Helmet } from "react-helmet-async";
+ import Seo from "@/components/Seo";
+@@ -14,13 +12,7 @@ import {
+ } from "lucide-react";
+ import { subjects } from "@/data/subjects";
+ import { syllabi } from "@/data/syllabi";
+-import {
+-  checkForAppUpdate,
+-  getAppUpdateNotice,
+-  openAppUpdate,
+-  subscribeToAppUpdateNotice,
+-  type AppUpdateNotice,
+-} from "@/native/updateNotifications";
++import { openAppUpdate } from "@/native/updateNotifications";
+ import TryQuestion from "@/components/landing/TryQuestion";
+ import PaperScrollStory from "@/components/landing/PaperScrollStory";
+ import WorkbookShowcase from "@/components/landing/WorkbookShowcase";
+@@ -87,34 +79,9 @@ const HeroMockup = () => (
+ 
+ const Landing = () => {
+   const navigate = useNavigate();
+-  const apkDownloadUrl = "https://github.com/sagy-phiri/z-scribe-hub/releases/latest/download/Z-Scribe.apk";
+-  const [updateNotice, setUpdateNotice] = useState<AppUpdateNotice | null>(null);
+-  const [checkingUpdate, setCheckingUpdate] = useState(Capacitor.isNativePlatform());
+-  const [updateCheckFailed, setUpdateCheckFailed] = useState(false);
+   const subjectList = Object.values(subjects);
+   const go = () => navigate("/auth");
+ 
+-  const checkForUpdates = useCallback(async () => {
+-    setCheckingUpdate(true);
+-    setUpdateCheckFailed(false);
+-    try {
+-      await checkForAppUpdate();
+-    } catch (error) {
+-      setUpdateCheckFailed(true);
+-      console.error("Could not check for app updates", error);
+-    } finally {
+-      setCheckingUpdate(false);
+-    }
+-  }, []);
+-
+-  useEffect(() => {
+-    if (!Capacitor.isNativePlatform()) return;
+-    setUpdateNotice(getAppUpdateNotice());
+-    const unsubscribe = subscribeToAppUpdateNotice(() => setUpdateNotice(getAppUpdateNotice()));
+-    void checkForUpdates();
+-    return unsubscribe;
+-  }, [checkForUpdates]);
+-
+   return (
+     <div className="landing-graphite relative min-h-screen overflow-x-clip bg-background text-foreground pb-[env(safe-area-inset-bottom)]">
+       <Helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" /></Helmet>
+@@ -161,39 +128,18 @@ const Landing = () => {
+               </Button>
+             </div>
+             <div className="mt-4 flex justify-center lg:justify-start">
+-              {Capacitor.isNativePlatform() ? (
+-                <Button
+-                  size="sm"
+-                  variant="link"
+-                  disabled={checkingUpdate}
+-                  onClick={() => {
+-                    if (updateNotice) {
+-                      void openAppUpdate().catch((error: unknown) => {
+-                        console.error("Could not open the app update download", error);
+-                      });
+-                    } else {
+-                      void checkForUpdates();
+-                    }
+-                  }}
+-                  className="text-muted-foreground hover:text-foreground"
+-                >
+-                  <Download className="h-4 w-4" /> {
+-                    updateNotice
+-                      ? "Update app"
+-                      : checkingUpdate
+-                        ? "Checking for updates"
+-                        : updateCheckFailed
+-                          ? "Retry update check"
+-                          : "Check for updates"
+-                  }
+-                </Button>
+-              ) : (
+-                <Button asChild size="sm" variant="link" className="text-muted-foreground hover:text-foreground">
+-                  <a href={apkDownloadUrl} download="Z-Scribe.apk">
+-                    <Download className="h-4 w-4" /> Download Android app (APK)
+-                  </a>
+-                </Button>
+-              )}
++              <Button
++                size="sm"
++                variant="link"
++                onClick={() => {
++                  void openAppUpdate().catch((error: unknown) => {
++                    console.error("Could not open the app download", error);
++                  });
++                }}
++                className="text-muted-foreground hover:text-foreground"
++              >
++                <Download className="h-4 w-4" /> Download app
++              </Button>
+             </div>
+             <div className="mt-8 flex items-center justify-center gap-6 text-xs text-muted-foreground lg:justify-start">
+               <div><span className="block font-heading text-2xl font-bold text-foreground">{subjectList.length}</span>subjects</div>
+-- 
+2.56.1
+
+
+From c4af5243da617d6bee14c6b56760d3127b24dfc8 Mon Sep 17 00:00:00 2001
+From: sagyrip002 <250138487+sagyrip002@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 20:57:22 +0000
+Subject: [PATCH 2/3] Integrate Study Hub paper classification
+
+Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>
+---
+ src/features/paper-practice/PracticeView.tsx  |   8 +-
+ src/features/paper-practice/grouping.test.ts  |   7 +
+ .../paper-practice/hubApiTransport.test.ts    | 116 ++++++
+ src/features/paper-practice/hubNdjson.test.ts |  43 +++
+ src/features/paper-practice/hubNdjson.ts      |  46 +++
+ .../paper-practice/hubQuestion.test.ts        |  71 ++++
+ src/features/paper-practice/hubQuestion.ts    |  76 ++++
+ .../paper-practice/hubStreamState.test.ts     |  59 +++
+ src/features/paper-practice/hubStreamState.ts | 107 ++++++
+ src/features/paper-practice/hubUpload.ts      | 295 +++++++++++++++
+ src/features/paper-practice/model.ts          |  18 +-
+ src/features/paper-practice/pdf.ts            |  21 +-
+ src/features/paper-practice/presentation.ts   |   4 +-
+ src/features/paper-practice/storage.ts        |  37 +-
+ src/integrations/supabase/types.ts            |  33 ++
+ src/pages/Chat.tsx                            |  32 +-
+ src/pages/Index.tsx                           | 262 +++++++------
+ src/pages/PaperPractice.tsx                   | 354 +++++++++---------
+ src/test/setup.ts                             |  24 ++
+ .../functions/paper-practice-ai/hub-api.ts    | 255 +++++++++++++
+ supabase/functions/paper-practice-ai/index.ts |  73 +++-
+ ...000000_paper_upload_hub_classification.sql |  20 +
+ vitest.config.ts                              |   1 +
+ 23 files changed, 1657 insertions(+), 305 deletions(-)
+ create mode 100644 src/features/paper-practice/hubApiTransport.test.ts
+ create mode 100644 src/features/paper-practice/hubNdjson.test.ts
+ create mode 100644 src/features/paper-practice/hubNdjson.ts
+ create mode 100644 src/features/paper-practice/hubQuestion.test.ts
+ create mode 100644 src/features/paper-practice/hubQuestion.ts
+ create mode 100644 src/features/paper-practice/hubStreamState.test.ts
+ create mode 100644 src/features/paper-practice/hubStreamState.ts
+ create mode 100644 src/features/paper-practice/hubUpload.ts
+ create mode 100644 supabase/functions/paper-practice-ai/hub-api.ts
+ create mode 100644 supabase/migrations/20261213000000_paper_upload_hub_classification.sql
+
+diff --git a/src/features/paper-practice/PracticeView.tsx b/src/features/paper-practice/PracticeView.tsx
+index 6ec6959..56373a7 100644
+--- a/src/features/paper-practice/PracticeView.tsx
++++ b/src/features/paper-practice/PracticeView.tsx
+@@ -67,7 +67,9 @@ export default function PracticeView({ papers, subject, onActivity }: { papers:
+     } catch (e) { const message = e instanceof Error ? e.message : 'Could not draw this figure.'; setError(message); onActivity?.({ kind: 'error', message }); } finally { setBusy(false); }
+   };
+   const all = useMemo<PracticeItem[]>(() => {
+-    if (questionSource === 'local') return papers.filter(p => p.subject === subject).flatMap(p => p.questions.map(q => ({ ...q, paper: p })));
++    if (questionSource === 'local') return papers.filter(p => p.subject === subject).flatMap(p => p.questions
++      .filter(q => !q.hubSubjectCode || q.hubSubjectCode === p.subject)
++      .map(q => ({ ...q, paper: p })));
+     const normalizeSubject = (value: string) => value.toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
+     const catalogueSubject = PAPER_SUBJECTS.find(item => item.key === subject);
+     const subjectAliases = [
+@@ -231,7 +233,8 @@ export default function PracticeView({ papers, subject, onActivity }: { papers:
+             </CardHeader>
+             <CardContent className="space-y-4">
+               {context && <PracticeScenario>{context}</PracticeScenario>}
+-              {figureOwner?.figure && !figureOwner.image && !figureSource(figureOwner) && !figures[figureOwner.id] && <Button variant="outline" disabled={busy} onClick={() => void drawFigure(figureOwner)}><Sparkles className="mr-2 h-4 w-4" />Reconstruct missing figure</Button>}
++              {figureOwner?.figure && !figureOwner.hubHasDiagram && !figureOwner.image && !figureSource(figureOwner) && !figures[figureOwner.id] && <Button variant="outline" disabled={busy} onClick={() => void drawFigure(figureOwner)}><Sparkles className="mr-2 h-4 w-4" />Reconstruct missing figure</Button>}
++              {figureOwner?.hubHasDiagram && <div className="space-y-2 text-sm text-muted-foreground"><p>This question refers to a diagram in the original paper PDF. The text-only classification does not include the printed image.</p><Button variant="link" size="sm" className="h-auto p-0" onClick={() => void original()}>Open original paper PDF</Button></div>}
+               {verifiedSource && verifiedSource === imageSource && figureOwner && <figure className="space-y-3 rounded-xl border p-3">
+                 <figcaption className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><ImageIcon className="h-4 w-4" />Figure for this question</figcaption>
+                 {figures[figureOwner.id] && <Badge variant="outline">AI reconstruction · not the original printed figure</Badge>}
+@@ -239,6 +242,7 @@ export default function PracticeView({ papers, subject, onActivity }: { papers:
+               </figure>}
+               <div className="space-y-3">
+                 {group.map((q, i) => <div key={q.id} className="space-y-1.5">
++                  {q.sourceText && <div className="rounded-lg border border-primary/20 bg-primary/5 p-3"><p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Reading passage / source</p><StudentText>{q.sourceText}</StudentText></div>}
+                   <PracticePartCard part={{ id: q.id, part_label: q.number, order_index: i, command_word: '', question_text: contentOf(q).prompt, marks: q.marks, model_answer: q.modelAnswer || null }}
+                     answer={answers[q.id] ?? ''} maxLength={12000} disabled={busy}
+                     onAnswerChange={value => { setAnswers(a => ({ ...a, [q.id]: value })); setGrades(gs => { const next = { ...gs }; delete next[q.id]; return next; }); }} />
+diff --git a/src/features/paper-practice/grouping.test.ts b/src/features/paper-practice/grouping.test.ts
+index e8cfd24..61dfd53 100644
+--- a/src/features/paper-practice/grouping.test.ts
++++ b/src/features/paper-practice/grouping.test.ts
+@@ -10,4 +10,11 @@ describe('groupBySubtopic', () => {
+     const g = groupBySubtopic([{ number: '1(a)(i)', subtopic: 'Enzymes', paper: p }, { number: '1(a)(ii)', subtopic: 'Enzymes', paper: p }, { number: '2(a)', subtopic: 'Enzymes', paper: p }]);
+     expect(g.map(x => x.length)).toEqual([2, 1]);
+   });
++  it('uses Hub topic and subtopic codes for groups when available', () => {
++    const g = groupBySubtopic([
++      { number: '1(a)', topic: 'Cells', subtopic: 'Diffusion', topicCode: 'B3', subtopicCode: 'B3.1', paper: p },
++      { number: '1(b)', topic: 'Cells', subtopic: 'Diffusion', topicCode: 'B3', subtopicCode: 'B3.2', paper: p },
++    ]);
++    expect(g).toHaveLength(2);
++  });
+ });
+diff --git a/src/features/paper-practice/hubApiTransport.test.ts b/src/features/paper-practice/hubApiTransport.test.ts
+new file mode 100644
+index 0000000..cfa654a
+--- /dev/null
++++ b/src/features/paper-practice/hubApiTransport.test.ts
+@@ -0,0 +1,116 @@
++import { afterEach, describe, expect, it, vi } from "vitest";
++import { requestHubClassification, requestHubSyllabi } from "../../../supabase/functions/paper-practice-ai/hub-api";
++
++afterEach(() => {
++  vi.unstubAllGlobals();
++  vi.restoreAllMocks();
++});
++
++describe("Study Hub server transport", () => {
++  it("sends the exact classification fields with the server-only key and does not return it", async () => {
++    const secret = "realistic-test-only-secret";
++    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
++      new Response('{"type":"done","total":0}\n', {
++        status: 200,
++        headers: { "content-type": "application/x-ndjson" },
++      }),
++    );
++    vi.stubGlobal("fetch", fetchMock);
++    const response = await requestHubClassification(secret, {
++      uploadId: "upload-id",
++      attemptId: "attempt-id",
++      subject: "0180",
++      paperText: "Question text",
++      markSchemeText: "Marking text",
++      paperPdfName: "Paper 1.pdf",
++      sourceText: "Reading passage",
++    });
++    const [url, init] = fetchMock.mock.calls[0];
++    expect(String(url)).toBe("https://zscribe-s.lovable.app/api/public/v1/classify-stream");
++    expect(new Headers(init?.headers).get("x-api-key")).toBe(secret);
++    expect(JSON.parse(String(init?.body))).toEqual({
++      subject: "0180",
++      paperText: "Question text",
++      markSchemeText: "Marking text",
++      paperPdfName: "Paper 1.pdf",
++      sourceText: "Reading passage",
++    });
++    const body = await response.text();
++    expect(body).toContain('"type":"done"');
++    expect(body).not.toContain(secret);
++  });
++
++  it("returns a safe error for a rejected key without exposing response diagnostics", async () => {
++    const secret = "realistic-test-only-secret";
++    vi.stubGlobal("fetch", vi.fn(async () => new Response(`rejected ${secret}`, { status: 401 })));
++    const response = await requestHubSyllabi(secret);
++    expect(response.status).toBe(401);
++    const body = await response.text();
++    expect(body).toContain("integration key");
++    expect(body).not.toContain(secret);
++  });
++
++  it("redacts the server key if it appears inside a returned question", async () => {
++    const secret = "realistic-test-only-secret";
++    vi.stubGlobal("fetch", vi.fn(async () => new Response(
++      `${JSON.stringify({ type: "question", question: { question_id: "q1", question_text: secret } })}\n`,
++      { status: 200, headers: { "content-type": "application/x-ndjson" } },
++    )));
++    const response = await requestHubClassification(secret, {
++      uploadId: "upload-id",
++      attemptId: "attempt-id",
++      subject: "0180",
++      paperText: "Question text",
++      markSchemeText: "Marking text",
++      paperPdfName: "Paper 1.pdf",
++    });
++    const body = await response.text();
++    expect(body).toContain("[redacted]");
++    expect(body).not.toContain(secret);
++  });
++
++  it("omits sourceText when there is no source booklet", async () => {
++    const fetchMock = vi.fn(async () => new Response('{"type":"done","total":0}\n', {
++      status: 200,
++      headers: { "content-type": "application/x-ndjson" },
++    }));
++    vi.stubGlobal("fetch", fetchMock);
++    await requestHubClassification("server-only-key", {
++      uploadId: "upload-id",
++      attemptId: "attempt-id",
++      subject: "0180",
++      paperText: "Question text",
++      markSchemeText: "Marking text",
++      paperPdfName: "Paper 1.pdf",
++    });
++    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
++      subject: "0180",
++      paperText: "Question text",
++      markSchemeText: "Marking text",
++      paperPdfName: "Paper 1.pdf",
++    });
++  });
++
++  it("reports missing configuration without contacting the Hub", async () => {
++    const fetchMock = vi.fn();
++    vi.stubGlobal("fetch", fetchMock);
++    const response = await requestHubSyllabi("");
++    expect(response.status).toBe(503);
++    expect(await response.text()).toContain("ZSCRIBE_CLASSIFIER_API_KEY");
++    expect(fetchMock).not.toHaveBeenCalled();
++  });
++
++  it("returns supported subject codes and names without other Hub payload fields", async () => {
++    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
++      subjects: [{
++        subject_code: "0180",
++        subject_name: "Biology",
++        internal_metadata: "not needed by the app",
++      }],
++    }), { status: 200, headers: { "content-type": "application/json" } })));
++    const response = await requestHubSyllabi("server-only-key");
++    expect(await response.json()).toEqual({
++      result: { subjects: [{ subject_code: "0180", subject_name: "Biology" }] },
++    });
++  });
++});
+diff --git a/src/features/paper-practice/hubNdjson.test.ts b/src/features/paper-practice/hubNdjson.test.ts
+new file mode 100644
+index 0000000..e6e2996
+--- /dev/null
++++ b/src/features/paper-practice/hubNdjson.test.ts
+@@ -0,0 +1,43 @@
++import { describe, expect, it } from "vitest";
++import { readHubNdjson } from "./hubNdjson";
++
++function streamChunks(chunks: string[]): ReadableStream<Uint8Array> {
++  const encoder = new TextEncoder();
++  return new ReadableStream({
++    start(controller) {
++      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
++      controller.close();
++    },
++  });
++}
++
++describe("Hub NDJSON stream reader", () => {
++  it("parses several records in a chunk and records split across chunks", async () => {
++    const records: unknown[] = [];
++    await readHubNdjson(streamChunks([
++      '{"type":"log","message":"ready"}\n{"type":"progress","pct":',
++      '42,"message":"working"}\n',
++      '{"type":"question","question":{"question_id":"q1"}}\n',
++    ]), event => { records.push(event); });
++    expect(records).toEqual([
++      { type: "log", message: "ready" },
++      { type: "progress", pct: 42, message: "working" },
++      { type: "question", question: { question_id: "q1" } },
++    ]);
++  });
++
++  it("flushes a final record without a trailing newline", async () => {
++    const records: unknown[] = [];
++    await readHubNdjson(streamChunks(['{"type":"done","total":0}']), event => { records.push(event); });
++    expect(records).toEqual([{ type: "done", total: 0 }]);
++  });
++
++  it("waits for asynchronous incremental persistence callbacks", async () => {
++    const records: string[] = [];
++    await readHubNdjson(streamChunks(['{"type":"question","question":{}}\n{"type":"done"}']), async event => {
++      await Promise.resolve();
++      records.push(event.type);
++    });
++    expect(records).toEqual(["question", "done"]);
++  });
++});
+diff --git a/src/features/paper-practice/hubNdjson.ts b/src/features/paper-practice/hubNdjson.ts
+new file mode 100644
+index 0000000..f1909da
+--- /dev/null
++++ b/src/features/paper-practice/hubNdjson.ts
+@@ -0,0 +1,46 @@
++export interface HubStreamEvent {
++  type: string;
++  [key: string]: unknown;
++}
++
++function isRecord(value: unknown): value is Record<string, unknown> {
++  return typeof value === "object" && value !== null;
++}
++
++export async function readHubNdjson(
++  body: ReadableStream<Uint8Array>,
++  onEvent: (event: HubStreamEvent) => void | Promise<void>,
++): Promise<void> {
++  const reader = body.getReader();
++  const decoder = new TextDecoder();
++  let buffer = "";
++
++  const processLine = async (line: string) => {
++    if (!line.trim()) return;
++    let value: unknown;
++    try {
++      value = JSON.parse(line);
++    } catch {
++      throw new Error("The Hub sent an invalid classification stream record.");
++    }
++    if (!isRecord(value) || typeof value.type !== "string") {
++      throw new Error("The Hub sent a classification record in an unsupported format.");
++    }
++    await onEvent(value as HubStreamEvent);
++  };
++
++  try {
++    while (true) {
++      const { done, value } = await reader.read();
++      buffer += decoder.decode(value, { stream: !done });
++      const lines = buffer.split(/\r?\n/);
++      buffer = lines.pop() ?? "";
++      for (const line of lines) await processLine(line);
++      if (done) break;
++    }
++    buffer += decoder.decode();
++    await processLine(buffer);
++  } finally {
++    reader.releaseLock();
++  }
++}
+diff --git a/src/features/paper-practice/hubQuestion.test.ts b/src/features/paper-practice/hubQuestion.test.ts
+new file mode 100644
+index 0000000..c0b2396
+--- /dev/null
++++ b/src/features/paper-practice/hubQuestion.test.ts
+@@ -0,0 +1,71 @@
++import { describe, expect, it } from "vitest";
++import { adaptHubQuestion, upsertHubQuestion } from "./hubQuestion";
++
++const hubQuestion = {
++  question_id: "hub-1",
++  paper_year: 2024,
++  paper_number: "12",
++  question_number: "2(b)",
++  question_text: "Explain diffusion.",
++  max_marks: 2,
++  mark_scheme_answer: "Particles move from higher to lower concentration.",
++  topic_code: "B3",
++  topic_title: "Cells",
++  subtopic_code: "B3.1",
++  subtopic_title: "Diffusion",
++  content_point: "Explain particle movement.",
++  has_diagram: true,
++  assessment_objective: "AO1",
++  diagram_bbox: { x: 1, y: 2, width: 3, height: 4 },
++  page_number: 4,
++  source_text: "A cell is placed in water.",
++};
++
++describe("Hub question adapter", () => {
++  it("maps snake_case fields and retains Hub IDs, source text, and original diagram references", () => {
++    expect(adaptHubQuestion(hubQuestion, "upload-1")).toMatchObject({
++      id: "upload-1:hub-1",
++      hubQuestionId: "hub-1",
++      hubPaperYear: 2024,
++      hubPaperNumber: "12",
++      assessmentObjective: "AO1",
++      diagramBBox: { x: 1, y: 2, width: 3, height: 4 },
++      number: "2(b)",
++      text: "Explain diffusion.",
++      marks: 2,
++      topic: "Cells",
++      subtopic: "Diffusion",
++      markScheme: "Particles move from higher to lower concentration.",
++      sourceText: "A cell is placed in water.",
++      hubHasDiagram: true,
++      figure: false,
++    });
++  });
++
++  it("retains unsorted questions in the visible review group", () => {
++    const unsorted = adaptHubQuestion({
++      ...hubQuestion,
++      topic_code: "UNSORTED",
++      subtopic_code: null,
++      topic_title: "Unsorted",
++      subtopic_title: null,
++    }, "upload-1");
++    expect(unsorted).toMatchObject({ topic: "Needs review", subtopic: "Needs review", classified: false });
++  });
++
++  it("deduplicates repeated delivery by Hub question_id", () => {
++    const original = adaptHubQuestion(hubQuestion, "upload-1");
++    const revised = adaptHubQuestion({ ...hubQuestion, question_text: "Updated question text." }, "upload-1");
++    const result = upsertHubQuestion([original], revised);
++    expect(result).toHaveLength(1);
++    expect(result[0]).toMatchObject({ id: original.id, text: "Updated question text." });
++  });
++
++  it("keeps a deliberately reclassified subject separate from earlier results", () => {
++    const biology = adaptHubQuestion(hubQuestion, "upload-1", "0180");
++    const english = adaptHubQuestion(hubQuestion, "upload-1", "0175");
++    const result = upsertHubQuestion([biology], english);
++    expect(result).toHaveLength(2);
++    expect(result.map(question => question.hubSubjectCode)).toEqual(["0180", "0175"]);
++  });
++});
+diff --git a/src/features/paper-practice/hubQuestion.ts b/src/features/paper-practice/hubQuestion.ts
+new file mode 100644
+index 0000000..8c361b3
+--- /dev/null
++++ b/src/features/paper-practice/hubQuestion.ts
+@@ -0,0 +1,76 @@
++import { z } from "zod";
++import type { PaperQuestion } from "./model";
++
++export const hubQuestionSchema = z.object({
++  question_id: z.string().trim().min(1).max(200),
++  paper_year: z.union([z.string(), z.number()]).nullish(),
++  paper_number: z.union([z.string(), z.number()]).nullish(),
++  question_number: z.union([z.string(), z.number()]).nullish(),
++  question_text: z.string().trim().min(1).max(500_000),
++  max_marks: z.number().int().min(0).max(1000).nullish(),
++  mark_scheme_answer: z.string().max(500_000).nullish(),
++  topic_code: z.string().max(200).nullish(),
++  topic_title: z.string().max(500).nullish(),
++  subtopic_code: z.string().max(200).nullish(),
++  subtopic_title: z.string().max(500).nullish(),
++  content_point: z.string().max(20_000).nullish(),
++  assessment_objective: z.string().max(500).nullish(),
++  has_diagram: z.boolean().nullish(),
++  page_number: z.number().int().min(1).nullish(),
++  diagram_bbox: z.unknown().nullish(),
++  source_text: z.string().max(500_000).nullish(),
++});
++
++export type HubQuestion = z.infer<typeof hubQuestionSchema>;
++
++const isUnsorted = (value: string | null | undefined) =>
++  !value || value.trim().toLowerCase() === "unsorted";
++
++export function adaptHubQuestion(question: unknown, uploadId: string, subjectCode?: string): PaperQuestion {
++  const parsed = hubQuestionSchema.safeParse(question);
++  if (!parsed.success) throw new Error("The Hub returned a question in an unsupported format.");
++  const row = parsed.data;
++  const number = row.question_number == null ? "?" : String(row.question_number);
++  const needsReview = isUnsorted(row.topic_code) || isUnsorted(row.subtopic_code)
++    || isUnsorted(row.topic_title) || isUnsorted(row.subtopic_title);
++
++  return {
++    id: subjectCode ? `${uploadId}:${subjectCode}:${row.question_id}` : `${uploadId}:${row.question_id}`,
++    hubQuestionId: row.question_id,
++    hubSubjectCode: subjectCode,
++    hubPaperYear: row.paper_year ?? undefined,
++    hubPaperNumber: row.paper_number ?? undefined,
++    assessmentObjective: row.assessment_objective ?? undefined,
++    diagramBBox: row.diagram_bbox ?? undefined,
++    number,
++    text: row.question_text,
++    page: row.page_number ?? 1,
++    marks: row.max_marks ?? 0,
++    topic: needsReview ? "Needs review" : row.topic_title!.trim(),
++    subtopic: needsReview ? "Needs review" : row.subtopic_title!.trim(),
++    topicCode: row.topic_code ?? undefined,
++    subtopicCode: row.subtopic_code ?? undefined,
++    syllabusPointCode: row.subtopic_code ?? undefined,
++    contentPoint: row.content_point ?? "",
++    markScheme: row.mark_scheme_answer ?? "",
++    modelAnswer: "",
++    sourceText: row.source_text ?? undefined,
++    hubHasDiagram: row.has_diagram ?? false,
++    figure: false,
++    classified: !needsReview,
++  };
++}
++
++export function upsertHubQuestion(
++  questions: PaperQuestion[],
++  incoming: PaperQuestion,
++): PaperQuestion[] {
++  const index = questions.findIndex((question) =>
++    question.hubQuestionId === incoming.hubQuestionId
++    && question.hubSubjectCode === incoming.hubSubjectCode,
++  );
++  if (index < 0) return [...questions, incoming];
++  return questions.map((question, currentIndex) =>
++    currentIndex === index ? { ...incoming, id: question.id } : question,
++  );
++}
+diff --git a/src/features/paper-practice/hubStreamState.test.ts b/src/features/paper-practice/hubStreamState.test.ts
+new file mode 100644
+index 0000000..4e3ebaf
+--- /dev/null
++++ b/src/features/paper-practice/hubStreamState.test.ts
+@@ -0,0 +1,59 @@
++import { describe, expect, it } from "vitest";
++import { applyHubStreamEvent, createHubStreamState, finishHubStream } from "./hubStreamState";
++
++const questionEvent = (questionId: string) => ({
++  type: "question",
++  question: {
++    question_id: questionId,
++    question_number: questionId,
++    question_text: `Question ${questionId}`,
++    max_marks: 1,
++    mark_scheme_answer: "Answer",
++    topic_code: "UNSORTED",
++    subtopic_code: "UNSORTED",
++  },
++});
++
++describe("Hub classification stream state", () => {
++  it("applies progress and incremental question events", () => {
++    let state = createHubStreamState();
++    state = applyHubStreamEvent(state, {
++      type: "progress", pct: 42, message: "Working", current: "1", done: 0, total: 3,
++    }, "upload");
++    state = applyHubStreamEvent(state, questionEvent("q1"), "upload");
++    expect(state).toMatchObject({ progress: 42, current: "1", done: 0, total: 3 });
++    expect(state.questions).toHaveLength(1);
++  });
++
++  it("does not clear an error when done follows it", () => {
++    let state = applyHubStreamEvent(createHubStreamState(), {
++      type: "error", friendly: "One part could not be classified.",
++    }, "upload");
++    state = applyHubStreamEvent(state, { type: "done", total: 0 }, "upload");
++    expect(finishHubStream(state)).toMatchObject({ state: "failed", error: "One part could not be classified." });
++  });
++
++  it("keeps questions and reports a partial result after a stream error", () => {
++    let state = applyHubStreamEvent(createHubStreamState(), questionEvent("q1"), "upload");
++    state = applyHubStreamEvent(state, { type: "error", friendly: "Stopped early." }, "upload");
++    state = applyHubStreamEvent(state, { type: "done", total: 2 }, "upload");
++    expect(finishHubStream(state)).toMatchObject({ state: "partial", progress: 0, error: "Stopped early." });
++  });
++
++  it("marks EOF without done interrupted", () => {
++    const state = applyHubStreamEvent(createHubStreamState(), questionEvent("q1"), "upload");
++    expect(finishHubStream(state, true)).toMatchObject({ state: "interrupted", progress: 0 });
++  });
++
++  it("supports cache-hit question and done events without progress", () => {
++    let state = applyHubStreamEvent(createHubStreamState(), questionEvent("q1"), "upload");
++    state = applyHubStreamEvent(state, { type: "done", total: 1 }, "upload");
++    expect(finishHubStream(state)).toMatchObject({ state: "completed", progress: 100 });
++  });
++
++  it("deduplicates repeated question events by Hub question_id", () => {
++    let state = applyHubStreamEvent(createHubStreamState(), questionEvent("q1"), "upload");
++    state = applyHubStreamEvent(state, questionEvent("q1"), "upload");
++    expect(state.questions).toHaveLength(1);
++  });
++});
+diff --git a/src/features/paper-practice/hubStreamState.ts b/src/features/paper-practice/hubStreamState.ts
+new file mode 100644
+index 0000000..0eade43
+--- /dev/null
++++ b/src/features/paper-practice/hubStreamState.ts
+@@ -0,0 +1,107 @@
++import type { PaperQuestion, PaperUploadState } from "./model";
++import { adaptHubQuestion, upsertHubQuestion } from "./hubQuestion";
++
++export interface HubStreamState {
++  questions: PaperQuestion[];
++  subjectCode?: string;
++  progress: number;
++  current?: string;
++  done?: number;
++  total?: number;
++  message: string;
++  error?: string;
++  finished: boolean;
++}
++
++export function createHubStreamState(questions: PaperQuestion[] = [], subjectCode?: string): HubStreamState {
++  return {
++    questions,
++    subjectCode,
++    progress: 0,
++    message: "Preparing classification.",
++    finished: false,
++  };
++}
++
++export function applyHubStreamEvent(
++  state: HubStreamState,
++  event: Record<string, unknown>,
++  uploadId: string,
++): HubStreamState {
++  if (event.type === "log") {
++    return {
++      ...state,
++      message: typeof event.message === "string" ? event.message : state.message,
++    };
++  }
++  if (event.type === "progress") {
++    return {
++      ...state,
++      progress: typeof event.pct === "number" && Number.isFinite(event.pct)
++        ? Math.max(0, Math.min(99, Math.floor(event.pct)))
++        : state.progress,
++      current: typeof event.current === "string" ? event.current : state.current,
++      done: typeof event.done === "number" ? event.done : state.done,
++      total: typeof event.total === "number" ? event.total : state.total,
++      message: typeof event.message === "string" ? event.message : state.message,
++    };
++  }
++  if (event.type === "question") {
++    const question = adaptHubQuestion(event.question, uploadId, state.subjectCode);
++    return {
++      ...state,
++      questions: upsertHubQuestion(state.questions, question),
++      message: `Received question ${question.number}; saving it to your upload.`,
++    };
++  }
++  if (event.type === "error") {
++    return {
++      ...state,
++      error: typeof event.friendly === "string"
++        ? event.friendly
++        : "The Hub reported a classification error.",
++      message: typeof event.friendly === "string" ? event.friendly : "The Hub reported a classification error.",
++    };
++  }
++  if (event.type === "done") {
++    return {
++      ...state,
++      finished: true,
++      total: typeof event.total === "number" ? event.total : state.total,
++      message: "The Hub finished classifying the paper.",
++    };
++  }
++  return state;
++}
++
++export function finishHubStream(state: HubStreamState, eofWithoutDone = false): {
++  state: PaperUploadState;
++  progress: number;
++  error?: string;
++  message: string;
++} {
++  const received = state.questions.filter((question) =>
++    question.hubQuestionId && (!state.subjectCode || question.hubSubjectCode === state.subjectCode),
++  ).length;
++  if (eofWithoutDone || !state.finished) {
++    return {
++      state: "interrupted",
++      progress: state.progress,
++      error: state.error ?? "The Hub stream ended before completion. Questions already received are saved; select Retry classification to make a new attempt.",
++      message: "Classification was interrupted before the Hub finished.",
++    };
++  }
++  if (state.error) {
++    return { state: received ? "partial" : "failed", progress: state.progress, error: state.error, message: state.error };
++  }
++  const expected = state.total ?? received;
++  if (received !== expected) {
++    const error = `The Hub reported ${expected} questions but ${received} were received.`;
++    return { state: received ? "partial" : "failed", progress: state.progress, error, message: error };
++  }
++  return {
++    state: "completed",
++    progress: 100,
++    message: `Classification completed with ${received} questions.`,
++  };
++}
+diff --git a/src/features/paper-practice/hubUpload.ts b/src/features/paper-practice/hubUpload.ts
+new file mode 100644
+index 0000000..ce3e2c0
+--- /dev/null
++++ b/src/features/paper-practice/hubUpload.ts
+@@ -0,0 +1,295 @@
++import { supabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/integrations/supabase/client";
++import type { Json } from "@/integrations/supabase/types";
++import type { Paper, PaperQuestion, PaperUploadState } from "./model";
++import { applyHubStreamEvent, createHubStreamState, finishHubStream } from "./hubStreamState";
++import { readHubNdjson } from "./hubNdjson";
++import { saveLocal } from "./storage";
++
++const MAX_FIELD_LENGTH = 500_000;
++
++export interface HubSyllabus {
++  subject_code: string;
++  subject_name: string;
++}
++
++export interface HubUploadSnapshot {
++  state: PaperUploadState;
++  progress: number;
++  current?: string;
++  done?: number;
++  total?: number;
++  message: string;
++  error?: string;
++  received: number;
++  questions: PaperQuestion[];
++  startedAt: number;
++}
++
++const snapshots = new Map<string, HubUploadSnapshot>();
++const activeRuns = new Map<string, AbortController>();
++const subscribers = new Map<string, Set<() => void>>();
++
++function emit(uploadId: string): void {
++  subscribers.get(uploadId)?.forEach((listener) => listener());
++}
++
++function setSnapshot(uploadId: string, snapshot: HubUploadSnapshot): void {
++  snapshots.set(uploadId, snapshot);
++  emit(uploadId);
++}
++
++export function getHubUploadSnapshot(uploadId: string): HubUploadSnapshot | undefined {
++  return snapshots.get(uploadId);
++}
++
++export function subscribeHubUpload(uploadId: string, listener: () => void): () => void {
++  const listeners = subscribers.get(uploadId) ?? new Set<() => void>();
++  listeners.add(listener);
++  subscribers.set(uploadId, listeners);
++  return () => {
++    listeners.delete(listener);
++    if (!listeners.size) subscribers.delete(uploadId);
++  };
++}
++
++export function isHubUploadActive(uploadId: string): boolean {
++  return activeRuns.has(uploadId);
++}
++
++export function stopHubUpload(uploadId: string): void {
++  activeRuns.get(uploadId)?.abort(new DOMException("Classification stopped by the student.", "AbortError"));
++}
++
++async function authenticatedFetch(
++  body: Record<string, unknown>,
++  signal?: AbortSignal,
++): Promise<Response> {
++  const { data: { session }, error } = await supabase.auth.getSession();
++  if (error || !session?.access_token) throw new Error("Sign in again before using paper classification.");
++  return fetch(`${SUPABASE_URL}/functions/v1/paper-practice-ai`, {
++    method: "POST",
++    headers: {
++      Authorization: `Bearer ${session.access_token}`,
++      apikey: SUPABASE_PUBLISHABLE_KEY,
++      "Content-Type": "application/json",
++    },
++    body: JSON.stringify(body),
++    signal,
++  });
++}
++
++async function responseMessage(response: Response): Promise<string> {
++  const body: unknown = await response.json().catch(() => null);
++  if (typeof body === "object" && body !== null && "error" in body && typeof body.error === "string") return body.error;
++  if (response.status === 401) return "Sign in again before using paper classification.";
++  if (response.status === 503) return "The Hub connection is not configured or is temporarily unavailable.";
++  return `Paper classification could not start (HTTP ${response.status}).`;
++}
++
++export async function testHubConnection(): Promise<HubSyllabus[]> {
++  const response = await authenticatedFetch({ action: "hub-syllabi" });
++  if (!response.ok) throw new Error(await responseMessage(response));
++  const body: unknown = await response.json();
++  if (typeof body !== "object" || body === null || !("result" in body)
++    || typeof body.result !== "object" || body.result === null
++    || !("subjects" in body.result) || !Array.isArray(body.result.subjects)) {
++    throw new Error("The Hub returned an invalid syllabus list.");
++  }
++  const subjects = body.result.subjects.filter((subject): subject is HubSyllabus =>
++    typeof subject === "object" && subject !== null
++    && "subject_code" in subject && "subject_name" in subject
++    && typeof subject.subject_code === "string"
++    && typeof subject.subject_name === "string",
++  );
++  if (!subjects.length) throw new Error("The Hub did not return any supported subjects.");
++  return subjects;
++}
++
++async function savePaperState(paper: Paper): Promise<void> {
++  await saveLocal(paper);
++  const { data, error } = await supabase
++    .from("shared_papers")
++    .update({
++      questions: paper.questions as unknown as Json,
++      hub_subject_code: paper.hubSubjectCode ?? null,
++      hub_attempt_id: paper.hubAttemptId ?? null,
++      upload_state: paper.uploadState ?? null,
++      upload_progress: paper.uploadProgress ?? null,
++      upload_current: paper.uploadCurrent ?? null,
++      upload_error: paper.uploadError ?? null,
++      upload_started_at: paper.uploadStartedAt ?? null,
++    })
++    .eq("id", paper.id)
++    .eq("owner_id", paper.ownerId)
++    .select("id")
++    .maybeSingle();
++  if (error) throw new Error("Could not save your classification progress.");
++  if (!data) throw new Error("This paper is no longer available in your account.");
++}
++
++export async function markHubUploadInterrupted(paper: Paper): Promise<Paper> {
++  if (paper.uploadState !== "processing" || isHubUploadActive(paper.id)) return paper;
++  const interrupted: Paper = {
++    ...paper,
++    uploadState: "interrupted",
++    uploadError: "Classification stopped before completion. Your saved questions are preserved; select Retry classification to start a new attempt.",
++  };
++  if (paper.synced) await savePaperState(interrupted);
++  else await saveLocal(interrupted);
++  return interrupted;
++}
++
++export async function startHubClassification(options: {
++  paper: Paper;
++  subject: HubSyllabus;
++  paperText: string;
++  markSchemeText: string;
++  sourceText?: string;
++}): Promise<Paper> {
++  const { paper: initialPaper, subject, paperText, markSchemeText, sourceText } = options;
++  if (activeRuns.has(initialPaper.id)) throw new Error("Classification is already active for this paper.");
++  if (!paperText.trim() || !markSchemeText.trim()) {
++    throw new Error("Readable question-paper and mark-scheme text are both required.");
++  }
++  for (const [label, value] of [
++    ["Question paper", paperText],
++    ["Mark scheme", markSchemeText],
++    ...(sourceText === undefined ? [] : [["Reading insert", sourceText] as const]),
++  ] as const) {
++    if (value.length > MAX_FIELD_LENGTH) {
++      throw new Error(`${label} text is ${value.length.toLocaleString()} characters. The Hub limit is 500,000 characters; this file cannot be sent without truncating it.`);
++    }
++  }
++  if (!initialPaper.paperPdfName) throw new Error("The original question-paper filename is missing.");
++
++  const controller = new AbortController();
++  activeRuns.set(initialPaper.id, controller);
++  const startedAt = Date.now();
++  const attemptId = crypto.randomUUID();
++  let streamState = createHubStreamState(initialPaper.questions, subject.subject_code);
++  let paper: Paper = {
++    ...initialPaper,
++    subject: subject.subject_code,
++    hubSubjectCode: subject.subject_code,
++    hubSubjectName: subject.subject_name,
++    hubAttemptId: attemptId,
++    uploadState: "preparing",
++    uploadProgress: 0,
++    uploadCurrent: undefined,
++    uploadError: undefined,
++    uploadStartedAt: new Date(startedAt).toISOString(),
++  };
++  const persist = async (
++    state: PaperUploadState,
++    errorMessage: string | undefined = streamState.error,
++    current?: string,
++  ) => {
++    paper = {
++      ...paper,
++      uploadState: state,
++      uploadProgress: streamState.progress,
++      uploadCurrent: current,
++      uploadError: errorMessage,
++      questions: streamState.questions,
++    };
++    await savePaperState(paper);
++    setSnapshot(paper.id, {
++      state,
++      progress: streamState.progress,
++      current,
++      done: streamState.done,
++      total: streamState.total,
++      message: streamState.message,
++      error: errorMessage,
++      received: streamState.questions.filter((question) =>
++        question.hubQuestionId && question.hubSubjectCode === subject.subject_code,
++      ).length,
++      questions: streamState.questions,
++      startedAt,
++    });
++  };
++
++  try {
++    await persist("preparing");
++    const response = await authenticatedFetch({
++      action: "hub-classify",
++      uploadId: paper.id,
++      attemptId,
++      subject: subject.subject_code,
++      paperText,
++      markSchemeText,
++      paperPdfName: paper.paperPdfName,
++      ...(sourceText?.trim() ? { sourceText } : {}),
++    }, controller.signal);
++    if (!response.ok) {
++      const failure = await responseMessage(response);
++      streamState = { ...streamState, error: failure, message: failure };
++      const state = paper.questions.some((question) =>
++        question.hubQuestionId && question.hubSubjectCode === subject.subject_code,
++      ) ? "partial" : "failed";
++      await persist(state, failure);
++      return paper;
++    }
++    if (!response.body) {
++      const failure = "The Hub response did not include a readable stream.";
++      streamState = { ...streamState, error: failure, message: failure };
++      await persist("failed", failure);
++      return paper;
++    }
++
++    streamState = { ...streamState, message: "Connected to the Hub. Waiting for classification updates." };
++    await persist("processing");
++    await readHubNdjson(response.body, async (event) => {
++      streamState = applyHubStreamEvent(streamState, event, paper.id);
++      if (event.type === "log") {
++        setSnapshot(paper.id, {
++          state: "processing", progress: streamState.progress, current: paper.uploadCurrent,
++          done: streamState.done, total: streamState.total, message: streamState.message,
++          error: streamState.error, received: streamState.questions.filter((question) =>
++            question.hubQuestionId && question.hubSubjectCode === subject.subject_code,
++          ).length,
++          questions: streamState.questions, startedAt,
++        });
++        return;
++      }
++      if (event.type === "progress") {
++        await persist("processing", undefined, streamState.current);
++        return;
++      }
++      if (event.type === "question") {
++        await persist("processing", streamState.error, streamState.current);
++        return;
++      }
++      if (event.type === "error") {
++        await persist("processing", streamState.error, streamState.current);
++      }
++    });
++
++    const result = finishHubStream(streamState);
++    streamState = { ...streamState, progress: result.progress, message: result.message };
++    await persist(result.state, result.error);
++    return paper;
++  } catch (error) {
++    if (streamState.finished) {
++      const result = finishHubStream(streamState);
++      streamState = { ...streamState, progress: result.progress, message: result.message };
++      await persist(result.state, result.error);
++      return paper;
++    }
++    if (controller.signal.aborted) {
++      const interrupted = "Classification was stopped. Questions already received are saved; select Retry classification to make a new attempt.";
++      await persist("interrupted", interrupted);
++      return paper;
++    }
++    const message = error instanceof Error ? error.message : "The Hub classification stream failed.";
++    const state: PaperUploadState = snapshots.get(paper.id)?.state === "processing" || error instanceof TypeError
++      ? "interrupted"
++      : paper.questions.some((question) =>
++        question.hubQuestionId && question.hubSubjectCode === subject.subject_code,
++      ) ? "partial" : "failed";
++    await persist(state, message);
++    return paper;
++  } finally {
++    activeRuns.delete(initialPaper.id);
++  }
++}
+diff --git a/src/features/paper-practice/model.ts b/src/features/paper-practice/model.ts
+index 1f6ec8e..44e5569 100644
+--- a/src/features/paper-practice/model.ts
++++ b/src/features/paper-practice/model.ts
+@@ -45,12 +45,26 @@ export interface PaperQuestion {
+   id: string; number: string; text: string; page: number; marks: number;
+   topic: string; subtopic: string; contentPoint: string; markScheme: string; modelAnswer: string;
+   syllabusPointCode?: string;
++  hubQuestionId?: string;
++  hubSubjectCode?: string;
++  hubPaperYear?: string | number;
++  hubPaperNumber?: string | number;
++  assessmentObjective?: string;
++  diagramBBox?: unknown;
++  topicCode?: string;
++  subtopicCode?: string;
++  sourceText?: string;
++  hubHasDiagram?: boolean;
+   image?: string; diagramUrl?: string; diagram_image_path?: string | null; figure: boolean; classified: boolean; classificationVersion?: number;
+ }
++export type PaperUploadState = 'preparing' | 'processing' | 'completed' | 'partial' | 'failed' | 'interrupted';
+ export interface Paper {
+   id: string; ownerId: string; title: string; subject: string; createdAt: string;
+-  questions: PaperQuestion[]; questionPdf?: Blob; schemePdf?: Blob;
+-  questionFile?: string; schemeFile?: string; isShared: boolean; synced: boolean; extractionVersion?: number; sourceSyllabusCode?: string;
++  questions: PaperQuestion[]; questionPdf?: Blob; schemePdf?: Blob; sourcePdf?: Blob;
++  questionFile?: string; schemeFile?: string; sourceFile?: string; paperPdfName?: string; schemePdfName?: string; sourcePdfName?: string;
++  hubSubjectCode?: string; hubSubjectName?: string; hubAttemptId?: string; uploadState?: PaperUploadState;
++  uploadProgress?: number; uploadCurrent?: string; uploadError?: string; uploadStartedAt?: string;
++  isShared: boolean; synced: boolean; extractionVersion?: number; sourceSyllabusCode?: string;
+ }
+ // Bracket-aware salvage ignores braces inside quoted strings and rejects truncated payloads.
+ export function salvageJson(text: string): unknown {
+diff --git a/src/features/paper-practice/pdf.ts b/src/features/paper-practice/pdf.ts
+index eadf4fb..95374d6 100644
+--- a/src/features/paper-practice/pdf.ts
++++ b/src/features/paper-practice/pdf.ts
+@@ -299,11 +299,30 @@ export async function readPdf(file: Blob, progress: (value: string) => void) {
+         if (keep(line)) lines.push(line);
+       }
+     }
+-    if (lines.reduce((n, l) => n + l.text.length, 0) < 80) throw new Error('We could not read any text in this PDF, even with scanning. Try a clearer, upright scan.');
++    if (lines.reduce((n, l) => n + l.text.length, 0) < 80) throw new Error('Text extraction and OCR could not read this PDF. OCR has already been attempted; try a clearer, upright scan.');
+     return { doc, segments: segmentLines(lines), lines };
+   } catch (e) { await doc.destroy(); throw e; } finally { await ocr?.terminate(); }
+ }
+ 
++export async function extractPdfText(file: Blob, progress: (value: string) => void): Promise<string> {
++  const parsed = await readPdf(file, progress);
++  try {
++    const pages = new Map<number, PdfLine[]>();
++    for (const line of parsed.lines) {
++      const page = pages.get(line.page) ?? [];
++      page.push(line);
++      pages.set(line.page, page);
++    }
++    return [...pages.entries()]
++      .sort(([a], [b]) => a - b)
++      .map(([page, lines]) => `--- Page ${page} ---\n${linesToMarkdown(lines)}`)
++      .join('\n\n')
++      .trim();
++  } finally {
++    await parsed.doc.destroy();
++  }
++}
++
+ const FIGURE = /\b(?:fig(?:ure)?\.?\s*\d|table\s*\d|diagram|graph|grid|shown (?:below|above|opposite)|the (?:table|chart))\b/i;
+ const MAX_PIXELS = 12_000_000;
+ 
+diff --git a/src/features/paper-practice/presentation.ts b/src/features/paper-practice/presentation.ts
+index 2e1d7c5..7218166 100644
+--- a/src/features/paper-practice/presentation.ts
++++ b/src/features/paper-practice/presentation.ts
+@@ -59,9 +59,9 @@ export function questionContent(text: string, number: string): { context: string
+   return { context: readableQuestion(lines.slice(0, start).join('\n'), ''), prompt: readableQuestion(lines.slice(start).join('\n'), number) };
+ }
+ /** Groups consecutive parts of one printed question only when they share the same paper and subtopic. */
+-export function groupBySubtopic<T extends { number: string; subtopic?: string; topic?: string; paper?: { id?: string } }>(items: T[]): T[][] {
++export function groupBySubtopic<T extends { number: string; subtopic?: string; topic?: string; topicCode?: string; subtopicCode?: string; paper?: { id?: string } }>(items: T[]): T[][] {
+   const root = (n: string) => n.match(/^\s*(\d+)/)?.[1] ?? n;
+-  const key = (q: T) => `${q.paper?.id ?? ''}|${root(q.number)}|${(q.topic || '').toLowerCase()}|${(q.subtopic || '').toLowerCase()}`;
++  const key = (q: T) => `${q.paper?.id ?? ''}|${root(q.number)}|${(q.topicCode || q.topic || '').toLowerCase()}|${(q.subtopicCode || q.subtopic || '').toLowerCase()}`;
+   const groups: T[][] = [];
+   for (const q of items) {
+     const last = groups[groups.length - 1];
+diff --git a/src/features/paper-practice/storage.ts b/src/features/paper-practice/storage.ts
+index e577d02..fe4a630 100644
+--- a/src/features/paper-practice/storage.ts
++++ b/src/features/paper-practice/storage.ts
+@@ -29,7 +29,14 @@ export async function cloudPapers(ownerId: string, shared = false): Promise<Pape
+   const { data, error } = await q; if (error) throw error;
+   const papers: Paper[] = (data ?? []).map(p => ({ id: p.id, ownerId: p.owner_id, title: p.title, subject: p.subject, createdAt: p.created_at,
+     questions: Array.isArray(p.questions) ? p.questions as unknown as Paper['questions'] : [],
+-    questionFile: p.question_file ?? undefined, schemeFile: p.scheme_file ?? undefined, isShared: p.is_shared, synced: true }));
++    questionFile: p.question_file ?? undefined, schemeFile: p.scheme_file ?? undefined,
++    sourceFile: p.source_file ?? undefined, paperPdfName: p.paper_pdf_name ?? undefined,
++    schemePdfName: p.scheme_pdf_name ?? undefined, sourcePdfName: p.source_pdf_name ?? undefined,
++    hubSubjectCode: p.hub_subject_code ?? undefined, hubAttemptId: p.hub_attempt_id ?? undefined,
++    uploadState: (p.upload_state as Paper['uploadState']) ?? undefined,
++    uploadProgress: p.upload_progress ?? undefined, uploadCurrent: p.upload_current ?? undefined,
++    uploadError: p.upload_error ?? undefined, uploadStartedAt: p.upload_started_at ?? undefined,
++    isShared: p.is_shared, synced: true }));
+   return Promise.all(papers.map(async p => {
+     const safe = await sanitizePaperFigures(p);
+     if (p.ownerId === ownerId && JSON.stringify(p.questions) !== JSON.stringify(safe.questions)) {
+@@ -43,23 +50,37 @@ export async function syncPaper(p: Paper, shared: boolean): Promise<Paper> {
+   p = await sanitizePaperFigures(p);
+   // First save privately; publish only after both original PDFs are safely uploaded.
+   const { error } = await supabase.from('shared_papers').upsert({ id: p.id, owner_id: p.ownerId, title: p.title, subject: p.subject,
+-    questions: p.questions as unknown as Json, is_shared: false });
++    questions: p.questions as unknown as Json, is_shared: false,
++    paper_pdf_name: p.paperPdfName ?? null, scheme_pdf_name: p.schemePdfName ?? null,
++    source_pdf_name: p.sourcePdfName ?? null, hub_subject_code: p.hubSubjectCode ?? null,
++    hub_attempt_id: p.hubAttemptId ?? null, upload_state: p.uploadState ?? null,
++    upload_progress: p.uploadProgress ?? null, upload_current: p.uploadCurrent ?? null,
++    upload_error: p.uploadError ?? null, upload_started_at: p.uploadStartedAt ?? null });
+   if (error) throw error;
+-  let questionFile = p.questionFile; let schemeFile = p.schemeFile;
+-  for (const [kind, blob] of [['questions', p.questionPdf], ['scheme', p.schemePdf]] as const) {
++  let questionFile = p.questionFile; let schemeFile = p.schemeFile; let sourceFile = p.sourceFile;
++  for (const [kind, blob] of [['questions', p.questionPdf], ['scheme', p.schemePdf], ['source', p.sourcePdf]] as const) {
+     if (!blob) continue;
+     const path = `${p.ownerId}/${p.id}/${kind}.pdf`;
+     const { error: uploadError } = await supabase.storage.from('paper-practice').upload(path, blob, { contentType: 'application/pdf', upsert: false });
+     if (uploadError && !/already exists|duplicate/i.test(uploadError.message)) throw uploadError;
+-    if (kind === 'questions') questionFile = path; else schemeFile = path;
++    if (kind === 'questions') questionFile = path;
++    else if (kind === 'scheme') schemeFile = path;
++    if (kind === 'source') sourceFile = path;
+   }
+-  const { error: updateError } = await supabase.from('shared_papers').update({ question_file: questionFile, scheme_file: schemeFile, is_shared: shared }).eq('id', p.id);
++  const { error: updateError } = await supabase.from('shared_papers').update({
++    question_file: questionFile, scheme_file: schemeFile, source_file: sourceFile,
++    paper_pdf_name: p.paperPdfName ?? null, scheme_pdf_name: p.schemePdfName ?? null,
++    source_pdf_name: p.sourcePdfName ?? null, hub_subject_code: p.hubSubjectCode ?? null,
++    hub_attempt_id: p.hubAttemptId ?? null, upload_state: p.uploadState ?? null,
++    upload_progress: p.uploadProgress ?? null, upload_current: p.uploadCurrent ?? null,
++    upload_error: p.uploadError ?? null, upload_started_at: p.uploadStartedAt ?? null, is_shared: shared,
++  }).eq('id', p.id).eq('owner_id', p.ownerId);
+   if (updateError) throw updateError;
+-  const updated = { ...p, questionFile, schemeFile, isShared: shared, synced: true }; await saveLocal(updated); return updated;
++  const updated = { ...p, questionFile, schemeFile, sourceFile, isShared: shared, synced: true }; await saveLocal(updated); return updated;
+ }
+ export async function removePaper(p: Paper) {
+   if (p.synced) {
+-    const paths = [p.questionFile, p.schemeFile].filter((v): v is string => !!v);
++    const paths = [p.questionFile, p.schemeFile, p.sourceFile].filter((v): v is string => !!v);
+     if (paths.length) { const { error } = await supabase.storage.from('paper-practice').remove(paths); if (error) throw error; }
+     const { error } = await supabase.from('shared_papers').delete().eq('id', p.id); if (error) throw error;
+   }
+diff --git a/src/integrations/supabase/types.ts b/src/integrations/supabase/types.ts
+index c3e8dbb..b883e22 100644
+--- a/src/integrations/supabase/types.ts
++++ b/src/integrations/supabase/types.ts
+@@ -1943,37 +1943,70 @@ export type Database = {
+       shared_papers: {
+         Row: {
+           created_at: string
++          hub_attempt_id: string | null
++          hub_subject_code: string | null
+           id: string
+           is_shared: boolean
+           owner_id: string
++          paper_pdf_name: string | null
+           question_file: string | null
+           questions: NonNullable<Json>
+           scheme_file: string | null
++          scheme_pdf_name: string | null
++          source_file: string | null
++          source_pdf_name: string | null
+           subject: string
+           title: string
++          upload_current: string | null
++          upload_error: string | null
++          upload_progress: number | null
++          upload_state: string | null
++          upload_started_at: string | null
+         }
+         ComputedFields: never
+         Insert: {
+           created_at?: string
++          hub_attempt_id?: string | null
++          hub_subject_code?: string | null
+           id?: string
+           is_shared?: boolean
+           owner_id: string
++          paper_pdf_name?: string | null
+           question_file?: string | null
+           questions?: NonNullable<Json>
+           scheme_file?: string | null
++          scheme_pdf_name?: string | null
++          source_file?: string | null
++          source_pdf_name?: string | null
+           subject: string
+           title: string
++          upload_current?: string | null
++          upload_error?: string | null
++          upload_progress?: number | null
++          upload_state?: string | null
++          upload_started_at?: string | null
+         }
+         Update: {
+           created_at?: string
++          hub_attempt_id?: string | null
++          hub_subject_code?: string | null
+           id?: string
+           is_shared?: boolean
+           owner_id?: string
++          paper_pdf_name?: string | null
+           question_file?: string | null
+           questions?: NonNullable<Json>
+           scheme_file?: string | null
++          scheme_pdf_name?: string | null
++          source_file?: string | null
++          source_pdf_name?: string | null
+           subject?: string
+           title?: string
++          upload_current?: string | null
++          upload_error?: string | null
++          upload_progress?: number | null
++          upload_state?: string | null
++          upload_started_at?: string | null
+         }
+         Relationships: []
+       }
+diff --git a/src/pages/Chat.tsx b/src/pages/Chat.tsx
+index fc1faa6..d06c478 100644
+--- a/src/pages/Chat.tsx
++++ b/src/pages/Chat.tsx
+@@ -76,9 +76,15 @@ const Chat = () => {
+   const fileRef = useRef<HTMLInputElement>(null);
+ 
+   const loadThreads = useCallback(async () => {
+-    const { data } = await supabase.from("chat_threads").select("id,title,pinned,updated_at")
+-      .order("pinned", { ascending: false }).order("updated_at", { ascending: false }).limit(100);
+-    setThreads((data as Thread[]) ?? []);
++    try {
++      const { data, error } = await supabase.from("chat_threads").select("id,title,pinned,updated_at")
++        .order("pinned", { ascending: false }).order("updated_at", { ascending: false }).limit(100);
++      if (error) throw error;
++      setThreads((data as Thread[]) ?? []);
++    } catch (error) {
++      console.error("Could not load chat threads", error);
++      toast.error("Couldn't load your chats.");
++    }
+   }, []);
+ 
+   useEffect(() => { loadThreads(); }, [loadThreads]);
+@@ -291,12 +297,24 @@ const Chat = () => {
+   const renameThread = async (t: Thread) => {
+     const title = window.prompt("Rename chat", t.title)?.trim();
+     if (!title) return;
+-    await supabase.from("chat_threads").update({ title }).eq("id", t.id);
+-    loadThreads();
++    try {
++      const { error } = await supabase.from("chat_threads").update({ title }).eq("id", t.id);
++      if (error) throw error;
++      await loadThreads();
++    } catch (error) {
++      console.error("Could not rename chat", error);
++      toast.error("Couldn't rename chat.");
++    }
+   };
+   const togglePin = async (t: Thread) => {
+-    await supabase.from("chat_threads").update({ pinned: !t.pinned }).eq("id", t.id);
+-    loadThreads();
++    try {
++      const { error } = await supabase.from("chat_threads").update({ pinned: !t.pinned }).eq("id", t.id);
++      if (error) throw error;
++      await loadThreads();
++    } catch (error) {
++      console.error("Could not update chat pin", error);
++      toast.error("Couldn't update chat pin.");
++    }
+   };
+ 
+   const threadList = (
+diff --git a/src/pages/Index.tsx b/src/pages/Index.tsx
+index 2b6fa58..b544642 100644
+--- a/src/pages/Index.tsx
++++ b/src/pages/Index.tsx
+@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
+ import { supabase } from "@/integrations/supabase/client";
+ import { useAuth } from "@/hooks/useAuth";
+ import { useProfile } from "@/hooks/useProfile";
++import { toast } from "sonner";
+ import { subjects } from "@/data/subjects";
+ import ZScribeLogo from "@/components/ZScribeLogo";
+ import BottomNav from "@/components/BottomNav";
+@@ -65,6 +66,7 @@ const Index = () => {
+     keyword?: string;
+   } | null>(null);
+   const [quote, setQuote] = useState<Quote | null>(null);
++  const [dashboardLoadError, setDashboardLoadError] = useState(false);
+   useEffect(() => {
+     if (!authLoading && !user) navigate("/auth");
+   }, [user, authLoading, navigate]);
+@@ -79,13 +81,21 @@ const Index = () => {
+   }, []);
+ 
+   const loadQuote = async () => {
+-    const { data } = await (supabase.from("daily_quotes") as any).select("quote, author, featured_on").order("created_at");
+-    const picked = data?.find((q: any) => q.featured_on === new Date().toISOString().slice(0, 10));
+-    if (picked) { setQuote(picked as Quote); return; }
+-    if (data && data.length) {
+-      // Deterministic per day so it rotates daily but stays stable through the day
+-      const dayIndex = Math.floor(Date.now() / 86400000);
+-      setQuote(data[dayIndex % data.length] as Quote);
++    try {
++      const { data, error } = await (supabase.from("daily_quotes") as any)
++        .select("quote, author, featured_on")
++        .order("created_at");
++      if (error) throw error;
++      const picked = data?.find((q: any) => q.featured_on === new Date().toISOString().slice(0, 10));
++      if (picked) { setQuote(picked as Quote); return; }
++      if (data && data.length) {
++        // Deterministic per day so it rotates daily but stays stable through the day
++        const dayIndex = Math.floor(Date.now() / 86400000);
++        setQuote(data[dayIndex % data.length] as Quote);
++      }
++    } catch (error) {
++      console.error("Could not load the dashboard quote", error);
++      toast.error("Couldn't load today's quote.");
+     }
+   };
+ 
+@@ -93,115 +103,133 @@ const Index = () => {
+     if (!user) return;
+     const selectedKeys: string[] = profile?.selected_subjects || [];
+ 
+-    const { data: progress } = await supabase
+-      .from("student_progress")
+-      .select("subject_key, topic_id, subtopic, questions_correct, questions_attempted, last_studied_at")
+-      .eq("user_id", user.id);
+-
+-    const prog = (progress || []) as any[];
+-    const correct = prog.reduce((s, p) => s + (p.questions_correct || 0), 0);
+-    const topicsMastered = prog.filter(
+-      (p) =>
+-        (p.questions_attempted || 0) > 0 &&
+-        (p.questions_correct || 0) / Math.max(p.questions_attempted, 1) >= 0.8,
+-    ).length;
+-    const xp = correct * 10;
+-
+-    const { data: timeData } = await supabase
+-      .from("time_tracking")
+-      .select("tracked_date")
+-      .eq("user_id", user.id)
+-      .order("tracked_date", { ascending: false })
+-      .limit(30);
+-    let streak = 0;
+-    if (timeData) {
+-      const today = new Date();
+-      for (let i = 0; i < 30; i++) {
+-        const d = new Date(today);
+-        d.setDate(d.getDate() - i);
+-        const dateStr = d.toISOString().split("T")[0];
+-        if (timeData.some((t) => t.tracked_date === dateStr)) streak++;
+-        else if (i > 0) break;
++    setDashboardLoadError(false);
++    try {
++      const { data: progress, error: progressError } = await supabase
++        .from("student_progress")
++        .select("subject_key, topic_id, subtopic, questions_correct, questions_attempted, last_studied_at")
++        .eq("user_id", user.id);
++      if (progressError) throw progressError;
++
++      const prog = (progress || []) as any[];
++      const correct = prog.reduce((s, p) => s + (p.questions_correct || 0), 0);
++      const topicsMastered = prog.filter(
++        (p) =>
++          (p.questions_attempted || 0) > 0 &&
++          (p.questions_correct || 0) / Math.max(p.questions_attempted, 1) >= 0.8,
++      ).length;
++      const xp = correct * 10;
++
++      const { data: timeData, error: timeError } = await supabase
++        .from("time_tracking")
++        .select("tracked_date")
++        .eq("user_id", user.id)
++        .order("tracked_date", { ascending: false })
++        .limit(30);
++      if (timeError) throw timeError;
++      let streak = 0;
++      if (timeData) {
++        const today = new Date();
++        for (let i = 0; i < 30; i++) {
++          const d = new Date(today);
++          d.setDate(d.getDate() - i);
++          const dateStr = d.toISOString().split("T")[0];
++          if (timeData.some((t) => t.tracked_date === dateStr)) streak++;
++          else if (i > 0) break;
++        }
+       }
+-    }
+-    setStats({ streak, correct, topicsMastered, xp });
+-
+-    const subjectEntries =
+-      selectedKeys.length > 0
+-        ? Object.entries(subjects).filter(([k]) => selectedKeys.includes(k))
+-        : Object.entries(subjects).slice(0, 4);
+-
+-    const items = subjectEntries.map(([key, s]) => {
+-      const subjProg = prog.filter((p) => p.subject_key === key);
+-      const totalSubtopics = s.topics.reduce((sum, t) => sum + t.subtopics.length, 0);
+-      const studied = new Set(subjProg.map((p) => p.subtopic)).size;
+-      const pct = totalSubtopics ? Math.round((studied / totalSubtopics) * 100) : 0;
+-      const lastTopicId = subjProg[subjProg.length - 1]?.topic_id;
+-      const lastTopic =
+-        s.topics.find((t) => t.id === lastTopicId)?.name || s.topics[0]?.name || "Get started";
+-      return { key, name: s.name, pct, topic: lastTopic };
+-    });
+-    setProgressBySubject(items);
+-
+-    const { data: hist } = await supabase
+-      .from("answer_history")
+-      .select("is_correct, feedback, points_awarded, question_id, created_at")
+-      .eq("user_id", user.id)
+-      .eq("is_correct", false)
+-      .order("created_at", { ascending: false })
+-      .limit(1);
+-
+-    let mistakeSubjectKey: string | undefined;
+-    if (hist && hist[0]) {
+-      const h: any = hist[0];
+-      // answer_history has no subject/topic columns — derive them from the question
+-      const { data: qRow } = await supabase
+-        .from("zscribe_questions")
+-        .select("subject, topic")
+-        .eq("id", h.question_id)
+-        .maybeSingle();
+-      const qSubject = (qRow?.subject || "").toLowerCase();
+-      const qTopic = qRow?.topic || "";
+-      const matchKey = Object.keys(subjects).find(
+-        (k) => k.toLowerCase() === qSubject || subjects[k].name.toLowerCase() === qSubject,
+-      );
+-      mistakeSubjectKey = matchKey;
+-      const subjName = (matchKey && subjects[matchKey]?.name) || qRow?.subject || "Recent question";
+-      const topicName =
+-        (matchKey &&
+-          (subjects[matchKey]?.topics.find((t) => t.id === qTopic)?.name ||
+-            subjects[matchKey]?.topics.find((t) => t.name === qTopic)?.name)) ||
+-        qTopic ||
+-        "Last question";
+-      const fb = (h.feedback as string) || "";
+-      setRecentMistake({
+-        subject: subjName,
+-        topic: topicName,
+-        marks: Math.max(1, h.points_awarded || 1),
+-        keyword: fb.match(/keyword "([^"]+)"/)?.[1] || fb.match(/missed ['"]([^'"]+)['"]/)?.[1],
++
++      const subjectEntries =
++        selectedKeys.length > 0
++          ? Object.entries(subjects).filter(([k]) => selectedKeys.includes(k))
++          : Object.entries(subjects).slice(0, 4);
++
++      const items = subjectEntries.map(([key, s]) => {
++        const subjProg = prog.filter((p) => p.subject_key === key);
++        const totalSubtopics = s.topics.reduce((sum, t) => sum + t.subtopics.length, 0);
++        const studied = new Set(subjProg.map((p) => p.subtopic)).size;
++        const pct = totalSubtopics ? Math.round((studied / totalSubtopics) * 100) : 0;
++        const lastTopicId = subjProg[subjProg.length - 1]?.topic_id;
++        const lastTopic =
++          s.topics.find((t) => t.id === lastTopicId)?.name || s.topics[0]?.name || "Get started";
++        return { key, name: s.name, pct, topic: lastTopic };
+       });
+-    }
+ 
+-    if (items.length) {
+-      // Pick mission: prefer subject of recent mistake; else weakest by progress.
+-      let chosen = items[0];
+-      let reason = "Recommended to keep your momentum going.";
+-      if (mistakeSubjectKey) {
+-        const match = items.find((i) => i.key === mistakeSubjectKey);
+-        if (match) {
+-          chosen = match;
+-          reason = "Chosen because you lost marks here recently.";
++      const { data: hist, error: historyError } = await supabase
++        .from("answer_history")
++        .select("is_correct, feedback, points_awarded, question_id, created_at")
++        .eq("user_id", user.id)
++        .eq("is_correct", false)
++        .order("created_at", { ascending: false })
++        .limit(1);
++      if (historyError) throw historyError;
++
++      let mistakeSubjectKey: string | undefined;
++      let nextRecentMistake: typeof recentMistake = null;
++      if (hist && hist[0]) {
++        const h: any = hist[0];
++        // answer_history has no subject/topic columns — derive them from the question
++        const { data: qRow, error: questionError } = await supabase
++          .from("zscribe_questions")
++          .select("subject, topic")
++          .eq("id", h.question_id)
++          .maybeSingle();
++        if (questionError) throw questionError;
++        const qSubject = (qRow?.subject || "").toLowerCase();
++        const qTopic = qRow?.topic || "";
++        const matchKey = Object.keys(subjects).find(
++          (k) => k.toLowerCase() === qSubject || subjects[k].name.toLowerCase() === qSubject,
++        );
++        mistakeSubjectKey = matchKey;
++        const subjName = (matchKey && subjects[matchKey]?.name) || qRow?.subject || "Recent question";
++        const topicName =
++          (matchKey &&
++            (subjects[matchKey]?.topics.find((t) => t.id === qTopic)?.name ||
++              subjects[matchKey]?.topics.find((t) => t.name === qTopic)?.name)) ||
++          qTopic ||
++          "Last question";
++        const fb = (h.feedback as string) || "";
++        nextRecentMistake = {
++          subject: subjName,
++          topic: topicName,
++          marks: Math.max(1, h.points_awarded || 1),
++          keyword: fb.match(/keyword "([^"]+)"/)?.[1] || fb.match(/missed ['"]([^'"]+)['"]/)?.[1],
++        };
++      }
++
++      let nextMission: typeof mission = null;
++      if (items.length) {
++        // Pick mission: prefer subject of recent mistake; else weakest by progress.
++        let chosen = items[0];
++        let reason = "Recommended to keep your momentum going.";
++        if (mistakeSubjectKey) {
++          const match = items.find((i) => i.key === mistakeSubjectKey);
++          if (match) {
++            chosen = match;
++            reason = "Chosen because you lost marks here recently.";
++          }
++        } else {
++          chosen = [...items].sort((a, b) => a.pct - b.pct)[0];
++          reason = "Chosen because this is where you can gain marks fastest.";
+         }
+-      } else {
+-        chosen = [...items].sort((a, b) => a.pct - b.pct)[0];
+-        reason = "Chosen because this is where you can gain marks fastest.";
++        nextMission = {
++          subjectKey: chosen.key,
++          subjectName: chosen.name,
++          topic: chosen.topic,
++          readiness: chosen.pct,
++          reason,
++        };
+       }
+-      setMission({
+-        subjectKey: chosen.key,
+-        subjectName: chosen.name,
+-        topic: chosen.topic,
+-        readiness: chosen.pct,
+-        reason,
++
++      setStats({ streak, correct, topicsMastered, xp });
++      setProgressBySubject(items);
++      setRecentMistake(nextRecentMistake);
++      setMission(nextMission);
++    } catch (error) {
++      console.error("Could not load dashboard data", error);
++      setDashboardLoadError(true);
++      toast.error("Couldn't load dashboard data.", {
++        description: error instanceof Error ? error.message : "Please check your connection and retry.",
+       });
+     }
+   };
+@@ -268,6 +296,18 @@ const Index = () => {
+           </div>
+         </header>
+ 
++        {dashboardLoadError && (
++          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
++            <p className="text-destructive">Study data may be out of date because it couldn’t be loaded.</p>
++            <button
++              onClick={() => void loadData()}
++              className="min-h-10 rounded-lg border border-destructive/30 px-3 font-semibold text-destructive hover:bg-destructive/10"
++            >
++              Retry
++            </button>
++          </div>
++        )}
++
+         {/* Greeting */}
+         <section className="pt-1">
+           <h1 className="text-[26px] sm:text-3xl md:text-4xl leading-tight font-heading font-bold text-foreground">
+diff --git a/src/pages/PaperPractice.tsx b/src/pages/PaperPractice.tsx
+index c02e9dc..269b20f 100644
+--- a/src/pages/PaperPractice.tsx
++++ b/src/pages/PaperPractice.tsx
+@@ -1,7 +1,7 @@
+ import { useCallback, useEffect, useRef, useState } from 'react';
+ import { Link } from 'react-router-dom';
+ import { Helmet } from 'react-helmet-async';
+-import { BookOpen, Upload, Sparkles, Loader2, CloudUpload, Trash2, RefreshCw, Download, FileText } from 'lucide-react';
++import { BookOpen, Upload, Sparkles, Loader2, CloudUpload, Trash2, RefreshCw, Download, FileText, Wifi } from 'lucide-react';
+ import { toast } from 'sonner';
+ import LivingLayout from '@/components/LivingLayout';
+ import appIcon from '@/assets/app-icon.png';
+@@ -16,188 +16,184 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+ import { Checkbox } from '@/components/ui/checkbox';
+ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+-import { classificationSchema, PAPER_SUBJECTS, detectSubject, CLASSIFICATION_VERSION, type Paper } from '@/features/paper-practice/model';
+-import { extractPair, recropFigures } from '@/features/paper-practice/pdf';
++import { PAPER_SUBJECTS, type Paper } from '@/features/paper-practice/model';
++import { extractPair, extractPdfText, recropFigures } from '@/features/paper-practice/pdf';
+ import { cloudPapers, listLocal, saveLocal, syncPaper, removePaper } from '@/features/paper-practice/storage';
+-import { runEngine } from '@/features/paper-practice/engine';
+ import { supabase } from '@/integrations/supabase/client';
++import { getHubUploadSnapshot, isHubUploadActive, markHubUploadInterrupted, startHubClassification, stopHubUpload, subscribeHubUpload, testHubConnection, type HubSyllabus, type HubUploadSnapshot } from '@/features/paper-practice/hubUpload';
+ import PracticeView from '@/features/paper-practice/PracticeView';
+ import ActivityLog from '@/features/paper-practice/ActivityLog';
+ import LiveApiInspector from '@/features/paper-practice/LiveApiInspector';
+-import { shouldPauseSorting, sortingPercent, type PaperActivity, type ActivityReporter } from '@/features/paper-practice/activity';
+-const CLASSIFICATION_BATCH_SIZE = 1;
+-const CLASSIFICATION_REQUEST_INTERVAL_MS = 3500;
+-const sortedPointCount = (paper: Paper) => paper.questions.filter(q =>
+-  q.classified && q.classificationVersion === CLASSIFICATION_VERSION && !!q.syllabusPointCode).length;
++import { type PaperActivity, type ActivityReporter } from '@/features/paper-practice/activity';
++const sortedPointCount = (paper: Paper) => paper.questions.filter(q => q.classified && !!q.syllabusPointCode).length;
+ export default function PaperPractice() {
+   const { user, loading } = useAuth(); const [tab, setTab] = useState('practice'); const [subject, setSubject] = useState('biology');
+   const userId = user?.id;
+-  const [uploadSubject, setUploadSubject] = useState('auto');
+-  const [title, setTitle] = useState(''); const [qp, setQp] = useState<File>(); const [ms, setMs] = useState<File>();
++  const [uploadSubject, setUploadSubject] = useState('');
++  const [title, setTitle] = useState(''); const [qp, setQp] = useState<File>(); const [ms, setMs] = useState<File>(); const [source, setSource] = useState<File>();
++  const [hubSubjects, setHubSubjects] = useState<HubSyllabus[]>([]); const [subjectsLoading, setSubjectsLoading] = useState(false); const [subjectsError, setSubjectsError] = useState('');
++  const [preparedTexts, setPreparedTexts] = useState<Record<string, { paperText: string; markSchemeText: string; sourceText?: string }>>({});
+   const [papers, setPapers] = useState<Paper[]>([]); const [community, setCommunity] = useState<Paper[]>([]); const [library, setLibrary] = useState('local');
+   const [active, setActive] = useState<Paper>(); const [busy, setBusy] = useState(false);
+-  const [stage, setStage] = useState(''); const [percent, setPercent] = useState(0); const [error, setError] = useState('');
+-  const [sortProcessed, setSortProcessed] = useState(0); const [sortTotal, setSortTotal] = useState(0);
+-  const [sortCount, setSortCount] = useState(0); const [sortActivity, setSortActivity] = useState(''); const [sortOutput, setSortOutput] = useState('');
+-  const [consent, setConsent] = useState(false); const [deleting, setDeleting] = useState<Paper>(); const stop = useRef(false);
++  const classificationLock = useRef(false);
++  const [stage, setStage] = useState(''); const [error, setError] = useState('');
++  const [uploadSnapshot, setUploadSnapshot] = useState<HubUploadSnapshot>();
++  const [elapsedSeconds, setElapsedSeconds] = useState(0);
++  const [consent, setConsent] = useState(false); const [deleting, setDeleting] = useState<Paper>();
+   const [activity, setActivity] = useState<PaperActivity[]>([]);
+   const report: ActivityReporter = useCallback(event => {
+     setActivity(previous => [...previous.slice(-99), { ...event, id: crypto.randomUUID(), time: Date.now() }]);
+   }, []);
+   const extractionProgress = (message: string) => { setStage(message); report({ kind: 'info', message }); };
++  const loadSubjects = useCallback(async () => {
++    if (!userId) return;
++    setSubjectsLoading(true); setSubjectsError('');
++    try {
++      const subjects = await testHubConnection();
++      setHubSubjects(subjects);
++      setUploadSubject(current => subjects.some(item => item.subject_code === current) ? current : subjects[0].subject_code);
++      report({ kind: 'success', message: `Hub connection verified. ${subjects.length} supported subjects loaded.` });
++    } catch (e) {
++      setSubjectsError(e instanceof Error ? e.message : 'Could not load supported subjects from the Hub.');
++      setHubSubjects([]);
++    } finally { setSubjectsLoading(false); }
++  }, [report, userId]);
++  useEffect(() => { if (userId) void loadSubjects(); }, [loadSubjects, userId]);
++  const activeId = active?.id;
++  useEffect(() => {
++    if (!activeId) { setUploadSnapshot(undefined); return; }
++    const update = () => {
++      const snapshot = getHubUploadSnapshot(activeId);
++      setUploadSnapshot(snapshot);
++      if (snapshot) setActive(current => current?.id === activeId ? {
++        ...current,
++        questions: snapshot.questions,
++        uploadState: snapshot.state,
++        uploadProgress: snapshot.progress,
++        uploadCurrent: snapshot.current,
++        uploadError: snapshot.error,
++      } : current);
++    };
++    update();
++    return subscribeHubUpload(activeId, update);
++  }, [activeId]);
++  const snapshotStartedAt = uploadSnapshot?.startedAt;
++  useEffect(() => {
++    if (snapshotStartedAt === undefined) return;
++    const update = () => setElapsedSeconds(Math.max(0, Math.floor((Date.now() - snapshotStartedAt) / 1000)));
++    update();
++    const timer = window.setInterval(update, 1000);
++    return () => window.clearInterval(timer);
++  }, [snapshotStartedAt]);
+   const load = useCallback(async () => {
+     if (!userId) return;
+     try {
+-      const local = await listLocal(userId); setPapers(local);
++      const local = await Promise.all((await listLocal(userId)).map(markHubUploadInterrupted));
++      setPapers(local);
+       try {
+-        const [own, shared] = await Promise.all([cloudPapers(userId), cloudPapers(userId, true)]);
+-        setPapers([...local, ...own.filter(p => !local.some(l => l.id === p.id))]); setCommunity(shared);
++        const [ownRows, shared] = await Promise.all([cloudPapers(userId), cloudPapers(userId, true)]);
++        const own = await Promise.all(ownRows.map(markHubUploadInterrupted));
++        const ownerPapers = [...local, ...own.filter(p => !local.some(l => l.id === p.id))];
++        setPapers(ownerPapers); setCommunity(shared);
+       } catch { setError('Community papers could not load. Your local papers are still available.'); }
+     } catch (e) { setError(e instanceof Error ? e.message : 'Could not load papers.'); }
+   }, [userId]);
+   useEffect(() => {
+     if (userId) void load();
+     else { setPapers([]); setCommunity([]); setActive(undefined); }
+-    return () => { stop.current = true; };
+   }, [load, userId]);
+-  const sort = async (paper: Paper) => {
+-    let current = paper; stop.current = false;
+-    const total = paper.questions.length;
+-    const isSorted = (q: Paper['questions'][number]) => q.classified
+-      && q.classificationVersion === CLASSIFICATION_VERSION
+-      && !!q.syllabusPointCode && !!q.contentPoint.trim();
+-    let processed = paper.questions.filter(isSorted).length;
+-    const failures: string[] = [];
+-    let lastFailure = '';
+-    let servicePaused = false;
+-    setSortTotal(total); setSortProcessed(processed); setSortCount(processed);
+-    setPercent(sortingPercent(processed, total));
+-    report({ kind: 'info', message: `${processed} of ${total} parts already sorted. Sorting one part per request.` });
+-    setStage(processed === total ? 'All questions are already sorted.' : 'Preparing classification…');
+-    setSortActivity('The syllabus mapper is preparing to classify question parts.');
+-    setSortOutput('');
+-    let lastClassificationResponseAt = 0;
+-    for (let i = 0; i < paper.questions.length; i += CLASSIFICATION_BATCH_SIZE) {
+-      if (stop.current) break;
+-      const batch = paper.questions.slice(i, i + CLASSIFICATION_BATCH_SIZE).filter(q => !isSorted(q)); if (!batch.length) continue;
+-      let pending = batch;
+-      let lastError = '';
+-      for (let attempt = 0; attempt < 2 && pending.length; attempt++) {
+-        const partNames = pending.map(q => q.number).join(', ');
+-        setStage(`${attempt ? 'Retrying' : 'Sorting'} question parts ${partNames} · batch ${Math.floor(i / CLASSIFICATION_BATCH_SIZE) + 1} of ${Math.ceil(paper.questions.length / CLASSIFICATION_BATCH_SIZE)}`);
+-        setSortActivity(attempt
+-          ? 'The syllabus mapper returned an incomplete result. Retrying unresolved parts once.'
+-          : 'Sending each question part and its mark-scheme text to the syllabus mapper.');
+-        try {
+-          const waitMs = Math.max(0, CLASSIFICATION_REQUEST_INTERVAL_MS - (Date.now() - lastClassificationResponseAt));
+-          if (lastClassificationResponseAt && waitMs) await new Promise(resolve => window.setTimeout(resolve, waitMs));
+-          if (stop.current) break;
+-          let parsed: ReturnType<typeof classificationSchema.safeParse>;
+-          try {
+-            report({ kind: 'info', message: `${attempt ? 'Retrying' : 'Sorting'} part ${partNames}.` });
+-            parsed = classificationSchema.safeParse(await runEngine('classify', paper.subject, pending, report));
+-          } finally {
+-            lastClassificationResponseAt = Date.now();
+-          }
+-          const expectedIds = new Set(pending.map(q => q.id));
+-          const validRows = parsed.success
+-            ? parsed.data.questions.filter((row, index, rows) =>
+-              expectedIds.has(row.id)
+-              && rows.findIndex(candidate => candidate.id === row.id) === index
+-              && !!row.contentPointCode.trim() && !!row.topic.trim() && !!row.subtopic.trim() && !!row.contentPoint.trim())
+-            : [];
+-          if (!validRows.length) {
+-            lastError = 'The syllabus mapper returned no valid classification for this syllabus.';
+-            report({ kind: 'error', message: lastError });
+-            continue;
+-          }
+-          const classifiedIds = new Set(validRows.map(row => row.id));
+-          const results = { questions: validRows };
+-          current = { ...current, synced: false, questions: current.questions.map(q => {
+-            const r = results.questions.find(r => r.id === q.id); if (!r || !batch.some(b => b.id === q.id)) return q;
+-            // Keep printed question/scheme/marks as source evidence; the AI may only add classification and a labelled model answer.
+-            return { ...q, topic: r.topic, subtopic: r.subtopic, syllabusPointCode: r.contentPointCode, contentPoint: r.contentPoint, modelAnswer: q.markScheme ? r.modelAnswer : '', classified: true, classificationVersion: CLASSIFICATION_VERSION };
+-          }) };
+-          setSortCount(current.questions.filter(isSorted).length);
+-          setPercent(sortingPercent(current.questions.filter(isSorted).length, total));
+-          setSortOutput(`Syllabus mapper matched ${results.questions.map(r => {
+-            const q = batch.find(question => question.id === r.id);
+-            const objective = r.contentPoint.length > 180 ? `${r.contentPoint.slice(0, 177)}…` : r.contentPoint;
+-            return `${q?.number ?? r.id}: ${r.topic} › ${r.subtopic} · ${r.contentPointCode}${objective ? ` — ${objective}` : ''}`;
+-          }).join(' · ')}`);
+-          await saveLocal(current); setActive(current);
+-          report({ kind: 'success', message: `Part ${partNames} matched to ${validRows.map(r => `${r.topic} › ${r.subtopic} (${r.contentPointCode})`).join(', ')} and saved on this device.` });
+-          pending = pending.filter(q => !classifiedIds.has(q.id));
+-          if (!pending.length) break;
+-          lastError = 'The syllabus mapper returned an incomplete result. Retrying unresolved parts once.';
+-        } catch (e) {
+-          lastError = e instanceof Error ? e.message : 'The syllabus mapper could not classify this batch.';
+-          if (shouldPauseSorting(e)) { servicePaused = true; break; }
+-        }
+-      }
+-      processed += batch.length;
+-      setSortProcessed(processed);
+-      if (pending.length && !stop.current) {
+-        failures.push(...pending.map(q => q.number));
+-        lastFailure = lastError;
+-        setSortActivity(lastError);
+-        setSortOutput(`The syllabus mapper could not classify question parts ${pending.map(q => q.number).join(', ')}. Their extracted text and mark schemes are unchanged.`);
+-        console.warn('PaperPractice classification batch skipped', lastError);
++  const pdfBlob = async (paper: Paper, blob: Blob | undefined, path: string | undefined) => {
++    if (blob) return blob;
++    if (!path) return undefined;
++    const { data, error } = await supabase.storage.from('paper-practice').download(path);
++    if (error) throw error;
++    return data;
++  };
++  const classify = async (paper: Paper, subjectCode = paper.hubSubjectCode ?? paper.subject) => {
++    if (!user || classificationLock.current || isHubUploadActive(paper.id)) return;
++    const syllabus = hubSubjects.find(item => item.subject_code === subjectCode);
++    if (!syllabus) { setError('Select a subject supported by the Hub before classification.'); return; }
++    classificationLock.current = true;
++    setBusy(true); setError('');
++    try {
++      let texts = preparedTexts[paper.id];
++      if (!texts) {
++        setStage('Loading the original PDFs for extraction.');
++        const [paperPdf, schemePdf, sourcePdf] = await Promise.all([
++          pdfBlob(paper, paper.questionPdf, paper.questionFile),
++          pdfBlob(paper, paper.schemePdf, paper.schemeFile),
++          pdfBlob(paper, paper.sourcePdf, paper.sourceFile),
++        ]);
++        if (!paperPdf || !schemePdf) throw new Error('The original question paper and mark scheme are required. Reopen this paper on the device where its PDFs are available.');
++        const [paperText, markSchemeText, sourceText] = await Promise.all([
++          extractPdfText(paperPdf, extractionProgress),
++          extractPdfText(schemePdf, extractionProgress),
++          sourcePdf ? extractPdfText(sourcePdf, extractionProgress) : Promise.resolve(undefined),
++        ]);
++        if (!paperText.trim() || !markSchemeText.trim()) throw new Error('The question paper and mark scheme must contain readable text before classification.');
++        texts = { paperText, markSchemeText, ...(sourceText === undefined ? {} : { sourceText }) };
++        setPreparedTexts(previous => ({ ...previous, [paper.id]: texts! }));
+       }
+-      if (servicePaused) break;
+-    }
+-    if (failures.length) setError(`The syllabus mapper could not classify question parts ${failures.join(', ')}. ${lastFailure} Your paper is saved; select Retry sorting to try again.`);
+-    const sorted = current.questions.filter(isSorted).length;
+-    const summary = stop.current ? 'Sorting stopped. Completed parts are saved.' : sorted === total ? `All ${total} parts sorted and saved.` : `Sorting paused: ${sorted} sorted, ${total - sorted} still unsorted. Select Retry sorting when ready.`;
+-    setSortActivity(summary);
+-    report({ kind: sorted === total ? 'success' : 'info', message: summary });
+-    await load(); return current;
++      setStage('Sending the paper to the Study Hub.');
++      let upload = paper;
++      if (!upload.synced) upload = await syncPaper(upload, false);
++      const updated = await startHubClassification({ paper: upload, subject: syllabus, ...texts });
++      setActive(updated); setSubject(updated.subject); setUploadSnapshot(getHubUploadSnapshot(updated.id));
++      await load();
++      if (updated.uploadState === 'completed') toast.success('Paper classification completed');
++      else if (updated.uploadError) setError(updated.uploadError);
++    } catch (e) {
++      const message = e instanceof Error ? e.message : 'Could not classify this paper.';
++      setError(message); report({ kind: 'error', message });
++    } finally { classificationLock.current = false; setBusy(false); setStage(''); }
+   };
+   const upload = async () => {
+-    if (!user || !qp || !ms) return; setBusy(true); setError(''); setPercent(0); setSortTotal(0); setSortProcessed(0); setSortCount(0); setSortActivity(''); setSortOutput(''); stop.current = false;
++    if (!user || !qp || !ms || !uploadSubject || classificationLock.current) return; classificationLock.current = true; setBusy(true); setError('');
+     try {
+       setActivity([]);
+-      report({ kind: 'info', message: 'Reading your PDFs on this device.' });
+-      const questions = await extractPair(qp, ms, extractionProgress);
+-      const selectedSubject = uploadSubject === 'auto' ? detectSubject(`${qp.name} ${title} ${questions.slice(0, 8).map(q => q.text).join(' ')}`) : uploadSubject;
+-      setSubject(selectedSubject);
+-      const sourceSyllabusCode = `${qp.name} ${title}`.match(/(?<!\d)(0610|0180)(?!\d)/)?.[0];
+-      const paper: Paper = { id: crypto.randomUUID(), ownerId: user.id, title: (title.trim() || qp.name.replace(/\.pdf$/i, '')).slice(0, 160), subject: selectedSubject, createdAt: new Date().toISOString(), questions, questionPdf: qp, schemePdf: ms, isShared: false, synced: false, extractionVersion: 4, sourceSyllabusCode };
+-      await saveLocal(paper); setActive(paper); await load();
+-      report({ kind: 'success', message: `${questions.length} question parts extracted and saved. Subject: ${PAPER_SUBJECTS.find(s => s.key === selectedSubject)?.label || selectedSubject}.` });
+-      const sorted = await sort(paper); toast.success(sortedPointCount(sorted) === sorted.questions.length ? 'Paper saved and sorted' : 'Paper saved; sorting paused');
+-    } catch (e) { const message = e instanceof Error ? e.message : 'Could not process the PDFs.'; setError(message); report({ kind: 'error', message }); } finally { setBusy(false); setStage(''); }
++      report({ kind: 'info', message: 'Saving the original PDFs to your private account storage.' });
++      const paper: Paper = {
++        id: crypto.randomUUID(), ownerId: user.id,
++        title: (title.trim() || qp.name.replace(/\.pdf$/i, '')).slice(0, 160),
++        subject: uploadSubject, hubSubjectCode: uploadSubject,
++        hubSubjectName: hubSubjects.find(item => item.subject_code === uploadSubject)?.subject_name,
++        createdAt: new Date().toISOString(), questions: [],
++        questionPdf: qp, schemePdf: ms, sourcePdf: source,
++        paperPdfName: qp.name, schemePdfName: ms.name, sourcePdfName: source?.name,
++        uploadState: 'preparing', isShared: false, synced: false, extractionVersion: 4,
++      };
++      await saveLocal(paper);
++      setActive(paper);
++      const saved = await syncPaper(paper, false);
++      setActive(saved); setSubject(saved.subject); setPreparedTexts({});
++      await load();
++      setStage('Extracting question paper, mark scheme, and optional reading insert.');
++      const [paperText, markSchemeText, sourceText] = await Promise.all([
++        extractPdfText(qp, extractionProgress),
++        extractPdfText(ms, extractionProgress),
++        source ? extractPdfText(source, extractionProgress) : Promise.resolve(undefined),
++      ]);
++      if (!paperText.trim() || !markSchemeText.trim()) throw new Error('The question paper and mark scheme must contain readable text before classification.');
++      setPreparedTexts(previous => ({ ...previous, [saved.id]: { paperText, markSchemeText, ...(sourceText === undefined ? {} : { sourceText }) } }));
++      const ready = { ...saved, questionPdf: qp, schemePdf: ms, sourcePdf: source };
++      setActive(ready);
++      report({ kind: 'success', message: `Original PDFs saved privately and extracted for ${hubSubjects.find(item => item.subject_code === uploadSubject)?.subject_name ?? uploadSubject}. Start classification when ready.` });
++      toast.success('Paper saved and ready to classify');
++    } catch (e) { const message = e instanceof Error ? e.message : 'Could not process the PDFs.'; setError(message); report({ kind: 'error', message }); } finally { classificationLock.current = false; setBusy(false); setStage(''); }
+   };
+-  const retry = async () => { if (!active) return; setBusy(true); setError(''); try { await sort(active); } catch(e) { setError(e instanceof Error ? e.message : 'Sorting failed.'); } finally { setBusy(false); setStage(''); } };
++  const retry = async () => { if (!active) return; await classify(active, active.hubSubjectCode ?? active.subject); };
+   const changeSubject = async (p: Paper, next: string) => {
+-    if (next === p.subject || busy) return; setBusy(true); setError('');
+-    report({ kind: 'info', message: 'Subject changed. Rechecking saved questions against the selected syllabus.' });
++    if (next === (p.hubSubjectCode ?? p.subject) || busy || isHubUploadActive(p.id)) return;
++    setBusy(true); setError('');
+     try {
+-      const reset: Paper = {
+-        ...p,
+-        subject: next,
+-        synced: false,
+-        questions: p.questions.map(q => ({
+-          ...q,
+-          classified: false,
+-          topic: 'Unsorted',
+-          subtopic: 'Unsorted',
+-          contentPoint: '',
+-          syllabusPointCode: undefined,
+-          modelAnswer: '',
+-          classificationVersion: undefined,
+-        })),
+-      };
+-      await saveLocal(reset);
+-      setSubject(next);
+-      const sorted = await sort(reset);
+-      const updated = p.synced ? await syncPaper(sorted, p.isShared) : sorted;
+-      setActive(updated);
+-      await load();
+-      if (sortedPointCount(updated) === updated.questions.length) toast.success('Subject changed and paper re-sorted');
+-      else toast.info('Subject changed; some questions still need sorting.');
+-    }
+-    catch (e) { const message = e instanceof Error ? e.message : 'Could not change the subject.'; setError(message); report({ kind: 'error', message }); } finally { setBusy(false); setStage(''); }
++      const syllabus = hubSubjects.find(item => item.subject_code === next);
++      const changed = { ...p, subject: next, hubSubjectCode: next, hubSubjectName: syllabus?.subject_name, uploadState: 'preparing' as const, uploadError: undefined, uploadProgress: 0 };
++      const saved = p.synced ? await syncPaper(changed, p.isShared) : changed;
++      if (!p.synced) await saveLocal(saved);
++      setActive(saved); setSubject(next); await load();
++      toast.info('Subject updated. Select Retry classification to explicitly reclassify this paper.');
++    } catch (e) { setError(e instanceof Error ? e.message : 'Could not change the subject.'); }
++    finally { setBusy(false); }
+   };
+   const share = async (p: Paper, shared: boolean) => {
+     if (shared && !consent) { setError('Confirm you have permission to share this paper and mark scheme.'); return; }
+@@ -206,8 +202,8 @@ export default function PaperPractice() {
+     catch(e) { const message = `Your local copy is safe. ${e instanceof Error ? e.message : 'Cloud save failed.'}`; setError(message); report({ kind: 'error', message }); } finally { setBusy(false); }
+   };
+   const open = async (p: Paper) => {
+-    setSubject(p.subject); setError(''); setActive(p); setSortTotal(0); setSortActivity(''); setSortOutput('');
+-    if (p.extractionVersion !== 4) {
++    setSubject(p.subject); setError(''); setActive(p); setUploadSnapshot(getHubUploadSnapshot(p.id));
++    if (p.extractionVersion !== 4 && !p.hubSubjectCode && !p.hubAttemptId) {
+       setBusy(true);
+       setStage('Improving question layout and diagrams');
+       report({ kind: 'info', message: 'Refreshing the saved paper from its original PDFs.' });
+@@ -240,18 +236,25 @@ export default function PaperPractice() {
+   if (loading) return <LivingLayout><div className="py-20 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin" /></div></LivingLayout>;
+   const shown = library === 'local' ? papers : community;
+   const practicePapers = active ? [active] : papers;
++  const activeQuestions = active?.questions.filter(q => !q.hubSubjectCode || q.hubSubjectCode === (active.hubSubjectCode ?? active.subject)) ?? [];
+   return <LivingLayout showBrand={false}><Helmet><title>PaperPractice | Z-Scribe</title><meta name="description" content="Upload past papers and mark schemes, classify questions against stored syllabus objectives, and practise with AI marking in Z-Scribe." /></Helmet>
+   <div className="space-y-5 py-5"><header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 pb-5"><div className="flex min-w-0 items-center gap-3"><Link to="/chat" aria-label="Open AI chat" className="shrink-0"><img src={appIcon} alt="Z-Scribe" className="h-10 w-10 object-contain" /></Link><div className="min-w-0"><h1 className="text-2xl font-bold">PaperPractice</h1><p className="mt-1 text-sm text-muted-foreground">Live questions. Focused practice.</p></div></div></header>
+   <LiveApiInspector />
+-  {active?.subject === 'biology' && (active.sourceSyllabusCode === '0610' || (!active.sourceSyllabusCode && /\b0610\b/.test(active.title))) && <div role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-foreground">This is a Cambridge IGCSE 0610 paper. The mapper currently has Biology 0180 only, so syllabus matches use 0180 as an approximate fallback.</div>}
+   <Tabs value={tab} onValueChange={setTab}>{tab !== 'upload' && <Button variant="ghost" size="sm" onClick={() => setTab('upload')}>← Upload or choose a paper</Button>}
+   {error && <div role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}</div>}
+-  {busy && stage && sortTotal === 0 && <p role="status" className="mt-4 flex items-center gap-2 py-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{stage}</p>}
+-  {sortTotal > 0 && (busy || sortOutput) && <div role={busy ? 'status' : 'region'} aria-live="polite" className="mt-4 space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm">
+-    <div className="flex items-center justify-between gap-3"><p className="flex items-center gap-2 text-foreground">{busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" /> : <Sparkles className="h-4 w-4 shrink-0 text-primary" />}{busy ? stage : sortActivity}</p><span className="shrink-0 font-semibold text-primary">{percent}%</span></div>
+-    <Progress value={percent} /><p className="text-xs text-muted-foreground">{sortCount} / {sortTotal} question parts sorted · {sortProcessed} checked · {sortTotal - sortCount} remaining</p>
+-    {busy && <p className="text-xs text-foreground">{sortActivity}</p>}
+-    {sortOutput && <p className="text-xs leading-relaxed text-muted-foreground"><span className="font-semibold text-foreground">Latest classification: </span>{sortOutput}</p>}
++  {busy && stage && !uploadSnapshot && <p role="status" className="mt-4 flex items-center gap-2 py-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{stage}</p>}
++  {active?.uploadState && <div role={uploadSnapshot?.state === 'processing' ? 'status' : 'region'} aria-live="polite" className="mt-4 space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm">
++    <div className="flex flex-wrap items-center justify-between gap-3">
++      <p className="flex items-center gap-2 text-foreground">{active.uploadState === 'processing' ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" /> : <Sparkles className="h-4 w-4 shrink-0 text-primary" />}{uploadSnapshot?.message ?? (active.uploadError || `Classification ${active.uploadState}.`)}</p>
++      <span className="shrink-0 font-semibold text-primary">{uploadSnapshot?.progress ?? active.uploadProgress ?? 0}%</span>
++    </div>
++    <Progress value={uploadSnapshot?.progress ?? active.uploadProgress ?? 0} />
++    <p className="text-xs text-muted-foreground">
++      {uploadSnapshot?.current ? `Question ${uploadSnapshot.current} · ` : ''}{uploadSnapshot?.done != null && uploadSnapshot.total != null ? `${uploadSnapshot.done} / ${uploadSnapshot.total} reported · ` : ''}
++      {(uploadSnapshot?.received ?? activeQuestions.filter(q => q.hubQuestionId).length)} questions saved · {Math.floor(elapsedSeconds / 60)}m {elapsedSeconds % 60}s elapsed
++    </p>
++    {(uploadSnapshot?.error || active.uploadError) && <p role="alert" className="text-sm text-destructive">{uploadSnapshot?.error ?? active.uploadError}</p>}
++    {isHubUploadActive(active.id) && <Button variant="outline" size="sm" onClick={() => stopHubUpload(active.id)}>Stop classification</Button>}
+   </div>}
+   <ActivityLog events={activity} />
+   <TabsContent value="upload" className="space-y-5 pt-3">
+@@ -262,6 +265,15 @@ export default function PaperPractice() {
+     <Card className="bg-card/80 backdrop-blur-xl">
+       <CardHeader><CardTitle className="text-lg">Add a past paper</CardTitle></CardHeader>
+       <CardContent className="space-y-5">
++        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
++          <div className="flex items-center gap-2 text-sm">
++            <Wifi className="h-4 w-4 text-primary" />
++            {subjectsLoading ? 'Checking Study Hub connection…' : subjectsError ? subjectsError : `Connected to Study Hub · ${hubSubjects.length} supported subjects`}
++          </div>
++          <Button variant="outline" size="sm" disabled={!user || subjectsLoading} onClick={() => void loadSubjects()}>
++            {subjectsLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Test Hub connection
++          </Button>
++        </div>
+         <div className="grid gap-5 sm:grid-cols-2">
+           <div className="space-y-2">
+             <Label htmlFor="paper-title">Paper title</Label>
+@@ -272,15 +284,14 @@ export default function PaperPractice() {
+             <Select value={uploadSubject} onValueChange={setUploadSubject} disabled={busy}>
+               <SelectTrigger id="paper-subject"><SelectValue /></SelectTrigger>
+               <SelectContent>
+-                <SelectItem value="auto">Detect automatically</SelectItem>
+-                {PAPER_SUBJECTS.map(s => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}
++                {hubSubjects.map(s => <SelectItem key={s.subject_code} value={s.subject_code}>{s.subject_name} ({s.subject_code})</SelectItem>)}
+               </SelectContent>
+             </Select>
+-            <p className="text-xs text-muted-foreground">Choose a subject, or let Z-Scribe detect it from the paper.</p>
++            <p className="text-xs text-muted-foreground">Subjects are loaded directly from the Study Hub.</p>
+           </div>
+         </div>
+         <div className="grid gap-5 sm:grid-cols-2">
+-          {[{ id: 'question-pdf', label: 'Question paper PDF', set: setQp, file: qp }, { id: 'scheme-pdf', label: 'Mark scheme PDF', set: setMs, file: ms }].map(f => (
++          {[{ id: 'question-pdf', label: 'Question paper PDF', set: setQp, file: qp, required: true }, { id: 'scheme-pdf', label: 'Mark scheme PDF', set: setMs, file: ms, required: true }, { id: 'source-pdf', label: 'Reading insert / source booklet (optional)', set: setSource, file: source, required: false }].map(f => (
+             <div key={f.id} className="space-y-3 rounded-lg border border-dashed border-primary/30 bg-primary/5 p-5">
+               <FileText className="h-6 w-6 text-primary" />
+               <Label htmlFor={f.id} className="block">{f.label}</Label>
+@@ -289,26 +300,27 @@ export default function PaperPractice() {
+                 if (file && file.size > 20 * 1024 * 1024) { setError('Each PDF must be smaller than 20 MB.'); e.target.value = ''; f.set(undefined); return; }
+                 f.set(file);
+               }} />
+-              <p className="truncate text-xs text-muted-foreground">{f.file?.name || 'Typed or scanned PDF · up to 20 MB'}</p>
++              <p className="truncate text-xs text-muted-foreground">{f.file?.name || `${f.required ? 'Required' : 'Optional'} · PDF up to 20 MB`}</p>
+             </div>
+           ))}
+         </div>
+         <div className="flex flex-wrap gap-3">
+-          <Button disabled={!user || busy || !qp || !ms} onClick={upload}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}Upload & Sort</Button>
+-          {busy && <Button variant="outline" onClick={() => { stop.current = true; toast.info('Sorting will stop after the current request.'); }}>Stop sorting</Button>}
++          <Button disabled={!user || busy || subjectsLoading || !hubSubjects.length || !uploadSubject || !qp || !ms} onClick={upload}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}Upload PDFs & Prepare</Button>
+         </div>
++        <p className="text-xs text-muted-foreground">The PDFs are saved privately and extracted before classification. Scanned pages use the app’s existing OCR support.</p>
+       </CardContent>
+     </Card>
+     {active && <Card className="bg-card/80 backdrop-blur-xl"><CardContent className="space-y-4 pt-6">
+-      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">{active.title}</h2><Badge variant="secondary">{sortedPointCount(active)} / {active.questions.length} sorted</Badge></div>
+-      <Progress value={sortedPointCount(active) / Math.max(1, active.questions.length) * 100} />
+-      <p className="text-sm text-muted-foreground">{active.questions.filter(q => !q.markScheme.trim()).length} questions without a matched mark scheme · {active.questions.filter(q => !q.marks).length} without printed marks</p>
+-      <div className="flex flex-wrap gap-3"><Button disabled={busy} onClick={() => open(active)}><Sparkles className="mr-2 h-4 w-4" />Practise this paper</Button><Button variant="outline" disabled={busy} onClick={retry}><RefreshCw className="mr-2 h-4 w-4" />Retry sorting</Button></div>
++      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">{active.title}</h2><Badge variant="secondary">{activeQuestions.length} questions for this subject</Badge></div>
++      <p className="text-sm text-muted-foreground">Question paper: {active.paperPdfName ?? '—'} · Mark scheme: {active.schemePdfName ?? '—'}{active.sourcePdfName ? ` · Insert: ${active.sourcePdfName}` : ''}</p>
++      {(active.uploadState === 'preparing' || (!active.uploadState && !!(active.questionPdf || active.questionFile))) && <Button disabled={busy || isHubUploadActive(active.id)} onClick={() => void classify(active)}><Sparkles className="mr-2 h-4 w-4" />Start classification</Button>}
++      {active.uploadState && ['failed', 'partial', 'interrupted', 'completed'].includes(active.uploadState) && <Button variant="outline" disabled={busy || isHubUploadActive(active.id)} onClick={() => void retry()}><RefreshCw className="mr-2 h-4 w-4" />Retry classification</Button>}
++      <div className="flex flex-wrap gap-3"><Button variant="outline" disabled={busy} onClick={() => open(active)}>Practise this paper</Button></div>
+     </CardContent></Card>}
+   </TabsContent>
+   <TabsContent value="practice" className="pt-3"><PracticeView papers={practicePapers} subject={subject} onActivity={report} /></TabsContent>
+-  <TabsContent value="upload" forceMount className={tab === 'upload' ? 'space-y-5 pt-3' : 'hidden'}><h2 className="pt-2 text-lg font-semibold">Your papers</h2><div className="flex flex-wrap items-center justify-between gap-3"><Tabs value={library} onValueChange={setLibrary}><TabsList><TabsTrigger value="local">My local papers</TabsTrigger><TabsTrigger value="shared">Shared community</TabsTrigger></TabsList></Tabs><Button variant="outline" size="icon" aria-label="Refresh paper library" onClick={load}><RefreshCw className="h-4 w-4" /></Button></div><div className="flex items-start gap-2"><Checkbox id="share-permission" checked={consent} onCheckedChange={v => setConsent(v === true)} /><Label htmlFor="share-permission" className="text-sm leading-relaxed">I have permission to share these papers and mark schemes with the community.</Label></div>
+-  {!shown.length ? <Card><CardContent className="py-12 text-center"><BookOpen className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><h2 className="font-medium">{library === 'local' ? 'No saved papers yet' : 'No community papers yet'}</h2><p className="mt-2 text-sm text-muted-foreground">{library === 'local' ? 'Your uploads are saved on this device first.' : 'Only papers explicitly shared by their owners appear here.'}</p></CardContent></Card> : <div className="grid gap-4 md:grid-cols-2">{shown.map(p => <Card key={p.id} className="bg-card/80 backdrop-blur-xl"><CardContent className="space-y-4 pt-6"><div><h2 className="break-words font-semibold">{p.title}</h2><p className="mt-1 text-sm text-muted-foreground">{PAPER_SUBJECTS.find(s => s.key === p.subject)?.label || p.subject} · {p.questions.length} questions</p>{p.ownerId === user.id && <Select value={p.subject} onValueChange={v => void changeSubject(p, v)} disabled={busy}><SelectTrigger className="mt-3 h-9" aria-label={`Subject for ${p.title}`}><SelectValue /></SelectTrigger><SelectContent>{PAPER_SUBJECTS.map(s => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}</SelectContent></Select>}</div><div className="flex flex-wrap gap-2"><Badge variant="outline">{p.isShared ? 'Community' : p.synced ? 'Private cloud copy' : 'On this device'}</Badge><Badge variant="secondary">{sortedPointCount(p)} sorted</Badge></div><div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={() => open(p)}>Practise</Button>{p.ownerId === user.id ? <><Button variant="outline" disabled={busy} onClick={() => share(p, false)}><CloudUpload className="mr-2 h-4 w-4" />{p.isShared ? 'Make private' : 'Save to cloud'}</Button>{!p.isShared && <Button variant="outline" disabled={busy || !consent} onClick={() => share(p, true)}>Share</Button>}<Button variant="ghost" size="icon" aria-label={`Delete ${p.title}`} disabled={busy} onClick={() => setDeleting(p)}><Trash2 className="h-4 w-4" /></Button></> : <Button variant="outline" onClick={() => download(p)}><Download className="mr-2 h-4 w-4" />Save locally</Button>}</div></CardContent></Card>)}</div>}</TabsContent>
++  <TabsContent value="upload" forceMount className={tab === 'upload' ? 'space-y-5 pt-3' : 'hidden'}><h2 className="pt-2 text-lg font-semibold">Your papers</h2><div className="flex flex-wrap items-center justify-between gap-3"><Tabs value={library} onValueChange={setLibrary}><TabsList><TabsTrigger value="local">My local papers</TabsTrigger><TabsTrigger value="shared">Shared community</TabsTrigger></TabsList></Tabs><Button variant="outline" size="icon" aria-label="Refresh paper library" onClick={load}><RefreshCw className="h-4 w-4" /></Button></div><div className="flex items-start gap-2"><Checkbox id="share-permission" checked={consent} onCheckedChange={v => setConsent(v === true)} /><Label htmlFor="share-permission" className="text-sm leading-relaxed">I have permission to share these question papers, mark schemes, and any reading inserts with the community.</Label></div>
++  {!shown.length ? <Card><CardContent className="py-12 text-center"><BookOpen className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><h2 className="font-medium">{library === 'local' ? 'No saved papers yet' : 'No community papers yet'}</h2><p className="mt-2 text-sm text-muted-foreground">{library === 'local' ? 'Your uploads are saved on this device first.' : 'Only papers explicitly shared by their owners appear here.'}</p></CardContent></Card> : <div className="grid gap-4 md:grid-cols-2">{shown.map(p => <Card key={p.id} className="bg-card/80 backdrop-blur-xl"><CardContent className="space-y-4 pt-6"><div><h2 className="break-words font-semibold">{p.title}</h2><p className="mt-1 text-sm text-muted-foreground">{p.hubSubjectName ?? PAPER_SUBJECTS.find(s => s.key === p.subject)?.label ?? p.subject} · {p.questions.length} questions</p>{p.ownerId === user?.id && <Select value={hubSubjects.some(s => s.subject_code === (p.hubSubjectCode ?? p.subject)) ? (p.hubSubjectCode ?? p.subject) : undefined} onValueChange={v => void changeSubject(p, v)} disabled={busy || isHubUploadActive(p.id)}><SelectTrigger className="mt-3 h-9" aria-label={`Subject for ${p.title}`}><SelectValue placeholder="Choose a Hub subject" /></SelectTrigger><SelectContent>{hubSubjects.map(s => <SelectItem key={s.subject_code} value={s.subject_code}>{s.subject_name} ({s.subject_code})</SelectItem>)}</SelectContent></Select>}</div><div className="flex flex-wrap gap-2"><Badge variant="outline">{p.isShared ? 'Community' : p.synced ? 'Private cloud copy' : 'On this device'}</Badge><Badge variant="secondary">{p.questions.length} questions · {p.uploadState ?? 'not classified'}</Badge></div><div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={() => open(p)}>Practise</Button>{p.ownerId === user?.id ? <><Button variant="outline" disabled={busy} onClick={() => share(p, false)}><CloudUpload className="mr-2 h-4 w-4" />{p.isShared ? 'Make private' : 'Save to cloud'}</Button>{!p.isShared && <Button variant="outline" disabled={busy || !consent} onClick={() => share(p, true)}>Share</Button>}<Button variant="ghost" size="icon" aria-label={`Delete ${p.title}`} disabled={busy} onClick={() => setDeleting(p)}><Trash2 className="h-4 w-4" /></Button></> : <Button variant="outline" onClick={() => download(p)}><Download className="mr-2 h-4 w-4" />Save locally</Button>}</div></CardContent></Card>)}</div>}</TabsContent>
+   </Tabs></div>
+   <AlertDialog open={!!deleting} onOpenChange={open => { if (!open) setDeleting(undefined); }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete this paper?</AlertDialogTitle><AlertDialogDescription>This removes your local copy and any cloud or community copy you own. Other students’ local copies are not removed.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={async () => { if (!deleting) return; try { await removePaper(deleting); if (active?.id === deleting.id) setActive(undefined); await load(); } catch(e) { setError(e instanceof Error ? e.message : 'Deletion failed.'); } }}>Delete paper</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+   </LivingLayout>;
+diff --git a/src/test/setup.ts b/src/test/setup.ts
+index 445214c..aa538c4 100644
+--- a/src/test/setup.ts
++++ b/src/test/setup.ts
+@@ -1,5 +1,29 @@
+ import "@testing-library/jest-dom";
+ 
++function createMemoryStorage(): Storage {
++  const values = new Map<string, string>();
++  return {
++    get length() { return values.size; },
++    clear: () => values.clear(),
++    getItem: key => values.get(String(key)) ?? null,
++    key: index => [...values.keys()][index] ?? null,
++    removeItem: key => { values.delete(String(key)); },
++    setItem: (key, value) => { values.set(String(key), String(value)); },
++  };
++}
++
++let storage: Storage;
++try {
++  storage = window.localStorage ?? createMemoryStorage();
++} catch {
++  storage = createMemoryStorage();
++}
++Object.defineProperty(globalThis, "localStorage", {
++  configurable: true,
++  value: storage,
++});
++Object.defineProperty(window, "localStorage", { configurable: true, value: storage });
++
+ // jsdom 20 predates the AbortSignal methods supported by the browser and Deno.
+ if (!AbortSignal.timeout) Object.defineProperty(AbortSignal, 'timeout', { value: (milliseconds: number) => {
+   const controller = new AbortController();
+diff --git a/supabase/functions/paper-practice-ai/hub-api.ts b/supabase/functions/paper-practice-ai/hub-api.ts
+new file mode 100644
+index 0000000..d1154bb
+--- /dev/null
++++ b/supabase/functions/paper-practice-ai/hub-api.ts
+@@ -0,0 +1,255 @@
++const HUB_URL = "https://zscribe-s.lovable.app";
++
++export interface HubClassificationPayload {
++  uploadId: string;
++  attemptId: string;
++  subject: string;
++  paperText: string;
++  markSchemeText: string;
++  paperPdfName: string;
++  sourceText?: string;
++}
++
++function jsonResponse(body: unknown, status: number): Response {
++  return new Response(JSON.stringify(body), {
++    status,
++    headers: { "Content-Type": "application/json" },
++  });
++}
++
++function friendlyHttpError(status: number): string {
++  if (status === 400) return "The Hub could not accept this subject or paper text. Check the selected syllabus and PDFs.";
++  if (status === 401) return "The Hub rejected its integration key. Ask an administrator to verify the server configuration.";
++  if (status === 503) return "The Hub could not verify its API key right now. Please try again later.";
++  return "The Hub could not classify this paper. Your uploaded files and saved questions are preserved.";
++}
++
++function isRecord(value: unknown): value is Record<string, unknown> {
++  return typeof value === "object" && value !== null;
++}
++
++function redactMessage(value: unknown, apiKey: string): string {
++  const message = typeof value === "string" ? value : "";
++  return message
++    .replaceAll(apiKey, "[redacted]")
++    .replace(/bearer\s+\S+/gi, "Bearer [redacted]")
++    .replace(/(?:x-api-key|api[_ -]?key)\s*[:=]\s*\S+/gi, "API key [redacted]")
++    .slice(0, 1000);
++}
++
++function redactKeyFromPayload(value: unknown, apiKey: string): unknown {
++  if (typeof value === "string") return value.replaceAll(apiKey, "[redacted]");
++  if (Array.isArray(value)) return value.map((item) => redactKeyFromPayload(item, apiKey));
++  if (isRecord(value)) {
++    return Object.fromEntries(
++      Object.entries(value).map(([key, item]) => [key, redactKeyFromPayload(item, apiKey)]),
++    );
++  }
++  return value;
++}
++
++function ndjsonEvent(value: unknown): Uint8Array {
++  return new TextEncoder().encode(`${JSON.stringify(value)}\n`);
++}
++
++export async function requestHubSyllabi(apiKey: string, signal?: AbortSignal): Promise<Response> {
++  if (!apiKey) return jsonResponse({ error: "Paper classification is not configured. Configure ZSCRIBE_CLASSIFIER_API_KEY or ZSCRIBE_HUB_API_KEY as a server secret." }, 503);
++
++  let response: Response;
++  try {
++    response = await fetch(`${HUB_URL}/api/public/v1/syllabi`, {
++      method: "GET",
++      headers: { "x-api-key": apiKey, Accept: "application/json" },
++      signal,
++    });
++  } catch (error) {
++    console.error("[paper-practice-ai] Hub syllabus request failed", {
++      name: error instanceof Error ? error.name : "unknown",
++    });
++    return jsonResponse({ error: "Could not reach the Hub syllabus service. Check your connection and retry." }, 503);
++  }
++
++  if (!response.ok) {
++    console.warn("[paper-practice-ai] Hub syllabus request rejected", { status: response.status });
++    return jsonResponse({ error: friendlyHttpError(response.status) }, response.status);
++  }
++
++  const body: unknown = await response.json().catch(() => null);
++  if (!isRecord(body) || !Array.isArray(body.subjects)) {
++    return jsonResponse({ error: "The Hub returned an invalid syllabus list." }, 502);
++  }
++  const subjects = body.subjects.flatMap((subject) =>
++    isRecord(subject)
++    && typeof subject.subject_code === "string"
++    && typeof subject.subject_name === "string"
++      ? [{
++        subject_code: subject.subject_code.replaceAll(apiKey, "[redacted]"),
++        subject_name: subject.subject_name.replaceAll(apiKey, "[redacted]"),
++      }]
++      : [],
++  );
++  return jsonResponse({ result: { subjects } }, 200);
++}
++
++export async function requestHubClassification(
++  apiKey: string,
++  payload: HubClassificationPayload,
++  signal?: AbortSignal,
++): Promise<Response> {
++  if (!apiKey) return jsonResponse({ error: "Paper classification is not configured. Configure ZSCRIBE_CLASSIFIER_API_KEY or ZSCRIBE_HUB_API_KEY as a server secret." }, 503);
++
++  let upstream: Response;
++  try {
++    upstream = await fetch(`${HUB_URL}/api/public/v1/classify-stream`, {
++      method: "POST",
++      headers: { "Content-Type": "application/json", "x-api-key": apiKey },
++      body: JSON.stringify({
++        subject: payload.subject,
++        paperText: payload.paperText,
++        markSchemeText: payload.markSchemeText,
++        paperPdfName: payload.paperPdfName,
++        ...(payload.sourceText !== undefined ? { sourceText: payload.sourceText } : {}),
++      }),
++      signal,
++    });
++  } catch (error) {
++    console.error("[paper-practice-ai] Hub classification request failed", {
++      uploadId: payload.uploadId,
++      attemptId: payload.attemptId,
++      name: error instanceof Error ? error.name : "unknown",
++    });
++    return jsonResponse({ error: "The Hub connection was interrupted. Any questions already received remain saved." }, 503);
++  }
++
++  if (!upstream.ok) {
++    console.warn("[paper-practice-ai] Hub classification rejected", {
++      uploadId: payload.uploadId,
++      attemptId: payload.attemptId,
++      status: upstream.status,
++    });
++    return jsonResponse({ error: friendlyHttpError(upstream.status) }, upstream.status);
++  }
++
++  if (!upstream.body || !/ndjson/i.test(upstream.headers.get("content-type") ?? "")) {
++    return jsonResponse({ error: "The Hub returned an unexpected classification response. Your uploaded files are preserved." }, 502);
++  }
++
++  const reader = upstream.body.getReader();
++  const decoder = new TextDecoder();
++  const encoder = new TextEncoder();
++  let buffer = "";
++  let finished = false;
++  let terminalError = false;
++
++  const stream = new ReadableStream<Uint8Array>({
++    async pull(controller) {
++      if (finished) return;
++      try {
++        while (true) {
++          const { done, value } = await reader.read();
++          buffer += decoder.decode(value, { stream: !done });
++          const lines = buffer.split(/\r?\n/);
++          buffer = lines.pop() ?? "";
++
++          for (const line of lines) {
++            if (!line.trim()) continue;
++            let event: unknown;
++            try {
++              event = JSON.parse(line);
++            } catch {
++              terminalError = true;
++              controller.enqueue(ndjsonEvent({ type: "error", friendly: "The Hub sent an unreadable classification event." }));
++              continue;
++            }
++            if (!isRecord(event) || typeof event.type !== "string") continue;
++            if (event.type === "error") {
++              terminalError = true;
++              const friendly = redactMessage(event.friendly, apiKey) || "The Hub could not classify this paper.";
++              console.warn("[paper-practice-ai] Hub stream reported an error", {
++                uploadId: payload.uploadId,
++                attemptId: payload.attemptId,
++                technical: redactMessage(event.technical, apiKey),
++              });
++              controller.enqueue(ndjsonEvent({ type: "error", friendly }));
++            } else if (event.type === "log") {
++              controller.enqueue(ndjsonEvent({
++                type: "log",
++                level: event.level,
++                message: redactMessage(event.message, apiKey),
++                at: event.at,
++              }));
++            } else if (event.type === "progress") {
++              controller.enqueue(ndjsonEvent({
++                type: "progress",
++                pct: event.pct,
++                message: redactMessage(event.message, apiKey),
++                ...(typeof event.current === "string" ? { current: event.current } : {}),
++                ...(typeof event.done === "number" ? { done: event.done } : {}),
++                ...(typeof event.total === "number" ? { total: event.total } : {}),
++              }));
++            } else if (event.type === "question" && isRecord(event.question)) {
++              controller.enqueue(ndjsonEvent(redactKeyFromPayload(event, apiKey)));
++            } else if (event.type === "done") {
++              controller.enqueue(ndjsonEvent(redactKeyFromPayload(event, apiKey)));
++            }
++          }
++
++          if (done) {
++            if (buffer.trim()) {
++              try {
++                const event: unknown = JSON.parse(buffer);
++                if (isRecord(event) && event.type === "error") {
++                  terminalError = true;
++                  controller.enqueue(ndjsonEvent({
++                    type: "error",
++                    friendly: redactMessage(event.friendly, apiKey) || "The Hub could not classify this paper.",
++                  }));
++                } else if (isRecord(event) && (event.type === "question" || event.type === "done")) {
++                  controller.enqueue(ndjsonEvent(redactKeyFromPayload(event, apiKey)));
++                } else if (isRecord(event) && event.type === "log") {
++                  controller.enqueue(ndjsonEvent({ ...event, message: redactMessage(event.message, apiKey) }));
++                } else if (isRecord(event) && event.type === "progress") {
++                  controller.enqueue(ndjsonEvent({ ...event, message: redactMessage(event.message, apiKey) }));
++                }
++              } catch {
++                terminalError = true;
++                controller.enqueue(ndjsonEvent({ type: "error", friendly: "The Hub sent an unreadable final classification event." }));
++              }
++            }
++            finished = true;
++            await reader.cancel().catch(() => undefined);
++            controller.close();
++            return;
++          }
++          if (lines.length > 0) return;
++        }
++      } catch (error) {
++        finished = true;
++        console.warn("[paper-practice-ai] Hub stream interrupted", {
++          uploadId: payload.uploadId,
++          attemptId: payload.attemptId,
++          terminalError,
++          name: error instanceof Error ? error.name : "unknown",
++        });
++        controller.enqueue(ndjsonEvent({
++          type: "error",
++          friendly: "The Hub connection was interrupted. Any questions already received remain saved.",
++        }));
++        controller.close();
++      }
++    },
++    async cancel(reason) {
++      finished = true;
++      await reader.cancel(reason).catch(() => undefined);
++    },
++  });
++
++  return new Response(stream, {
++    status: 200,
++    headers: {
++      "Content-Type": "application/x-ndjson; charset=utf-8",
++      "Cache-Control": "no-store",
++      "X-Content-Type-Options": "nosniff",
++    },
++  });
++}
+diff --git a/supabase/functions/paper-practice-ai/index.ts b/supabase/functions/paper-practice-ai/index.ts
+index 9dc0a1f..dd054c2 100644
+--- a/supabase/functions/paper-practice-ai/index.ts
++++ b/supabase/functions/paper-practice-ai/index.ts
+@@ -4,6 +4,7 @@ import { z } from 'npm:zod@3';
+ import { callJsonResultWithFallback } from '../_shared/ai-providers.ts';
+ import { ClassificationApiError, requestPaperClassification } from './classifier-api.ts';
+ import { LiveCatalogueApiError, requestLiveCatalogue } from './live-catalog-api.ts';
++import { requestHubClassification, requestHubSyllabi } from './hub-api.ts';
+ const questionSchema = z.object({ id: z.string().max(80), text: z.string().max(24000), marks: z.number().int().min(0).max(200), markScheme: z.string().max(18000), modelAnswer: z.string().max(8000).optional() });
+ const classificationQuestionSchema = z.object({ id: z.string().max(80), number: z.string().max(80).optional(), page: z.number().int().min(1).optional(), text: z.string().max(24_000), marks: z.number().int().min(0).max(200), markScheme: z.string().max(18_000) });
+ const classifiedQuestionSchema = z.object({
+@@ -14,7 +15,24 @@ const classifiedQuestionSchema = z.object({
+   contentPoint: z.string().min(1).max(4000),
+   modelAnswer: z.string().max(2000).optional().default(''),
+ });
+-const schema = z.object({ requestId: z.string().uuid().optional(), action: z.enum(['probe', 'classify', 'mark', 'live-questions', 'live-mark']), model: z.string().regex(/^[a-zA-Z0-9._:/-]{1,100}$/).optional(), subject: z.string().max(100).optional(), questions: z.array(classificationQuestionSchema).min(1).max(4).optional(), question: questionSchema.optional(), answer: z.string().trim().min(1).max(12000).optional(), paperId: z.union([z.string().min(1).max(160), z.number().int().positive().transform(String)]).optional(), questionNumber: z.union([z.string().min(1).max(80), z.number().int().positive().transform(String)]).optional(), studentAnswer: z.string().trim().min(1).max(12000).optional() });
++const schema = z.object({
++  requestId: z.string().uuid().optional(),
++  action: z.enum(['probe', 'classify', 'mark', 'live-questions', 'live-mark', 'hub-syllabi', 'hub-classify']),
++  model: z.string().regex(/^[a-zA-Z0-9._:/-]{1,100}$/).optional(),
++  subject: z.string().max(160).optional(),
++  questions: z.array(classificationQuestionSchema).min(1).max(4).optional(),
++  question: questionSchema.optional(),
++  answer: z.string().trim().min(1).max(12000).optional(),
++  paperId: z.union([z.string().min(1).max(160), z.number().int().positive().transform(String)]).optional(),
++  questionNumber: z.union([z.string().min(1).max(80), z.number().int().positive().transform(String)]).optional(),
++  studentAnswer: z.string().trim().min(1).max(12000).optional(),
++  uploadId: z.string().uuid().optional(),
++  attemptId: z.string().uuid().optional(),
++  paperText: z.string().max(500_000).optional(),
++  markSchemeText: z.string().max(500_000).optional(),
++  sourceText: z.string().max(500_000).optional(),
++  paperPdfName: z.string().trim().min(1).max(500).optional(),
++});
+ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+ function providerFailure(error: unknown) {
+   const detail = error instanceof Error ? error.message : '';
+@@ -50,6 +68,59 @@ Deno.serve(async req => {
+     const b = body.data;
+     requestId = b.requestId ?? requestId;
+     console.info('[paper-practice-ai] action started', { requestId, action: b.action, subject: b.subject, count: b.questions?.length });
++    if (b.action === 'hub-syllabi') {
++      const hubApiKey = Deno.env.get('ZSCRIBE_HUB_API_KEY')
++        || Deno.env.get('ZSCRIBE_CLASSIFIER_API_KEY')
++        || '';
++      return requestHubSyllabi(hubApiKey, req.signal);
++    }
++    if (b.action === 'hub-classify') {
++      if (!b.uploadId || !b.attemptId || !b.subject || !b.paperPdfName
++        || !b.paperText?.trim() || !b.markSchemeText?.trim()) {
++        return reply({ error: 'Choose a subject and provide readable question-paper and mark-scheme PDFs.' }, 400);
++      }
++      const apiKey = Deno.env.get('ZSCRIBE_HUB_API_KEY')
++        || Deno.env.get('ZSCRIBE_CLASSIFIER_API_KEY')
++        || '';
++      if (!apiKey) {
++        return reply({ error: 'Paper classification is not configured. Configure ZSCRIBE_CLASSIFIER_API_KEY or ZSCRIBE_HUB_API_KEY as a server secret.' }, 503);
++      }
++      const { data: upload, error: uploadError } = await client
++        .from('shared_papers')
++        .select('id, upload_state, hub_attempt_id')
++        .eq('id', b.uploadId)
++        .eq('owner_id', user.id)
++        .maybeSingle();
++      if (uploadError) {
++        console.error('[paper-practice-ai] upload ownership check failed', { requestId, name: uploadError.name });
++        return reply({ error: 'Could not verify ownership of this paper upload.' }, 503);
++      }
++      if (!upload) return reply({ error: 'This paper upload was not found or is not owned by your account.' }, 404);
++      if (upload.upload_state !== 'preparing' || upload.hub_attempt_id !== b.attemptId) {
++        return reply({ error: 'This paper already has an active classification or the attempt has changed. Refresh the paper and try again.' }, 409);
++      }
++      const { data: claimed, error: claimError } = await client
++        .from('shared_papers')
++        .update({ upload_state: 'processing', upload_progress: 0, upload_current: null, upload_error: null })
++        .eq('id', b.uploadId)
++        .eq('owner_id', user.id)
++        .eq('upload_state', 'preparing')
++        .eq('hub_attempt_id', b.attemptId)
++        .select('id')
++        .maybeSingle();
++      if (claimError || !claimed) {
++        return reply({ error: 'This paper classification could not be started. Refresh the paper and try again.' }, claimError ? 503 : 409);
++      }
++      return await requestHubClassification(apiKey, {
++        uploadId: b.uploadId,
++        attemptId: b.attemptId,
++        subject: b.subject,
++        paperText: b.paperText,
++        markSchemeText: b.markSchemeText,
++        paperPdfName: b.paperPdfName,
++        ...(b.sourceText !== undefined ? { sourceText: b.sourceText } : {}),
++      }, req.signal);
++    }
+     if (b.action === 'live-questions' || b.action === 'live-mark') {
+       if (b.action === 'live-mark' && (!b.paperId || !b.questionNumber || !b.studentAnswer)) {
+         return respond({ error: 'A live paper, question, and answer are required.' }, 400);
+diff --git a/supabase/migrations/20261213000000_paper_upload_hub_classification.sql b/supabase/migrations/20261213000000_paper_upload_hub_classification.sql
+new file mode 100644
+index 0000000..2c64b3b
+--- /dev/null
++++ b/supabase/migrations/20261213000000_paper_upload_hub_classification.sql
+@@ -0,0 +1,20 @@
++ALTER TABLE public.shared_papers
++  ADD COLUMN IF NOT EXISTS source_file text,
++  ADD COLUMN IF NOT EXISTS paper_pdf_name text,
++  ADD COLUMN IF NOT EXISTS scheme_pdf_name text,
++  ADD COLUMN IF NOT EXISTS source_pdf_name text,
++  ADD COLUMN IF NOT EXISTS hub_subject_code text,
++  ADD COLUMN IF NOT EXISTS hub_attempt_id uuid,
++  ADD COLUMN IF NOT EXISTS upload_state text,
++  ADD COLUMN IF NOT EXISTS upload_progress smallint,
++  ADD COLUMN IF NOT EXISTS upload_current text,
++  ADD COLUMN IF NOT EXISTS upload_error text,
++  ADD COLUMN IF NOT EXISTS upload_started_at timestamptz;
++
++ALTER TABLE public.shared_papers
++  ADD CONSTRAINT shared_papers_upload_state_check
++  CHECK (upload_state IS NULL OR upload_state IN ('preparing', 'processing', 'completed', 'partial', 'failed', 'interrupted'));
++
++ALTER TABLE public.shared_papers
++  ADD CONSTRAINT shared_papers_upload_progress_check
++  CHECK (upload_progress IS NULL OR upload_progress BETWEEN 0 AND 100);
+diff --git a/vitest.config.ts b/vitest.config.ts
+index fefe05a..37a7daf 100644
+--- a/vitest.config.ts
++++ b/vitest.config.ts
+@@ -6,6 +6,7 @@ export default defineConfig({
+   plugins: [react()],
+   test: {
+     environment: "jsdom",
++    environmentOptions: { jsdom: { url: "http://localhost" } },
+     globals: true,
+     setupFiles: ["./src/test/setup.ts"],
+     include: ["src/**/*.{test,spec}.{ts,tsx}"],
+-- 
+2.56.1
+
+
+From 646ed96dce427c75e55554013521fa1b52b682cf Mon Sep 17 00:00:00 2001
+From: sagyrip002 <250138487+sagyrip002@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 18:02:58 +0000
+Subject: [PATCH 3/3] Open website from Android launcher
+
+Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>
+---
+ README.md                                          | 14 ++++++--------
+ .../java/com/zscribe/studyhub/MainActivity.java    | 12 +++++++-----
+ 2 files changed, 13 insertions(+), 13 deletions(-)
+
+diff --git a/README.md b/README.md
+index 6800690..d17af6e 100644
+--- a/README.md
++++ b/README.md
+@@ -41,14 +41,12 @@ client-side routes to the SPA entry point.
+ 
+ ## Android app
+ 
+-The Android app bundles the web UI in a native Capacitor shell and does not redirect
+-launches to the website. Backend features require an internet connection. Android
+-asks permission before enabling Firebase notifications; users can change that
+-permission in Android settings. The app does not install updates automatically.
+-When a new signed APK is published, installed apps receive a push notification with
+-a link to download it. GitHub Actions needs the Android signing secrets and Firebase
+-service-account key (`FCM_SERVICE_ACCOUNT_JSON`) configured to publish the APK and
+-send update notifications.
++The Android APK is a lightweight launcher that opens `https://zscribe.app` in the
++device's browser. The web app therefore uses the browser's normal sign-in and
++navigation behavior. Backend features require an internet connection. The app does
++not install updates automatically; when a new signed APK is published, installed
++apps can download it from the site. GitHub Actions needs the Android signing secrets
++to publish an installable release APK.
+ 
+ To build locally, install the Android SDK (API 36) and Java 21, then run:
+ 
+diff --git a/android/app/src/main/java/com/zscribe/studyhub/MainActivity.java b/android/app/src/main/java/com/zscribe/studyhub/MainActivity.java
+index 064cf50..e8e98da 100644
+--- a/android/app/src/main/java/com/zscribe/studyhub/MainActivity.java
++++ b/android/app/src/main/java/com/zscribe/studyhub/MainActivity.java
+@@ -1,15 +1,17 @@
+ package com.zscribe.studyhub;
+ 
++import android.app.Activity;
++import android.content.Intent;
++import android.net.Uri;
+ import android.os.Bundle;
+-import androidx.activity.EdgeToEdge;
+-import com.getcapacitor.BridgeActivity;
+ 
+-public class MainActivity extends BridgeActivity {
++public class MainActivity extends Activity {
+ 
+     @Override
+     protected void onCreate(Bundle savedInstanceState) {
+-        registerPlugin(UpdateNotificationsPlugin.class);
+         super.onCreate(savedInstanceState);
+-        EdgeToEdge.enable(this);
++        Intent browser = new Intent(Intent.ACTION_VIEW, Uri.parse("https://zscribe.app"));
++        startActivity(browser);
++        finish();
+     }
+ }
+-- 
+2.56.1
+
